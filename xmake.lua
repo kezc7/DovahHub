@@ -1,0 +1,74 @@
+set_xmakever('3.0.1')
+includes('lib/commonlibsse-ng')
+
+set_project('DovahHub')
+set_version('0.86.3')
+set_license('MIT')
+
+set_languages('c++23')
+set_warnings('allextra')
+set_policy('package.requires_lock', true)
+set_toolset('msvc', 'ninja')
+
+add_rules('mode.debug', 'mode.releasedbg', 'mode.release')
+
+-- SE/AE only; VR isn't supported.
+target('DovahHub')
+    add_deps('commonlibsse-ng')
+
+    add_rules('commonlib.plugin')
+    on_load(function(target)
+        target:data_set('commonlib.plugin.config', {
+            name        = 'DovahHub',
+            author      = 'KezC7',
+            description = 'DovahHub: Skyrim menus as a web page, on PrismaUI.'
+        })
+    end)
+
+    add_files('src/**.cpp|WebAccess.cpp')
+    -- Web access uses Winsock 2, which clashes with the windows.h the precompiled header brings in,
+    -- so it's compiled on its own with the lean Windows headers.
+    add_files('src/WebAccess.cpp', {cxxflags = '/Y-', defines = {'WIN32_LEAN_AND_MEAN', 'NOMINMAX'}})
+    add_headerfiles('src/**.h')
+    -- main.cpp exceeds COFF's default section limit.
+    add_cxxflags('/bigobj', {tools = 'cl'})
+
+    -- Vendored miniz (MIT) inflates compressed plugin records and writes PNGs.
+    -- No zip APIs, and the zlib-style names stay out of the global namespace.
+    add_files('src/third_party/miniz/miniz.c')
+    add_defines('MINIZ_NO_ARCHIVE_APIS', 'MINIZ_NO_ZLIB_COMPATIBLE_NAMES')
+    add_includedirs('src', '$(projectdir)')
+    set_pcxxheader('src/pch.h')
+
+    -- IFileOpenDialog's CLSID_FileOpenDialog/IID_IFileOpenDialog GUIDs are
+    -- defined in uuid.lib; ole32/shell32 are already linked transitively via
+    -- commonlibsse-ng's own public syslinks.
+    add_syslinks('uuid')
+    -- Scrapbook JPEGs (Windows Imaging Component).
+    add_syslinks('windowscodecs', 'ole32', 'oleaut32')
+
+    after_install(function(target)
+        local modsPath = os.getenv('XSE_TES5_MODS_PATH')
+        if modsPath then
+            local viewDst = path.join(modsPath, 'DovahHub', 'MeridianUI', 'dovahhub')
+            os.mkdir(viewDst)
+            local webRoot = path.join(os.projectdir(), 'web')
+            os.cp(path.join(webRoot, '**'), viewDst, {rootdir = webRoot})
+            print('copied Meridian web assets to ' .. viewDst)
+        end
+    end)
+
+-- PrismaUI probe: opens a copy of the page in PrismaUI and logs what breaks. Dev tool, not shipped.
+target('DovahHubPrismaProbe')
+    add_deps('commonlibsse-ng')
+    add_rules('commonlib.plugin')
+    on_load(function(target)
+        target:data_set('commonlib.plugin.config', {
+            name        = 'DovahHubPrismaProbe',
+            author      = 'KezC7',
+            description = 'Feasibility probe: DovahHub page in PrismaUI.'
+        })
+    end)
+    add_files('tools/DovahHubPrismaProbe/src/**.cpp')
+    add_includedirs('tools/DovahHubPrismaProbe/src')
+    set_pcxxheader('tools/DovahHubPrismaProbe/src/pch.h')

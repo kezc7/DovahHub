@@ -1,0 +1,18 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const main = fs.readFileSync('src/main.cpp', 'utf8').replace(/\r\n/g, '\n');
+const native = fs.readFileSync('src/Family.cpp', 'utf8');
+const refresh = main.slice(main.indexOf('void RefreshFamily(Host::View::ViewHandle view)\n'), main.indexOf('void OnWebFamilyGet('));
+assert(refresh.includes('if (!actor) return;'));
+assert(refresh.indexOf('if (!actor) return;') < refresh.indexOf('FormKey(actor)'));
+assert(refresh.includes('member.value("otherParent",0u),"otherParentPortrait","otherParentPortraitKey"'));
+assert(native.includes('row["otherParentInfo"]=parent ? ActorInfo(parent) : Json(nullptr)'));
+assert(native.includes('static_cast<std::uint32_t>(index)<refs->size()'));
+assert(native.includes('(*refs)[static_cast<std::uint32_t>(index)]'));
+assert(!native.includes('(*refs)[i]'));
+assert(native.includes('stage==2 && index>=0'));
+assert(native.includes('stages->size()!=names->size() || indices->size()!=names->size()'));
+assert(!/->(?:SetRelationshipRank|SetPlayerTeammate|PlaceAtMe|Enable|Disable|MoveTo|SetProperty|SetVariable)\s*\(/.test(native));
+assert(native.includes('serialization->ResolveFormID(id,resolved)'));
+assert(native.includes('data["epoch"].get<std::uint64_t>()!=epoch'));
+console.log('PASS record-only portrait guard, adult-slot indexing/schema bounds, read-only adapter and co-save identity/epoch guards');

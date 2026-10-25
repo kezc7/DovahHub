@@ -1,0 +1,11 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const main=fs.readFileSync('src/main.cpp','utf8');
+const start=main.indexOf('    int WardrobeSituationOf('),end=main.indexOf('    // What they should wear where they are now',start);
+assert(start>0&&end>start);const production=main.slice(start,end);
+assert(production.includes('GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping'));
+assert(!/kWantToSleep|kWaitingForSleepAnim|kWantToWake|GetOccupiedFurniture|kCanSleep/.test(production));
+assert(!/sleep_for|steady_clock|AddTask|EquipObject|SetDefaultOutfit/.test(production));
+const sdk=fs.readFileSync('lib/commonlibsse-ng/include/RE/A/ActorState.h','utf8');
+assert(sdk.includes('kIsSleeping = 7')&&sdk.includes('kWantToSleep = 5')&&sdk.includes('kWaitingForSleepAnim = 6'));
+fs.writeFileSync('build/wardrobe-sleep-production.inc',production);
+console.log('PASS actual-sleep-only production classifier/resolver extracted; pending animation/furniture/wake excluded; no timer or equip changes');

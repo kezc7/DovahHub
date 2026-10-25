@@ -1,0 +1,173 @@
+#include <array>
+#include <algorithm>
+#include <cctype>
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <set>
+#include <vector>
+#include <limits>
+enum class Slot : std::uint32_t { kHead=1,kHair=2,kLongHair=4,kBody=8,kHands=16,kForearms=32,kFeet=64,kCalves=128,kCirclet=256,kNeck=512,kEars=1024 };
+struct Slots {
+ std::uint32_t bits;
+ template<class... T> bool any(T... values) const {return (bits & (static_cast<std::uint32_t>(values)|...))!=0;}
+ template<class... T> bool none(T... values) const {return !any(values...);}
+};
+#include "headgear-predicate.inc"
+namespace RE {
+ enum SEXES {kMale,kFemale};
+ namespace BIPED_MODEL {using BipedObjectSlot=::Slot;}
+ struct TESObjectARMO;
+ struct TESRace {TESObjectARMO* skin=nullptr;};
+ struct Model {const char* path="";const char* GetModel() const{return path;}};
+ struct TESObjectARMA {struct Data {Slots bipedObjectSlots{0};} bipedModelData;std::array<Model,2> bipedModels;bool IsValidRace(TESRace*) const{return true;}};
+ struct TESForm {virtual ~TESForm()=default;template<class T>T* As(){return dynamic_cast<T*>(this);}};
+ struct TESObjectARMO:TESForm {const char* name="";std::vector<TESObjectARMA*> armorAddons;bool helmetKeyword=false;const char* GetName() const{return name;}bool HasKeywordByEditorID(const char*)const{return helmetKeyword;}};
+ struct Outfit {std::vector<TESForm*> outfitItems;};
+ struct TESNPC {Outfit* defaultOutfit=nullptr;TESObjectARMO* skin=nullptr;SEXES GetSex() const{return SEXES::kFemale;}};
+ struct Entry {bool worn=true;bool IsWorn() const{return worn;}};
+ struct Actor {
+  TESNPC npc;TESRace race;bool loaded=true;
+  std::vector<std::pair<TESForm*,std::pair<int,std::shared_ptr<Entry>>>> inventory;
+  TESNPC* GetActorBase(){return &npc;}TESRace* GetRace(){return &race;}bool Is3DLoaded()const{return loaded;}
+  const auto& GetInventory()const{return inventory;}
+ };
+ struct Named {const char* nameValue; struct Name {const char* value;const char* c_str() const{return value;}} name; explicit Named(const char* value):nameValue(value),name{value}{} };
+ template<class T>using NiPointer=std::shared_ptr<T>;
+ struct BSShaderMaterial {enum class Feature {kDefault,kHairTint,kFaceGenRGBTint};};
+ struct Material {BSShaderMaterial::Feature feature;float materialAlpha=1;auto GetFeature() const{return feature;}};
+ using BSLightingShaderMaterialBase=Material;
+ struct Shader {Material* material;float alpha=1;};
+ struct NiSkinPartition {
+  struct Partition {std::uint16_t* bones=nullptr;float* weights=nullptr;std::uint8_t* bonePalette=nullptr;std::uint16_t vertices=0,numBones=0,bonesPerVertex=0;};
+  std::vector<Partition> partitions;
+ };
+ struct NiSkinData {
+  struct BoneVertData {std::uint16_t vert;float weight;};
+  struct BoneData {BoneVertData* boneVertData=nullptr;std::uint16_t verts=0;};
+  BoneData* boneData=nullptr;std::uint32_t bones=0;NiPointer<NiSkinPartition> skinPartition;
+  std::uint32_t GetBoneCount() const{return bones;}
+ };
+ struct NiSkinInstance {NiPointer<NiSkinData> skinData;Named** bones=nullptr;NiPointer<NiSkinPartition> skinPartition;};
+ struct BSGeometry {
+  struct Data {NiPointer<NiSkinInstance> skinInstance;} data;
+  Shader* shader=nullptr;bool culled=false;std::string name;
+  Shader* lightingShaderProp_cast(){return shader;}
+  Data& GetGeometryRuntimeData(){return data;}
+  void SetAppCulled(bool value){culled=value;}
+  bool GetAppCulled() const{return culled;}
+ };
+ struct NiAVObject {std::vector<BSGeometry*> shapes;};
+ using NiNode=NiAVObject;
+ namespace BSVisit {
+  enum class BSVisitControl{kContinue,kStop};
+  template<class F>void TraverseScenegraphGeometries(NiAVObject* root,F visit){for(auto* shape:root->shapes)if(visit(shape)==BSVisitControl::kStop)break;}
+ }
+}
+std::set<std::string> availableModels;
+bool GameFileExists(const std::string& path){return availableModels.contains(path);}
+#include "headwear-production.inc"
+#include "hair-models-production.inc"
+#include "headgear-production.inc"
+#include "head-attachment-production.inc"
+#include "hood-hair-production.inc"
+struct Shape {
+ RE::Named head{"NPC Head [Head]"},pelvis{"NPC Pelvis [Pelv]"};
+ std::array<RE::Named*,2> nodes{&head,&pelvis};
+ std::array<RE::NiSkinData::BoneVertData,2> weights{{{0,1.f},{1,1.f}}};
+ std::array<RE::NiSkinData::BoneData,2> data{};
+ RE::Material material{RE::BSShaderMaterial::Feature::kDefault};RE::Shader shader{&material};RE::BSGeometry geometry;
+ Shape(float h,float p,RE::BSShaderMaterial::Feature feature=RE::BSShaderMaterial::Feature::kDefault) {
+  weights[0].weight=h;weights[1].weight=p;
+  data[0]={&weights[0],1};data[1]={&weights[1],1};
+  auto skin=std::make_shared<RE::NiSkinInstance>();skin->bones=nodes.data();skin->skinData=std::make_shared<RE::NiSkinData>();
+  skin->skinData->bones=2;skin->skinData->boneData=data.data();geometry.data.skinInstance=skin;material.feature=feature;geometry.shader=&shader;
+ }
+};
+int main(){
+ const auto bits=[](Slot x){return static_cast<std::uint32_t>(x);};
+ assert(RejectedHeadgear({bits(Slot::kNeck)},true));
+ assert(RejectedHeadgear({bits(Slot::kBody)|bits(Slot::kForearms)|bits(Slot::kCalves)},true));
+ assert(RejectedHeadgear({bits(Slot::kCirclet)},true));
+ assert(RejectedHeadgear({bits(Slot::kHead)|bits(Slot::kHair)},false,true));
+ assert(!RejectedHeadgear({bits(Slot::kHead)},false,false)); // ordinary hats retain existing behaviour
+ assert(!RejectedHeadgear({bits(Slot::kHead)|bits(Slot::kHair)},true));
+ assert(!RejectedHeadgear({bits(Slot::kLongHair)},true));
+ assert(RejectedHeadgear({bits(Slot::kHair)},false));
+ std::cout<<"PASS helmets, shoulder cowls and body outfits excluded; genuine head/hair-slot hoods remain eligible\n";
+ RE::TESObjectARMA hoodAddon,helmetAddon;hoodAddon.bipedModelData.bipedObjectSlots.bits=bits(Slot::kHead);helmetAddon.bipedModelData.bipedObjectSlots.bits=bits(Slot::kHead);
+ hoodAddon.bipedModels[1].path="clothes\\magehood.nif";helmetAddon.bipedModels[1].path="armor\\helmet.nif";
+ RE::TESObjectARMO hoodArmor,helmetArmor;hoodArmor.name="Mage Hood";helmetArmor.name="Daedric Helmet";hoodArmor.armorAddons={&hoodAddon};helmetArmor.armorAddons={&helmetAddon};
+ availableModels={"meshes\\clothes\\magehood.nif","meshes\\armor\\helmet.nif"};RE::Outfit defaultHood{{&hoodArmor}};
+ RE::Actor actor;actor.npc.defaultOutfit=&defaultHood;actor.inventory.push_back({&helmetArmor,{1,std::make_shared<RE::Entry>()}});
+ assert(HeadgearModelsFor(&actor).empty()); // ignored helmet must not fall back to an unworn hood
+ actor.inventory[0].first=&hoodArmor;assert(HeadgearModelsFor(&actor).size()==1);
+ helmetArmor.name="Unlabelled rigid headpiece";helmetAddon.bipedModels[1].path="armor\\rigid.nif";helmetArmor.helmetKeyword=true;availableModels.insert("meshes\\armor\\rigid.nif");actor.inventory[0].first=&helmetArmor;assert(HeadgearModelsFor(&actor).empty());
+ helmetArmor.name="Chef Hat";helmetArmor.helmetKeyword=false;assert(HeadgearModelsFor(&actor).size()==1);
+ helmetArmor.name="Daedric Helmet";helmetArmor.helmetKeyword=true;
+ actor.inventory.clear();assert(HeadgearModelsFor(&actor).empty());
+ actor.loaded=false;assert(HeadgearModelsFor(&actor).size()==1);
+ actor.inventory.push_back({&helmetArmor,{1,std::make_shared<RE::Entry>()}});assert(HeadgearModelsFor(&actor).empty());
+ assert(HeadgearModelsFor(nullptr).empty());
+ std::cout<<"PASS actual hood discovery: worn hood accepted, worn helmet excluded, loaded/known-worn state prevents phantom default hood\n";
+ RE::TESObjectARMA seerAddon,wigAddon,circletAddon;
+ // Installed Seer ARMA 0x3802: Hair + LongHair + Circlet + Ears, no Head.
+ seerAddon.bipedModelData.bipedObjectSlots.bits=bits(Slot::kHair)|bits(Slot::kLongHair)|bits(Slot::kCirclet)|bits(Slot::kEars);
+ seerAddon.bipedModels[1].path="Armor\\VeXtudo\\Ashlander Seer\\Helmet.nif";
+ wigAddon.bipedModelData.bipedObjectSlots.bits=bits(Slot::kHair);wigAddon.bipedModels[1].path="hair\\customwig.nif";
+ circletAddon.bipedModelData.bipedObjectSlots.bits=bits(Slot::kCirclet);circletAddon.bipedModels[1].path="jewelry\\circlet.nif";
+ RE::TESObjectARMO seer,wig,circlet;
+ seer.name="Ashlander Seer Helmet Covered with Goggles";seer.armorAddons={&seerAddon};
+ wig.name="Custom Wig";wig.armorAddons={&wigAddon};circlet.name="Silver Circlet";circlet.armorAddons={&circletAddon};
+ availableModels.insert("meshes\\Armor\\VeXtudo\\Ashlander Seer\\Helmet.nif");
+ availableModels.insert("meshes\\hair\\customwig.nif");availableModels.insert("meshes\\jewelry\\circlet.nif");
+ RE::Actor seerActor;seerActor.inventory={{&seer,{1,std::make_shared<RE::Entry>()}},{&wig,{1,std::make_shared<RE::Entry>()}},{&circlet,{1,std::make_shared<RE::Entry>()}}};
+ assert(HeadgearModelsFor(&seerActor).empty());assert(HairModelsFor(&seerActor).size()==2);
+ assert(ClassifyPortraitHeadwear(&seer,seerAddon.bipedModels[1].path)==PortraitHeadwear::Helmet);
+ seer.name="Unlabelled Seer Headpiece";assert(HairModelsFor(&seerActor).size()==2); // model path alone
+ seerAddon.bipedModels[1].path="armor\\rigid.nif";seer.helmetKeyword=true;assert(HairModelsFor(&seerActor).size()==2); // keyword alone
+ seer.helmetKeyword=false;seer.name="ASHLANDER HELM";assert(HairModelsFor(&seerActor).size()==2); // case-insensitive name alone
+ seerActor.inventory.clear();seerActor.npc.skin=&seer;assert(HairModelsFor(&seerActor).empty());
+ seerActor.npc.skin=nullptr;seerActor.race.skin=&seer;assert(HairModelsFor(&seerActor).empty());
+ seerActor.race.skin=nullptr;RE::Outfit defaultSeer{{&seer,&wig}};seerActor.npc.defaultOutfit=&defaultSeer;seerActor.loaded=false;
+ assert(HairModelsFor(&seerActor).size()==1);
+ seer.name="Cloth Hood";seer.helmetKeyword=true;seerAddon.bipedModels[1].path="clothes\\magehood.nif";
+ assert(HeadgearModelsFor(&seerActor).size()==1 && HairModelsFor(&seerActor).size()==1); // hood stays only in hood path
+ assert(HairModelsFor(nullptr).empty());
+ assert(seerActor.npc.defaultOutfit==&defaultSeer && defaultSeer.outfitItems.size()==2 && seer.helmetKeyword);
+ std::cout<<"PASS hair-slot Seer helmets excluded from worn/skin/race/default paths; wigs/circlets retained, hoods use hood path, equipment unchanged\n";
+ Shape hair(1,0,RE::BSShaderMaterial::Feature::kHairTint),body(0,1,RE::BSShaderMaterial::Feature::kFaceGenRGBTint);
+ RE::NiAVObject compound{{&hair.geometry,&body.geometry}};
+ assert(CullHeadAttachmentBodies(&compound)==1 && !hair.geometry.culled && body.geometry.culled && HasHeadAttachmentGeometry(&compound));
+ std::cout<<"PASS Neiva-style mixed wig retains hair while hiding its separate body/collision shape\n";
+ Shape hood(1,1),skinBody(1,1,RE::BSShaderMaterial::Feature::kFaceGenRGBTint),unusedPelvis(1,0),weightedHair(1,1,RE::BSShaderMaterial::Feature::kHairTint);
+ RE::NiAVObject shapes{{&hood.geometry,&skinBody.geometry,&unusedPelvis.geometry,&weightedHair.geometry}};
+ assert(CullHeadAttachmentBodies(&shapes)==1 && !hood.geometry.culled && skinBody.geometry.culled && !unusedPelvis.geometry.culled && !weightedHair.geometry.culled);
+ std::cout<<"PASS pelvis-weighted cloth hood retained; skin-tinted body hidden; unused bone entries and real weighted hair retained\n";
+ Shape partitionBody(0,0);partitionBody.geometry.data.skinInstance->skinData->boneData=nullptr;
+ auto partition=std::make_shared<RE::NiSkinPartition>();
+ std::uint16_t bones[]={1};float weights[]={1.f};std::uint8_t palette[]={0};
+ partition->partitions.push_back({bones,weights,palette,1,1,1});partitionBody.geometry.data.skinInstance->skinPartition=partition;
+ RE::NiAVObject hardware{{&partitionBody.geometry}};assert(CullHeadAttachmentBodies(&hardware)==1);
+ partitionBody.geometry.culled=false;palette[0]=5;assert(CullHeadAttachmentBodies(&hardware)==0);
+ palette[0]=0;weights[0]=std::numeric_limits<float>::quiet_NaN();assert(CullHeadAttachmentBodies(&hardware)==0);
+ std::cout<<"PASS partition-only weights, invalid palette index and nonfinite weights handled without guessing\n";
+ RE::NiAVObject empty;assert(!HasHeadAttachmentGeometry(&empty));
+ RE::NiAVObject rejected{{&body.geometry}};assert(!HasHeadAttachmentGeometry(&rejected));
+ RE::BSGeometry noSkin;RE::NiAVObject missing{{&noSkin}};assert(CullHeadAttachmentBodies(&missing)==0);
+ hair.material.materialAlpha=0;RE::NiAVObject transparent{{&hair.geometry}};assert(!HasHeadAttachmentGeometry(&transparent));
+ hair.material.materialAlpha=1;hair.shader.alpha=0;assert(!HasHeadAttachmentGeometry(&transparent));
+ std::cout<<"PASS rejected/empty attachments do not count as drawable; missing skin/shader is safe\n";
+ Shape hepburn(1,0,RE::BSShaderMaterial::Feature::kHairTint),hepburnHL(1,0,RE::BSShaderMaterial::Feature::kHairTint),brows(1,0,RE::BSShaderMaterial::Feature::kHairTint),beard(1,0,RE::BSShaderMaterial::Feature::kHairTint),lashes(1,0,RE::BSShaderMaterial::Feature::kHairTint),face(1,0);
+ hepburn.geometry.name="Soc_Hepburn";hepburnHL.geometry.name="Soc_HepburnHL";brows.geometry.name="Soc_DumitraBrows";
+ beard.geometry.name="MaleBeard";lashes.geometry.name="Eyelashes";face.geometry.name="FemaleHead";
+ RE::NiNode head{{&hepburn.geometry,&hepburnHL.geometry,&brows.geometry,&beard.geometry,&lashes.geometry,&face.geometry}};
+ assert(HideFaceGenHairUnderHeadgear(&head)==2);
+ assert(hepburn.geometry.culled && hepburnHL.geometry.culled && !brows.geometry.culled && !beard.geometry.culled && !lashes.geometry.culled && !face.geometry.culled);
+ std::cout<<"PASS Dumitra custom hairstyle names hidden by shader; brows, lashes, facial hair and face remain\n";
+}

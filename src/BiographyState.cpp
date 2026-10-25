@@ -1,0 +1,172 @@
+#ifndef DOVAHHUB_BIOGRAPHY_TEST
+#include "pch.h"
+#endif
+#include "BiographyState.h"
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+
+namespace DovahHub::Biography
+{
+    namespace {
+        bool Text(const std::string& value, std::size_t limit) { return value.size() <= limit && value.find('\0') == std::string::npos; }
+        bool Valid(const Event& e) {
+            return (e.kind == "begin" || CategoryOf(e.kind)) && Text(e.key, 768) && Text(e.subjectId, 320) &&
+                Text(e.subject, 192) && Text(e.race, 160) && Text(e.affiliation, 160) && Text(e.detail, 1024) && Text(e.source, 256) &&
+                Text(e.questClass, 32) && (e.questClass == "unknown" || e.questClass == "player-facing" || e.questClass == "radiant" ||
+                    e.questClass == "background" || e.questClass == "technical") &&
+                Text(e.locationId, 320) && Text(e.location, 192) && Text(e.region, 192) && Text(e.date, 128) &&
+                std::isfinite(e.days) && e.days >= 0 && e.days <= 1e8 && e.value <= 1000000;
+        }
+        bool Unsigned(const Json& value, std::uint64_t max) {
+            return value.is_number_integer() && value.get<double>() >= 0 && value.get<double>() <= static_cast<double>(max);
+        }
+    }
+    unsigned CategoryOf(std::string_view kind) {
+        if (kind == "level" || kind == "skill" || kind == "soul") return Progress;
+        if (kind == "quest-start" || kind == "quest-complete" || kind == "quest-fail" || kind == "quest-stop" || kind == "quest-stage") return Quests;
+        if (kind == "discovery") return Exploration;
+        if (kind == "dragon" || kind == "named-death") return Combat;
+        if (kind == "marriage" || kind == "adoption" || kind == "home" || kind == "companion" || kind == "milestone") return Life;
+        return 0;
+    }
+    QuestClass ClassifyQuest(const QuestEvidence& evidence) {
+        // A journal entry or a quest type means the player sees it. Named Story Manager quests count
+        // as radiant (the game has no radiant flag); unnamed ones and the export flag are background.
+        if (evidence.journalVisible || evidence.questType > 0) return QuestClass::PlayerFacing;
+        if (evidence.excludedFromExport) return QuestClass::Technical;
+        if (evidence.storyManager) return evidence.hasDisplayName ? QuestClass::Radiant : QuestClass::Background;
+        if (!evidence.hasDisplayName) return QuestClass::Technical;
+        return QuestClass::Unknown;
+    }
+    std::string QuestClassName(QuestClass classification) {
+        switch (classification) {
+        case QuestClass::PlayerFacing: return "player-facing";
+        case QuestClass::Radiant: return "radiant";
+        case QuestClass::Background: return "background";
+        case QuestClass::Technical: return "technical";
+        default: return "unknown";
+        }
+    }
+    QuestClass QuestClassFromName(std::string_view name) {
+        if (name == "player-facing") return QuestClass::PlayerFacing;
+        if (name == "radiant") return QuestClass::Radiant;
+        if (name == "background") return QuestClass::Background;
+        if (name == "technical") return QuestClass::Technical;
+        return QuestClass::Unknown;
+    }
+    bool IsHiddenQuest(QuestClass classification) {
+        return classification == QuestClass::Background || classification == QuestClass::Technical;
+    }
+    std::string NaturalQuestName(std::string_view displayName) {
+        std::string out(displayName);
+        while (!out.empty() && std::isspace(static_cast<unsigned char>(out.back()))) out.pop_back();
+        std::size_t first=0; while (first<out.size() && std::isspace(static_cast<unsigned char>(out[first]))) ++first;
+        if (first) out.erase(0,first);
+        return out;
+    }
+    Json EventJson(const Event& e) {
+        return {{"id",e.id},{"kind",e.kind},{"key",e.key},{"subjectId",e.subjectId},{"subject",e.subject},
+            {"race",e.race},{"affiliation",e.affiliation},{"detail",e.detail},{"source",e.source},{"questClass",e.questClass},{"locationId",e.locationId},
+            {"location",e.location},{"region",e.region},{"date",e.date},{"days",e.days},{"value",e.value}};
+    }
+    Json OptionsJson(const Options& o) {
+        return {{"enabled",o.enabled},{"chosen",o.chosen},{"detailed",o.detailed},{"notifications",o.notifications},{"chapters",o.chapters},
+            {"dates",o.dates},{"categories",o.categories},{"perspective",o.perspective}};
+    }
+    bool ReadOptions(const Json& data, Options& out) {
+        try {
+            if (!data.is_object()) return false;
+            for (const auto* field : {"enabled","detailed","notifications","chapters","dates"}) if (!data.at(field).is_boolean()) return false;
+            if (!Unsigned(data.at("categories"), All | Life)) return false;
+            if (data.contains("chosen") && !data.at("chosen").is_boolean()) return false;
+            Options next;
+            next.enabled=data.at("enabled"); next.detailed=data.at("detailed"); next.notifications=data.at("notifications");
+            next.chapters=data.at("chapters"); next.dates=data.at("dates"); next.categories=data.at("categories").get<unsigned>() & All;
+            next.chosen=data.value("chosen",false);
+            next.perspective=data.at("perspective").get<std::string>();
+            if (next.perspective!="first" && next.perspective!="third" && next.perspective!="chronicle") return false;
+            out=std::move(next); return true;
+        } catch (const std::exception&) { return false; }
+    }
+    void Store::Index(const Event& e) {
+        if (!e.key.empty()) keys.insert(e.key);
+        if (!e.subjectId.empty() && e.kind.starts_with("quest-")) {
+            if (e.kind == "quest-start") questCycle[e.subjectId]=e.id;
+            if (e.kind != "quest-stage") questStatus[e.subjectId]=e.kind;
+        }
+    }
+    bool Store::Record(Event e) {
+        if (!options.enabled || (e.kind != "begin" && !((options.categories | Life) & CategoryOf(e.kind))) || !Valid(e)) return false;
+        if (e.kind.starts_with("quest-") && !e.subjectId.empty()) {
+            if (e.kind != "quest-stage" && questStatus[e.subjectId] == e.kind) return false;
+            const auto cycle = e.kind == "quest-start" ? events.size()+1 : questCycle[e.subjectId];
+            e.key = e.kind + ":" + e.subjectId + ":" + std::to_string(cycle) + (e.kind == "quest-stage" ? ":"+std::to_string(e.value) : "");
+        }
+        if (!e.key.empty() && keys.contains(e.key)) return false;
+        e.id=events.size()+1;
+        const auto bytes=EventJson(e).dump(-1,' ',false,Json::error_handler_t::replace).size()+1;
+        if (events.size() >= kMaxEvents || bytes > kMaxBytes-encodedBytes) {
+            if (dropped < UINT32_MAX) ++dropped; ++revision; return false;
+        }
+        encodedBytes+=bytes; Index(e); events.push_back(std::move(e)); ++revision; return true;
+    }
+    std::vector<Event> Store::Notice(const std::vector<LifeFact>& facts) {
+        std::vector<Event> out;
+        if (!options.enabled) return out;
+        const bool first=!baselined; baselined=true;
+        for (const auto& fact:facts) {
+            if (fact.key.empty() || fact.key.size()>320 || !(CategoryOf(fact.kind)&Life) || known.contains(fact.key)) continue;
+            if (known.size()>=kMaxKnown) break;
+            known.insert(fact.key); encodedBytes+=fact.key.size()+4;
+            if (first) continue;  // already true when the story began: remembered, not told
+            Event e; e.kind=fact.kind; e.key="life:"+fact.key; e.subject=fact.subject.substr(0,192); e.subjectId=fact.subjectId.substr(0,320);
+            e.detail=fact.detail.substr(0,1024); e.value=(std::min)(fact.value,1000000u);
+            if (fact.days>=0 && std::isfinite(fact.days)) { e.days=fact.days; e.date=fact.date.substr(0,128); e.location=fact.place.substr(0,192); }
+            out.push_back(std::move(e));
+        }
+        ++revision; return out;
+    }
+    std::string Store::Encode() const {
+        Json rows=Json::array(); for (const auto& e:events) rows.push_back(EventJson(e));
+        Json facts=Json::array(); for (const auto& key:known) facts.push_back(key);
+        return Json{{"schema",1},{"options",OptionsJson(options)},{"dropped",dropped},{"events",std::move(rows)},
+            {"known",std::move(facts)},{"baselined",baselined}}.dump(-1,' ',false,Json::error_handler_t::replace);
+    }
+    bool Store::Decode(std::string_view text) {
+        if (text.size()>kMaxBytes) return false;
+        try {
+            const auto data=Json::parse(text); Store next;
+            if (data.at("schema") != 1 || !ReadOptions(data.at("options"),next.options) ||
+                !data.at("events").is_array() || data.at("events").size()>kMaxEvents || !Unsigned(data.at("dropped"),UINT32_MAX)) return false;
+            next.dropped=data.at("dropped");
+            // On by default: a story that was never turned on starts recording.
+            if (!next.options.chosen && !next.options.enabled) next.options.enabled=true;
+            if (data.contains("baselined")) { if (!data.at("baselined").is_boolean()) return false; next.baselined=data.at("baselined"); }
+            if (data.contains("known")) {
+                const auto& facts=data.at("known");
+                if (!facts.is_array() || facts.size()>kMaxKnown) return false;
+                for (const auto& key:facts) {
+                    if (!key.is_string() || key.get_ref<const std::string&>().empty() || key.get_ref<const std::string&>().size()>320) return false;
+                    next.known.insert(key.get<std::string>()); next.encodedBytes+=key.get_ref<const std::string&>().size()+4;
+                }
+            }
+            for (const auto& row:data.at("events")) {
+                Event e;
+                if (!Unsigned(row.at("id"),kMaxEvents) || !Unsigned(row.at("value"),1000000)) return false;
+                e.id=row.at("id"); e.value=row.at("value");
+                e.kind=row.at("kind"); e.key=row.at("key"); e.subjectId=row.at("subjectId"); e.subject=row.at("subject");
+                e.race=row.at("race"); e.affiliation=row.at("affiliation"); e.detail=row.at("detail"); e.source=row.value("source",std::string{});
+                e.questClass=row.value("questClass",std::string{"unknown"});
+                e.locationId=row.at("locationId"); e.location=row.at("location"); e.region=row.at("region"); e.date=row.at("date");
+                if (!row.at("days").is_number()) return false; e.days=row.at("days");
+                if (e.id!=next.events.size()+1 || !Valid(e) || (!e.key.empty() && next.keys.contains(e.key))) return false;
+                const auto bytes=EventJson(e).dump(-1,' ',false,Json::error_handler_t::replace).size()+1;
+                if(bytes>kMaxBytes-next.encodedBytes) return false;
+                next.encodedBytes+=bytes; next.Index(e); next.events.push_back(std::move(e));
+            }
+            next.revision=revision+1; next.generation=generation+1; *this=std::move(next); return true;
+        } catch (const std::exception&) { return false; }
+    }
+    void Store::Clear() { const auto next=revision+1, boundary=generation+1; *this=Store{}; revision=next; generation=boundary; }
+}

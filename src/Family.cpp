@@ -1,0 +1,264 @@
+#include "pch.h"
+#include "Family.h"
+#include <algorithm>
+#include <cctype>
+#include <mutex>
+#include <unordered_set>
+
+namespace DovahHub::Family
+{
+    namespace
+    {
+        using Json=nlohmann::json;
+        State state;
+        std::uint64_t epoch=1; // runtime save boundary, never a family identity
+        std::mutex mutex;
+        std::optional<std::unordered_set<RE::FormID>> candidates;
+        bool storageSearched=false;
+        RE::FormID storageQuest=0;
+        constexpr std::uint32_t kVersion=1;
+        constexpr std::uint32_t kMaxBytes=512*1024;
+
+        std::string Lower(std::string_view value)
+        {
+            std::string out(value);
+            std::ranges::transform(out,out.begin(),[](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+            return out;
+        }
+        std::string Name(RE::Actor* actor)
+        {
+            const char* name=actor ? actor->GetDisplayFullName() : nullptr;
+            if (!name || !*name) name=actor ? actor->GetName() : nullptr;
+            return name && *name ? name : "Unknown NPC";
+        }
+        Json ActorInfo(RE::Actor* actor)
+        {
+            Json out={{"actor",actor->GetFormID()},{"name",Name(actor)},{"dead",actor->IsDead()},
+                {"loaded",actor->Is3DLoaded()},{"disabled",actor->IsDisabled()},{"race",""},{"location",""}};
+            if (auto* race=actor->GetRace(); race && race->GetName()) out["race"]=race->GetName();
+            if (auto* location=actor->GetCurrentLocation(); location && location->GetName()) out["location"]=location->GetName();
+            return out;
+        }
+        RE::TESQuest* Quest(std::string_view editor)
+        {
+            if (auto* quest=RE::TESForm::LookupByEditorID<RE::TESQuest>(editor)) return quest;
+            if (auto* data=RE::TESDataHandler::GetSingleton()) {
+                for (auto* quest:data->GetFormArray<RE::TESQuest>()) {
+                    if (quest && quest->GetFormEditorID() && editor==quest->GetFormEditorID()) return quest;
+                }
+            }
+            return nullptr;
+        }
+        void ImportAliases(const char* editor, Json& providers)
+        {
+            auto* quest=Quest(editor);
+            if (!quest) return;
+            std::size_t found=0;
+            for (auto* alias:quest->aliases) {
+                if (!alias || std::string_view(alias->GetTypeString().c_str())!="Ref") continue;
+                const std::string label=Lower(alias->aliasName.c_str());
+                const bool child=label.size()>5 && label.starts_with("child") &&
+                    std::all_of(label.begin()+5,label.end(),[](unsigned char c){return std::isdigit(c)!=0;});
+                const bool spouse=label=="spouse" || (std::string_view(editor)=="RelationshipMarriageFIN" && label=="loveinterest");
+                if (!child && !spouse) continue;
+                auto* actor=static_cast<RE::BGSRefAlias*>(alias)->GetActorReference();
+                if (!actor || actor->IsPlayerRef() || actor->IsDeleted()) continue;
+                Member m;
+                m.actor=actor->GetFormID(); m.name=Name(actor); m.role=child ? "child" : "spouse";
+                m.stage=child ? "child" : "adult"; m.parentage=child ? "adopted" : "unspecified";
+                m.adopted=child; m.source=child ? "Hearthfire" : "Marriage quest";
+                m.sourceKey="actor:"+std::to_string(m.actor);
+                Import(state,m); ++found;
+            }
+            providers.push_back({{"name",editor},{"status",std::to_string(found)+" occupied family aliases read"}});
+        }
+        RE::BSTSmartPointer<RE::BSScript::Object> FertilityStorage()
+        {
+            auto* data=RE::TESDataHandler::GetSingleton();
+            auto* vm=RE::BSScript::Internal::VirtualMachine::GetSingleton();
+            auto* policy=vm ? vm->GetObjectHandlePolicy() : nullptr;
+            RE::BSTSmartPointer<RE::BSScript::Object> object;
+            if (!data || !policy || !data->LookupModByName("Fertility Mode.esm")) return object;
+            const auto bind=[&](RE::TESQuest* quest) {
+                if (!quest) return false;
+                const auto handle=policy->GetHandleForObject(RE::TESQuest::FORMTYPE,quest);
+                return handle!=policy->EmptyHandle() && vm->FindBoundObject(handle,"_JSW_BB_Storage",object) && object;
+            };
+            if (storageSearched) { (void)bind(RE::TESForm::LookupByID<RE::TESQuest>(storageQuest)); return object; }
+            // Your Story reads Family often; don't rescan every quest each time while it's unbound.
+            static std::chrono::steady_clock::time_point lastScan{};
+            const auto now=std::chrono::steady_clock::now();
+            if (lastScan.time_since_epoch().count() && now-lastScan<std::chrono::seconds(30)) return object;
+            lastScan=now;
+            storageSearched=true;
+            for (auto* quest:data->GetFormArray<RE::TESQuest>()) {
+                if (bind(quest)) { storageQuest=quest->GetFormID(); break; }
+            }
+            // A script can be unbound before its first initialization. A
+            // later explicit refresh may discover it; no polling is added.
+            if (!object) storageSearched=false;
+            return object;
+        }
+        RE::BSTSmartPointer<RE::BSScript::Array> Array(RE::BSScript::Object& object, const char* key)
+        {
+            const auto* value=object.GetProperty(key);
+            return value && value->IsArray() ? value->GetArray() : RE::BSTSmartPointer<RE::BSScript::Array>{};
+        }
+        void ImportFertility(Json& providers)
+        {
+            auto* data=RE::TESDataHandler::GetSingleton();
+            if (!data || !data->LookupModByName("Fertility Mode.esm")) {
+                providers.push_back({{"name","Fertility integrations"},{"status","Not installed; manual family works without them"}}); return;
+            }
+            auto object=FertilityStorage();
+            auto names=object ? Array(*object,"PlayerChildName") : RE::BSTSmartPointer<RE::BSScript::Array>{};
+            auto stages=object ? Array(*object,"PlayerChildTrainingStatus") : RE::BSTSmartPointer<RE::BSScript::Array>{};
+            auto indices=object ? Array(*object,"PlayerChildActorIndex") : RE::BSTSmartPointer<RE::BSScript::Array>{};
+            auto refs=object ? Array(*object,"SpawnedChildActorRefs") : RE::BSTSmartPointer<RE::BSScript::Array>{};
+            if (!names || !stages || !indices || !refs || names->size()>kMaxMembers || stages->size()!=names->size() || indices->size()!=names->size()) {
+                providers.push_back({{"name","Fertility Mode / FM+"},{"status","Unverified or unavailable registry schema; use manual family assignment"}}); return;
+            }
+            std::unordered_set<std::string> uniqueNames;
+            std::unordered_set<RE::FormID> uniqueActors;
+            std::vector<Member> discovered;
+            for (std::uint32_t i=0;i<names->size();++i) {
+                if (!(*names)[i].IsString() || !(*stages)[i].IsInt() || !(*indices)[i].IsInt()) { discovered.clear(); break; }
+                Member m; m.name=std::string((*names)[i].GetString()); m.source="Fertility Mode Reloaded";
+                // This inspected registry requires unique child names. They
+                // identify provider records only, never a name-matched NPC.
+                m.sourceKey="fmr-child:"+m.name;
+                // The registry has the child and their life stage, not who the parents are.
+                m.parentage="unspecified";
+                const auto stage=(*stages)[i].GetSInt();
+                if (!ReadReloadedStage(stage,m) || !uniqueNames.insert(m.name).second || !Validate(m).empty()) { discovered.clear(); break; }
+                const auto index=(*indices)[i].GetSInt();
+                // These are adult actor slots, not the small child's actor.
+                if (stage==2 && index>=0 && static_cast<std::uint32_t>(index)<refs->size() && (*refs)[static_cast<std::uint32_t>(index)].IsObject()) {
+                    if (auto* actor=(*refs)[static_cast<std::uint32_t>(index)].Unpack<RE::Actor*>(); actor && !actor->IsPlayerRef() && !actor->IsDeleted()) m.actor=actor->GetFormID();
+                }
+                if (m.actor && !uniqueActors.insert(m.actor).second) { discovered.clear(); break; }
+                discovered.push_back(std::move(m));
+            }
+            if (discovered.size()!=names->size()) {
+                providers.push_back({{"name","Fertility Mode Reloaded"},{"status","Ambiguous or invalid registry; no automatic changes made"}}); return;
+            }
+            for (const auto& m:discovered) Import(state,m);
+            providers.push_back({{"name","Fertility Mode Reloaded"},{"status",std::to_string(discovered.size())+" registry children read; historical other parents need confirmation"}});
+            if (data->LookupModByName("Fertility Adventures.esp")) providers.push_back({{"name","Fertility Adventures"},{"status","Manual assignment available; unique-child reader not verified"}});
+        }
+    }
+    nlohmann::json Snapshot(bool quiet)
+    {
+        const std::lock_guard lock{mutex};
+        auto* player=RE::PlayerCharacter::GetSingleton();
+        const bool available=player && player->Is3DLoaded();
+        Json out={{"available",available},{"epoch",epoch},{"player",{{"name",available ? Name(player) : "Your character"},
+            {"refId",available ? player->GetFormID() : 0},{"loaded",available}}},
+            {"members",Json::array()},{"providers",Json::array()}};
+        if (!available) return out;
+        ImportAliases("BYOHRelationshipAdoption",out["providers"]);
+        ImportAliases("RelationshipMarriageFIN",out["providers"]);
+        ImportFertility(out["providers"]);
+        for (const auto& member:state.members) {
+            if (member.hidden) continue;
+            auto row=ToJson(member);
+            auto* actor=member.actor ? RE::TESForm::LookupByID<RE::Actor>(member.actor) : nullptr;
+            row["missingActor"]=member.actor!=0 && !actor;
+            row["actorInfo"]=actor ? ActorInfo(actor) : Json(nullptr);
+            auto* parent=member.otherParent ? RE::TESForm::LookupByID<RE::Actor>(member.otherParent) : nullptr;
+            row["otherParentName"]=parent ? Name(parent) : member.otherParent ? "Unavailable parent" : "Unspecified";
+            row["otherParentInfo"]=parent ? ActorInfo(parent) : Json(nullptr);
+            out["members"].push_back(std::move(row));
+        }
+        if (!quiet) logger::info("DovahHub: family snapshot {} members, {} source status entries",out["members"].size(),out["providers"].size());
+        return out;
+    }
+    nlohmann::json Search(std::string_view query)
+    {
+        const std::lock_guard lock{mutex};
+        Json out={{"query",query},{"epoch",epoch},{"candidates",Json::array()},{"more",false}};
+        auto* player=RE::PlayerCharacter::GetSingleton();
+        if (!player || !player->Is3DLoaded() || query.size()<2 || query.size()>160) return out;
+        if (!candidates) {
+            candidates.emplace();
+            const auto& [map,mapLock]=RE::TESForm::GetAllForms();
+            const RE::BSReadLockGuard guard{mapLock};
+            if (map) for (const auto& entry:*map) if (entry.second && entry.second->GetFormType()==RE::FormType::ActorCharacter) candidates->insert(entry.first);
+        }
+        if (auto* lists=RE::ProcessLists::GetSingleton()) lists->ForAllActors([&](RE::Actor* actor) {
+            if (actor) candidates->insert(actor->GetFormID()); return RE::BSContainer::ForEachResult::kContinue;
+        });
+        const auto needle=Lower(query);
+        std::vector<RE::Actor*> matches;
+        for (const auto id:*candidates) {
+            auto* actor=RE::TESForm::LookupByID<RE::Actor>(id);
+            if (!actor || actor==player || actor->IsDeleted() || (actor->IsDisabled() && !actor->IsDead())) continue;
+            const char* name=actor->GetName();
+            if (name && *name && Lower(name).find(needle)!=std::string::npos) matches.push_back(actor);
+        }
+        std::ranges::sort(matches,[](RE::Actor* a,RE::Actor* b) { return Name(a)==Name(b) ? a->GetFormID()<b->GetFormID() : Name(a)<Name(b); });
+        out["more"]=matches.size()>60;
+        for (std::size_t i=0;i<std::min<std::size_t>(60,matches.size());++i) out["candidates"].push_back(ActorInfo(matches[i]));
+        return out;
+    }
+    std::string Change(std::string_view payload)
+    {
+        const std::lock_guard lock{mutex};
+        auto* player=RE::PlayerCharacter::GetSingleton();
+        if (!player || !player->Is3DLoaded()) return "Load a save before editing your family.";
+        if (payload.size()>8192) return "Family request is too large.";
+        try {
+            const auto data=Json::parse(payload);
+            if (!data.contains("epoch") || !data["epoch"].is_number_unsigned() || data["epoch"].get<std::uint64_t>()!=epoch) return "The loaded save changed. Refresh Family before editing.";
+            const auto action=data.value("action","");
+            Member member;
+            if (!FromJson(data,member)) return "Invalid family member details.";
+            auto found=std::ranges::find(state.members,member.id,&Member::id);
+            if (action=="remove") {
+                if (found==state.members.end()) return "Family member not found.";
+                found->hidden=true; found->edited=true; return {};
+            }
+            if (action!="save") return "Unknown family action.";
+            if (member.actor==player->GetFormID() || member.otherParent==player->GetFormID()) return "The player is already represented by the centre card.";
+            if (member.actor && !RE::TESForm::LookupByID<RE::Actor>(member.actor)) return "That NPC reference is no longer available.";
+            if (member.otherParent && !RE::TESForm::LookupByID<RE::Actor>(member.otherParent)) return "That other-parent reference is no longer available.";
+            if (found!=state.members.end()) { member.source=found->source; member.sourceKey=found->sourceKey; }
+            else { member.source="Manual"; member.sourceKey.clear(); }
+            member.hidden=false; member.edited=true;
+            const auto mergeId=data.value("mergeId",0u);
+            return mergeId ? Merge(state,std::move(member),mergeId) : Put(state,std::move(member));
+        } catch (const std::exception&) { return "Invalid family request."; }
+    }
+    void Save(SKSE::SerializationInterface* serialization)
+    {
+        const std::lock_guard lock{mutex};
+        const auto text=Encode(state);
+        if (text.size()>kMaxBytes || !serialization->OpenRecord(kRecord,kVersion) || !serialization->WriteRecordData(text.data(),static_cast<std::uint32_t>(text.size()))) {
+            logger::error("DovahHub: family co-save write failed"); return;
+        }
+        logger::info("DovahHub: family co-save saved {} records",state.members.size());
+    }
+    void Load(SKSE::SerializationInterface* serialization,std::uint32_t version,std::uint32_t length)
+    {
+        if (version!=kVersion || length>kMaxBytes) { logger::warn("DovahHub: unsupported family co-save version/size"); return; }
+        std::string text(length,'\0');
+        if (serialization->ReadRecordData(text.data(),length)!=length) { logger::warn("DovahHub: truncated family co-save"); return; }
+        State loaded;
+        if (!Decode(text,loaded)) { logger::warn("DovahHub: invalid family co-save; starting empty"); return; }
+        for (auto& m:loaded.members) {
+            const auto resolve=[&](std::uint32_t& id) {
+                if (!id) return;
+                RE::FormID resolved=0;
+                id=serialization->ResolveFormID(id,resolved) ? resolved : 0;
+            };
+            resolve(m.actor); resolve(m.otherParent);
+            if (m.sourceKey.starts_with("actor:")) m.sourceKey=m.actor ? "actor:"+std::to_string(m.actor) : "unresolved:"+std::to_string(m.id);
+        }
+        const std::lock_guard lock{mutex}; state=std::move(loaded);
+        logger::info("DovahHub: family co-save loaded {} records",state.members.size());
+    }
+    void Revert()
+    {
+        const std::lock_guard lock{mutex}; state={}; ++epoch; candidates.reset(); storageSearched=false; storageQuest=0;
+    }
+}

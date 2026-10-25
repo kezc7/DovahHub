@@ -1,0 +1,31 @@
+#pragma once
+#include "BiographyState.h"
+#include <functional>
+namespace RE { class TESForm; class TESQuest; enum class ActorValue; }
+namespace SKSE { class SerializationInterface; }
+namespace DovahHub::Biography
+{
+    inline constexpr std::uint32_t kRecord = 0x42494F47; // BIOG, independent version-1 co-save record
+    struct Helpers {
+        std::function<std::string(const RE::TESForm*)> key;
+        std::function<std::string()> date;
+        std::function<std::string(RE::TESQuest*,std::string_view)> questText;
+        std::function<const char*(RE::ActorValue)> skill;
+        // Current life facts (Family, Homes, Together, Milestones) and the game's totals for the
+        // cover. Both run on the game thread.
+        std::function<std::vector<LifeFact>()> life;
+        std::function<Json()> totals;
+    };
+    void Configure(Helpers helpers, bool installed);
+    // Called on the game thread with each recorded event's id and kind.
+    void OnRecorded(std::function<void(std::uint64_t, const std::string&)> callback);
+    void SetReady(bool value);
+    std::uint64_t Epoch();
+    Json Snapshot(const Json& query = Json::object());
+    Json Entry(std::uint64_t id);  // one generated entry, for the cover picture's caption
+    std::string Change(const Json& request);
+    std::string Export(const Json& request);
+    void Save(SKSE::SerializationInterface* serialization);
+    void Load(SKSE::SerializationInterface* serialization, std::uint32_t version, std::uint32_t length);
+    void Revert();
+}

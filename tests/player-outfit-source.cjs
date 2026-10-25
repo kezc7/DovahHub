@@ -1,0 +1,22 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const native = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
+const main = fs.readFileSync('src/main.cpp', 'utf8');
+const html = fs.readFileSync('web/index.html', 'utf8');
+const js = fs.readFileSync('web/player-outfits.js', 'utf8');
+assert(!/PlaceObjectAtMe|AddObjectToContainer|RemoveItem\(|InitOutfitItems|SetDefaultOutfit|SetSleepOutfit|CreateReference|SetRace/.test(native));
+assert(native.includes('return o.IsArmor()'));
+assert(native.includes('inventoryVersion.load()') && native.includes('op->epoch!=epoch.load()'));
+assert(native.includes('ResolveFormID') && native.includes('x.unresolved=true'));
+assert(native.includes('!player->IsInCombat()') && native.includes('!busy()'));
+assert(native.includes('false,false,false,true'));  // no equip sounds, apply now
+assert(native.includes('SKSE::GetTaskInterface()->AddTask([op](){Step(op);})'));
+assert(!/AddTask\(\[[^\]]*(item|extra|inventory)/.test(native));
+for (const fn of ['Save', 'Load', 'Revert']) assert(main.includes('DovahHub::PlayerOutfits::' + fn + '('));
+assert(main.includes('OnWebPlayerOutfitChange') && main.includes('ReadPlayerExtraLock'));
+assert(main.includes('DovahHub::PlayerOutfits::Revision()'));
+assert(html.includes("wardrobeTryOnId === '@player'"));
+assert(js.includes('inventoryVersion: state.inventoryVersion'));
+assert(!/innerHTML|localStorage/.test(js));
+assert(fs.readFileSync('scripts/package.ps1', 'utf8').includes('player-outfits.js'));
+console.log('PASS player-only owned armor, no spawned gear/base edits, save epochs, pointer scope, co-save and UI bridge/package guards');

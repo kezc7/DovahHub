@@ -1,0 +1,254 @@
+#include "pch.h"
+#include "Talk.h"
+#include <atomic>
+#include <chrono>
+#include <mutex>
+#include <thread>
+#include <unordered_map>
+
+namespace DovahHub::Talk
+{
+    namespace
+    {
+        Store store;
+        Helpers helpers;
+        std::mutex mutex;
+        std::atomic<bool> ready{ false };
+        std::atomic<std::uint64_t> epoch{ 1 };
+        bool loadedRecord = false;
+
+        // One line being spoken, per speaker. Game thread only.
+        struct Speaking
+        {
+            std::uint64_t token = 0;
+            RE::FormID info = 0;
+            std::string key, name, kind, quest;
+            std::vector<std::string> texts;
+            std::int64_t started = 0, lastPoll = 0;
+        };
+        std::unordered_map<RE::FormID, Speaking> speaking;
+        std::atomic<std::size_t> following{ 0 };  // speaking.size(), for the follower thread
+        std::int64_t NowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+        std::uint64_t nextToken = 1;
+
+        std::string Name(const char* value) { return value ? Clip(value, 160) : std::string{}; }
+
+        // Which lines are kept, from the topic's own type. Combat, detection,
+        // crime, service and breath lines are not kept.
+        std::string KindOf(const RE::TESTopicInfo* info, bool toYou)
+        {
+            const auto* topic = info ? info->parentTopic : nullptr;
+            if (!topic) return {};
+            using S = RE::DIALOGUE_DATA::Subtype;
+            switch (topic->data.subtype.get()) {
+            case S::kRumors: return "rumour";
+            case S::kHello: return toYou ? "greeting" : std::string{};
+            case S::kIdle: return "chatter";
+            case S::kCustom:
+            case S::kUnk3:
+            case S::kForceGreet:
+            case S::kScene:
+            case S::kSharedInfo:
+            case S::kAgree:
+            case S::kRefuse:
+            case S::kFollow:
+            case S::kShowRelationships:
+            case S::kGift:
+            case S::kAskGift:
+            case S::kFavor:
+            case S::kAskFavor:
+            {
+                if (!toYou) return "overheard";
+                const auto* quest = topic->ownerQuest;
+                const bool questLine = quest && quest->GetType() != RE::QUEST_DATA::Type::kNone && quest->GetFullName() && *quest->GetFullName();
+                return questLine ? "quest" : "conversation";
+            }
+            default:
+                return {};
+            }
+        }
+
+        // The subtitle the game is showing for this speaker now, if any.
+        std::string Subtitle(RE::FormID speaker)
+        {
+            auto* manager = RE::SubtitleManager::GetSingleton();
+            if (!manager) return {};
+            RE::BSSpinLockGuard locker(manager->lock);
+            for (auto& info : manager->subtitles) {
+                const auto ref = info.speaker.get();
+                if (ref && ref->GetFormID() == speaker && info.subtitle.c_str()) return Clip(info.subtitle.c_str(), kMaxText);
+            }
+            return {};
+        }
+
+        void Poll(RE::FormID speaker, std::uint64_t token)
+        {
+            const auto it = speaking.find(speaker);
+            if (it == speaking.end() || it->second.token != token) return;
+            auto text = Subtitle(speaker);
+            if (!text.empty() && (it->second.texts.empty() || it->second.texts.back() != text) && it->second.texts.size() < 8) {
+                it->second.texts.push_back(std::move(text));
+            }
+        }
+
+        void Commit(RE::FormID speaker, std::uint64_t token)
+        {
+            const auto it = speaking.find(speaker);
+            if (it == speaking.end() || it->second.token != token) return;
+            auto line = std::move(it->second);
+            speaking.erase(it);
+            following = speaking.size();
+            if (line.texts.empty()) return;  // no subtitle was shown (subtitles may be off)
+            std::string text;
+            for (const auto& part : line.texts) text += (text.empty() ? "" : " ") + part;
+            double days = 0;
+            if (const auto* calendar = RE::Calendar::GetSingleton()) days = calendar->GetDaysPassed();
+            std::string place;
+            if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+                if (auto* location = player->GetCurrentLocation()) place = Name(location->GetName());
+            }
+            const std::lock_guard lock{ mutex };
+            store.Add(line.key, line.name, days, helpers.date ? helpers.date() : std::string{}, place, std::move(text), line.kind, line.quest);
+        }
+
+        // The game draws a line's subtitle once its voice starts and changes it for each response, so
+        // read each speaker's a few times a second while it plays (about 15 s) and keep the line 3 s
+        // later. One follower thread serves everyone.
+        void PollAll()
+        {
+            if (!ready.load()) return;
+            const auto now = NowMs();
+            std::vector<std::pair<RE::FormID, std::uint64_t>> done;
+            for (auto& [speaker, line] : speaking) {
+                const auto age = now - line.started;
+                if (age >= 18350) done.emplace_back(speaker, line.token);
+                else if (age <= 15350 && now - line.lastPoll >= 250) { line.lastPoll = now; Poll(speaker, line.token); }
+            }
+            for (const auto& [speaker, token] : done) Commit(speaker, token);
+            following = speaking.size();
+        }
+
+        void StartFollower()
+        {
+            static std::atomic<bool> started{ false }, pending{ false };
+            if (started.exchange(true)) return;
+            std::thread([]() {
+                for (;;) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                    if (!following.load() || pending.exchange(true)) continue;
+                    SKSE::GetTaskInterface()->AddTask([]() { pending = false; PollAll(); });
+                }
+            }).detach();
+        }
+
+        void Begin(RE::FormID speaker, RE::FormID infoId)
+        {
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(speaker);
+            auto* info = RE::TESForm::LookupByID<RE::TESTopicInfo>(infoId);
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!actor || !info || !player || actor == player || actor->IsDead()) return;
+            auto* base = actor->GetActorBase();
+            if (!base || !base->IsUnique()) return;  // named people, not guards and bandits
+            const auto name = Name(actor->GetName());
+            const auto key = helpers.key ? helpers.key(actor) : std::string{};
+            if (name.empty() || key.empty()) return;
+            const auto* topics = RE::MenuTopicManager::GetSingleton();
+            const auto handle = actor->GetHandle();
+            const bool toYou = topics && (topics->IsCurrentSpeaker(handle) || topics->lastSpeaker == handle);
+            const auto kind = KindOf(info, toYou);
+            if (kind.empty()) return;
+            // A new line from the same speaker ends the last one.
+            if (const auto previous = speaking.find(speaker); previous != speaking.end()) Commit(speaker, previous->second.token);
+            const auto token = nextToken++;
+            std::string quest;
+            if (kind == "quest" && info->parentTopic && info->parentTopic->ownerQuest && helpers.key) quest = helpers.key(info->parentTopic->ownerQuest);
+            speaking[speaker] = { token, infoId, key, name, kind, std::move(quest), {}, NowMs(), 0 };
+            following = speaking.size();
+        }
+
+        class Sink final : public RE::BSTEventSink<RE::TESTopicInfoEvent>
+        {
+        public:
+            RE::BSEventNotifyControl ProcessEvent(const RE::TESTopicInfoEvent* e, RE::BSTEventSource<RE::TESTopicInfoEvent>*) override
+            {
+                if (e && e->speakerRef && ready.load()) {
+                    const auto speaker = e->speakerRef->GetFormID();
+                    const auto info = e->topicInfoFormID;
+                    const bool begin = e->type.get() == RE::TESTopicInfoEvent::TopicInfoEventType::kTopicBegin;
+                    const auto boundary = epoch.load();
+                    SKSE::GetTaskInterface()->AddTask([speaker, info, begin, boundary]() {
+                        if (!ready.load() || boundary != epoch.load()) return;
+                        if (begin) {
+                            Begin(speaker, info);
+                        } else if (const auto it = speaking.find(speaker); it != speaking.end() && it->second.info == info) {
+                            Poll(speaker, it->second.token);
+                            Commit(speaker, it->second.token);
+                        }
+                    });
+                }
+                return RE::BSEventNotifyControl::kContinue;
+            }
+        } sink;
+    }
+
+    void Configure(Helpers value)
+    {
+        helpers = std::move(value);
+        if (auto* source = RE::ScriptEventSourceHolder::GetSingleton()) {
+            source->AddEventSink<RE::TESTopicInfoEvent>(&sink);
+            StartFollower();
+            logger::info("DovahHub: What they told you listening");
+        }
+    }
+
+    void SetReady(bool value) { ready = value; }
+
+    Json Snapshot(const std::string& key)
+    {
+        if (!ready.load()) return { { "available", false }, { "key", key } };
+        const std::lock_guard lock{ mutex };
+        return { { "available", true }, { "key", key }, { "person", store.View(key) } };
+    }
+
+    Json Quote(const std::string& quest, double days)
+    {
+        if (!ready.load()) return nullptr;
+        const std::lock_guard lock{ mutex };
+        return store.Quote(quest, days);
+    }
+
+    void Save(SKSE::SerializationInterface* intfc)
+    {
+        const std::lock_guard lock{ mutex };
+        const auto text = store.Encode();
+        if (text.size() > kMaxBytes || !intfc->OpenRecord(kRecord, kVersion) ||
+            !intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
+            logger::error("DovahHub: What they told you co-save write failed ({} bytes)", text.size());
+        }
+    }
+
+    void Load(SKSE::SerializationInterface* intfc, std::uint32_t version, std::uint32_t length)
+    {
+        if (version != kVersion || length > kMaxBytes) return;
+        std::string text(length, '\0');
+        if (intfc->ReadRecordData(text.data(), length) != length) return;
+        const std::lock_guard lock{ mutex };
+        if (loadedRecord || !store.Decode(text)) {
+            logger::warn("DovahHub: What they told you co-save record ignored");
+            return;
+        }
+        loadedRecord = true;
+        logger::info("DovahHub: What they told you loaded ({} people)", store.people.size());
+    }
+
+    void Revert()
+    {
+        ready = false;
+        ++epoch;
+        speaking.clear();
+        following = 0;
+        const std::lock_guard lock{ mutex };
+        store.Clear();
+        loadedRecord = false;
+    }
+}

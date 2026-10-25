@@ -1,0 +1,283 @@
+#pragma once
+// Per-companion history, kept in the co-save.
+// No game types here so tests/together-state.cpp can use it directly.
+#include "third_party/nlohmann/json.hpp"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+namespace DovahHub::Together
+{
+    using Json = nlohmann::json;
+    inline constexpr std::uint32_t kRecord = 0x544F4752;  // TOGR
+    inline constexpr std::uint32_t kVersion = 1;
+    inline constexpr std::size_t kMaxBytes = 1024 * 1024;
+    inline constexpr std::size_t kMaxCompanions = 64;
+    inline constexpr std::size_t kMaxMoments = 200;
+    inline constexpr std::size_t kMaxTally = 48;
+    inline constexpr double kMaxStep = 30.0;  // game days; a longer jump is not counted as time together
+
+    struct Moment
+    {
+        double days = 0;
+        std::string date, kind, text, place;
+        bool first = false;
+    };
+
+    struct Companion
+    {
+        std::string key, name;
+        double firstDays = -1, lastSeen = -1, daysTogether = 0;
+        std::string firstDate, firstPlace;
+        unsigned foes = 0, dragons = 0, places = 0, quests = 0, gifts = 0;
+        std::map<std::string, unsigned> visits, foesByRace;
+        std::vector<Moment> moments;
+        bool firstDragon = false, firstQuest = false;
+    };
+
+    struct Now
+    {
+        double days = 0;
+        std::string date, place;
+    };
+
+    inline std::string Clip(const std::string& value, std::size_t max = 160)
+    {
+        if (value.size() <= max) return value;
+        auto cut = max;
+        while (cut && (static_cast<unsigned char>(value[cut]) & 0xC0) == 0x80) --cut;
+        return value.substr(0, cut);
+    }
+
+    struct Store
+    {
+        std::map<std::string, Companion> companions;
+        std::set<std::string> party;
+        double lastTick = -1;
+        std::uint64_t revision = 0;
+
+        void Clear() { companions.clear(); party.clear(); lastTick = -1; ++revision; }
+
+        static void Bump(std::map<std::string, unsigned>& tally, const std::string& name)
+        {
+            if (name.empty()) return;
+            if (!tally.count(name) && tally.size() >= kMaxTally) {
+                // Room for a new name: the least counted one goes.
+                const auto smallest = std::min_element(tally.begin(), tally.end(),
+                    [](const auto& a, const auto& b) { return a.second < b.second; });
+                tally.erase(smallest);
+            }
+            ++tally[Clip(name)];
+        }
+
+        static void Add(Companion& companion, Moment moment)
+        {
+            moment.text = Clip(moment.text, 240);
+            moment.place = Clip(moment.place);
+            companion.moments.push_back(std::move(moment));
+            if (companion.moments.size() > kMaxMoments) {
+                // Keep the first meeting; drop the oldest of the rest.
+                companion.moments.erase(companion.moments.begin() + (companion.moments.front().kind == "met" ? 1 : 0));
+            }
+        }
+
+        // Who is with you now (key -> name). Everyone who was with you at
+        // the last tick and still is gets the time between.
+        void Tick(const Now& now, const std::map<std::string, std::string>& present)
+        {
+            const double step = now.days - lastTick;
+            const bool counted = lastTick >= 0 && step > 0 && step <= kMaxStep;
+            for (const auto& [key, name] : present) {
+                auto it = companions.find(key);
+                if (it == companions.end()) {
+                    if (companions.size() >= kMaxCompanions) continue;
+                    it = companions.emplace(key, Companion{}).first;
+                    it->second.key = key;
+                }
+                auto& companion = it->second;
+                if (!name.empty()) companion.name = Clip(name);
+                if (companion.firstDays < 0) {
+                    companion.firstDays = now.days;
+                    companion.firstDate = Clip(now.date);
+                    companion.firstPlace = Clip(now.place);
+                    Add(companion, { now.days, now.date, "met", "Began travelling with you", now.place, true });
+                } else if (!party.count(key) && companion.lastSeen >= 0 && now.days - companion.lastSeen > 1.0) {
+                    Add(companion, { now.days, now.date, "rejoined", "Travelling with you again", now.place, false });
+                } else if (party.count(key) && counted) {
+                    companion.daysTogether += step;
+                }
+                companion.lastSeen = now.days;
+            }
+            std::set<std::string> next;
+            for (const auto& [key, name] : present) if (companions.count(key)) next.insert(key);
+            party = std::move(next);
+            lastTick = now.days;
+            ++revision;
+        }
+
+        template <class Fn> void ForParty(Fn&& fn)
+        {
+            for (const auto& key : party) if (auto it = companions.find(key); it != companions.end()) fn(it->second);
+        }
+
+        void Kill(const Now& now, const std::string& victim, const std::string& race, bool dragon)
+        {
+            ForParty([&](Companion& c) {
+                ++c.foes;
+                Bump(c.foesByRace, race);
+                if (dragon) {
+                    ++c.dragons;
+                    const bool first = !c.firstDragon;
+                    c.firstDragon = true;
+                    Add(c, { now.days, now.date, "dragon", victim.empty() ? "Slew a dragon together" : "Slew the dragon " + victim + " together", now.place, first });
+                }
+            });
+            ++revision;
+        }
+
+        void Discover(const Now& now, const std::string& name, bool notable)
+        {
+            ForParty([&](Companion& c) {
+                ++c.places;
+                if (notable && !name.empty()) Add(c, { now.days, now.date, "discovery", "Discovered " + name, name, false });
+            });
+            ++revision;
+        }
+
+        void Quest(const Now& now, const std::string& name)
+        {
+            if (name.empty()) return;
+            ForParty([&](Companion& c) {
+                ++c.quests;
+                const bool first = !c.firstQuest;
+                c.firstQuest = true;
+                Add(c, { now.days, now.date, "quest", "Finished “" + name + "” together", now.place, first });
+            });
+            ++revision;
+        }
+
+        void Visit(const std::string& place)
+        {
+            ForParty([&](Companion& c) { Bump(c.visits, place); });
+            ++revision;
+        }
+
+        void Gift(const Now& now, const std::string& key, const std::string& item, int count)
+        {
+            auto it = companions.find(key);
+            if (it == companions.end() || item.empty() || count <= 0 || !party.count(key)) return;
+            auto& c = it->second;
+            c.gifts += static_cast<unsigned>(count);
+            const std::string label = count > 1 ? item + " (" + std::to_string(count) + ")" : item;
+            // Gifts within the same game hour share one moment.
+            if (!c.moments.empty() && c.moments.back().kind == "gift" && now.days - c.moments.back().days < 1.0 / 24.0) {
+                auto& text = c.moments.back().text;
+                if (text.size() < 200) text += ", " + label;
+            } else {
+                Add(c, { now.days, now.date, "gift", "You gave them " + label, now.place, false });
+            }
+            ++revision;
+        }
+
+        static std::pair<std::string, unsigned> Top(const std::map<std::string, unsigned>& tally)
+        {
+            std::pair<std::string, unsigned> best{ "", 0 };
+            for (const auto& [name, count] : tally) if (count > best.second) best = { name, count };
+            return best;
+        }
+
+        // Each companion and when they first travelled with the player.
+        Json Joined() const
+        {
+            Json list = Json::array();
+            for (const auto& [key, c] : companions) {
+                if (c.firstDays >= 0) list.push_back({ { "key", key }, { "name", c.name }, { "days", c.firstDays }, { "date", c.firstDate }, { "place", c.firstPlace } });
+            }
+            return list;
+        }
+
+        Json Summary() const
+        {
+            Json list = Json::array();
+            for (const auto& [key, c] : companions) list.push_back({ { "key", key }, { "name", c.name }, { "days", std::floor(c.daysTogether) } });
+            return list;
+        }
+
+        Json View(const std::string& key) const
+        {
+            const auto it = companions.find(key);
+            if (it == companions.end()) return nullptr;
+            const auto& c = it->second;
+            const auto place = Top(c.visits), foe = Top(c.foesByRace);
+            Json moments = Json::array();
+            for (auto m = c.moments.rbegin(); m != c.moments.rend() && moments.size() < 80; ++m) {
+                moments.push_back({ { "days", m->days }, { "date", m->date }, { "kind", m->kind }, { "text", m->text }, { "place", m->place }, { "first", m->first } });
+            }
+            return { { "key", key }, { "name", c.name }, { "since", { { "date", c.firstDate }, { "place", c.firstPlace }, { "days", c.firstDays } } },
+                { "withYou", party.count(key) > 0 }, { "daysTogether", std::floor(c.daysTogether) }, { "foes", c.foes }, { "dragons", c.dragons },
+                { "places", c.places }, { "quests", c.quests }, { "gifts", c.gifts },
+                { "favouritePlace", place.second ? Json{ { "name", place.first }, { "count", place.second } } : Json(nullptr) },
+                { "mostFought", foe.second ? Json{ { "name", foe.first }, { "count", foe.second } } : Json(nullptr) },
+                { "moments", std::move(moments) } };
+        }
+
+        std::string Encode() const
+        {
+            Json list = Json::array();
+            for (const auto& [key, c] : companions) {
+                Json moments = Json::array();
+                for (const auto& m : c.moments) moments.push_back({ m.days, m.date, m.kind, m.text, m.place, m.first });
+                list.push_back({ { "k", key }, { "n", c.name }, { "fd", c.firstDays }, { "fdt", c.firstDate }, { "fp", c.firstPlace },
+                    { "ls", c.lastSeen }, { "dt", c.daysTogether }, { "fo", c.foes }, { "dr", c.dragons }, { "pl", c.places }, { "qu", c.quests },
+                    { "gi", c.gifts }, { "vi", c.visits }, { "fr", c.foesByRace }, { "m", std::move(moments) },
+                    { "f1", c.firstDragon }, { "f2", c.firstQuest } });
+            }
+            return Json{ { "v", kVersion }, { "tick", lastTick }, { "party", party }, { "c", std::move(list) } }.dump();
+        }
+
+        bool Decode(const std::string& text)
+        {
+            const Json data = Json::parse(text, nullptr, false);
+            if (!data.is_object() || data.value("v", 0u) != kVersion || !data.contains("c") || !data["c"].is_array()) return false;
+            Store next;
+            try {
+                next.lastTick = data.value("tick", -1.0);
+                for (const auto& row : data["c"]) {
+                    if (next.companions.size() >= kMaxCompanions) break;
+                    Companion c;
+                    c.key = Clip(row.at("k").get<std::string>());
+                    if (c.key.empty()) continue;
+                    c.name = Clip(row.value("n", std::string{}));
+                    c.firstDays = row.value("fd", -1.0);
+                    c.firstDate = Clip(row.value("fdt", std::string{}));
+                    c.firstPlace = Clip(row.value("fp", std::string{}));
+                    c.lastSeen = row.value("ls", -1.0);
+                    c.daysTogether = (std::max)(0.0, row.value("dt", 0.0));
+                    c.foes = row.value("fo", 0u); c.dragons = row.value("dr", 0u); c.places = row.value("pl", 0u);
+                    c.quests = row.value("qu", 0u); c.gifts = row.value("gi", 0u);
+                    // Held in locals: items() of a temporary would outlive it.
+                    const Json visits = row.value("vi", Json::object()), foes = row.value("fr", Json::object());
+                    for (const auto& [name, count] : visits.items()) if (c.visits.size() < kMaxTally) c.visits[Clip(name)] = count.get<unsigned>();
+                    for (const auto& [name, count] : foes.items()) if (c.foesByRace.size() < kMaxTally) c.foesByRace[Clip(name)] = count.get<unsigned>();
+                    for (const auto& m : row.value("m", Json::array())) {
+                        if (c.moments.size() >= kMaxMoments || !m.is_array() || m.size() < 6) continue;
+                        c.moments.push_back({ m[0].get<double>(), Clip(m[1].get<std::string>()), Clip(m[2].get<std::string>(), 16),
+                            Clip(m[3].get<std::string>(), 240), Clip(m[4].get<std::string>()), m[5].get<bool>() });
+                    }
+                    c.firstDragon = row.value("f1", false); c.firstQuest = row.value("f2", false);
+                    next.companions.emplace(c.key, std::move(c));
+                }
+                for (const auto& key : data.value("party", Json::array())) if (next.companions.count(key.get<std::string>())) next.party.insert(key.get<std::string>());
+            } catch (const Json::exception&) {
+                return false;
+            }
+            next.revision = revision + 1;
+            *this = std::move(next);
+            return true;
+        }
+    };
+}

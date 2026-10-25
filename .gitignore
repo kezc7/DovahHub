@@ -1,0 +1,7 @@
+build/
+.xmake/
+dist/
+output/
+.playwright-cli/
+*.user
+*.suo

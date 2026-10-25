@@ -1,0 +1,50 @@
+param(
+    [string]$BuildRoot = (Join-Path $PSScriptRoot '..\build\windows\x64\release'),
+    [string]$OutputRoot = (Join-Path $PSScriptRoot '..\dist\DovahHub')
+)
+
+$ErrorActionPreference = 'Stop'
+$buildRoot = [IO.Path]::GetFullPath($BuildRoot)
+$outputRoot = [IO.Path]::GetFullPath($OutputRoot)
+$dll = Join-Path $buildRoot 'DovahHub.dll'
+
+if (!(Test-Path -LiteralPath $dll)) {
+    throw "Release DLL not found: $dll"
+}
+
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'SKSE\Plugins') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub') | Out-Null
+Copy-Item -LiteralPath $dll -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub.dll') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-LICENSE.txt') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\EXCEPTIONS.md') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-EXCEPTIONS.md') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\index.html') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\index.html') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\hearth-shell.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\hearth-shell.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\nordic.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\nordic.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\themes.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\themes.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\controller.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\controller.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\family.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\family.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\player-outfits.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\player-outfits.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\family.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\family.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\story.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\story.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\story.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\story.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\together.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\together.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\together.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\together.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\talk.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\talk.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\talk.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\talk.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\web-bridge.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\web-bridge.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\card.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\card.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\card.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\card.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\homes.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\homes.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\homes.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\homes.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\milestones.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\milestones.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\milestones.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\milestones.css') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.css') -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules') | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules\story.module') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\story.module') -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') | Out-Null
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') | Out-Null
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\*.svg') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
+
+Write-Output "Packaged: $outputRoot"

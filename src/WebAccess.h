@@ -1,0 +1,39 @@
+#pragma once
+#include "host/HostView.h"
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <vector>
+
+// DovahHub in a web browser while the game runs. A small server serves the same page and passes
+// its calls and updates through the PrismaUI view API, which this wraps.
+namespace DovahHub::Web
+{
+    struct Settings
+    {
+        bool enabled = false;
+        std::uint16_t port = 8710;
+        bool network = false;  // phones and tablets on the home network, with the access code
+        std::string code;      // six digits
+    };
+
+    struct Hooks
+    {
+        std::function<std::filesystem::path()> root;  // the folder with index.html
+        std::function<void()> refresh;                // a browser wants everything again
+    };
+
+    void Configure(Hooks hooks);
+    // Starts, restarts or stops the server to match. Safe to call from any thread.
+    void Apply(const Settings& settings);
+    bool Running();
+    std::string Problem();                     // why it isn't running, if it should be
+    std::vector<std::string> Addresses();      // http://... addresses to open
+    std::size_t Clients();
+    std::string NewCode();
+
+    // Page updates also go to browsers; page calls are recorded so browsers can make them.
+    Host::View::IViewAPI* Wrap(Host::View::IViewAPI* a_real);
+}

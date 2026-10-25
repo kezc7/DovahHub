@@ -1,0 +1,379 @@
+#include "pch.h"
+#include "Biography.h"
+#include <atomic>
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <filesystem>
+#include <map>
+#include <mutex>
+
+namespace DovahHub::Biography
+{
+    namespace {
+        Store store;
+        Book book;
+        Helpers helpers;
+        std::mutex mutex;
+        std::atomic<bool> installed{false}, ready{false}, enabled{false};
+        std::atomic<unsigned> categories{All|Life}, pending{0};
+        std::atomic<std::uint64_t> epoch{1}, token{1}, queueDropped{0};
+        unsigned listening=0;
+        bool loadedRecord=false;
+        std::uint64_t exportCounter=0;
+        std::string Clip(std::string_view value,std::size_t max=192) {
+            if (value.size()<=max) return std::string(value);
+            auto cut=max; while(cut && (static_cast<unsigned char>(value[cut])&0xC0)==0x80) --cut;
+            return std::string(value.substr(0,cut));
+        }
+        std::string Name(const char* value) { return value ? Clip(value) : std::string{}; }
+        bool Recording(unsigned category=All) { return installed.load() && ready.load() && enabled.load() && (categories.load()&category); }
+        std::string Key(const RE::TESForm* form) { return form && helpers.key ? helpers.key(form) : std::string{}; }
+        void Stamp(Event& event) {
+            if (const auto* calendar=RE::Calendar::GetSingleton()) event.days=calendar->GetDaysPassed();
+            if (helpers.date) event.date=Clip(helpers.date(),128);
+            if (auto* player=RE::PlayerCharacter::GetSingleton()) if (auto* location=player->GetCurrentLocation()) {
+                event.location=Name(location->GetName()); event.locationId=Key(location);
+                if(location->parentLoc) event.region=Name(location->parentLoc->GetName());
+            }
+        }
+        void BeginIfNeeded() {
+            if (!store.events.empty() || !store.options.enabled) return;
+            auto* player=RE::PlayerCharacter::GetSingleton();
+            if (!player || !player->Is3DLoaded()) return;
+            Event event; event.kind="begin"; event.key="begin"; event.subject=Name(player->GetName());
+            if (auto* race=player->GetRace()) event.race=Clip(Name(race->GetName()),160);
+            event.value=player->GetLevel(); Stamp(event); store.Record(std::move(event));
+        }
+        std::function<void(std::uint64_t, const std::string&)> recorded;
+        std::atomic<std::int64_t> lastLife{0};
+        void Record(Event event);
+        // Look for new life facts. Runs off existing events (quest updates, player kills,
+        // discoveries, opening the story), at most every 10 s.
+        bool LifeDue(bool force) {
+            const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+            auto last=lastLife.load();
+            if (now-last<(force ? 2000 : 10000)) return false;
+            return lastLife.compare_exchange_strong(last,now);
+        }
+        void LifeCheck(bool force=false) {
+            if (!helpers.life || !Recording(Life) || !LifeDue(force)) return;
+            const auto facts=helpers.life();  // outside the lock: it reads the other tabs
+            std::vector<Event> told;
+            { const std::lock_guard lock{mutex}; told=store.Notice(facts); }
+            for (auto& event:told) Record(std::move(event));
+        }
+        void Record(Event event) {
+            if (!Recording(event.kind=="begin" ? All : CategoryOf(event.kind))) return;
+            if (CategoryOf(event.kind)==Life && !event.date.empty()) {
+                // A life fact with its own date (a companion's first day with you): keep it.
+                const auto days=event.days; auto date=event.date; auto place=event.location;
+                Stamp(event); event.days=days; event.date=std::move(date); event.location=std::move(place); event.locationId.clear(); event.region.clear();
+            } else Stamp(event);
+            std::uint64_t id=0; std::string kind;
+            {
+                const std::lock_guard lock{mutex};
+                BeginIfNeeded();
+                if (store.Record(std::move(event))) {
+                    if (store.options.notifications) RE::SendHUDMessage::ShowHUDMessage("Your Story: a new event was recorded.");
+                    id=store.events.back().id; kind=store.events.back().kind;
+                }
+            }
+            if (id && recorded) recorded(id,kind);  // outside the lock
+            if (id && CategoryOf(kind)!=Life) LifeCheck();
+        }
+        void Queue(unsigned category,std::function<void()> action) {
+            if (!Recording(category)) return;
+            if(pending.fetch_add(1)>=256) { --pending; ++queueDropped; return; }
+            const auto boundary=epoch.load(), request=token.load();
+            SKSE::GetTaskInterface()->AddTask([category,boundary,request,action=std::move(action)]() {
+                --pending;
+                if (!Recording(category) || epoch.load()!=boundary || token.load()!=request) return;
+                try { action(); } catch (const std::exception& e) { logger::warn("DovahHub: story event rejected: {}",e.what()); }
+            });
+        }
+        void Quest(RE::FormID id,int started,bool failed,std::uint16_t stage=0) {
+            auto* quest=RE::TESForm::LookupByID<RE::TESQuest>(id);
+            if (!quest) return; // Named mod quests need not use vanilla quest-type conventions.
+            const auto raw=Name(quest->GetFullName());
+            const auto display=helpers.questText ? Clip(helpers.questText(quest,raw)) : raw;
+            if (NaturalQuestName(display).empty()) return;
+            const auto editor=quest->GetFormEditorID() ? std::string_view(quest->GetFormEditorID()) : std::string_view{};
+            bool journalVisible=false;
+            auto* player=RE::PlayerCharacter::GetSingleton();
+            const char* stageText=nullptr;
+            if (player) for(auto* item:player->GetQuestLog()) if(item && item->owner==quest && item->hasLogEntry) {
+                journalVisible=true;
+                if (item->owningStage && item->owningStage->data.index==stage) stageText=item->GetLogEntry(quest);
+            }
+            const QuestEvidence evidence{!display.empty(),journalVisible,quest->startEventData!=nullptr,
+                quest->data.flags.any(RE::QuestFlag::kExcludeFromExport),static_cast<int>(quest->GetType())};
+            Event event; event.subject=NaturalQuestName(display); event.source=Clip(editor,256); event.questClass=QuestClassName(ClassifyQuest(evidence));
+            event.subjectId=Key(quest);
+            if (started==1) event.kind="quest-start";
+            else if (quest->IsCompleted()) event.kind="quest-complete";
+            else if (failed) event.kind="quest-fail";
+            else {
+                { const std::lock_guard lock{mutex}; if(!store.options.detailed) return; }
+                if (started==0) event.kind="quest-stop";
+                else {
+                    if (stageText && *stageText) event.detail=Clip(helpers.questText ? helpers.questText(quest,stageText) : stageText,1024);
+                    if (event.detail.empty()) return;
+                    event.kind="quest-stage"; event.value=stage;
+                }
+            }
+            Record(std::move(event));
+        }
+        class Sink final : public RE::BSTEventSink<RE::LevelIncrease::Event>, public RE::BSTEventSink<RE::SkillIncrease::Event>,
+            public RE::BSTEventSink<RE::DragonSoulsGained::Event>, public RE::BSTEventSink<RE::LocationDiscovery::Event>,
+            public RE::BSTEventSink<RE::TESQuestStartStopEvent>, public RE::BSTEventSink<RE::TESQuestStageEvent>, public RE::BSTEventSink<RE::TESDeathEvent>
+        {
+        public:
+            RE::BSEventNotifyControl ProcessEvent(const RE::LevelIncrease::Event* e,RE::BSTEventSource<RE::LevelIncrease::Event>*) override {
+                if (e && e->player && Recording(Progress)) {
+                    const auto id=e->player->GetFormID(); const auto level=e->newLevel;
+                    Queue(Progress,[id,level]() { auto* player=RE::PlayerCharacter::GetSingleton(); if(!player || player->GetFormID()!=id) return;
+                        {const std::lock_guard lock{mutex}; if(!store.options.detailed && level!=1 && level%5!=0) return;}
+                        Event event; event.kind="level"; event.value=level; event.key="level:"+std::to_string(level); Record(std::move(event)); });
+                } return RE::BSEventNotifyControl::kContinue;
+            }
+            RE::BSEventNotifyControl ProcessEvent(const RE::SkillIncrease::Event* e,RE::BSTEventSource<RE::SkillIncrease::Event>*) override {
+                if (e && e->player && Recording(Progress)) {
+                    const auto id=e->player->GetFormID(); const auto skill=e->actorValue;
+                    Queue(Progress,[id,skill]() { auto* player=RE::PlayerCharacter::GetSingleton(); const auto* name=helpers.skill ? helpers.skill(skill) : nullptr;
+                        if(!player || player->GetFormID()!=id || !name) return;
+                        const auto value=player->AsActorValueOwner()->GetBaseActorValue(skill);
+                        if(value!=25 && value!=50 && value!=75 && value!=100) return;
+                        Event event; event.kind="skill"; event.subject=name; event.value=static_cast<unsigned>(value); event.key="skill:"+event.subject+":"+std::to_string(event.value); Record(std::move(event)); });
+                } return RE::BSEventNotifyControl::kContinue;
+            }
+            RE::BSEventNotifyControl ProcessEvent(const RE::DragonSoulsGained::Event* e,RE::BSTEventSource<RE::DragonSoulsGained::Event>*) override {
+                if(e && e->souls>0 && std::isfinite(e->souls)) Queue(Progress,[](){ Event event; event.kind="soul"; Record(std::move(event)); });
+                return RE::BSEventNotifyControl::kContinue;
+            }
+            RE::BSEventNotifyControl ProcessEvent(const RE::LocationDiscovery::Event* e,RE::BSTEventSource<RE::LocationDiscovery::Event>*) override {
+                if(e && e->mapMarkerData && Recording(Exploration)) {
+                    // Copy event-owned data now; never retain the marker pointer in a task.
+                    const auto name=Name(e->mapMarkerData->locationName.GetFullName()), world=Name(e->worldspaceID);
+                    const auto type=e->mapMarkerData->type.get();
+                    bool detailed=false; {const std::lock_guard lock{mutex}; detailed=store.options.detailed;}
+                    const bool notable=type==RE::MARKER_TYPE::kCity || type==RE::MARKER_TYPE::kTown || type==RE::MARKER_TYPE::kSettlement ||
+                        type==RE::MARKER_TYPE::kNordicRuin || type==RE::MARKER_TYPE::kDwemerRuin || type==RE::MARKER_TYPE::kLandmark ||
+                        type==RE::MARKER_TYPE::kDragonLair || type==RE::MARKER_TYPE::kShrine || type==RE::MARKER_TYPE::kDoomstone || type==RE::MARKER_TYPE::kOrcStronghold;
+                    if(!name.empty() && (notable || detailed)) Queue(Exploration,[name,world]() {
+                        Event event; event.kind="discovery"; event.subject=name; Stamp(event);
+                        // No FormID exists in this event. Deduplicate only identical same-time evidence.
+                        event.key="discovery:"+world+":"+name+":"+std::to_string(event.days); event.detail=world;
+                        Record(std::move(event)); });
+                } return RE::BSEventNotifyControl::kContinue;
+            }
+            RE::BSEventNotifyControl ProcessEvent(const RE::TESQuestStartStopEvent* e,RE::BSTEventSource<RE::TESQuestStartStopEvent>*) override {
+                if(e) { const auto id=e->formID; const bool started=e->started, failed=e->failed; Queue(Quests,[id,started,failed](){ Quest(id,started?1:0,failed); LifeCheck(); }); }
+                return RE::BSEventNotifyControl::kContinue;
+            }
+            RE::BSEventNotifyControl ProcessEvent(const RE::TESQuestStageEvent* e,RE::BSTEventSource<RE::TESQuestStageEvent>*) override {
+                if(e) { const auto id=e->formID; const auto stage=e->stage; Queue(Quests,[id,stage](){ Quest(id,-1,false,stage); LifeCheck(); }); }
+                return RE::BSEventNotifyControl::kContinue;
+            }
+            RE::BSEventNotifyControl ProcessEvent(const RE::TESDeathEvent* e,RE::BSTEventSource<RE::TESDeathEvent>*) override {
+                if(e && e->dead && e->actorDying && e->actorKiller && Recording(Combat)) {
+                    const auto victim=e->actorDying->GetFormID(), killer=e->actorKiller->GetFormID();
+                    Queue(Combat,[victim,killer]() {
+                        auto* player=RE::PlayerCharacter::GetSingleton(); auto* actor=RE::TESForm::LookupByID<RE::Actor>(victim);
+                        if(!player || player->GetFormID()!=killer || !actor || !actor->IsDead()) return;
+                        LifeCheck();
+                        auto* base=actor->GetActorBase(); auto* race=actor->GetRace();
+                        const bool dragon=race && race->HasKeywordString("ActorTypeDragon");
+                        if(!base || (!dragon && !base->IsUnique())) return;
+                        Event event; event.kind=dragon?"dragon":"named-death"; event.subject=Name(actor->GetName()); event.subjectId=Key(base);
+                        if(event.subject.empty()) return;
+                        if(race) event.race=Clip(Name(race->GetName()),160);
+                        actor->VisitFactions([&](RE::TESFaction* faction,std::int8_t rank){ if(event.affiliation.empty() && faction && rank>=0) event.affiliation=Clip(Name(faction->GetName()),160); return false; });
+                        Stamp(event); event.key="death:"+std::to_string(victim)+":"+std::to_string(event.days); Record(std::move(event));
+                    });
+                } return RE::BSEventNotifyControl::kContinue;
+            }
+        } sink;
+        template<class T> void Toggle(RE::BSTEventSource<T>* source,bool on) {
+            if(!source) return; auto* listener=static_cast<RE::BSTEventSink<T>*>(&sink);
+            if(on) source->AddEventSink(listener); else source->RemoveEventSink(listener);
+        }
+        void Reconcile() {
+            const unsigned wanted=Recording() ? categories.load() : 0;
+            const auto changed=wanted^listening;
+            if(changed&Progress) {
+                Toggle(RE::LevelIncrease::GetEventSource(),wanted&Progress); Toggle(RE::SkillIncrease::GetEventSource(),wanted&Progress);
+                Toggle(RE::DragonSoulsGained::GetEventSource(),wanted&Progress);
+            }
+            if(changed&Exploration) Toggle(RE::LocationDiscovery::GetEventSource(),wanted&Exploration);
+            if(auto* source=RE::ScriptEventSourceHolder::GetSingleton()) {
+                if(changed&Quests) { Toggle(source->GetEventSource<RE::TESQuestStartStopEvent>(),wanted&Quests); Toggle(source->GetEventSource<RE::TESQuestStageEvent>(),wanted&Quests); }
+                if(changed&Combat) Toggle(source->GetEventSource<RE::TESDeathEvent>(),wanted&Combat);
+            }
+            listening=wanted;
+        }
+        Json Character() {
+            Json result={{"name","Your character"},{"race",""},{"level",0},{"location",""},{"playtime",nullptr},{"factions",Json::array()}};
+            if(auto* player=RE::PlayerCharacter::GetSingleton();player && player->Is3DLoaded()) {
+                result["name"]=Name(player->GetName()); result["level"]=player->GetLevel();
+                if(auto* race=player->GetRace()) result["race"]=Name(race->GetName());
+                if(auto* location=player->GetCurrentLocation()) result["location"]=Name(location->GetName());
+                if(const auto* calendar=RE::Calendar::GetSingleton()) result["day"]=static_cast<unsigned>(calendar->GetDaysPassed())+1;
+                if(helpers.totals) result["totals"]=helpers.totals();
+                player->VisitFactions([&](RE::TESFaction* faction,std::int8_t rank) {
+                    if(faction && rank>=0 && faction->GetName() && *faction->GetName()) {
+                        if(result["factions"].size()<64) result["factions"].push_back(Name(faction->GetName()));
+                        else result["factionsLimited"]=true;
+                    } return false;
+                });
+            } return result;
+        }
+    }
+    void OnRecorded(std::function<void(std::uint64_t, const std::string&)> callback) { recorded=std::move(callback); }
+    void Configure(Helpers value,bool present) { helpers=std::move(value); installed=present; Reconcile(); }
+    void SetReady(bool value) {
+        if(value) { const std::lock_guard lock{mutex}; enabled=store.options.enabled; categories=store.options.categories|Life; }
+        ready=value; ++token;
+        SKSE::GetTaskInterface()->AddTask([](){ Reconcile(); });
+    }
+    std::uint64_t Epoch() { return epoch.load(); }
+    Json Snapshot(const Json& query) {
+        const bool available=installed.load() && ready.load();
+        Json character=available ? Character() : Json{{"name","Your character"}};
+        {
+        const std::lock_guard lock{mutex};
+        if(available) { BeginIfNeeded(); }
+        }
+        if(available) LifeCheck(true);  // opening the story notices what changed (outside the lock)
+        {
+        const std::lock_guard lock{mutex};
+        if(available) book.Sync(store,character.value("name",std::string("Your character")));
+        const auto view=query.value("view",std::string("overview"));
+        const auto page=(std::min)(query.value("page",0u),64u);
+        const auto category=query.value("category",0u);
+        auto search=Clip(query.value("search",std::string{}),320); // Up to 80 UTF-16 input characters, including non-ASCII names.
+        const auto lower=[](std::string text){ std::ranges::transform(text,text.begin(),[](unsigned char c){ return static_cast<char>(std::tolower(c)); }); return text; };
+        search=lower(search);
+        Json rows=Json::array(), chapterList=Json::array(), latest=Json::array(), related=Json::array();
+        std::vector<const Json*> filtered;
+        std::uint64_t selectedChapter=0;
+        const auto select=[&](const Json& source) {
+            for(const auto& row:source) {
+                if(row.value("hidden",false) && search.empty()) continue;
+                if(!search.empty() && lower(row.dump()).find(search)==std::string::npos) continue;
+                if(view=="timeline" && category && !(CategoryOf(row.value("kind",std::string{}))&category)) continue;
+                filtered.push_back(&row);
+            }
+        };
+        if(available) {
+            for(const auto& chapter:book.Chapters()) chapterList.push_back({{"id",chapter["id"]},{"title",chapter["title"]},{"date",chapter["date"]},{"count",chapter["entries"].size()}});
+            const auto& entries=book.Entries();
+            for(std::size_t i=entries.size()>5?entries.size()-5:0;i<entries.size();++i) if(!entries[i].value("hidden",false) || !search.empty()) latest.push_back(entries[i]);
+            if(view=="people" || view=="places") {
+                const auto& source=view=="people"?book.People():book.Places(); select(source);
+                const auto entity=query.value("entity",std::string{});
+                for(const auto& row:source) if(row["key"]==entity) {
+                    const auto& ids=row["events"];
+                    for(std::size_t i=ids.size()>32?ids.size()-32:0;i<ids.size();++i) related.push_back(entries.at(ids[i].get<std::size_t>()-1));
+                }
+            } else if(view=="chapters" && !book.Chapters().empty()) {
+                const auto chosen=query.value("chapter",std::uint64_t{0});
+                const Json* chapter=&book.Chapters().back();
+                for(const auto& candidate:book.Chapters()) if(candidate["id"]==chosen) chapter=&candidate;
+                selectedChapter=chapter->at("id");
+                for(const auto& id:chapter->at("entries")) if(!entries.at(id.get<std::size_t>()-1).value("hidden",false) || !search.empty()) filtered.push_back(&entries.at(id.get<std::size_t>()-1));
+            } else if(view=="timeline") select(entries);
+        }
+        // Three or more discoveries in a row read as one travel passage (not while searching).
+        std::vector<Json> display;
+        const bool group=view=="chapters" || (view=="timeline" && search.empty() && !category);
+        const auto name=character.value("name",std::string("Your character"));
+        for(std::size_t i=0;i<filtered.size();) {
+            std::size_t end=i;
+            while(group && end<filtered.size() && filtered[end]->value("kind",std::string{})=="discovery") ++end;
+            if(end-i>=3) {
+                std::vector<std::string> places; std::map<std::string,std::size_t> where; Json ids=Json::array();
+                for(std::size_t j=i;j<end;++j) {
+                    places.push_back(filtered[j]->value("subject",std::string{})); ids.push_back(filtered[j]->at("id"));
+                    if(const auto place=filtered[j]->value("location",std::string{}); !place.empty()) ++where[place];
+                }
+                std::string common;
+                for(const auto& [place,count]:where) if(count*2>=places.size() && (common.empty() || count>where[common])) common=place;
+                const auto& first=*filtered[i]; const auto& last=*filtered[end-1];
+                display.push_back({{"id",first["id"]},{"ids",std::move(ids)},{"kind","travel"},{"subject",common},{"places",places},
+                    {"location",common},{"date",first["date"]},{"dateEnd",last["date"]},{"days",first["days"]},
+                    {"text",NarrateTravel(places,common,store.options.perspective,name)}});
+                i=end; continue;
+            }
+            auto row=*filtered[i];
+            if(view=="people" || view=="places") { row["count"]=row["events"].size(); row.erase("events"); }
+            display.push_back(std::move(row)); ++i;
+        }
+        const auto pages=std::max<std::size_t>(1,(display.size()+63)/64);
+        const auto actualPage=std::min<std::size_t>(page,pages-1);
+        for(std::size_t i=actualPage*64;i<(std::min)(display.size(),(actualPage+1)*64);++i) rows.push_back(std::move(display[i]));
+        return {{"available",available},{"epoch",epoch.load()},{"revision",store.revision},{"options",OptionsJson(store.options)},
+            {"character",std::move(character)},{"rows",std::move(rows)},{"chapterList",std::move(chapterList)},{"latest",std::move(latest)},
+            {"related",std::move(related)},{"counts",available?book.Counts():Json::object()},{"totalEvents",available?store.events.size():0},
+            {"view",view},{"page",actualPage},{"pages",pages},{"total",display.size()},{"chapter",selectedChapter},
+            {"dropped",store.dropped},{"queueDropped",queueDropped.load()}};
+        }
+    }
+    Json Entry(std::uint64_t id) {
+        const std::lock_guard lock{mutex};
+        const auto& entries=book.Entries();
+        if(!id || id>entries.size()) return nullptr;
+        return entries.at(id-1);
+    }
+    std::string Change(const Json& data) {
+        if(!installed || !ready) return "Load a save with the Your Story module installed first.";
+        Options next;
+        if(!data.is_object() || !data.contains("epoch") || data["epoch"]!=epoch.load() || !ReadOptions(data.value("options",Json{}),next)) return "The story changed or the settings were invalid. Refresh and try again.";
+        next.chosen=true;  // set by the player, so loading never turns it back on
+        { const std::lock_guard lock{mutex};
+            if(next.enabled && !store.options.enabled) store.baselined=false;  // what happened while off is not told as new
+            store.options=next; ++store.revision; enabled=next.enabled; categories=next.categories|Life; ++token; }
+        Reconcile(); return {};
+    }
+    std::string Export(const Json& data) {
+        if(!installed || !ready || !data.is_object() || !data.contains("epoch") || data["epoch"]!=epoch.load()) return "Refresh this story before exporting.";
+        const auto format=data.value("format",std::string{}); if(format!="json" && format!="markdown") return "Unsupported export format.";
+        const auto directory=SKSE::log::log_directory(); if(!directory) return "The SKSE output directory is unavailable.";
+        const auto character=Character(); std::string contents;
+        { const std::lock_guard lock{mutex}; book.Sync(store,character.value("name",std::string("Your character")));
+            contents=format=="json" ? store.Encode() : book.Markdown(store,character.value("name",std::string("Your character"))); }
+        const auto folder=*directory / "DovahHub" / "Stories"; std::error_code error;
+        std::filesystem::create_directories(folder,error); if(error) return "Could not create the story export folder.";
+        const auto stamp=std::chrono::system_clock::now().time_since_epoch().count();
+        std::filesystem::path path; HANDLE output=INVALID_HANDLE_VALUE;
+        for(unsigned attempt=0;attempt<32;++attempt) {
+            path=folder / ("YourStory-"+std::to_string(stamp)+"-"+std::to_string(++exportCounter)+(format=="json"?".json":".md"));
+            output=CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+            if(output!=INVALID_HANDLE_VALUE) break;
+            if(GetLastError()!=ERROR_FILE_EXISTS && GetLastError()!=ERROR_ALREADY_EXISTS) break;
+        }
+        if(output==INVALID_HANDLE_VALUE) return "The story export could not be created.";
+        DWORD written=0;
+        const bool success=WriteFile(output,contents.data(),static_cast<DWORD>(contents.size()),&written,nullptr) && written==contents.size();
+        CloseHandle(output);
+        if(!success) return "The story export could not be written completely.";
+        return "Exported to "+path.string();
+    }
+    void Save(SKSE::SerializationInterface* api) {
+        const std::lock_guard lock{mutex}; const auto text=store.Encode();
+        if(text.size()>kMaxBytes || !api->OpenRecord(kRecord,1) || !api->WriteRecordData(text.data(),static_cast<std::uint32_t>(text.size()))) logger::error("DovahHub: biography co-save write failed");
+    }
+    void Load(SKSE::SerializationInterface* api,std::uint32_t version,std::uint32_t length) {
+        if(version!=1 || length>kMaxBytes) { logger::warn("DovahHub: unsupported biography co-save size/version"); return; }
+        std::string text(length,'\0'); if(api->ReadRecordData(text.data(),length)!=length) return;
+        const std::lock_guard lock{mutex};
+        if(loadedRecord) { logger::warn("DovahHub: duplicate biography co-save record ignored"); return; }
+        if(!store.Decode(text)) { logger::warn("DovahHub: invalid biography co-save rejected"); return; }
+        loadedRecord=true; book.Clear(); enabled=store.options.enabled; categories=store.options.categories|Life;
+    }
+    void Revert() {
+        ready=false; enabled=false; ++epoch; ++token; queueDropped=0;
+        {const std::lock_guard lock{mutex}; store.Clear(); book.Clear(); loadedRecord=false;}
+        SKSE::GetTaskInterface()->AddTask([](){ Reconcile(); });
+    }
+}

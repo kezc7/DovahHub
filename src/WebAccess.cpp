@@ -1,0 +1,622 @@
+#include "WebAccess.h"
+#include "third_party/nlohmann/json.hpp"
+#include "third_party/httplib/httplib.h"
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <format>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <random>
+#include <set>
+#include <sstream>
+#include <thread>
+
+#ifdef DOVAHHUB_WEB_TEST
+#    include <iostream>
+namespace logger
+{
+    template <class... A> void info(std::format_string<A...> a_fmt, A&&... a_args) { std::cout << std::format(a_fmt, std::forward<A>(a_args)...) << '\n'; }
+    template <class... A> void warn(std::format_string<A...> a_fmt, A&&... a_args) { std::cout << std::format(a_fmt, std::forward<A>(a_args)...) << '\n'; }
+}
+#endif
+
+namespace DovahHub::Web
+{
+    namespace
+    {
+        using Json = nlohmann::json;
+        using Clock = std::chrono::steady_clock;
+
+        // Calls a browser can't make: they draw in the game's 3D view, open in-game menus or file
+        // pickers, drive the crafting / container / trade screens, or change web access itself.
+        const std::set<std::string, std::less<>> kInGameOnly = {
+            "dovahhubClose", "dovahhubGetPreviewStatus", "dovahhubLoadPreviewModel", "dovahhubSetPreviewCamera",
+            "dovahhubSetPreviewRect", "dovahhubGetPeopleStatus", "dovahhubLoadPersonPortrait", "dovahhubSavePersonPortrait",
+            "dovahhubSetPeopleCamera", "dovahhubSetPeopleRect", "dovahhubSetItem3DBox", "dovahhubSetItem3DPose",
+            "dovahhubRotateItem3D", "dovahhubOpenWorldMap", "dovahhubOpenGameMenu", "dovahhubOpenMod", "dovahhubOpenModPage",
+            "dovahhubHighlightModOption", "dovahhubCloseMod", "dovahhubModAction", "dovahhubAlchemyBrew", "dovahhubAlchemyPick",
+            "dovahhubBarterAction", "dovahhubContainerAction", "dovahhubCraftItem", "dovahhubEnchantCraft", "dovahhubEnchantPick",
+            "dovahhubEnchantRename", "dovahhubEnchantStrength", "dovahhubGiftAction", "dovahhubImproveItem",
+            "dovahhubAnswerGameQuestion", "dovahhubSaveViewState", "dovahhubWardrobePreview", "dovahhubWardrobeCancel",
+            "dovahhubSetPortrait", "dovahhubCardPicture", "dovahhubSaveCard", "dovahhubSetWebAccess",
+        };
+
+        // The in-game menu's own opening and closing; a browser page keeps running regardless.
+        constexpr std::string_view kNotForBrowsers[] = {
+            "window.dovahhubOpening", "window.dovahhubClosed", "window.dovahhubInputPaused",
+            "window.dovahhubStoryResume", "window.dovahhubStoryClosed",
+        };
+
+        // --- Browsers listening for page updates.
+        struct Client
+        {
+            std::mutex mutex;
+            std::condition_variable wake;
+            std::deque<std::string> queue;
+            std::size_t bytes = 0;
+            bool closed = false;
+        };
+        constexpr std::size_t kMaxBacklog = 64 * 1024 * 1024;  // a browser this far behind is dropped
+
+        std::mutex clientsMutex;
+        std::vector<std::shared_ptr<Client>> clients;
+        std::atomic<std::size_t> clientCount{ 0 };
+
+        void Close(Client& a_client)
+        {
+            const std::lock_guard lock{ a_client.mutex };
+            a_client.closed = true;
+            a_client.queue.clear();
+            a_client.wake.notify_all();
+        }
+
+        void Broadcast(const char* a_script)
+        {
+            if (!a_script || !clientCount.load()) {
+                return;
+            }
+            const std::string_view script(a_script);
+            for (const auto prefix : kNotForBrowsers) {
+                if (script.starts_with(prefix)) {
+                    return;
+                }
+            }
+            const auto message = "data: " + Json(std::string(script)).dump(-1, ' ', false, Json::error_handler_t::replace) + "\n\n";
+            const std::lock_guard lock{ clientsMutex };
+            for (const auto& client : clients) {
+                const std::lock_guard clientLock{ client->mutex };
+                if (client->closed) {
+                    continue;
+                }
+                if (client->bytes + message.size() > kMaxBacklog) {
+                    client->closed = true;
+                    client->queue.clear();
+                } else {
+                    client->bytes += message.size();
+                    client->queue.push_back(message);
+                }
+                client->wake.notify_all();
+            }
+        }
+
+        // --- Calls from browsers, made one at a time like the in-game page makes them.
+        std::mutex listenersMutex;
+        std::map<std::string, Host::View::ListenerCallback, std::less<>> listeners;
+
+        std::mutex callsMutex;
+        std::condition_variable callsWake;
+        std::deque<std::pair<Host::View::ListenerCallback, std::string>> calls;
+        std::once_flag dispatcherStarted;
+        constexpr std::size_t kMaxQueuedCalls = 256;
+
+        void Dispatch()
+        {
+            for (;;) {
+                std::pair<Host::View::ListenerCallback, std::string> call;
+                {
+                    std::unique_lock lock{ callsMutex };
+                    callsWake.wait(lock, [] { return !calls.empty(); });
+                    call = std::move(calls.front());
+                    calls.pop_front();
+                }
+                try {
+                    call.first(call.second.c_str());
+                } catch (const std::exception& e) {
+                    logger::warn("DovahHub: web call failed: {}", e.what());
+                }
+            }
+        }
+
+        bool Queue(std::string_view a_name, std::string a_payload)
+        {
+            Host::View::ListenerCallback callback = nullptr;
+            {
+                const std::lock_guard lock{ listenersMutex };
+                const auto it = listeners.find(a_name);
+                if (it == listeners.end() || kInGameOnly.contains(a_name)) {
+                    return false;
+                }
+                callback = it->second;
+            }
+            std::call_once(dispatcherStarted, [] { std::thread(Dispatch).detach(); });
+            const std::lock_guard lock{ callsMutex };
+            if (calls.size() >= kMaxQueuedCalls) {
+                return false;
+            }
+            calls.emplace_back(callback, std::move(a_payload));
+            callsWake.notify_one();
+            return true;
+        }
+
+        std::vector<std::string> BrowserCalls()
+        {
+            std::vector<std::string> names;
+            const std::lock_guard lock{ listenersMutex };
+            for (const auto& [name, callback] : listeners) {
+                if (!kInGameOnly.contains(name)) {
+                    names.push_back(name);
+                }
+            }
+            return names;
+        }
+
+        // --- The view API, passed through.
+        class TeeView final : public Host::View::IViewAPI
+        {
+        public:
+            Host::View::IViewAPI* real = nullptr;
+
+            Host::View::ViewHandle CreateView(const Host::View::ViewCreateInfo* a_info) override { return real->CreateView(a_info); }
+            void DestroyView(Host::View::ViewHandle a_view) override { real->DestroyView(a_view); }
+            bool IsValid(Host::View::ViewHandle a_view) const override { return real->IsValid(a_view); }
+            bool IsReady(Host::View::ViewHandle a_view) const override { return real->IsReady(a_view); }
+            bool RegisterListener(Host::View::ViewHandle a_view, const char* a_name, Host::View::ListenerCallback a_callback) override
+            {
+                if (a_name && a_callback) {
+                    const std::lock_guard lock{ listenersMutex };
+                    listeners[a_name] = a_callback;
+                }
+                return real->RegisterListener(a_view, a_name, a_callback);
+            }
+            bool ExecuteJavaScript(Host::View::ViewHandle a_view, const char* a_script) override
+            {
+                Broadcast(a_script);
+                return real->ExecuteJavaScript(a_view, a_script);
+            }
+            bool Show(Host::View::ViewHandle a_view) override { return real->Show(a_view); }
+            bool Hide(Host::View::ViewHandle a_view) override { return real->Hide(a_view); }
+            Host::View::FocusResult TryFocus(Host::View::ViewHandle a_view, Host::View::FocusMode a_mode) override { return real->TryFocus(a_view, a_mode); }
+            void Unfocus(Host::View::ViewHandle a_view) override { real->Unfocus(a_view); }
+            bool HasFocus(Host::View::ViewHandle a_view) const override { return real->HasFocus(a_view); }
+            bool HasAnyFocus() const override { return real->HasAnyFocus(); }
+            bool SetConsoleListener(Host::View::ViewHandle a_view, Host::View::ConsoleCallback a_callback) override { return real->SetConsoleListener(a_view, a_callback); }
+        };
+        TeeView tee;
+
+        // --- The server.
+        Hooks hooks;
+        std::mutex serverMutex;
+        std::unique_ptr<httplib::Server> server;
+        std::thread serverThread;
+        Settings current;
+        bool running = false;
+        std::string problem;
+
+        std::mutex accessMutex;  // the code, network flag and failed pairing attempts
+        bool networkAllowed = false;
+        std::string accessCode;
+        std::map<std::string, std::pair<int, Clock::time_point>> failures;
+        constexpr int kMaxFailures = 8;
+
+        std::mutex refreshMutex;
+        Clock::time_point lastRefresh{};
+
+        const std::string& Token()
+        {
+            static const std::string token = [] {
+                std::random_device random;
+                std::string text;
+                for (int i = 0; i < 4; ++i) {
+                    text += std::format("{:08x}", random());
+                }
+                return text;
+            }();
+            return token;
+        }
+
+        void Refresh()
+        {
+            {
+                const std::lock_guard lock{ refreshMutex };
+                if (Clock::now() - lastRefresh < std::chrono::seconds(5)) {
+                    return;
+                }
+                lastRefresh = Clock::now();
+            }
+            if (hooks.refresh) {
+                hooks.refresh();
+            }
+        }
+
+        bool IsLocal(const httplib::Request& a_req)
+        {
+            return a_req.remote_addr == "127.0.0.1" || a_req.remote_addr == "::1" || a_req.remote_addr == "::ffff:127.0.0.1";
+        }
+
+        // Only addresses, never names: a website can point its own name at this PC and then
+        // read the page as if it were us.
+        bool AllowedHost(const httplib::Request& a_req, bool a_network)
+        {
+            std::string host = a_req.get_header_value("Host");
+            if (host.starts_with('[')) {
+                return host.starts_with("[::1]") || a_network;
+            }
+            if (const auto colon = host.find(':'); colon != std::string::npos) {
+                host.resize(colon);
+            }
+            if (host == "localhost" || host == "127.0.0.1") {
+                return true;
+            }
+            return a_network && !host.empty() && host.find_first_not_of("0123456789.") == std::string::npos;
+        }
+
+        std::string CookieCode(const httplib::Request& a_req)
+        {
+            const auto cookies = a_req.get_header_value("Cookie");
+            const auto at = cookies.find("dovahhub_code=");
+            if (at == std::string::npos) {
+                return {};
+            }
+            const auto start = at + 14;
+            return cookies.substr(start, cookies.find(';', start) - start);
+        }
+
+        bool Paired(const httplib::Request& a_req)
+        {
+            if (IsLocal(a_req)) {
+                return true;
+            }
+            const std::lock_guard lock{ accessMutex };
+            return networkAllowed && !accessCode.empty() && CookieCode(a_req) == accessCode;
+        }
+
+        std::string ContentType(const std::filesystem::path& a_file)
+        {
+            auto ext = a_file.extension().string();
+            std::ranges::transform(ext, ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            static const std::map<std::string, std::string, std::less<>> types = {
+                { ".html", "text/html; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" },
+                { ".css", "text/css; charset=utf-8" }, { ".json", "application/json" }, { ".txt", "text/plain; charset=utf-8" },
+                { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" }, { ".webp", "image/webp" },
+                { ".gif", "image/gif" }, { ".svg", "image/svg+xml" }, { ".ico", "image/x-icon" },
+                { ".woff2", "font/woff2" }, { ".woff", "font/woff" }, { ".ttf", "font/ttf" }, { ".otf", "font/otf" },
+            };
+            const auto it = types.find(ext);
+            return it != types.end() ? it->second : std::string{};
+        }
+
+        constexpr std::string_view kPairPage = R"(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DovahHub</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c0c0d;color:#e9e6df;font:16px system-ui,sans-serif}
+form{display:grid;gap:14px;padding:28px;border:1px solid #3a3836;max-width:320px;margin:16px}h1{margin:0;font-size:20px;letter-spacing:.3em}
+p{margin:0;color:#a9a49b;line-height:1.5}input{font:28px monospace;letter-spacing:.3em;padding:10px;background:#141416;color:#fff;border:1px solid #57534d;text-align:center}
+button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6df;color:#111;border:0;cursor:pointer}.bad{color:#e0645a}</style></head>
+<body><form method="post" action="/pair"><h1>DOVAHHUB</h1><p>Enter the access code shown in DovahHub's Settings in the game.</p>
+<input name="code" inputmode="numeric" autocomplete="off" maxlength="6" autofocus>%MESSAGE%<button>CONNECT</button></form></body></html>)";
+
+        std::string PairPage(std::string_view a_message)
+        {
+            std::string page(kPairPage);
+            const auto at = page.find("%MESSAGE%");
+            page.replace(at, 9, a_message.empty() ? std::string{} : "<p class=\"bad\">" + std::string(a_message) + "</p>");
+            return page;
+        }
+
+        void ServeFile(const httplib::Request& a_req, httplib::Response& a_res)
+        {
+            const auto root = hooks.root ? hooks.root() : std::filesystem::path{};
+            std::string rel = a_req.path;
+            while (!rel.empty() && rel.front() == '/') {
+                rel.erase(rel.begin());
+            }
+            if (rel.empty()) {
+                rel = "index.html";
+            }
+            if (root.empty() || rel.find("..") != std::string::npos || rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos) {
+                a_res.status = 404;
+                return;
+            }
+            const auto file = root / std::filesystem::path(std::u8string(rel.begin(), rel.end()));
+            const auto type = ContentType(file);
+            std::ifstream in(file, std::ios::binary);
+            if (type.empty() || !in) {
+                a_res.status = 404;
+                return;
+            }
+            std::ostringstream body;
+            body << in.rdbuf();
+            std::string content = body.str();
+            if (rel == "index.html") {
+                // The bridge and what it needs: the session token and the calls it may make.
+                const Json config{ { "token", Token() }, { "calls", BrowserCalls() } };
+                const auto inject = "<script>window.__dovahhubWeb=" + config.dump() + ";</script><script src=\"web-bridge.js\"></script>";
+                const auto head = content.find("<head>");
+                content.insert(head == std::string::npos ? 0 : head + 6, inject);
+            }
+            const bool page = type.starts_with("text/");
+            a_res.set_header("Cache-Control", page ? "no-cache" : "max-age=60");
+            a_res.set_content(std::move(content), type);
+        }
+
+        void Routes(httplib::Server& a_server)
+        {
+            a_server.set_pre_routing_handler([](const httplib::Request& a_req, httplib::Response& a_res) {
+                bool network = false;
+                {
+                    const std::lock_guard lock{ accessMutex };
+                    network = networkAllowed;
+                }
+                if (!AllowedHost(a_req, network) || (!IsLocal(a_req) && !network)) {
+                    a_res.status = 403;
+                    return httplib::Server::HandlerResponse::Handled;
+                }
+                if (a_req.path == "/pair" || Paired(a_req)) {
+                    return httplib::Server::HandlerResponse::Unhandled;
+                }
+                if (a_req.method == "GET" && !a_req.path.starts_with("/api/")) {
+                    a_res.set_redirect("/pair");
+                } else {
+                    a_res.status = 401;
+                }
+                return httplib::Server::HandlerResponse::Handled;
+            });
+
+            a_server.Get("/pair", [](const httplib::Request&, httplib::Response& a_res) {
+                a_res.set_content(PairPage({}), "text/html; charset=utf-8");
+            });
+            a_server.Post("/pair", [](const httplib::Request& a_req, httplib::Response& a_res) {
+                const auto code = a_req.get_param_value("code");
+                const std::lock_guard lock{ accessMutex };
+                auto& [count, when] = failures[a_req.remote_addr];
+                if (count >= kMaxFailures && Clock::now() - when < std::chrono::minutes(1)) {
+                    a_res.set_content(PairPage("Too many tries. Wait a minute."), "text/html; charset=utf-8");
+                    return;
+                }
+                if (!networkAllowed || accessCode.empty() || code != accessCode) {
+                    count = count >= kMaxFailures ? 1 : count + 1;
+                    when = Clock::now();
+                    a_res.set_content(PairPage("That code isn't right."), "text/html; charset=utf-8");
+                    return;
+                }
+                failures.erase(a_req.remote_addr);
+                a_res.set_header("Set-Cookie", "dovahhub_code=" + accessCode + "; Path=/; Max-Age=31536000; SameSite=Strict");
+                a_res.set_redirect("/");
+                logger::info("DovahHub: web access: {} paired", a_req.remote_addr);
+            });
+
+            a_server.Get("/api/events", [](const httplib::Request& a_req, httplib::Response& a_res) {
+                if (a_req.get_param_value("t") != Token()) {
+                    a_res.status = 401;
+                    return;
+                }
+                auto client = std::make_shared<Client>();
+                {
+                    const std::lock_guard lock{ clientsMutex };
+                    clients.push_back(client);
+                    clientCount = clients.size();
+                }
+                logger::info("DovahHub: web access: {} connected ({} browser(s))", a_req.remote_addr, clientCount.load());
+                a_res.set_header("Cache-Control", "no-cache");
+                a_res.set_header("X-Accel-Buffering", "no");
+                a_res.set_chunked_content_provider(
+                    "text/event-stream",
+                    [client, first = true](std::size_t, httplib::DataSink& a_sink) mutable {
+                        if (first) {
+                            first = false;
+                            const std::string hello = "retry: 3000\n\n";
+                            if (!a_sink.write(hello.data(), hello.size())) {
+                                return false;
+                            }
+                            Refresh();
+                        }
+                        std::deque<std::string> ready;
+                        {
+                            std::unique_lock lock{ client->mutex };
+                            client->wake.wait_for(lock, std::chrono::seconds(15), [&] { return client->closed || !client->queue.empty(); });
+                            if (client->closed) {
+                                return false;
+                            }
+                            ready.swap(client->queue);
+                            client->bytes = 0;
+                        }
+                        if (ready.empty()) {
+                            ready.push_back(": still here\n\n");
+                        }
+                        for (const auto& message : ready) {
+                            if (!a_sink.write(message.data(), message.size())) {
+                                Close(*client);
+                                return false;
+                            }
+                        }
+                        return true;
+                    },
+                    [client](bool) {
+                        Close(*client);
+                        const std::lock_guard lock{ clientsMutex };
+                        std::erase(clients, client);
+                        clientCount = clients.size();
+                        logger::info("DovahHub: web access: a browser left ({} connected)", clientCount.load());
+                    });
+            });
+
+            a_server.Post("/api/call", [](const httplib::Request& a_req, httplib::Response& a_res) {
+                if (a_req.get_header_value("X-DovahHub-Token") != Token() || a_req.body.size() > 4 * 1024 * 1024) {
+                    a_res.status = 401;
+                    return;
+                }
+                const auto request = Json::parse(a_req.body, nullptr, false);
+                if (!request.is_object() || !request.contains("name") || !request["name"].is_string() ||
+                    (request.contains("payload") && !request["payload"].is_string())) {
+                    a_res.status = 400;
+                    return;
+                }
+                const auto name = request["name"].get<std::string>();
+                a_res.status = Queue(name, request.value("payload", std::string{})) ? 204 : 404;
+            });
+
+            a_server.Post("/api/refresh", [](const httplib::Request& a_req, httplib::Response& a_res) {
+                if (a_req.get_header_value("X-DovahHub-Token") != Token()) {
+                    a_res.status = 401;
+                    return;
+                }
+                Refresh();
+                a_res.status = 204;
+            });
+
+            a_server.Get(".*", ServeFile);
+
+            a_server.set_exception_handler([](const httplib::Request&, httplib::Response& a_res, std::exception_ptr) {
+                a_res.status = 500;
+            });
+        }
+
+        void StopLocked()
+        {
+            {
+                const std::lock_guard lock{ clientsMutex };
+                for (const auto& client : clients) {
+                    Close(*client);
+                }
+            }
+            if (server) {
+                server->stop();
+            }
+            if (serverThread.joinable()) {
+                serverThread.join();
+            }
+            server.reset();
+            if (running) {
+                logger::info("DovahHub: web access stopped");
+            }
+            running = false;
+        }
+    }
+
+    void Configure(Hooks a_hooks)
+    {
+        hooks = std::move(a_hooks);
+    }
+
+    void Apply(const Settings& a_settings)
+    {
+        const std::lock_guard lock{ serverMutex };
+        {
+            const std::lock_guard access{ accessMutex };
+            networkAllowed = a_settings.network;
+            accessCode = a_settings.code;
+        }
+        const bool same = a_settings.enabled == current.enabled && a_settings.port == current.port && a_settings.network == current.network;
+        if (same && (running || !a_settings.enabled)) {
+            current = a_settings;
+            return;
+        }
+        StopLocked();
+        current = a_settings;
+        problem.clear();
+        if (!a_settings.enabled) {
+            return;
+        }
+        auto next = std::make_unique<httplib::Server>();
+        next->new_task_queue = [] { return new httplib::ThreadPool(16); };
+        // The port is ours alone: with the library's default (address reuse) another program
+        // could bind it too and take the connections.
+        next->set_socket_options([](SOCKET a_socket) {
+            int on = 1;
+            setsockopt(a_socket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&on), sizeof(on));
+        });
+        Routes(*next);
+        const char* host = a_settings.network ? "0.0.0.0" : "127.0.0.1";
+        if (a_settings.port < 1024 || !next->bind_to_port(host, a_settings.port)) {
+            problem = std::format("Port {} is in use or not allowed. Try another.", a_settings.port);
+            logger::warn("DovahHub: web access couldn't start: {}", problem);
+            return;
+        }
+        server = std::move(next);
+        serverThread = std::thread([s = server.get()] { s->listen_after_bind(); });
+        // Stopping before it listens does nothing and the join waits forever, so wait for it here.
+        server->wait_until_ready();
+        running = true;
+        logger::info("DovahHub: web access on {}:{}{}", host, a_settings.port, a_settings.network ? " (home network allowed)" : "");
+    }
+
+    bool Running()
+    {
+        const std::lock_guard lock{ serverMutex };
+        return running;
+    }
+
+    std::string Problem()
+    {
+        const std::lock_guard lock{ serverMutex };
+        return problem;
+    }
+
+    std::vector<std::string> Addresses()
+    {
+        Settings settings;
+        {
+            const std::lock_guard lock{ serverMutex };
+            if (!running) {
+                return {};
+            }
+            settings = current;
+        }
+        std::vector<std::string> list{ std::format("http://localhost:{}", settings.port) };
+        if (!settings.network) {
+            return list;
+        }
+        char name[256]{};
+        addrinfo hints{};
+        hints.ai_family = AF_INET;
+        addrinfo* found = nullptr;
+        if (gethostname(name, sizeof(name)) == 0 && getaddrinfo(name, nullptr, &hints, &found) == 0) {
+            for (auto* entry = found; entry; entry = entry->ai_next) {
+                char text[INET_ADDRSTRLEN]{};
+                const auto* address = reinterpret_cast<const sockaddr_in*>(entry->ai_addr);
+                if (inet_ntop(AF_INET, &address->sin_addr, text, sizeof(text))) {
+                    const std::string ip(text);
+                    if (!ip.starts_with("127.") && !ip.starts_with("169.254.")) {
+                        list.push_back(std::format("http://{}:{}", ip, settings.port));
+                    }
+                }
+            }
+            freeaddrinfo(found);
+        }
+        return list;
+    }
+
+    std::size_t Clients()
+    {
+        return clientCount.load();
+    }
+
+    std::string NewCode()
+    {
+        std::random_device random;
+        return std::format("{:06}", random() % 1000000);
+    }
+
+    Host::View::IViewAPI* Wrap(Host::View::IViewAPI* a_real)
+    {
+        if (!a_real) {
+            return nullptr;
+        }
+        tee.real = a_real;
+        return &tee;
+    }
+}

@@ -1,0 +1,110 @@
+#include "pch.h"
+#include "BodySkin.h"
+
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace DovahHub
+{
+    // A copied skeleton can be correctly placed while a skin still reads
+    // transforms from the live actor (including flattened bones with no
+    // ordinary scene node). Remap only links that still name the source.
+    // Shared skin instances/arrays are never written through.
+    void RebindBodySkin(RE::NiAVObject* a_live, RE::NiNode* a_copy, std::uint32_t a_formId)
+    {
+        std::unordered_map<RE::NiAVObject*, RE::NiAVObject*> nodes;
+        std::unordered_map<const RE::NiTransform*, const RE::NiTransform*> transforms;
+        std::unordered_set<const RE::NiSkinInstance*> liveSkins;
+        std::unordered_set<const void*> liveArrays;
+        RE::BSVisit::TraverseScenegraphGeometries(a_live, [&](RE::BSGeometry* a_geometry) {
+            if (const auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
+                liveSkins.insert(skin);
+                liveArrays.insert(skin->bones);
+                liveArrays.insert(skin->boneWorldTransforms);
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+
+        std::vector<std::pair<RE::NiAVObject*, RE::NiAVObject*>> pending{ { a_live, a_copy } };
+        std::vector<RE::BSFlattenedBoneTree*> trees;
+        while (!pending.empty()) {
+            const auto [source, copy] = pending.back();
+            pending.pop_back();
+            if (!source || !copy || source == copy || source->name != copy->name || source->GetRTTI() != copy->GetRTTI()) {
+                continue;
+            }
+            nodes.emplace(source, copy);
+            transforms.emplace(&source->world, &copy->world);
+            auto* sourceTree = netimmerse_cast<RE::BSFlattenedBoneTree*>(source);
+            auto* copyTree = netimmerse_cast<RE::BSFlattenedBoneTree*>(copy);
+            if (sourceTree && copyTree) {
+                const auto& from = sourceTree->GetRuntimeData();
+                auto& to = copyTree->GetRuntimeData();
+                if (from.boneEntries && to.boneEntries && from.boneEntries != to.boneEntries && from.numBones == to.numBones) {
+                    trees.push_back(copyTree);
+                    for (std::uint32_t i = 0; i < from.numBones; ++i) {
+                        if (from.boneEntries[i].nodeName == to.boneEntries[i].nodeName) {
+                            transforms.emplace(&from.boneEntries[i].world, &to.boneEntries[i].world);
+                        }
+                    }
+                }
+            }
+            auto* sourceNode = source->AsNode();
+            auto* copyNode = copy->AsNode();
+            if (sourceNode && copyNode && sourceNode->GetChildren().size() == copyNode->GetChildren().size()) {
+                for (decltype(sourceNode->GetChildren().size()) i = 0; i < sourceNode->GetChildren().size(); ++i) {
+                    pending.emplace_back(sourceNode->GetChildren()[i].get(), copyNode->GetChildren()[i].get());
+                }
+            }
+        }
+
+        int boneLinks = 0, transformLinks = 0, roots = 0, treeLinks = 0, shared = 0;
+        for (auto* tree : trees) {
+            auto& data = tree->GetRuntimeData();
+            for (std::uint32_t i = 0; i < data.numBones; ++i) {
+                if (const auto it = nodes.find(data.boneEntries[i].node); it != nodes.end()) {
+                    data.boneEntries[i].node = it->second;
+                    ++treeLinks;
+                }
+            }
+        }
+        std::unordered_set<RE::NiSkinInstance*> visited;
+        RE::BSVisit::TraverseScenegraphGeometries(a_copy, [&](RE::BSGeometry* a_geometry) {
+            auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get();
+            if (!skin || !skin->skinData || !visited.insert(skin).second) {
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
+            if (liveSkins.contains(skin)) {
+                ++shared;
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
+            if (const auto it = nodes.find(skin->rootParent); it != nodes.end()) {
+                skin->rootParent = it->second;
+                ++roots;
+            }
+            const bool ownBones = skin->bones && !liveArrays.contains(skin->bones);
+            const bool ownTransforms = skin->boneWorldTransforms && !liveArrays.contains(skin->boneWorldTransforms);
+            if ((skin->bones && !ownBones) || (skin->boneWorldTransforms && !ownTransforms)) {
+                ++shared;
+            }
+            for (std::uint32_t i = 0; i < skin->skinData->GetBoneCount(); ++i) {
+                if (ownBones) {
+                    if (const auto it = nodes.find(skin->bones[i]); it != nodes.end()) {
+                        skin->bones[i] = it->second;
+                        ++boneLinks;
+                    }
+                }
+                if (ownTransforms) {
+                    if (const auto it = transforms.find(skin->boneWorldTransforms[i]); it != transforms.end()) {
+                        skin->boneWorldTransforms[i] = it->second;
+                        ++transformLinks;
+                    }
+                }
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        logger::info("DovahHub: person {:08X} body skin: {} bone, {} transform, {} root and {} flattened-node link(s) rebound; "
+                     "{} shared skin/array(s) left untouched", a_formId, boneLinks, transformLinks, roots, treeLinks, shared);
+    }
+}

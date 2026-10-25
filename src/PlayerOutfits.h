@@ -1,0 +1,20 @@
+#pragma once
+#include "PlayerOutfitState.h"
+namespace SKSE {class SerializationInterface;}
+namespace DovahHub::PlayerOutfits
+{
+    constexpr std::uint32_t kRecord=0x504F5554; // POUT, per-save player presets
+    using BusyCheck=bool(*)();
+    using Notify=void(*)(bool,const std::string&);
+    nlohmann::json Snapshot(BusyCheck busy);
+    void Change(std::string_view payload,BusyCheck busy,Notify notify);
+    // Game thread, a few times a second (and as the sleep menu opens): if automatic changes are on
+    // and the situation (0 adventuring, 1 town, 2 home, 3 bed) calls for a different outfit, change
+    // into it. announce reports the result (a HUD line).
+    void Tick(int situation,BusyCheck busy,Notify announce);
+    std::uint64_t Epoch();
+    std::uint64_t Revision();
+    void Save(SKSE::SerializationInterface* serialization);
+    void Load(SKSE::SerializationInterface* serialization,std::uint32_t version,std::uint32_t length);
+    void Revert();
+}

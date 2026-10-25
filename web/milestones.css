@@ -1,0 +1,23 @@
+/* Milestones. */
+.hearth-workspace--milestones { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: 1.4rem; }
+#milestones-rail button { display: flex; width: 100%; text-align: left; }
+#milestones-rail small { display: block; margin-top: .15rem; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.wf-miles-main { padding: 1.6rem 2rem; overflow-y: auto; }
+.wf-miles-main h2 { margin: 0; font-variant-numeric: tabular-nums; }
+#milestones-sub { margin: .4rem 0 1.4rem; color: var(--ink-soft); }
+#milestones-note { margin-top: 1.2rem; }
+.wf-miles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+.wf-mile { display: flex; flex-direction: column; gap: .55rem; padding: 1rem 1.1rem .9rem; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, .25); }
+.wf-mile:focus-visible, .wf-mile.is-focused { outline: 1px solid var(--line-strong); }
+.wf-mile.is-earned { border-color: rgba(217, 180, 106, .45); background: linear-gradient(180deg, rgba(217, 180, 106, .07), rgba(0, 0, 0, .25)); }
+.wf-mile-head { display: flex; align-items: center; gap: .8rem; }
+.wf-mile-icon { flex: 0 0 auto; width: 2.2rem; height: 2.2rem; fill: var(--muted); }
+.wf-mile.is-earned .wf-mile-icon { fill: #d9b46a; }
+.wf-mile b { display: block; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.wf-mile-tier { display: block; margin-top: .1rem; font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.wf-mile.is-earned .wf-mile-tier { color: #d9b46a; }
+.wf-mile p { margin: 0; font-size: .9rem; color: var(--ink-soft); }
+.wf-mile-bar { position: relative; height: 5px; border: 1px solid var(--line-soft); }
+.wf-mile-bar i { position: absolute; left: 1px; top: 1px; bottom: 1px; max-width: calc(100% - 2px); background: var(--ink-soft); }
+.wf-mile.is-earned .wf-mile-bar i { background: #d9b46a; }
+.wf-mile-num { display: flex; justify-content: space-between; font-size: .8rem; letter-spacing: .08em; color: var(--muted); font-variant-numeric: tabular-nums; }

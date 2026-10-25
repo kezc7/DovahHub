@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const main=fs.readFileSync('src/main.cpp','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/hearth-shell.css','utf8');
+const native=main.slice(main.indexOf('void LoadNativeItem3D('),main.indexOf('void OnWebSetItem3DBox('));
+assert(native.indexOf('PersonShown() && g_personBoxVisible.load()')<native.indexOf('RemovePerson(false)'));
+assert(native.indexOf('g_lastItemRequest = a_formId')<native.indexOf('PersonShown() && g_personBoxVisible.load()'));
+const item=html.slice(html.indexOf('function showItemPreview('),html.indexOf('function hideItemPreview('));
+const hiddenGuard=item.indexOf('.hidden) return;');
+assert(hiddenGuard>=0&&hiddenGuard<item.indexOf('previewModelPath = modelPath'));
+const wardrobe=html.slice(html.indexOf('function showTryOnPortrait('),html.indexOf('function showCompanionDetails('));
+assert(wardrobe.includes("classList.add('is-live', 'is-body', 'is-loading')"));
+assert(css.includes('#wardrobe-try-frame.is-loading .hearth-companion-portrait-placeholder'));
+assert(html.includes('showItemPreview(selectedItem());'));
+console.log('PASS visible-person native ownership guard precedes eviction, hidden Inventory cannot load, returning Inventory reloads, Wardrobe uses existing loading mask');

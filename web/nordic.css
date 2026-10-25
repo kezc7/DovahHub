@@ -1,0 +1,345 @@
+/* Shared base look, layered after hearth-shell.css: Barlow Condensed (SIL OFL, licence in
+   web/fonts/), type sizes, list and bar layout, and the world left visible behind the menu.
+   themes.css draws the Skyrim menu look on top. */
+
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Medium.ttf") format("truetype"); font-weight: 500; }
+@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-SemiBold.ttf") format("truetype"); font-weight: 600; }
+
+:root {
+  /* Ember is the default highlight; the milestone-24 themes still override
+     these through their higher-specificity :root[data-theme] blocks. */
+  --accent: #e39a4a;
+  --accent-bright: #f6c38a;
+  --accent-rgb: 227, 154, 74;
+  --line-rgb: 140, 146, 150;
+  --ink: #e8e1d1;
+  --ink-soft: rgba(232, 225, 209, .78);
+  --muted: #979b9e;
+  --dim: #6d7276;
+  --line-soft: rgba(140, 146, 150, .2);
+  --wf-plate: linear-gradient(180deg, #4a4f53, #2b2e31 55%, #212426);
+  --wf-plate-hover: linear-gradient(180deg, #575c60, #33373a 55%, #26292b);
+  /* hearth-shell.css used its display face for body copy too. Cinzel is capitals-only, so
+     body copy gets the body face and Cinzel is applied to titles explicitly below. */
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-carve: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --grain: none;
+  --cracks: none;
+  --knot: none;
+  --stone: linear-gradient(180deg, rgba(58, 62, 65, .95), rgba(33, 36, 38, .96) 55%, rgba(24, 26, 28, .97));
+  --iron-tl: none;
+  --iron-tr: none;
+  --iron-bl: none;
+  --iron-br: none;
+}
+
+/* ------------------------------------------------------------ backdrop -- */
+/* The game stays visible behind the menu, darkened hard at the edges and softly in the
+   middle. In the browser preview there's no world, so the backdrop art stands in until
+   native first talks to the page. */
+body {
+  background: radial-gradient(ellipse 60% 62% at 50% 50%, rgba(5, 7, 9, .5), rgba(5, 7, 9, .84) 72%, rgba(3, 4, 5, .97) 100%);
+}
+html.is-preview body {
+  background:
+    radial-gradient(ellipse 60% 62% at 50% 50%, rgba(5, 7, 9, .5), rgba(5, 7, 9, .84) 72%, rgba(3, 4, 5, .97) 100%),
+    linear-gradient(var(--backdrop-tint), var(--backdrop-tint)),
+    #0b0d0f url("art/landscape.svg") center / cover no-repeat;
+}
+
+/* --------------------------------------------------------- carved stone -- */
+.hearth-panel {
+  border: 1px solid #0f1113;
+  background-image: var(--iron-tl), var(--iron-tr), var(--iron-bl), var(--iron-br), var(--cracks), var(--grain), var(--stone);
+  background-position: -2px -2px, calc(100% + 2px) -2px, -2px calc(100% + 2px), calc(100% + 2px) calc(100% + 2px), 0 0, 0 0, 0 0;
+  background-size: 2.7rem 2.7rem, 2.7rem 2.7rem, 2.7rem 2.7rem, 2.7rem 2.7rem, 600px 600px, 300px 300px, auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat, no-repeat;
+  background-blend-mode: normal, normal, normal, normal, normal, overlay, normal;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 0 rgba(0, 0, 0, .55), inset 0 0 3rem rgba(0, 0, 0, .5), 0 1.2rem 2.4rem rgba(0, 0, 0, .6);
+}
+/* The middle list sits on a smoky shelf instead of a slab, so the world
+   behind still shows through the widest part of the screen. */
+.hearth-list-panel {
+  border-color: transparent;
+  background-image: linear-gradient(90deg, transparent, rgba(6, 8, 10, .66) 5%, rgba(6, 8, 10, .66) 95%, transparent);
+  background-size: auto;
+  background-position: 0 0;
+  box-shadow: none;
+}
+
+/* --------------------------------------------------------------- lintel -- */
+.hearth-topbar::before {
+  inset: .5rem 1.2rem .2rem;
+  -webkit-mask: none;
+  mask: none;
+  border: 1px solid #0f1113;
+  background-image: var(--iron-tl), var(--iron-tr), var(--iron-bl), var(--iron-br), var(--knot), var(--knot), var(--cracks), var(--grain), var(--stone);
+  background-position: -2px -2px, calc(100% + 2px) -2px, -2px calc(100% + 2px), calc(100% + 2px) calc(100% + 2px), 0 .35rem, 0 calc(100% - .35rem), 0 0, 0 0, 0 0;
+  background-size: 2.7rem 2.7rem, 2.7rem 2.7rem, 2.7rem 2.7rem, 2.7rem 2.7rem, auto .95rem, auto .95rem, 600px 600px, 300px 300px, auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat-x, repeat-x, repeat, repeat, no-repeat;
+  background-blend-mode: normal, normal, normal, normal, normal, normal, normal, overlay, normal;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 2.5rem rgba(0, 0, 0, .55), 0 .8rem 1.8rem rgba(0, 0, 0, .6);
+  filter: none;
+}
+.hearth-topbar { flex-basis: 8.4rem; height: 8.4rem; }
+.hearth-brand { font-size: 2.15rem; font-weight: 700; letter-spacing: .22em; color: #d5d7d6; text-shadow: 0 -1px 0 rgba(0, 0, 0, .9), 0 1px 0 rgba(255, 255, 255, .16); }
+.hearth-route-tab { font-size: .95rem; font-weight: 500; letter-spacing: .1em; color: var(--ink-soft); }
+.hearth-route-tab__icon { fill: #c3c7c9; }
+.hearth-route-tab.is-active {
+  border-color: transparent;
+  background: radial-gradient(ellipse 70% 60% at 50% 60%, rgba(var(--accent-rgb), .22), transparent 70%);
+  box-shadow: none;
+  color: #fff;
+  text-shadow: 0 0 .7rem rgba(var(--accent-rgb), .7);
+}
+.hearth-route-tab.is-active .hearth-route-tab__icon { fill: var(--accent); filter: drop-shadow(0 0 .45rem rgba(var(--accent-rgb), .6)); }
+.hearth-topbar-version { font-size: .9rem; font-weight: 500; }
+
+/* ----------------------------------------------------------- headings -- */
+.hearth-panel-toolbar h2, .hearth-detail-panel h2, .hearth-quest-copy h2, .hearth-companion-copy h2, .hearth-settings-panel h2,
+.hearth-empty-title, .hearth-brand, .hearth-rail-note__text div, .hearth-companion-side-card strong {
+  font-family: var(--font-carve);
+  font-weight: 700;
+  color: #dcdedb;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, .9), 0 1px 0 rgba(255, 255, 255, .12);
+}
+.hearth-panel-description, .hearth-quest-journal, .hearth-spell-description { font-family: var(--font-body); font-size: 1.15rem; letter-spacing: .02em; }
+.hearth-panel-heading, .hearth-detail-kicker { font-weight: 600; font-size: .95rem; letter-spacing: .3em; color: var(--muted); }
+.hearth-count { font-family: var(--font-body); font-weight: 500; letter-spacing: .2em; color: var(--muted); }
+
+/* ---------------------------------------------------------------- lists -- */
+.hearth-rail-item, .hearth-list-row, .hearth-location-row, .hearth-quest-row, .hearth-companion-row {
+  font-size: 1.12rem;
+  letter-spacing: .06em;
+}
+.hearth-rail-item b, .hearth-list-row .hearth-row-name, .hearth-location-row b, .hearth-quest-row b, .hearth-companion-row b { font-weight: 500; text-transform: uppercase; }
+.hearth-rail-item small, .hearth-location-row small, .hearth-quest-row small { font-size: .88rem; letter-spacing: .08em; }
+.hearth-rail-item.is-selected, .hearth-list-row.is-selected, .hearth-location-row.is-selected, .hearth-quest-row.is-selected, .hearth-companion-row.is-selected {
+  border-color: transparent;
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), .22), rgba(var(--accent-rgb), .08) 70%, transparent);
+  box-shadow: inset .22rem 0 var(--accent);
+  text-shadow: 0 0 .7rem rgba(var(--accent-rgb), .45);
+}
+.hearth-rail-item.is-selected .hearth-rail-item__icon, .hearth-list-row.is-selected .hearth-row-icon { fill: var(--accent); }
+.hearth-table-head {
+  border: 0;
+  border-bottom: 1px solid rgba(140, 146, 150, .35);
+  background: none;
+  font-weight: 600;
+  letter-spacing: .24em;
+  color: var(--muted);
+}
+.hearth-list-group { font-family: var(--font-carve); font-weight: 600; color: var(--accent); }
+
+/* --------------------------------------------------------- facts, stats -- */
+.hearth-facts div, .hearth-stat { font-size: 1.08rem; letter-spacing: .04em; }
+.hearth-rule { height: 1px; background: linear-gradient(90deg, transparent, #676c70 15%, #676c70 85%, transparent); }
+
+/* --------------------------------------------- controls: carved and iron -- */
+.hearth-search {
+  border: 1px solid #0d0f11;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .55), rgba(20, 22, 24, .7));
+  box-shadow: inset 0 .15rem .4rem rgba(0, 0, 0, .7), 0 1px 0 rgba(255, 255, 255, .07);
+}
+.hearth-search input { font-size: 1.05rem; letter-spacing: .06em; }
+.hearth-proof-button, .hearth-filter-chip, .hearth-carousel__button, .hearth-select, .hearth-theme-swatch {
+  border: 1px solid #0d0f11;
+  background: var(--wf-plate);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(0, 0, 0, .6), 0 .15rem .3rem rgba(0, 0, 0, .5);
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.hearth-proof-button:hover, .hearth-filter-chip:hover, .hearth-carousel__button:hover {
+  background: var(--wf-plate-hover);
+  color: #fff;
+}
+.hearth-proof-button svg { fill: var(--accent); }
+.hearth-filter-chip.is-selected, .hearth-theme-swatch.is-selected {
+  border-color: rgba(var(--accent-rgb), .8);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), .35), rgba(var(--accent-rgb), .12));
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 0 .8rem rgba(var(--accent-rgb), .25);
+}
+.hearth-keycap, .hearth-controller-prompt__glyph {
+  border: 1px solid #6a6f73;
+  border-radius: .25rem;
+  background: linear-gradient(#34383b, #1d2022);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 .1rem 0 #0a0b0c;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------- bottom stone bar -- */
+.hearth-statusbar {
+  flex-basis: 4.4rem;
+  height: 4.4rem;
+  margin: .5rem 0 .7rem;
+  padding: 0 2rem;
+  border: 1px solid #0f1113;
+  background-image: var(--iron-tl), var(--iron-tr), var(--iron-bl), var(--iron-br), var(--cracks), var(--grain), var(--stone);
+  background-position: -2px -2px, calc(100% + 2px) -2px, -2px calc(100% + 2px), calc(100% + 2px) calc(100% + 2px), 0 0, 0 0, 0 0;
+  background-size: 2rem 2rem, 2rem 2rem, 2rem 2rem, 2rem 2rem, 600px 600px, 300px 300px, auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat, no-repeat;
+  background-blend-mode: normal, normal, normal, normal, normal, overlay, normal;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 2rem rgba(0, 0, 0, .55), 0 .6rem 1.4rem rgba(0, 0, 0, .6);
+}
+.hearth-controller-prompt { font-size: 1.05rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; }
+.hearth-player-summary { font-size: 1.05rem; letter-spacing: .16em; }
+
+/* ------------------------------------------------------------- tooltip -- */
+.hearth-tooltip {
+  border-color: #0d0f11;
+  background-image: var(--iron-tl), var(--iron-br), var(--grain), var(--stone);
+  background-position: -2px -2px, calc(100% + 2px) calc(100% + 2px), 0 0, 0 0;
+  background-size: 1.6rem 1.6rem, 1.6rem 1.6rem, 300px 300px, auto;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+  background-blend-mode: normal, normal, overlay, normal;
+}
+.hearth-tooltip b { font-family: var(--font-carve); font-weight: 700; }
+.hearth-tooltip dl div { font-size: .98rem; }
+
+/* ------------------------------------------------------ readable sizes -- */
+/* The narrow body face reads smaller than Segoe UI at the same size, so
+   the fine print hearth-shell.css sets at .7-.85rem is raised. */
+.hearth-detail-note, .hearth-bridge-note, .hearth-setting-label small, .hearth-setting-status, .hearth-setting-outcome,
+.hearth-item-action-status, .hearth-item-action-note, .hearth-companion-side-card small, .hearth-compare-note,
+.hearth-tooltip p, .hearth-empty-note, .hearth-map-legend, .hearth-map-status { font-size: .98rem; }
+.hearth-rail-item small, .hearth-location-row small, .hearth-quest-row small, .hearth-companion-row small,
+.hearth-journey-entry small, .hearth-journey-entry em, .hearth-loot-cell small, .hearth-alchemy-line span small,
+.hearth-location-card__body small, .hearth-gear-tile span, .hearth-rail-note__text small { font-size: .92rem; }
+.hearth-detail-kicker small, .hearth-best-row small, .hearth-compare-cell small, .hearth-tooltip small, .hearth-gear-tile small,
+.hearth-detail-label, .hearth-faction-row strong, .hearth-interactions .hearth-stat strong, .hearth-best-row em,
+.hearth-player-summary__when small { font-size: .88rem; }
+.hearth-empty-title { font-size: 1.6rem; font-weight: 600; }
+.hearth-empty-note { text-transform: none; }
+.hearth-quest-journal { font-size: 1.3rem; line-height: 1.55; }
+.hearth-footer-prompts { gap: 1.3rem; }
+.hearth-controller-prompt { white-space: nowrap; font-size: .98rem; letter-spacing: .1em; }
+
+/* ------------------------------------------------------------------ map -- */
+/* World map: world picker, zoom buttons, place labels and the plain panel shown before a
+   world's terrain image is ready. */
+.hearth-map-world { display: flex; align-items: center; gap: .7rem; color: var(--muted); font-weight: 600; font-size: .92rem; letter-spacing: .26em; text-transform: uppercase; }
+.hearth-map-world[hidden] { display: none; }
+.hearth-map-world select {
+  min-width: 11rem;
+  height: 2.3rem;
+  padding: 0 2.2rem 0 .9rem;
+  border: 1px solid #0d0f11;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6Z' fill='%23c3c7c9'/%3E%3C/svg%3E") right .85rem center / .6rem no-repeat,
+    linear-gradient(180deg, #4a4f53, #2b2e31 55%, #212426);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(0, 0, 0, .6), 0 .15rem .3rem rgba(0, 0, 0, .5);
+  color: var(--ink);
+  font: 600 1rem var(--font-body);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  appearance: none;
+  cursor: pointer;
+}
+.hearth-map-world select:focus { outline: none; border-color: var(--accent); }
+.hearth-map-world option { background: #1d2022; color: var(--ink); text-transform: none; }
+
+/* Before a picture is ready: faint grain and a survey grid on dark slate. */
+.hearth-map-view {
+  background-color: #14191d;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(140, 146, 150, .06) 0 1px, transparent 1px 4rem),
+    repeating-linear-gradient(90deg, rgba(140, 146, 150, .06) 0 1px, transparent 1px 4rem),
+    var(--grain);
+  background-size: auto, auto, 300px 300px;
+  background-blend-mode: normal, normal, overlay;
+}
+.hearth-map { cursor: grab; touch-action: none; }
+.hearth-map.is-dragging { cursor: grabbing; }
+
+.hearth-map-marker__label {
+  fill: #e3e0d6;
+  font: 500 11.5px var(--font-body);
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  paint-order: stroke;
+  stroke: rgba(4, 6, 8, .88);
+  stroke-width: 3px;
+  pointer-events: none;
+}
+.hearth-map-marker.is-undiscovered .hearth-map-marker__label { fill: #9a9fa2; }
+.hearth-map-marker.is-selected .hearth-map-marker__label { fill: var(--accent-bright); }
+
+.hearth-map-controls { position: absolute; left: .9rem; bottom: .9rem; display: flex; flex-direction: column; gap: .35rem; }
+.hearth-map-controls button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid #0d0f11;
+  background: linear-gradient(180deg, #4a4f53, #2b2e31 55%, #212426);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(0, 0, 0, .6), 0 .15rem .3rem rgba(0, 0, 0, .5);
+  color: var(--ink);
+  font: 600 1.5rem/1 var(--font-body);
+  cursor: pointer;
+}
+.hearth-map-controls button:hover { background: linear-gradient(180deg, #575c60, #33373a 55%, #26292b); color: #fff; }
+.hearth-map-controls button:focus-visible { outline: none; border-color: var(--accent); }
+.hearth-map-controls button:disabled { opacity: .4; cursor: default; }
+.hearth-map-controls svg { width: 1.15rem; height: 1.15rem; fill: #7fd4ff; }
+
+/* --------------------------------------------------------------- skills -- */
+/* Skills: a night sky with the perk tree as a constellation, like the game's menu. */
+.hearth-panel.hearth-sky {
+  border-color: #0f1113;
+  background-image: var(--iron-tl), var(--iron-tr), var(--iron-bl), var(--iron-br), url("art/skills-sky.svg");
+  background-position: -2px -2px, calc(100% + 2px) -2px, -2px calc(100% + 2px), calc(100% + 2px) calc(100% + 2px), center;
+  background-size: 2.7rem 2.7rem, 2.7rem 2.7rem, 2.7rem 2.7rem, 2.7rem 2.7rem, cover;
+  background-repeat: no-repeat;
+  background-blend-mode: normal;
+}
+.hearth-sky-title h2, .hearth-sky-card--perk > b, .hearth-sky-level__line b, .hearth-sky-points b, .hearth-sky-title__level b, .hearth-sky-skill > b {
+  font-family: var(--font-carve);
+  font-weight: 600;
+}
+.hearth-sky-title h2 { font-weight: 700; }
+.hearth-sky-card p { font-family: var(--font-body); font-size: 1.12rem; letter-spacing: .02em; }
+.hearth-sky-level__line span, .hearth-sky-points span, .hearth-sky-card__kicker { font-weight: 600; font-size: .92rem; }
+.hearth-sky-skill__name { font-size: .95rem; font-weight: 500; letter-spacing: .14em; }
+.hearth-sky-star__label { font: 500 1.05rem var(--font-body); letter-spacing: .1em; text-transform: uppercase; }
+.hearth-sky-facts dt, .hearth-sky-facts dd { font-size: 1.02rem; letter-spacing: .04em; }
+
+/* Crafting: a recipe short of materials is faded with a red "Missing"; one that can be
+   made says "Ready" in green. The selected row fades less so it stays readable. */
+[data-route-panel="crafting"] .hearth-list-row.is-muted { opacity: .42; }
+[data-route-panel="crafting"] .hearth-list-row.is-muted.is-selected { opacity: .78; }
+[data-route-panel="crafting"] .hearth-list-row.is-muted .hearth-row-icon { fill: var(--muted); }
+[data-route-panel="crafting"] .hearth-list-row.is-muted .hearth-loot-cell:last-child b { color: #e0735f; }
+[data-route-panel="crafting"] .hearth-list-row:not(.is-muted) .hearth-loot-cell:last-child b { color: var(--green); }
+[data-route-panel="crafting"] .hearth-alchemy-line.is-missing strong,
+[data-route-panel="crafting"] .hearth-alchemy-line.is-missing span small { color: #e0735f; }
+
+/* Legacy museum markers: a small tag after the item name and a matching chip in the detail
+   panel. Fixed tints that read in every theme: amber needed, blue found but not displayed,
+   green on display. Hidden unless html.has-museum-markers. */
+.hearth-museum-mark { flex: 0 0 auto; padding: 0 .35rem; border: 1px solid currentColor; font: 400 .7rem/1.35 var(--font-body); font-style: normal; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.hearth-museum-mark.is-needed, .hearth-museum-chip.is-needed { color: #e3a05b; }
+.hearth-museum-mark.is-found, .hearth-museum-chip.is-found { color: #9bbcff; }
+.hearth-museum-mark.is-displayed, .hearth-museum-chip.is-displayed { color: var(--green); }
+.hearth-item-chip.hearth-museum-chip { border-color: currentColor; background: transparent; }
+#crafting-museum { margin-top: .6rem; }
+#crafting-museum:empty { display: none; }
+#library-museum { margin-top: .6rem; }
+#library-museum:empty { display: none; }
+html:not(.has-museum-markers) .hearth-museum-mark,
+html:not(.has-museum-markers) .hearth-museum-chip { display: none; }
+.hearth-setting-label .hearth-setting-warning { color: #e3a05b; }
+/* The stand-alone crafting list has a narrow name column, so the tag shrinks to a dot there. */
+.wf-craft-row-name .hearth-museum-mark { width: .55rem; height: .55rem; padding: 0; border: 0; border-radius: 50%; background: currentColor; font-size: 0; }
+
+/* Smelter: room for the "Smelted from" column. The category tree only holds metal names
+   here, so it gives the list a little width. A short requirement in the card is red. */
+.wf-craft.is-smelter .wf-craft-columns { grid-template-columns: 31% minmax(0, 1fr); }
+.wf-craft.is-smelter .wf-craft-head,
+.wf-craft.is-smelter .wf-craft-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 3.7rem 2.6rem 3rem; }
+.wf-craft-smelt .is-missing { color: #e2857a; }

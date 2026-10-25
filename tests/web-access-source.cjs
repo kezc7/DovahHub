@@ -1,0 +1,28 @@
+// Web access is wired in: the view API is wrapped, replies reach browsers with the menu closed,
+// the settings are in the ini and on the Settings tab, and the bridge ships.
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const main = fs.readFileSync('src/main.cpp', 'utf8');
+const server = fs.readFileSync('src/WebAccess.cpp', 'utf8');
+const page = fs.readFileSync('web/index.html', 'utf8');
+const pack = fs.readFileSync('scripts/package.ps1', 'utf8');
+const build = fs.readFileSync('xmake.lua', 'utf8');
+assert(main.includes('g_viewApi = DovahHub::Web::Wrap(Host::View::Query());'));
+assert(main.includes('bool PageShowing() { return g_isOpen || DovahHub::Web::Clients() > 0; }'));
+assert(!main.includes('if (!g_isOpen || !g_viewApi || !g_viewApi->IsValid(g_view)) return;'));
+assert(main.includes('void RefreshEverything(Host::View::ViewHandle view)') && main.includes('RefreshEverything(g_view);'));
+for (const key of ['WebAccess=', 'WebPort=', 'WebNetwork=', 'WebCode=']) assert(main.includes('<< "' + key + '"'), key);
+assert(main.includes('{ "dovahhubSetWebAccess", OnWebSetWebAccess },'));
+// A browser can't change web access, close the menu, or draw in the game's 3D view.
+for (const name of ['dovahhubSetWebAccess', 'dovahhubClose', 'dovahhubSetPeopleRect', 'dovahhubSavePersonPortrait', 'dovahhubOpenGameMenu']) {
+  assert(server.includes('"' + name + '"'), name);
+}
+assert(server.includes('SO_EXCLUSIVEADDRUSE') && server.includes('wait_until_ready()'));
+assert(page.includes('id="setting-web-enabled"') && page.includes('id="setting-web-port"') && page.includes('id="setting-web-network"'));
+assert(page.includes('applyWebAccess(payload.web);'));
+assert(pack.includes("web-bridge.js"));
+assert(build.includes("add_files('src/**.cpp|WebAccess.cpp')"));
+console.log('PASS web access: view API wrapped, replies reach browsers, settings in the ini and on Settings, bridge packaged');
+// In a browser the pad only drives DovahHub while its window is the active one (the game reads it too).
+require('node:assert/strict')(require('node:fs').readFileSync('web/controller.js', 'utf8').includes("classList.contains('is-web') && !document.hasFocus()"));
+console.log('PASS web access: the pad is ignored while the browser is not the active window');

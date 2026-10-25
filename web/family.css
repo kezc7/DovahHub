@@ -1,0 +1,63 @@
+/* A bounded, scrollable tree: family records are not limited by party size. */
+.hearth-workspace.wf-family-workspace { grid-template-columns: minmax(0, 1fr) 27rem; }
+.wf-family-main { min-width: 0; }
+.wf-family-tree { flex: 1 1 auto; min-height: 0; padding: 1.5rem 2rem; overflow: auto; }
+.wf-family-canvas { position: relative; width: max-content; min-width: 100%; --tree-line: var(--line-strong); }
+.wf-family-couple { position: relative; display: flex; justify-content: center; }
+.wf-family-couple.has-branches { position: absolute; left: 0; top: 0; width: 11rem; }
+.wf-family-couple.has-branches::after { content: ""; position: absolute; top: 5.5rem; left: 9.75rem; width: 1.25rem; border-top: 1px solid var(--accent); }
+.wf-family-branches { display: flex; justify-content: flex-start; align-items: stretch; margin-left: 11rem; }
+.wf-family-branches:empty { margin-left: 0; }
+.wf-family-card { position: relative; display: flex; flex-direction: column; align-items: stretch; flex: 0 0 8.5rem; width: 8.5rem; min-width: 0; padding: .45rem; border: 1px solid var(--line-soft); background: rgba(0,0,0,.25); color: var(--ink); text-align: left; cursor: pointer; }
+.wf-family-card:hover, .wf-family-card.is-selected { border-color: var(--accent); background-color: rgba(var(--accent-rgb),.08); }
+.wf-family-card > strong { margin-top: .5rem; font-size: .95rem; font-weight: 400; overflow-wrap: anywhere; }
+.wf-family-card > small { margin-top: .2rem; color: var(--muted); font-size: .75rem; }
+.wf-family-player { border-color: var(--accent); }
+.wf-family-tree .wf-family-card { background: var(--item3d-backdrop,#140f10); }
+.wf-family-tree .wf-family-card.is-selected { box-shadow: inset 0 0 0 1px var(--accent); }
+.wf-family-tree .wf-family-portrait { height: 6.5rem; }
+.wf-family-portrait { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 8.5rem; overflow: hidden; background: var(--item3d-backdrop,#140f10); color: var(--ink-soft); font: 2.8rem var(--font-display); }
+.wf-family-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.wf-family-side #family-details > .wf-family-portrait { height: 10rem; margin-bottom: .8rem; }
+.wf-family-branch { position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 1rem; }
+.wf-family-branch::before, .wf-family-branch::after { content: ""; position: absolute; top: 5.5rem; width: 50%; border-top: 1px solid var(--tree-line); }
+.wf-family-branch::before { right: 50%; }
+.wf-family-branch::after { left: 50%; }
+.wf-family-branch:last-child::after { border-top: 0; }
+.wf-family-children { display: flex; justify-content: center; align-items: flex-start; padding-top: 2rem; }
+.wf-family-parent-row { position: relative; display: flex; align-items: stretch; justify-content: center; height: 11rem; width: 100%; }
+.wf-family-parent-row::after { content: ""; position: absolute; bottom: -2rem; left: 50%; height: 2rem; border-left: 1px solid var(--tree-line); }
+.wf-family-parent-row > * { position: relative; z-index: 1; }
+.wf-family-unknown { align-self: center; width: 8.5rem; padding: 1rem .6rem; border: 1px dashed var(--line-soft); background: var(--item3d-backdrop,#140f10); color: var(--muted); text-align: center; font-size: .85rem; line-height: 1.5; }
+.wf-family-unknown-branch .wf-family-parent-row::after { bottom: -2rem; height: 7.5rem; }
+.wf-family-spouse-branch .wf-family-parent-row::after { display: none; }
+.wf-family-child { position: relative; padding: 1.5rem .5rem 0; }
+.wf-family-child::before, .wf-family-child::after { content: ""; position: absolute; top: 0; width: 50%; height: 1.5rem; border-top: 1px solid var(--tree-line); }
+.wf-family-child::before { right: 50%; }
+.wf-family-child::after { left: 50%; border-left: 1px solid var(--tree-line); }
+.wf-family-child:first-child::before, .wf-family-child:last-child::after { border-top: 0; }
+.wf-family-side #family-details > button { display: block; margin: .5rem 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.wf-family-empty { margin: 2rem auto; max-width: 30rem; text-align: center; color: var(--muted); line-height: 1.7; }
+.wf-family-message { flex: 0 0 auto; margin: 0; padding: .6rem 1.5rem; color: var(--ink-soft); font-size: .85rem; min-height: 2rem; }
+.wf-family-side > * { flex-shrink: 0; }
+.wf-family-side h2 { overflow-wrap: anywhere; }
+.wf-family-field { display: flex; flex-direction: column; gap: .4rem; margin: .8rem 0; color: var(--ink-soft); font-size: .85rem; }
+.wf-family-field input { width: 100%; min-width: 0; padding: .6rem .7rem; border: 1px solid var(--line-soft); background: rgba(0,0,0,.35); color: var(--ink); font: inherit; }
+.wf-family-field input:focus { outline: 1px solid var(--accent); }
+.wf-family-field .hearth-select { width: 100%; min-width: 0; text-transform: none; letter-spacing: normal; }
+.wf-family-actions, .wf-family-binding { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
+.wf-family-actions button, .wf-family-binding button, #family-editor > button, #family-search-go, #family-find-parent { padding: .5rem .7rem; font-size: .8rem; }
+.wf-family-binding span { flex-basis: 100%; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.wf-family-check { display: flex; align-items: center; gap: .5rem; margin: .9rem 0; color: var(--ink-soft); font-size: .85rem; }
+.wf-family-results { display: flex; flex-direction: column; gap: .4rem; max-height: 15rem; overflow-y: auto; }
+.wf-family-results button { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; text-align: left; white-space: normal; text-transform: none; letter-spacing: normal; }
+.wf-family-results small { color: var(--muted); font-size: .75rem; }
+.wf-family-sources { color: var(--muted); font-size: .8rem; line-height: 1.6; overflow-wrap: anywhere; }
+.wf-family-sources summary { color: var(--ink-soft); cursor: pointer; }
+.wf-family-sources strong { font-weight: 400; color: var(--ink-soft); }
+@media (max-width: 900px) {
+  .hearth-workspace.wf-family-workspace { grid-template-columns: minmax(0,1fr) minmax(15rem,22rem); }
+  .wf-family-workspace > .wf-family-side { display: flex; }
+  .wf-family-tree { padding: 1rem; }
+  .wf-family-main .hearth-panel-toolbar { flex-wrap: wrap; }
+}

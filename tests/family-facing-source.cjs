@@ -1,0 +1,13 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const main = fs.readFileSync('src/main.cpp', 'utf8');
+const start = main.indexOf('    RE::NiMatrix3 PlayerHeadPortraitRotation(');
+const end = main.indexOf('    void LoadPersonHead(', start);
+assert(start > 0 && end > start);
+const helper = main.slice(start, end);
+assert(helper.includes('head->world * data->boneData[i].skinToBone'));
+assert(helper.includes('posed.rotate.Transpose() * copy->world.rotate'));
+assert(!/->(?:local|world)\s*=|SetAppCulled|LookupByID|SetAngle/.test(helper));
+assert(main.includes('if (liveHead && actor && actor->IsPlayerRef() && g_person.node)'));
+fs.writeFileSync('build/family-facing-production.inc', helper);
+console.log('PASS extracted production player-head rotation; read-only inputs, private player-copy scope');
