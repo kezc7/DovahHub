@@ -2,8 +2,8 @@ set_xmakever('3.0.1')
 includes('lib/commonlibsse-ng')
 
 set_project('DovahHub')
-set_version('0.86.3')
-set_license('MIT')
+set_version('0.90.0')
+set_license('GPL-3.0-or-later')
 
 set_languages('c++23')
 set_warnings('allextra')
