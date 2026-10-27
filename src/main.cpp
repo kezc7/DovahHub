@@ -15998,18 +15998,49 @@ namespace
         });
     }
 
-    // The controller as the game sees it, for a host whose pages have no gamepad of their own.
-    struct PadState
+    // The controller for a host whose pages have no gamepad of their own (Magelight): read from
+    // XInput itself, since the game's input events needn't reach us while the host holds focus,
+    // and pushed to the page at 60 Hz as a standard gamepad.
+    namespace XInputFeed
     {
-        std::atomic<std::uint32_t> buttons{ 0 };  // XInput button mask
-        std::atomic<float> leftTrigger{ 0 }, rightTrigger{ 0 }, leftX{ 0 }, leftY{ 0 }, rightX{ 0 }, rightY{ 0 };
-    } g_pad;
+        struct Gamepad
+        {
+            std::uint16_t buttons;
+            std::uint8_t leftTrigger, rightTrigger;
+            std::int16_t leftX, leftY, rightX, rightY;
+        };
+        struct State
+        {
+            std::uint32_t packet;
+            Gamepad pad;
+        };
+        using GetState = std::uint32_t(__stdcall*)(std::uint32_t, State*);
+
+        GetState Load()
+        {
+            for (const wchar_t* name : { L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll" }) {
+                if (auto* module = LoadLibraryW(name)) {
+                    if (auto* fn = reinterpret_cast<GetState>(GetProcAddress(module, "XInputGetState"))) {
+                        return fn;
+                    }
+                }
+            }
+            return nullptr;
+        }
+    }
 
     void StartGamepadFeed()
     {
         std::thread([]() {
+            const auto getState = XInputFeed::Load();
+            if (!getState) {
+                logger::warn("DovahHub: XInput unavailable; no controller for the page on this host");
+                return;
+            }
+            const auto axis = [](std::int16_t a_value) { return (std::max)(-1.0f, a_value / 32767.0f); };
             std::string last;
             int quiet = 0;
+            std::uint32_t user = 0;
             for (;;) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(16));
                 if (!g_isOpen || !g_viewApi || !g_viewApi->FeedsGamepad() || !g_viewApi->IsValid(g_view)) {
@@ -16017,9 +16048,17 @@ namespace
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
                     continue;
                 }
+                XInputFeed::State state{};
+                if (getState(user, &state) != 0) {
+                    // Try the other slots now and then; most people have one pad in slot 0.
+                    user = (user + 1) % 4;
+                    std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                    continue;
+                }
+                const auto& pad = state.pad;
                 const auto script = std::format("window.__dovahhubPad && window.__dovahhubPad({},{:.3f},{:.3f},{:.3f},{:.3f},{:.3f},{:.3f});",
-                                                g_pad.buttons.load(), g_pad.leftTrigger.load(), g_pad.rightTrigger.load(),
-                                                g_pad.leftX.load(), g_pad.leftY.load(), g_pad.rightX.load(), g_pad.rightY.load());
+                                                pad.buttons, pad.leftTrigger / 255.0f, pad.rightTrigger / 255.0f,
+                                                axis(pad.leftX), axis(pad.leftY), axis(pad.rightX), axis(pad.rightY));
                 // Only changes, plus a keepalive so the page knows the pad is still there.
                 if (script == last && ++quiet < 30) {
                     continue;
@@ -16068,32 +16107,12 @@ namespace
             }
 
             for (auto* event = *a_eventList; event; event = event->next) {
-                if (event->eventType == RE::INPUT_EVENT_TYPE::kThumbstick) {
-                    if (const auto* stick = event->AsThumbstickEvent(); stick && stick->GetDevice() == RE::INPUT_DEVICE::kGamepad) {
-                        (stick->IsLeft() ? g_pad.leftX : g_pad.rightX).store(stick->xValue);
-                        (stick->IsLeft() ? g_pad.leftY : g_pad.rightY).store(stick->yValue);
-                    }
-                    continue;
-                }
                 if (event->eventType != RE::INPUT_EVENT_TYPE::kButton) {
                     continue;
                 }
 
                 const auto* button = event->AsButtonEvent();
                 if (button && button->GetDevice() == RE::INPUT_DEVICE::kGamepad) {
-                    using GamepadKeys = RE::BSWin32GamepadDevice::Keys;
-                    const auto code = button->GetIDCode();
-                    if (code == GamepadKeys::kLeftTrigger) {
-                        g_pad.leftTrigger.store(button->Value());
-                    } else if (code == GamepadKeys::kRightTrigger) {
-                        g_pad.rightTrigger.store(button->Value());
-                    } else if (code != 0 && code <= 0xFFFF) {
-                        if (button->IsPressed()) {
-                            g_pad.buttons.fetch_or(code);
-                        } else {
-                            g_pad.buttons.fetch_and(~code);
-                        }
-                    }
                     HandleOpenCombo(*button);
                     continue;
                 }

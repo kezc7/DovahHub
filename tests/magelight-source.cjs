@@ -21,9 +21,10 @@ assert(view.includes('SetEscapeCapture(view, true)') && view.includes('SetViewHi
 assert(view.includes('case ML::Event::UIModeExited:') && main.includes('g_viewApi->SetFocusLostListener(OnHostFocusLost);'));
 assert(main.includes('IsMenuOpen(g_viewApi ? g_viewApi->FocusMenuName() : Host::View::FOCUS_MENU_NAME)'));
 // The pad: read in the input sink, pushed only to the in-game page, presented as a standard gamepad.
-assert(main.includes('struct PadState') && main.includes('AsThumbstickEvent()') && main.includes('g_viewApi->PushGamepad(g_view, script.c_str());'));
+assert(main.includes('"XInputGetState"') && main.includes('g_viewApi->PushGamepad(g_view, script.c_str());'));
 assert(header.includes('virtual void PushGamepad(ViewHandle, const char*) {}') && tee.includes('real->PushGamepad(a_view, a_json)'));
 assert(!tee.includes('Broadcast(a_json)'));
 assert(pad.includes('global.__dovahhubPad = function (mask, lt, rt, lx, ly, rx, ry)') && pad.includes('fed.axes = [lx, -ly, rx, -ry]'));
+assert(pad.includes('return fed ? [fed] : ownPads ? ownPads() : [];') && !pad.includes("if (typeof navigator.getGamepads !== 'function') {\n    var fed"));
 assert(page.includes('id="controller-fact-host"') && main.includes('script += ",\\"host\\":";'));
 console.log('PASS magelight: second host behind the view interface, game-thread listeners, escape kept, fed gamepad, host shown in Settings');
