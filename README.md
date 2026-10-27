@@ -68,5 +68,5 @@ only if you change the art.
 
 GPL-3.0-or-later with the same Modding Exception as CommonLibSSE-NG; see `LICENSE` and
 `EXCEPTIONS.md`. Third-party code keeps its own licence: CommonLibSSE-NG (`lib/`), nlohmann/json,
-miniz and cpp-httplib (`src/third_party/`), and Barlow Condensed under the SIL Open Font License
+miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), and Barlow Condensed under the SIL Open Font License
 (`web/fonts/`).
