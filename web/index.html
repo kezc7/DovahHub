@@ -2025,6 +2025,7 @@
               <div><dt>Controller support</dt><dd id="controller-fact-available">&mdash;</dd></div>
               <div><dt>Controller</dt><dd id="controller-fact-connected">&mdash;</dd></div>
               <div><dt>Button labels</dt><dd id="controller-fact-glyphs">&mdash;</dd></div>
+              <div><dt>UI host</dt><dd id="controller-fact-host">&mdash;</dd></div>
             </dl>
             <p class="hearth-detail-note">Labels are Xbox style. The stick dead zone and held-direction repeat are fixed for now.</p>
           </aside>
@@ -11699,6 +11700,7 @@
     const controllerFactAvailable = document.getElementById('controller-fact-available');
     const controllerFactConnected = document.getElementById('controller-fact-connected');
     const controllerFactGlyphs = document.getElementById('controller-fact-glyphs');
+    const controllerFactHost = document.getElementById('controller-fact-host');
     const footerPrompts = document.querySelector('.hearth-footer-prompts');
 
     // Digital controls only: Meridian.Input/1 rejects triggers and sticks in
@@ -12787,6 +12789,7 @@
       settingMuseumStatus.hidden = !(payload.museumMarkers === true && payload.museumListsFound === false);
       applyOStimEncounters(payload.ostimEncounters !== false);
       applyAutoPortraits(payload.autoPortraits !== false);
+      controllerFactHost.textContent = typeof payload.host === 'string' && payload.host ? payload.host : '—';
       applyWebAccess(payload.web);
       applyNativeItem3D(payload.nativeItem3D === true);
       if (Array.isArray(payload.modules)) applyModules(payload.modules);

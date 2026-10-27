@@ -19,6 +19,24 @@
   'use strict';
   if (global.MeridianInput) return;  // a host that provides it (Meridian UI)
 
+  // A host whose pages have no gamepad (Magelight): the plugin sends the pad state and this
+  // presents it as a standard gamepad, so everything below runs unchanged.
+  if (typeof navigator.getGamepads !== 'function') {
+    var fed = null;
+    var ORDER = [0x1000, 0x2000, 0x4000, 0x8000, 0x0100, 0x0200, 0, 0, 0x0020, 0x0010, 0x0040, 0x0080, 0x0001, 0x0002, 0x0004, 0x0008, 0];
+    global.__dovahhubPad = function (mask, lt, rt, lx, ly, rx, ry) {
+      var first = !fed;
+      if (first) fed = { id: 'DovahHub (fed by the game)', index: 0, connected: true, mapping: 'standard', timestamp: 0, buttons: [], axes: [0, 0, 0, 0] };
+      for (var i = 0; i < ORDER.length; i++) {
+        var value = i === 6 ? lt : i === 7 ? rt : (mask & ORDER[i]) ? 1 : 0;
+        fed.buttons[i] = { pressed: value > 0.5, touched: value > 0, value: value };
+      }
+      fed.axes = [lx, -ly, rx, -ry];  // the game's sticks point up; the gamepad API points down
+      fed.timestamp = performance.now();
+    };
+    navigator.getGamepads = function () { return fed ? [fed] : []; };
+  }
+
   var ACTIONS = { dpadUp: 'up', dpadDown: 'down', dpadLeft: 'left', dpadRight: 'right', south: 'accept', east: 'cancel',
     leftShoulder: 'previousTab', rightShoulder: 'nextTab', west: 'secondary', north: 'tertiary', rightThumb: 'toggleCursor' };
   // Standard-mapping button index -> control name (16, the guide button, stays the game's).

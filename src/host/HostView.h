@@ -15,6 +15,8 @@ namespace Host::View
     using DOMReadyCallback = void(__cdecl*)(ViewHandle a_view);
     // The page's console: level 0 log, 1 warning, 2 error, 3 debug, 4 info.
     using ConsoleCallback = void(__cdecl*)(int a_level, const char* a_message);
+    // The host took focus away itself (its own close key, a load screen, a refused request).
+    using FocusLostCallback = void(__cdecl*)(ViewHandle a_view);
 
     enum class FocusMode : std::uint32_t
     {
@@ -59,11 +61,22 @@ namespace Host::View
         virtual bool HasAnyFocus() const = 0;
         // False when the host can't pass the console on (PrismaUI before 1.5).
         virtual bool SetConsoleListener(ViewHandle a_view, ConsoleCallback a_callback) = 0;
+
+        // Hosts that tell us when focus goes away (Magelight); PrismaUI is polled instead.
+        virtual void SetFocusLostListener(FocusLostCallback) {}
+        // The game menu the host opens while our view has focus.
+        virtual const char* FocusMenuName() const { return "PrismaUI_FocusMenu"; }
+        // True when the page gets no gamepad of its own and the plugin pushes the pad state.
+        virtual bool FeedsGamepad() const { return false; }
+        // The pad state script, sent to the in-game page only (never to web browsers).
+        virtual void PushGamepad(ViewHandle, const char*) {}
+        virtual const char* Name() const { return "PrismaUI"; }
     };
 
-    // PrismaUI's interface, or nullptr when PrismaUI isn't installed.
+    // The installed host: Magelight 1.5+ if present, else PrismaUI, else nullptr.
     // Call once SKSE has loaded every plugin (kPostLoad or later).
     IViewAPI* Query();
+    IViewAPI* QueryMagelight();
 
     // The game menu PrismaUI opens while one of its views has focus.
     inline constexpr const char* FOCUS_MENU_NAME = "PrismaUI_FocusMenu";

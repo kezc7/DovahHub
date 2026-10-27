@@ -12055,7 +12055,7 @@ namespace
                 for (int i = 0; i < 60; ++i) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(50));
                     auto* ui = RE::UI::GetSingleton();
-                    if (ui && !ui->IsMenuOpen(Host::View::FOCUS_MENU_NAME) && !g_isOpen) {
+                    if (ui && !ui->IsMenuOpen(g_viewApi ? g_viewApi->FocusMenuName() : Host::View::FOCUS_MENU_NAME) && !g_isOpen) {
                         break;
                     }
                 }
@@ -12962,6 +12962,8 @@ namespace
         script += g_settings.ostimEncounters ? "true" : "false";
         script += ",\"autoPortraits\":";
         script += g_settings.autoPortraits ? "true" : "false";
+        script += ",\"host\":";
+        script += EscapeJavaScriptString(g_viewApi ? g_viewApi->Name() : "none");
         {
             const nlohmann::json web{ { "enabled", g_settings.webAccess }, { "port", g_settings.webPort },
                 { "network", g_settings.webNetwork }, { "code", g_settings.webNetwork ? g_settings.webCode : std::string{} },
@@ -15996,6 +15998,39 @@ namespace
         });
     }
 
+    // The controller as the game sees it, for a host whose pages have no gamepad of their own.
+    struct PadState
+    {
+        std::atomic<std::uint32_t> buttons{ 0 };  // XInput button mask
+        std::atomic<float> leftTrigger{ 0 }, rightTrigger{ 0 }, leftX{ 0 }, leftY{ 0 }, rightX{ 0 }, rightY{ 0 };
+    } g_pad;
+
+    void StartGamepadFeed()
+    {
+        std::thread([]() {
+            std::string last;
+            int quiet = 0;
+            for (;;) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(16));
+                if (!g_isOpen || !g_viewApi || !g_viewApi->FeedsGamepad() || !g_viewApi->IsValid(g_view)) {
+                    last.clear();
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                    continue;
+                }
+                const auto script = std::format("window.__dovahhubPad && window.__dovahhubPad({},{:.3f},{:.3f},{:.3f},{:.3f},{:.3f},{:.3f});",
+                                                g_pad.buttons.load(), g_pad.leftTrigger.load(), g_pad.rightTrigger.load(),
+                                                g_pad.leftX.load(), g_pad.leftY.load(), g_pad.rightX.load(), g_pad.rightY.load());
+                // Only changes, plus a keepalive so the page knows the pad is still there.
+                if (script == last && ++quiet < 30) {
+                    continue;
+                }
+                quiet = 0;
+                last = script;
+                g_viewApi->PushGamepad(g_view, script.c_str());
+            }
+        }).detach();
+    }
+
     class InputSink final : public RE::BSTEventSink<RE::InputEvent*>
     {
         // The open combo: first control held while the second is pressed, with the open key's rules
@@ -16033,12 +16068,32 @@ namespace
             }
 
             for (auto* event = *a_eventList; event; event = event->next) {
+                if (event->eventType == RE::INPUT_EVENT_TYPE::kThumbstick) {
+                    if (const auto* stick = event->AsThumbstickEvent(); stick && stick->GetDevice() == RE::INPUT_DEVICE::kGamepad) {
+                        (stick->IsLeft() ? g_pad.leftX : g_pad.rightX).store(stick->xValue);
+                        (stick->IsLeft() ? g_pad.leftY : g_pad.rightY).store(stick->yValue);
+                    }
+                    continue;
+                }
                 if (event->eventType != RE::INPUT_EVENT_TYPE::kButton) {
                     continue;
                 }
 
                 const auto* button = event->AsButtonEvent();
                 if (button && button->GetDevice() == RE::INPUT_DEVICE::kGamepad) {
+                    using GamepadKeys = RE::BSWin32GamepadDevice::Keys;
+                    const auto code = button->GetIDCode();
+                    if (code == GamepadKeys::kLeftTrigger) {
+                        g_pad.leftTrigger.store(button->Value());
+                    } else if (code == GamepadKeys::kRightTrigger) {
+                        g_pad.rightTrigger.store(button->Value());
+                    } else if (code != 0 && code <= 0xFFFF) {
+                        if (button->IsPressed()) {
+                            g_pad.buttons.fetch_or(code);
+                        } else {
+                            g_pad.buttons.fetch_and(~code);
+                        }
+                    }
                     HandleOpenCombo(*button);
                     continue;
                 }
@@ -16077,9 +16132,9 @@ namespace
 
         g_viewApi = DovahHub::Web::Wrap(Host::View::Query());
         if (g_viewApi) {
-            logger::info("DovahHub: PrismaUI acquired during kInputLoaded");
+            logger::info("DovahHub: UI host {} acquired during kInputLoaded", g_viewApi->Name());
         } else {
-            logger::error("DovahHub: PrismaUI unavailable (is Prisma UI 1.5+ installed?)");
+            logger::error("DovahHub: no UI host found (install Magelight UI 1.5+ or Prisma UI 1.5+)");
         }
         // Meridian's preview APIs aren't used under PrismaUI; phase 3 of
         // the port draws previews with the game's own renderer instead.
@@ -16130,6 +16185,16 @@ namespace
             // Meridian recommends (re)configuring input from DOM-ready;
             // native configuration also persists across page reloads.
             ConfigureControllerInput();
+        });
+    }
+
+    void OnHostFocusLost(Host::View::ViewHandle)
+    {
+        logger::info("DovahHub: the UI host took focus away");
+        SKSE::GetTaskInterface()->AddTask([]() {
+            if (g_isOpen && !g_closePending) {
+                CloseView();
+            }
         });
     }
 
@@ -17906,6 +17971,7 @@ namespace
             logger::error("DovahHub: failed to create the PrismaUI view");
             return;
         }
+        g_viewApi->SetFocusLostListener(OnHostFocusLost);
         logger::info("DovahHub: page console {}", g_viewApi->SetConsoleListener(g_view, OnPageConsole) ?
                                                       "goes to this log (warnings, errors and [wf] lines)" :
                                                       "unavailable (PrismaUI before 1.5)");
@@ -18133,6 +18199,7 @@ namespace
         if (auto* inputManager = RE::BSInputDeviceManager::GetSingleton()) {
             inputManager->AddEventSink(&inputSink);
             logger::info("DovahHub: SKSE input sink registered");
+            StartGamepadFeed();
         } else {
             logger::error("DovahHub: failed to register SKSE input sink");
         }

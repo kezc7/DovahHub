@@ -214,6 +214,11 @@ namespace DovahHub::Web
             bool HasFocus(Host::View::ViewHandle a_view) const override { return real->HasFocus(a_view); }
             bool HasAnyFocus() const override { return real->HasAnyFocus(); }
             bool SetConsoleListener(Host::View::ViewHandle a_view, Host::View::ConsoleCallback a_callback) override { return real->SetConsoleListener(a_view, a_callback); }
+            void SetFocusLostListener(Host::View::FocusLostCallback a_callback) override { real->SetFocusLostListener(a_callback); }
+            const char* FocusMenuName() const override { return real->FocusMenuName(); }
+            bool FeedsGamepad() const override { return real->FeedsGamepad(); }
+            void PushGamepad(Host::View::ViewHandle a_view, const char* a_json) override { real->PushGamepad(a_view, a_json); }
+            const char* Name() const override { return real->Name(); }
         };
         TeeView tee;
 

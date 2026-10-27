@@ -168,6 +168,9 @@ namespace Host::View
 
     IViewAPI* Query()
     {
+        if (auto* magelight = QueryMagelight()) {
+            return magelight;
+        }
         static PrismaViewAPI* api = nullptr;
         if (!api) {
             auto* prisma2 = static_cast<PRISMA_UI_API::IVPrismaUI2*>(
