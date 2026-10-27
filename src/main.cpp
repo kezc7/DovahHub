@@ -4887,8 +4887,11 @@ namespace
     }
 
     // People already offered an automatic portrait, as hex ref IDs in portraits/known.txt, so
-    // opening People only makes portraits for people met since. Main-thread task queue only.
+    // opening People only makes portraits for people met since. A failed try is a "HEX !" line;
+    // after three the automatic run leaves that person alone. Main-thread task queue only.
     std::unordered_set<std::uint32_t> g_portraitKnown;
+    std::unordered_map<std::uint32_t, int> g_portraitFails;
+    constexpr int kMaxPortraitTries = 3;
     bool g_portraitKnownListed = false;
     bool g_portraitKnownStarted = false;  // known.txt exists
     std::atomic_bool g_autoPortraitsOn{ true };  // [People] AutoPortraits
@@ -4905,16 +4908,21 @@ namespace
         std::error_code ec;
         g_portraitKnownStarted = std::filesystem::exists(PortraitKnownFile(), ec);
         std::ifstream file(PortraitKnownFile());
-        for (std::string line; std::getline(file, line) && g_portraitKnown.size() < kMaxPortraitKnown;) {
+        for (std::string line; std::getline(file, line) && g_portraitKnown.size() + g_portraitFails.size() < kMaxPortraitKnown;) {
             std::uint32_t id = 0;
             const auto [end, error] = std::from_chars(line.data(), line.data() + line.size(), id, 16);
-            if (error == std::errc{} && id) {
+            if (error != std::errc{} || !id) {
+                continue;
+            }
+            if (std::string_view(end, line.data() + line.size() - end).find('!') != std::string_view::npos) {
+                ++g_portraitFails[id];
+            } else {
                 g_portraitKnown.insert(id);
             }
         }
     }
 
-    void MarkPortraitKnown(const std::vector<std::uint32_t>& a_ids)
+    void MarkPortraitKnown(const std::vector<std::uint32_t>& a_ids, const std::vector<std::uint32_t>& a_failed)
     {
         ListPortraitKnown();
         std::error_code ec;
@@ -4927,10 +4935,25 @@ namespace
                 ++added;
             }
         }
+        for (const auto id : a_failed) {
+            if (id && !g_portraitKnown.contains(id) && g_portraitFails.size() < kMaxPortraitKnown && g_portraitFails[id] < kMaxPortraitTries) {
+                ++g_portraitFails[id];
+                file << HexFormId(id) << " !\n";
+            }
+        }
         g_portraitKnownStarted = true;
         if (added) {
             logger::info("DovahHub: {} more people offered a portrait", added);
         }
+    }
+
+    bool PortraitNew(std::uint32_t a_refId)
+    {
+        if (g_portraitKnown.contains(a_refId)) {
+            return false;
+        }
+        const auto fails = g_portraitFails.find(a_refId);
+        return fails == g_portraitFails.end() || fails->second < kMaxPortraitTries;
     }
 
     // "portraits/fg_....png" when this person's head has been saved.
@@ -6322,7 +6345,7 @@ namespace
             script += ",\"portrait\":";
             script += row.portrait.empty() ? "null" : EscapeJavaScriptString(row.portrait);
             script += row.portraitAuto ? ",\"portraitAuto\":true" : "";
-            script += g_portraitKnown.contains(row.refId) ? "" : ",\"portraitNew\":true";
+            script += PortraitNew(row.refId) ? ",\"portraitNew\":true" : "";
             field("note", row.note);
             if (!row.relationshipAuto.empty()) {
                 field("relationshipAuto", row.relationshipAuto);
@@ -13199,16 +13222,22 @@ namespace
     void OnWebMarkPortraitsKnown(const char* a_payload)
     {
         const auto request = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
-        if (!request.is_object() || !request.contains("refIds") || !request["refIds"].is_array() || request["refIds"].size() > kMaxPortraitKnown) {
+        if (!request.is_object()) {
             return;
         }
-        std::vector<std::uint32_t> ids;
-        for (const auto& value : request["refIds"]) {
-            if (value.is_number_unsigned() && value.get<std::uint64_t>() <= UINT32_MAX) {
-                ids.push_back(static_cast<std::uint32_t>(value.get<std::uint64_t>()));
+        const auto list = [&request](const char* a_key) {
+            std::vector<std::uint32_t> ids;
+            if (!request.contains(a_key) || !request[a_key].is_array() || request[a_key].size() > kMaxPortraitKnown) {
+                return ids;
             }
-        }
-        SKSE::GetTaskInterface()->AddTask([ids = std::move(ids)]() { MarkPortraitKnown(ids); });
+            for (const auto& value : request[a_key]) {
+                if (value.is_number_unsigned() && value.get<std::uint64_t>() <= UINT32_MAX) {
+                    ids.push_back(static_cast<std::uint32_t>(value.get<std::uint64_t>()));
+                }
+            }
+            return ids;
+        };
+        SKSE::GetTaskInterface()->AddTask([ids = list("refIds"), failed = list("failed")]() { MarkPortraitKnown(ids, failed); });
     }
 
     void OnWebSetOStimEncounters(const char* a_payload)
@@ -18088,11 +18117,14 @@ namespace
                 if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
                     return;
                 }
+                // The in-game page gets its own refresh when it opens.
+                DovahHub::Web::BrowsersOnly(!g_isOpen);
                 if (g_saveReady.load()) {
                     RefreshEverything(g_view);
                 } else {
                     RefreshSettings(g_view, "");
                 }
+                DovahHub::Web::BrowsersOnly(false);
             });
         } });
         ApplyWebAccess();

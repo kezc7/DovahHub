@@ -1,6 +1,8 @@
 #include "WebAccess.h"
 #include "third_party/nlohmann/json.hpp"
 #include "third_party/httplib/httplib.h"
+#include <iphlpapi.h>
+#pragma comment(lib, "iphlpapi.lib")
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -54,15 +56,19 @@ namespace DovahHub::Web
         };
 
         // --- Browsers listening for page updates.
+        using Frame = std::shared_ptr<const std::string>;
         struct Client
         {
             std::mutex mutex;
             std::condition_variable wake;
-            std::deque<std::string> queue;
+            std::deque<Frame> queue;
             std::size_t bytes = 0;
             bool closed = false;
         };
         constexpr std::size_t kMaxBacklog = 64 * 1024 * 1024;  // a browser this far behind is dropped
+        constexpr std::size_t kMaxClients = 24;                  // each holds a server thread
+        constexpr std::size_t kPoolThreads = 32;
+        thread_local bool browsersOnly = false;
 
         std::mutex clientsMutex;
         std::vector<std::shared_ptr<Client>> clients;
@@ -87,19 +93,31 @@ namespace DovahHub::Web
                     return;
                 }
             }
-            const auto message = "data: " + Json(std::string(script)).dump(-1, ' ', false, Json::error_handler_t::replace) + "\n\n";
+            // One server-sent event: every line of the script is a "data:" line.
+            auto frame = std::make_shared<std::string>();
+            frame->reserve(script.size() + 16);
+            *frame += "data: ";
+            for (const char c : script) {
+                if (c == '\n') {
+                    *frame += "\ndata: ";
+                } else if (c != '\r') {
+                    *frame += c;
+                }
+            }
+            *frame += "\n\n";
+            const Frame shared = std::move(frame);
             const std::lock_guard lock{ clientsMutex };
             for (const auto& client : clients) {
                 const std::lock_guard clientLock{ client->mutex };
                 if (client->closed) {
                     continue;
                 }
-                if (client->bytes + message.size() > kMaxBacklog) {
+                if (client->bytes + shared->size() > kMaxBacklog) {
                     client->closed = true;
                     client->queue.clear();
                 } else {
-                    client->bytes += message.size();
-                    client->queue.push_back(message);
+                    client->bytes += shared->size();
+                    client->queue.push_back(shared);
                 }
                 client->wake.notify_all();
             }
@@ -187,7 +205,7 @@ namespace DovahHub::Web
             bool ExecuteJavaScript(Host::View::ViewHandle a_view, const char* a_script) override
             {
                 Broadcast(a_script);
-                return real->ExecuteJavaScript(a_view, a_script);
+                return browsersOnly || real->ExecuteJavaScript(a_view, a_script);
             }
             bool Show(Host::View::ViewHandle a_view) override { return real->Show(a_view); }
             bool Hide(Host::View::ViewHandle a_view) override { return real->Hide(a_view); }
@@ -202,11 +220,13 @@ namespace DovahHub::Web
         // --- The server.
         Hooks hooks;
         std::mutex serverMutex;
-        std::unique_ptr<httplib::Server> server;
-        std::thread serverThread;
+        httplib::Server* server = nullptr;  // deleted in StopLocked once its thread is done; never at exit
+        std::shared_ptr<std::atomic<bool>> serverDone;
         Settings current;
         bool running = false;
         std::string problem;
+        std::mutex addressesMutex;
+        std::vector<std::string> addresses;  // found when the server starts
 
         std::mutex accessMutex;  // the code, network flag and failed pairing attempts
         bool networkAllowed = false;
@@ -407,6 +427,10 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
                 auto client = std::make_shared<Client>();
                 {
                     const std::lock_guard lock{ clientsMutex };
+                    if (clients.size() >= kMaxClients) {
+                        a_res.status = 503;
+                        return;
+                    }
                     clients.push_back(client);
                     clientCount = clients.size();
                 }
@@ -424,7 +448,7 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
                             }
                             Refresh();
                         }
-                        std::deque<std::string> ready;
+                        std::deque<Frame> ready;
                         {
                             std::unique_lock lock{ client->mutex };
                             client->wake.wait_for(lock, std::chrono::seconds(15), [&] { return client->closed || !client->queue.empty(); });
@@ -435,10 +459,11 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
                             client->bytes = 0;
                         }
                         if (ready.empty()) {
-                            ready.push_back(": still here\n\n");
+                            static const Frame heartbeat = std::make_shared<const std::string>(": still here\n\n");
+                            ready.push_back(heartbeat);
                         }
                         for (const auto& message : ready) {
-                            if (!a_sink.write(message.data(), message.size())) {
+                            if (!a_sink.write(message->data(), message->size())) {
                                 Close(*client);
                                 return false;
                             }
@@ -485,6 +510,44 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
             });
         }
 
+        std::vector<std::string> FindAddresses(const Settings& a_settings)
+        {
+            std::vector<std::string> list{ std::format("http://localhost:{}", a_settings.port) };
+            if (!a_settings.network) {
+                return list;
+            }
+            ULONG size = 16 * 1024;
+            std::vector<std::uint8_t> buffer(size);
+            const ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_SKIP_FRIENDLY_NAME;
+            auto result = GetAdaptersAddresses(AF_INET, flags, nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()), &size);
+            if (result == ERROR_BUFFER_OVERFLOW) {
+                buffer.resize(size);
+                result = GetAdaptersAddresses(AF_INET, flags, nullptr, reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()), &size);
+            }
+            if (result != NO_ERROR) {
+                return list;
+            }
+            for (auto* adapter = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data()); adapter; adapter = adapter->Next) {
+                if (adapter->OperStatus != IfOperStatusUp || adapter->IfType == IF_TYPE_SOFTWARE_LOOPBACK) {
+                    continue;
+                }
+                for (auto* unicast = adapter->FirstUnicastAddress; unicast; unicast = unicast->Next) {
+                    if (!unicast->Address.lpSockaddr || unicast->Address.lpSockaddr->sa_family != AF_INET) {
+                        continue;
+                    }
+                    char text[INET_ADDRSTRLEN]{};
+                    const auto* address = reinterpret_cast<const sockaddr_in*>(unicast->Address.lpSockaddr);
+                    if (inet_ntop(AF_INET, &address->sin_addr, text, sizeof(text))) {
+                        const std::string ip(text);
+                        if (!ip.starts_with("169.254.")) {
+                            list.push_back(std::format("http://{}:{}", ip, a_settings.port));
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
         void StopLocked()
         {
             {
@@ -495,11 +558,17 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
             }
             if (server) {
                 server->stop();
+                // Wait for its thread, but never hang the game on it.
+                for (int i = 0; i < 500 && !serverDone->load(); ++i) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+                if (serverDone->load()) {
+                    delete server;
+                } else {
+                    logger::warn("DovahHub: web access server thread did not stop; leaving it");
+                }
+                server = nullptr;
             }
-            if (serverThread.joinable()) {
-                serverThread.join();
-            }
-            server.reset();
             if (running) {
                 logger::info("DovahHub: web access stopped");
             }
@@ -532,7 +601,7 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
             return;
         }
         auto next = std::make_unique<httplib::Server>();
-        next->new_task_queue = [] { return new httplib::ThreadPool(16); };
+        next->new_task_queue = [] { return new httplib::ThreadPool(kPoolThreads); };
         // The port is ours alone: with the library's default (address reuse) another program
         // could bind it too and take the connections.
         next->set_socket_options([](SOCKET a_socket) {
@@ -546,11 +615,19 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
             logger::warn("DovahHub: web access couldn't start: {}", problem);
             return;
         }
-        server = std::move(next);
-        serverThread = std::thread([s = server.get()] { s->listen_after_bind(); });
-        // Stopping before it listens does nothing and the join waits forever, so wait for it here.
+        server = next.release();
+        serverDone = std::make_shared<std::atomic<bool>>(false);
+        std::thread([s = server, done = serverDone] {
+            s->listen_after_bind();
+            done->store(true);
+        }).detach();
+        // Stopping before it listens does nothing, so wait for it here.
         server->wait_until_ready();
         running = true;
+        {
+            const std::lock_guard addressLock{ addressesMutex };
+            addresses = FindAddresses(a_settings);
+        }
         logger::info("DovahHub: web access on {}:{}{}", host, a_settings.port, a_settings.network ? " (home network allowed)" : "");
     }
 
@@ -568,36 +645,14 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
 
     std::vector<std::string> Addresses()
     {
-        Settings settings;
         {
             const std::lock_guard lock{ serverMutex };
             if (!running) {
                 return {};
             }
-            settings = current;
         }
-        std::vector<std::string> list{ std::format("http://localhost:{}", settings.port) };
-        if (!settings.network) {
-            return list;
-        }
-        char name[256]{};
-        addrinfo hints{};
-        hints.ai_family = AF_INET;
-        addrinfo* found = nullptr;
-        if (gethostname(name, sizeof(name)) == 0 && getaddrinfo(name, nullptr, &hints, &found) == 0) {
-            for (auto* entry = found; entry; entry = entry->ai_next) {
-                char text[INET_ADDRSTRLEN]{};
-                const auto* address = reinterpret_cast<const sockaddr_in*>(entry->ai_addr);
-                if (inet_ntop(AF_INET, &address->sin_addr, text, sizeof(text))) {
-                    const std::string ip(text);
-                    if (!ip.starts_with("127.") && !ip.starts_with("169.254.")) {
-                        list.push_back(std::format("http://{}:{}", ip, settings.port));
-                    }
-                }
-            }
-            freeaddrinfo(found);
-        }
-        return list;
+        const std::lock_guard lock{ addressesMutex };
+        return addresses;
     }
 
     std::size_t Clients()
@@ -609,6 +664,11 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
     {
         std::random_device random;
         return std::format("{:06}", random() % 1000000);
+    }
+
+    void BrowsersOnly(bool a_on)
+    {
+        browsersOnly = a_on;
     }
 
     Host::View::IViewAPI* Wrap(Host::View::IViewAPI* a_real)

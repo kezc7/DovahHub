@@ -36,4 +36,7 @@ namespace DovahHub::Web
 
     // Page updates also go to browsers; page calls are recorded so browsers can make them.
     Host::View::IViewAPI* Wrap(Host::View::IViewAPI* a_real);
+    // While set on this thread, updates go to browsers only (a refresh a browser asked for while
+    // the in-game menu is closed).
+    void BrowsersOnly(bool on);
 }

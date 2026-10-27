@@ -6391,8 +6391,15 @@
       return needing.filter(function (p) { return p.following; }).concat(needing.filter(function (p) { return !p.following; }));
     }
 
+    const inWebBrowser = function () { return document.documentElement.classList.contains('is-web'); };
     function updatePortraitStudio() {
       if (portraitStudio.active) return;
+      if (inWebBrowser()) {
+        portraitStudioStart.hidden = true;
+        portraitStudioCount.textContent = '';
+        portraitStudioStatus.textContent = 'Portraits are made in the game.';
+        return;
+      }
       const count = portraitStudioCandidates().length;
       portraitStudioCount.textContent = count > 0 ? '(' + count + ')' : '';
       portraitStudioStart.disabled = count === 0;
@@ -6400,7 +6407,7 @@
 
     // With a queue it's the automatic run for new people, which goes back to who you had selected.
     function startPortraitStudio(newPeople) {
-      if (portraitStudio.active) return;
+      if (portraitStudio.active || inWebBrowser()) return;
       const automatic = Array.isArray(newPeople);
       const queue = automatic ? newPeople : portraitStudioCandidates();
       if (queue.length === 0) return;
@@ -6465,8 +6472,11 @@
       else if (reason === 'nohead' || reason === 'NoHead') portraitStudio.missing += 1;
       else portraitStudio.failed += 1;
       if (reason === 'unsupported') { newPortraitsUnsupported = true; stopPortraitStudio('Stopped (portraits can\u2019t be saved here)'); return; }
-      // Tried once, made or not: the automatic run won't try them again.
-      if (portraitStudio.automatic) markPortraitsKnown([person]);
+      // Made: settled. Not made (not nearby, say): counted; after three the automatic run stops trying.
+      if (portraitStudio.automatic) {
+        if (saved) markPortraitsKnown([person]);
+        else markPortraitsFailed(person);
+      }
       portraitStudio.index += 1;
       // A short pause so the saved head is seen before the next loads.
       setTimeout(studioNext, 250);
@@ -6488,6 +6498,12 @@
       const ids = people.map(function (p) { p.portraitNew = false; const now = personById(p.id); if (now) now.portraitNew = false; return p.refId; })
         .filter(function (refId) { return refId > 0; });
       if (ids.length && typeof window.dovahhubMarkPortraitsKnown === 'function') window.dovahhubMarkPortraitsKnown(JSON.stringify({ refIds: ids }));
+    }
+
+    function markPortraitsFailed(person) {
+      person.portraitTries = (person.portraitTries || 0) + 1;
+      if (person.portraitTries >= 3) person.portraitNew = false;
+      if (person.refId > 0 && typeof window.dovahhubMarkPortraitsKnown === 'function') window.dovahhubMarkPortraitsKnown(JSON.stringify({ failed: [person.refId] }));
     }
 
     function makeNewPortraits() {
@@ -8007,8 +8023,9 @@
             .map(function (r) { return { name: r.name, label: text(r.label), baseId: text(r.baseId) }; }) : [],
           portrait: typeof p.portrait === 'string' && p.portrait.length > 0 ? p.portrait : null,
           portraitAuto: p.portraitAuto === true,
-          // Not yet offered an automatic portrait.
+          // Not yet offered an automatic portrait (or tried fewer than three times).
           portraitNew: p.portraitNew === true,
+          portraitTries: Number.isInteger(p.portraitTries) ? p.portraitTries : 0,
           note: text(p.note),
           // The game's rank when a custom one is set; left off lists.
           relationshipAuto: text(p.relationshipAuto),

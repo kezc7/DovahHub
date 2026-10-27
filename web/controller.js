@@ -378,7 +378,8 @@
   document.addEventListener('focusin', function (e) {
     var scope = top();
     var el = e.target;
-    if (scope && el instanceof Element && scope.root.contains(el) && el.matches(FOCUSABLE) && visible(el)) {
+    if (scope && el instanceof Element && scope.root.contains(el) &&
+        (scope.getCandidates ? candidates(scope).indexOf(el) >= 0 : el.matches(FOCUSABLE) && visible(el))) {
       mark(scope, e.target);
       scope.selected = e.target;
       scope.selectedId = identity(e.target);

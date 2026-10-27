@@ -13,42 +13,51 @@
       body: body
     });
   }
-  (Array.isArray(config.calls) ? config.calls : []).forEach(function (name) {
-    window[name] = function (payload) {
-      post('/api/call', JSON.stringify({ name: name, payload: typeof payload === 'string' ? payload : '' })).catch(function () { /* shown by the stream status */ });
-    };
-  });
 
-  // A line at the top while the game can't be reached.
+  // A line at the top: while the game can't be reached, or for a moment when it refuses a call.
   let banner = null;
-  function status(text) {
+  let bannerTimer = 0;
+  function status(text, forMs) {
     if (!banner) {
       banner = document.createElement('div');
       banner.className = 'wf-web-status';
       document.body.appendChild(banner);
     }
+    clearTimeout(bannerTimer);
     banner.textContent = text;
     banner.hidden = !text;
+    if (text && forMs) bannerTimer = setTimeout(function () { banner.hidden = true; }, forMs);
   }
 
-  let failures = 0;
+  (Array.isArray(config.calls) ? config.calls : []).forEach(function (name) {
+    window[name] = function (payload) {
+      post('/api/call', JSON.stringify({ name: name, payload: typeof payload === 'string' ? payload : '' })).then(function (response) {
+        if (response.ok) return;
+        if (response.status === 401) { location.reload(); return; }
+        status(response.status === 404 ? 'That only works in the game.' : 'Skyrim didn’t accept that.', 4000);
+      }).catch(function () { status('Can’t reach Skyrim.', 4000); });
+    };
+  });
+
+  let source = null;
+  let retry = 0;
   function connect() {
-    const source = new EventSource('/api/events?t=' + encodeURIComponent(config.token));
-    source.onopen = function () { failures = 0; status(''); };
+    source = new EventSource('/api/events?t=' + encodeURIComponent(config.token));
+    source.onopen = function () { status(''); };
     source.onmessage = function (event) {
-      let script;
-      try { script = JSON.parse(event.data); } catch (error) { return; }
-      try { (0, eval)(script); } catch (error) { console.error('DovahHub update failed', error); }
+      try { (0, eval)(event.data); } catch (error) { console.error('DovahHub update failed', error); }
     };
     source.onerror = function () {
-      failures += 1;
       status('Can’t reach Skyrim. Trying again…');
-      // After the game restarts the old page's key no longer works: load the page again.
-      if (failures >= 3) {
-        post('/api/refresh', '{}').then(function (response) {
-          if (response.status === 401) location.reload();
-        }).catch(function () { /* the game isn't running */ });
-      }
+      // While the game is down the browser retries by itself. Once the game answers again the old
+      // key is refused and the stream is closed for good: load the page again for a new one.
+      if (source.readyState !== EventSource.CLOSED) return;
+      source.close();
+      clearTimeout(retry);
+      post('/api/refresh', '{}').then(function (response) {
+        if (response.status === 401) location.reload();
+        else retry = setTimeout(connect, 3000);
+      }).catch(function () { retry = setTimeout(connect, 3000); });
     };
   }
 

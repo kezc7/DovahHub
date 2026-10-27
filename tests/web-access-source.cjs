@@ -26,3 +26,21 @@ console.log('PASS web access: view API wrapped, replies reach browsers, settings
 // In a browser the pad only drives DovahHub while its window is the active one (the game reads it too).
 require('node:assert/strict')(require('node:fs').readFileSync('web/controller.js', 'utf8').includes("classList.contains('is-web') && !document.hasFocus()"));
 console.log('PASS web access: the pad is ignored while the browser is not the active window');
+// The review fixes: no joinable thread left for exit, addresses from the adapter list, one frame per
+// update, a browser-only refresh, a cap on browsers, reconnect after a restart, and no studio in a browser.
+{
+  const assert = require('node:assert/strict');
+  const fs = require('node:fs');
+  const server = fs.readFileSync('src/WebAccess.cpp', 'utf8');
+  const bridge = fs.readFileSync('web/web-bridge.js', 'utf8');
+  const page = fs.readFileSync('web/index.html', 'utf8');
+  const main = fs.readFileSync('src/main.cpp', 'utf8');
+  assert(!server.includes('std::thread serverThread') && server.includes('}).detach();') && server.includes('delete server;'));
+  assert(server.includes('GetAdaptersAddresses') && !server.includes('getaddrinfo'));
+  assert(server.includes('using Frame = std::shared_ptr<const std::string>;') && server.includes('kMaxClients'));
+  assert(server.includes('thread_local bool browsersOnly') && main.includes('DovahHub::Web::BrowsersOnly(!g_isOpen);'));
+  assert(bridge.includes('source.readyState !== EventSource.CLOSED') && bridge.includes("'That only works in the game.'"));
+  assert(page.includes("'Portraits are made in the game.'") && page.includes('function markPortraitsFailed'));
+  assert(main.includes('kMaxPortraitTries') && main.includes('file << HexFormId(id) << " !'));
+  console.log('PASS web access review fixes: exit-safe thread, cached addresses, shared frames, browser-only refresh, reconnect, no studio in a browser, portrait retries');
+}
