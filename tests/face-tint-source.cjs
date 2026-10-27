@@ -13,6 +13,6 @@ assert(!repair.includes('->OnLoadTextureSet('));
 assert(repair.includes('replacementMaterial->hashKey ='));
 assert(repair.includes('tint->rendererTexture->resourceView'));
 assert(!repair.includes('material->ClearTextures()'));
-assert(source.includes('kAutoPortraitPrefix = "pr10_"'));
+assert(source.includes('kAutoPortraitPrefix = "pr11_"'));
 fs.writeFileSync('build/face-tint-production.inc', repair);
 console.log('PASS production repair extracted; tint-only load preserves existing FaceGen resources');

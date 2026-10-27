@@ -4717,7 +4717,7 @@ namespace
     // A plain file name (letters, digits, . _ -), as the portrait folder serves. The prefix
     // changes whenever the drawing does, so heads saved by an older renderer are made again.
     // pr1_ is for heads drawn by the game under PrismaUI.
-    constexpr std::string_view kAutoPortraitPrefix = "pr10_";  // bumped whenever head drawing changes
+    constexpr std::string_view kAutoPortraitPrefix = "pr11_";  // bumped whenever head drawing changes
 
     std::string AutoPortraitName(const FaceGenKey& a_key)
     {
@@ -7408,6 +7408,9 @@ namespace
         return rotation;
     }
 
+    bool RetintHairGeometry(RE::BSGeometry* a_geometry, const RE::NiColor& a_colour);
+    bool WardrobeHairTint(RE::Actor* a_actor, RE::NiColor& a_out);
+
     void LoadPersonHead(std::uint32_t a_formId)
     {
         RemovePerson(false);
@@ -7481,6 +7484,20 @@ namespace
         } else {
             // Failed/rejected headgear must not leave a bald FaceGen head.
             loadAttachments(HairModelsFor(actor));
+        }
+        // A wig loaded from its file has the model's own hair colour; the game tints it with the
+        // wearer's when they put it on, so do the same here (and on a head from its file).
+        if (RE::NiColor tint; actor && WardrobeHairTint(actor, tint)) {
+            int tinted = 0;
+            const auto retint = [&](RE::NiNode* a_root) {
+                RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* a_geometry) {
+                    tinted += RetintHairGeometry(a_geometry, tint) ? 1 : 0;
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                });
+            };
+            for (auto& attachment : attachments) retint(attachment.get());
+            if (!liveHead) retint(head.get());
+            if (tinted > 0) logger::info("DovahHub: person {:08X} head: {} hair material(s) tinted", a_formId, tinted);
         }
         BeginPerson(std::move(head), false, a_formId);
         g_person.liveHead = liveHead;

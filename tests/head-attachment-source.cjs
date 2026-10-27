@@ -28,5 +28,5 @@ assert(load.includes('loadAttachments(HairModelsFor(actor))'));
 assert(load.includes('CullHeadAttachmentBodies(model.get())'));
 const pose=source.slice(source.indexOf('    int FixRestPose('),source.indexOf('    bool HeadAttachmentBoneHasWeight('));
 assert(pose.includes('if (a_geometry->GetAppCulled()) return'));
-assert(source.includes('kAutoPortraitPrefix = "pr10_"'));
+assert(source.includes('kAutoPortraitPrefix = "pr11_"'));
 console.log('PASS actual attachment functions/slot predicate extracted; hide-after-validation, hair fallback and portrait refresh guards');
