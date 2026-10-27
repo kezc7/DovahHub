@@ -1,6 +1,6 @@
 # DovahHub
 
-An SKSE plugin and PrismaUI page that adds a menu for Skyrim's people and your character:
+An SKSE plugin and web page (on Magelight UI or PrismaUI) that adds a menu for Skyrim's people and your character:
 who you've met, your companions and their outfits, your relationships, your family and homes,
 and a running story of your playthrough. It reads the game's own data throughout, so most of it
 works on existing saves.
@@ -28,12 +28,15 @@ used.
 
 Keyboard, mouse and controller all work. It opens with N by default (change it in Settings).
 
+Web access (off by default, in Settings) opens the same menu in a browser on your PC or phone
+while the game runs; the 3D views stay in the game.
+
 ## Requirements
 
 - Skyrim Special Edition 1.6.1170
 - [SKSE](https://skse.silverlock.org/)
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
-- PrismaUI 1.5 or later
+- [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 1.5 or later (preferred), or PrismaUI 1.5 or later. With both installed, Magelight is used.
 
 Optional integrations are picked up when they're installed: OBody NG, OStim Standalone, Legacy
 of the Dragonborn, Wheeler, SkyUI's MCM and Custom Skills Framework.
