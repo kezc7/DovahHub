@@ -5839,6 +5839,7 @@ namespace
         bool summon = false;  // the base NPC is flagged Summonable
         bool creature = false;  // race has no FaceGen head; preview its base skin model
         std::uint32_t encounters = 0;  // OStim scenes with the player
+        bool seen = false;  // listed for having been seen nearby, never talked to
         std::string relationship;
         std::string relationshipAuto;  // the game's rank, when a custom one is set
         bool excluded = false;  // left off People / Relationships
@@ -5885,6 +5886,81 @@ namespace
         const std::lock_guard lock{ g_encounterMutex };
         const auto it = g_encounters.find(id);
         return it == g_encounters.end() ? 0 : it->second;
+    }
+
+    // --- People seen nearby. A few times a second, every loaded unique NPC close to the player,
+    // in front of them and in their line of sight is noted by People row id, so People can list
+    // the people you've passed as well as the ones you've talked to. Kept in the co-save. ---
+    constexpr std::size_t kMaxSeenPeople = 20000;
+    constexpr float kSeenDistance = 1200.0f;  // about 17 m
+    constexpr float kSeenCosine = 0.3f;  // within about 70 degrees of where the player faces
+    std::mutex g_seenMutex;
+    std::unordered_set<std::string> g_seenPeople;
+    std::uint32_t g_seenNew = 0;  // noted since the page last got the list
+
+    bool SeenPerson(const std::string& id)
+    {
+        const std::lock_guard lock{ g_seenMutex };
+        return g_seenPeople.contains(id);
+    }
+
+    // Game thread.
+    void SeenPeopleTick()
+    {
+        static std::chrono::steady_clock::time_point last{};
+        const auto now = std::chrono::steady_clock::now();
+        if (now - last < std::chrono::milliseconds(1500)) {
+            return;
+        }
+        last = now;
+        auto* ui = RE::UI::GetSingleton();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* processLists = RE::ProcessLists::GetSingleton();
+        if (!g_saveReady.load() || !ui || ui->GameIsPaused() || !player || !player->Is3DLoaded() || !processLists) {
+            return;
+        }
+        const auto eye = player->GetPosition();
+        const float heading = player->GetAngleZ();
+        const float forwardX = std::sin(heading), forwardY = std::cos(heading);
+        std::vector<std::string> noted;
+        processLists->ForAllActors([&](RE::Actor* actor) {
+            auto* base = actor ? actor->GetActorBase() : nullptr;
+            if (!actor || actor == player || !base || !base->IsUnique() || actor->IsDynamicForm() || !actor->Is3DLoaded()) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            const char* name = actor->GetName();
+            if (!name || !name[0]) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            const auto at = actor->GetPosition();
+            const float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+            const float flat = std::sqrt(dx * dx + dy * dy);
+            if (flat > kSeenDistance || std::abs(dz) > kSeenDistance / 2 || flat < 1.0f ||
+                (dx * forwardX + dy * forwardY) / flat < kSeenCosine) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            auto id = FormKey(actor);
+            if (SeenPerson(id)) {
+                return RE::BSContainer::ForEachResult::kContinue;
+            }
+            bool unused = false;
+            if (player->HasLineOfSight(actor, unused)) {
+                noted.push_back(std::move(id));
+            }
+            return RE::BSContainer::ForEachResult::kContinue;
+        });
+        if (noted.empty()) {
+            return;
+        }
+        const std::lock_guard lock{ g_seenMutex };
+        for (auto& id : noted) {
+            if (g_seenPeople.size() >= kMaxSeenPeople) {
+                break;
+            }
+            if (g_seenPeople.insert(std::move(id)).second) {
+                ++g_seenNew;
+            }
+        }
     }
 
     // Game thread (queued by the listener below).
@@ -6136,7 +6212,9 @@ namespace
                 // a plugin's rank looks the same as one earned in play. It stays as a label; being listed
                 // needs evidence: you've talked, they follow you, or an OStim encounter.
                 const bool following = !summon && !actor->IsDynamicForm() && actor->IsPlayerTeammate();
-                if (!talked && !following && encounters == 0) {
+                // Seen nearby counts too (see SeenPeopleTick), shown as such until you talk to them.
+                const bool seen = !summon && !actor->IsDynamicForm() && SeenPerson(personId);
+                if (!talked && !following && encounters == 0 && !seen) {
                     continue;
                 }
 
@@ -6144,6 +6222,7 @@ namespace
                 row.name = name;
                 row.id = std::move(personId);
                 row.encounters = encounters;
+                row.seen = seen && !talked && !following;
                 row.refId = actor->GetFormID();
                 row.baseId = HexFormId(base->GetFormID());
                 row.female = base->IsFemale();
@@ -6339,6 +6418,7 @@ namespace
             flag("recruitable", row.recruitable);
             flag("summon", row.summon);
             flag("creature", row.creature);
+            flag("seen", row.seen);
             // null hides the count: counting is off or OStim wasn't found.
             script += ",\"encounters\":";
             script += g_ostimFound.load() && g_ostimEncounters.load() ? std::to_string(row.encounters) : "null";
@@ -10775,6 +10855,8 @@ namespace
     constexpr std::uint32_t kJourneyVersion = 1;
     constexpr std::uint32_t kEncounterRecord = 'OSEN';
     constexpr std::uint32_t kEncounterVersion = 1;
+    constexpr std::uint32_t kSeenRecord = 'SEEN';
+    constexpr std::uint32_t kSeenVersion = 1;
     constexpr std::uint32_t kMaxCosaveString = 1024;
 
     bool WriteCosaveString(SKSE::SerializationInterface* a_intfc, const std::string& value)
@@ -10937,11 +11019,53 @@ namespace
         logger::info("DovahHub: OStim encounters loaded ({} people)", g_encounters.size());
     }
 
+    void SaveSeenPeople(SKSE::SerializationInterface* a_intfc)
+    {
+        const std::lock_guard lock{ g_seenMutex };
+        if (!a_intfc->OpenRecord(kSeenRecord, kSeenVersion)) {
+            logger::error("DovahHub: seen people co-save record could not be opened");
+            return;
+        }
+        const auto count = static_cast<std::uint32_t>(g_seenPeople.size());
+        bool ok = a_intfc->WriteRecordData(count);
+        for (const auto& id : g_seenPeople) {
+            ok = ok && WriteCosaveString(a_intfc, id);
+        }
+        logger::info("DovahHub: seen people saved ({}{})", count, ok ? "" : ", write failed");
+    }
+
+    void LoadSeenPeople(SKSE::SerializationInterface* a_intfc, std::uint32_t version)
+    {
+        if (version != kSeenVersion) {
+            logger::warn("DovahHub: seen people record version {} not understood; starting empty", version);
+            return;
+        }
+        std::uint32_t count = 0;
+        if (a_intfc->ReadRecordData(count) != sizeof(count)) {
+            return;
+        }
+        std::unordered_set<std::string> loaded;
+        for (std::uint32_t i = 0; i < count && loaded.size() < kMaxSeenPeople; ++i) {
+            std::string id;
+            if (!ReadCosaveString(a_intfc, id)) {
+                logger::warn("DovahHub: seen people record ended early after {}", loaded.size());
+                break;
+            }
+            if (!id.empty()) {
+                loaded.insert(std::move(id));
+            }
+        }
+        const std::lock_guard lock{ g_seenMutex };
+        g_seenPeople = std::move(loaded);
+        logger::info("DovahHub: seen people loaded ({})", g_seenPeople.size());
+    }
+
     void OnCosaveSave(SKSE::SerializationInterface* a_intfc)
     {
         SaveBestiary(a_intfc);
         SaveJourney(a_intfc);
         SaveEncounters(a_intfc);
+        SaveSeenPeople(a_intfc);
         DovahHub::Family::Save(a_intfc);
         DovahHub::PlayerOutfits::Save(a_intfc);
         DovahHub::Biography::Save(a_intfc);
@@ -10963,6 +11087,8 @@ namespace
                 LoadJourney(a_intfc, version);
             } else if (type == kEncounterRecord) {
                 LoadEncounters(a_intfc, version);
+            } else if (type == kSeenRecord) {
+                LoadSeenPeople(a_intfc, version);
             } else if (type == DovahHub::Family::kRecord) {
                 DovahHub::Family::Load(a_intfc, version, length);
             } else if (type == DovahHub::PlayerOutfits::kRecord) {
@@ -11008,6 +11134,11 @@ namespace
             const std::lock_guard lock{ g_journeyMutex };
             g_journey.clear();
             g_journeyDropped = 0;
+        }
+        {
+            const std::lock_guard lock{ g_seenMutex };
+            g_seenPeople.clear();
+            g_seenNew = 0;
         }
         const std::lock_guard lock{ g_encounterMutex };
         g_encounters.clear();
@@ -17167,6 +17298,7 @@ namespace
                     pending = false;
                     WardrobePollSituations();
                     PlayerAutoOutfitTick(false);
+                    SeenPeopleTick();
                 });
             }
         }).detach();

@@ -247,7 +247,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.90.3<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.91.0<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -732,6 +732,7 @@
               <button type="button" class="hearth-filter-chip" data-filter="holds">Holds <small>(<span data-count-for="holds">0</span>)</small></button>
               <button type="button" class="hearth-filter-chip" data-filter="factions">Factions <small>(<span data-count-for="factions">0</span>)</small></button>
               <button type="button" class="hearth-filter-chip" data-filter="notable">Notable <small>(<span data-count-for="notable">0</span>)</small></button>
+              <button type="button" class="hearth-filter-chip" data-filter="seen">Seen <small>(<span data-count-for="seen">0</span>)</small></button>
               <button type="button" class="hearth-filter-chip" data-filter="hidden">Hidden <small>(<span data-count-for="hidden">0</span>)</small></button>
             </div>
             <label class="hearth-search hearth-companion-search">
@@ -6144,6 +6145,7 @@
         holds: uniqueNonEmpty(listed.map(function (p) { return p.hold; })).length,
         factions: uniqueNonEmpty([].concat.apply([], listed.map(function (p) { return p.factions.map(function (f) { return f.name; }); }))).length,
         notable: listed.filter(function (p) { return p.essential; }).length,
+        seen: listed.filter(function (p) { return p.seen; }).length,
         hidden: latestPeople.length - listed.length
       };
       peopleFilterRail.querySelectorAll('[data-count-for]').forEach(function (el) {
@@ -6387,6 +6389,7 @@
     function listedPeople() {
       let visible = peopleInView();
       if (activePeopleFilter === 'notable') visible = visible.filter(function (p) { return p.essential; });
+      if (activePeopleFilter === 'seen') visible = visible.filter(function (p) { return p.seen; });
       if (peopleSearchQuery) visible = visible.filter(function (p) { return p.name.toLowerCase().includes(peopleSearchQuery); });
       return visible;
     }
@@ -6971,6 +6974,7 @@
       if (reveal) {
         const person = personById(id);
         const visible = person && (activePeopleFilter !== 'notable' || person.essential) &&
+          (activePeopleFilter !== 'seen' || person.seen) &&
           (activePeopleFilter === 'hidden') === person.excluded &&
           (!peopleSearchQuery || person.name.toLowerCase().includes(peopleSearchQuery));
         if (!visible) {
@@ -7001,6 +7005,11 @@
       if (person.following) {
         const tag = document.createElement('em');
         tag.textContent = 'Following';
+        row.appendChild(tag);
+      } else if (person.seen) {
+        const tag = document.createElement('em');
+        tag.className = 'is-seen';
+        tag.textContent = 'Seen';
         row.appendChild(tag);
       } else if (person.essential) {
         row.appendChild(icon('pp-crown', 'hearth-row-crown'));
@@ -7033,6 +7042,8 @@
       let visible = peopleInView();
       if (activePeopleFilter === 'notable') {
         visible = visible.filter(function (p) { return p.essential; });
+      } else if (activePeopleFilter === 'seen') {
+        visible = visible.filter(function (p) { return p.seen; });
       }
       if (peopleSearchQuery) {
         visible = visible.filter(function (p) { return p.name.toLowerCase().includes(peopleSearchQuery); });
@@ -8041,6 +8052,7 @@
           recruitable: p.recruitable === true,
           summon: p.summon === true,
           creature: p.creature === true,
+          seen: p.seen === true,
           // null when OStim counting is off or OStim is missing.
           encounters: Number.isFinite(p.encounters) ? p.encounters : null,
           relationship: text(p.relationship),

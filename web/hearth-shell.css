@@ -675,6 +675,7 @@ button, .hearth-rail-item, .hearth-list-row, .hearth-quest-row, .hearth-companio
 .hearth-companion-row b { display: block; font-weight: 400; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hearth-companion-row small { display: block; margin-top: .1rem; color: var(--muted); font-size: .8rem; }
 .hearth-companion-row em { flex: 0 0 auto; color: var(--green); font-style: normal; font-size: .9rem; }
+.hearth-companion-row em.is-seen { color: var(--muted); }
 .hearth-companion-row:hover:not(.is-selected) { color: #fff; background: rgba(255, 255, 255, .03); }
 .hearth-companion-row.is-selected { color: #fff; background: var(--select); border-color: rgba(var(--accent-rgb), .32); box-shadow: inset .2rem 0 var(--accent); }
 .hearth-companion-row.is-selected svg { fill: url(#g-gold); }
