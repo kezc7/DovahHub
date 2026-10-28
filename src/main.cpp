@@ -16207,6 +16207,16 @@ namespace
 
                 const auto scanCode = button->GetIDCode();
                 if (scanCode == g_openScanCode.load()) {
+                    // A bare key means bare: other mods bind chords on the same letter (Chronicle's settings
+                    // are Shift+N), so leave the press alone while a modifier is held. Ask Windows rather than
+                    // the event list, which is what those mods do, so the two agree.
+                    const auto held = [](int a_vk) { return (GetAsyncKeyState(a_vk) & 0x8000) != 0; };
+                    if (held(VK_SHIFT) || held(VK_CONTROL) || held(VK_MENU)) {
+                        if (!g_isOpen) {
+                            logger::info("DovahHub: open key ignored because a modifier is held");
+                        }
+                        continue;
+                    }
                     // The open key is an ordinary letter, so only take it in normal play: not while typing in the
                     // console, reading, trading, in another game menu (all pause) or in dialogue (which doesn't).
                     if (auto* ui = RE::UI::GetSingleton();
