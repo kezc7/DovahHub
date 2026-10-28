@@ -4,7 +4,18 @@ const page = fs.readFileSync('web/index.html', 'utf8');
 const native = fs.readFileSync('src/main.cpp', 'utf8');
 // Start makes everyone missing; the automatic run only takes people new since last time, once per opening.
 assert(page.includes("portraitStudioStart.addEventListener('click', function () { startPortraitStudio(); });"));
-assert(page.includes('const queue = automatic ? newPeople : portraitStudioCandidates();'));
+assert(page.includes('const queue = automatic ? newPeople : portraitStudioCandidates(replaceAll);'));
+// Remake all does everyone listed again: it shows the drawn head, saves over the saved one, and skips nobody.
+assert(page.includes('id="portrait-studio-remake"') && page.includes('startPortraitStudio(null, true)'));
+assert(page.includes("(person.portrait && !portraitStudio.replace)"));
+assert(page.includes('while (!portraitStudio.replace && portraitStudio.index'));
+assert(page.includes("v.kind === 'live' && v.mode !== 'body'"));
+// The prefix stays put: an update must not make everyone's head again.
+assert(native.includes('kAutoPortraitPrefix = "pr11_";') && !native.includes('bumped whenever head drawing changes'));
+// A portrait being saved gets the page's panel colour behind the head, whatever the page asked for.
+assert(native.includes('!g_item3DBox.paintBackdrop && !PortraitCapturePending()'));
+assert(native.split('ReadBackdropColour(a_payload, box);').length === 3);
+assert(page.includes('r: colour[0], g: colour[1], b: colour[2]'));
 assert(!page.includes('scheduleAutomaticPortraits'));
 assert(page.includes('newPortraitsDue = true;') && page.includes('newPortraitsDue = false;'));
 assert(page.includes('p.portraitNew') && page.includes('dovahhubMarkPortraitsKnown'));

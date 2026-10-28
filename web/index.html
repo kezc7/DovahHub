@@ -247,7 +247,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.90.1<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.90.2<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -742,9 +742,10 @@
             <div class="hearth-portrait-studio" id="portrait-studio">
               <div class="hearth-portrait-studio__buttons">
                 <button type="button" class="hearth-proof-button" id="portrait-studio-start"><svg aria-hidden="true"><use href="#ui-image"/></svg>Make portraits <small id="portrait-studio-count"></small></button>
+                <button type="button" class="hearth-proof-button" id="portrait-studio-remake">Remake all</button>
                 <button type="button" class="hearth-proof-button" id="portrait-studio-stop" hidden>Stop</button>
               </div>
-              <small id="portrait-studio-status">Saves a portrait for everyone listed who has none, followers first.</small>
+              <small id="portrait-studio-status">Makes a portrait for everyone listed who has none, followers first. Remake all does everyone again.</small>
             </div>
           </aside>
 
@@ -6204,11 +6205,13 @@
       if (peopleHoleOn && !shown) lastItem3DBoxKey = '';  // the item box is sent again
       peopleHoleOn = shown;
       updateNative3DHole();
+      const colour = item3dBackdrop();
       window.dovahhubSetPeopleRect(JSON.stringify({
         x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
         viewW: window.innerWidth, viewH: window.innerHeight,
         visible: shown,
         backdrop: false,  // the person stands over the world, like the item
+        r: colour[0], g: colour[1], b: colour[2],  // a portrait being saved gets this behind the head
         shade: worldShadeAt(parts.frame)  // as dark as the page around the frame
       }));
     }
@@ -6351,7 +6354,7 @@
     function savePersonHead() {
       const person = personById(selectedPersonId);
       const view = personViews[personViewIndex] || null;
-      if (!person || person.portrait || !view || view.kind !== 'live' || (view.mode !== 'head' && view.mode !== 'model')) return;
+      if (!person || (person.portrait && !portraitStudio.replace) || !view || view.kind !== 'live' || (view.mode !== 'head' && view.mode !== 'model')) return;
       if ((personHeadSaveAsked.has(person.refId) && !portraitStudio.active) || typeof window.dovahhubSavePersonPortrait !== 'function') return;
       personHeadSaveAsked.add(person.refId);
       window.dovahhubSavePersonPortrait(JSON.stringify({ refId: person.refId }));
@@ -6373,8 +6376,9 @@
     // Portrait studio: steps the People view through everyone listed without a portrait (followers
     // first), showing each head so the normal head save runs. The person must stay on screen while
     // it saves, so picking someone else or leaving People stops it.
-    const portraitStudio = { active: false, automatic: false, returnTo: '', lastId: '', queue: [], index: 0, current: null, made: 0, missing: 0, failed: 0, latency: 0, currentStartedAt: 0, timer: 0 };
+    const portraitStudio = { active: false, automatic: false, replace: false, returnTo: '', lastId: '', queue: [], index: 0, current: null, made: 0, missing: 0, failed: 0, latency: 0, currentStartedAt: 0, timer: 0 };
     const portraitStudioStart = document.getElementById('portrait-studio-start');
+    const portraitStudioRemake = document.getElementById('portrait-studio-remake');
     const portraitStudioStop = document.getElementById('portrait-studio-stop');
     const portraitStudioCount = document.getElementById('portrait-studio-count');
     const portraitStudioStatus = document.getElementById('portrait-studio-status');
@@ -6387,8 +6391,9 @@
       return visible;
     }
 
-    function portraitStudioCandidates() {
-      const needing = listedPeople().filter(function (p) { return p.refId > 0 && !p.portrait; });
+    // Everyone listed without a portrait; with all, everyone listed (Remake all).
+    function portraitStudioCandidates(all) {
+      const needing = listedPeople().filter(function (p) { return p.refId > 0 && (all || !p.portrait); });
       return needing.filter(function (p) { return p.following; }).concat(needing.filter(function (p) { return !p.following; }));
     }
 
@@ -6397,6 +6402,7 @@
       if (portraitStudio.active) return;
       if (inWebBrowser()) {
         portraitStudioStart.hidden = true;
+        portraitStudioRemake.hidden = true;
         portraitStudioCount.textContent = '';
         portraitStudioStatus.textContent = 'Portraits are made in the game.';
         return;
@@ -6404,16 +6410,19 @@
       const count = portraitStudioCandidates().length;
       portraitStudioCount.textContent = count > 0 ? '(' + count + ')' : '';
       portraitStudioStart.disabled = count === 0;
+      portraitStudioRemake.disabled = portraitStudioCandidates(true).length === 0;
     }
 
     // With a queue it's the automatic run for new people, which goes back to who you had selected.
-    function startPortraitStudio(newPeople) {
+    // replaceAll makes everyone listed again, saved or not.
+    function startPortraitStudio(newPeople, replaceAll) {
       if (portraitStudio.active || inWebBrowser()) return;
       const automatic = Array.isArray(newPeople);
-      const queue = automatic ? newPeople : portraitStudioCandidates();
+      const queue = automatic ? newPeople : portraitStudioCandidates(replaceAll);
       if (queue.length === 0) return;
-      Object.assign(portraitStudio, { active: true, automatic: automatic, returnTo: automatic ? selectedPersonId : '', lastId: '', queue: queue, index: 0, current: null, made: 0, missing: 0, failed: 0, latency: 0, currentStartedAt: 0 });
+      Object.assign(portraitStudio, { active: true, automatic: automatic, replace: !automatic && !!replaceAll, returnTo: automatic ? selectedPersonId : '', lastId: '', queue: queue, index: 0, current: null, made: 0, missing: 0, failed: 0, latency: 0, currentStartedAt: 0 });
       portraitStudioStart.hidden = true;
+      portraitStudioRemake.hidden = true;
       portraitStudioStop.hidden = false;
       personDetailPanel.scrollTop = 0;
       studioNext();
@@ -6423,8 +6432,10 @@
       if (!portraitStudio.active) return;
       clearTimeout(portraitStudio.timer);
       portraitStudio.active = false;
+      portraitStudio.replace = false;
       portraitStudio.current = null;
       portraitStudioStart.hidden = false;
+      portraitStudioRemake.hidden = false;
       portraitStudioStop.hidden = true;
       const parts = [portraitStudio.made + ' made'];
       if (portraitStudio.missing > 0) parts.push(portraitStudio.missing + ' without a model');
@@ -6445,7 +6456,7 @@
     function studioNext() {
       if (!portraitStudio.active) return;
       if (peopleRoutePanel.hidden) { stopPortraitStudio('Stopped (left People)'); return; }
-      while (portraitStudio.index < portraitStudio.queue.length && portraitStudio.queue[portraitStudio.index].portrait) {
+      while (!portraitStudio.replace && portraitStudio.index < portraitStudio.queue.length && portraitStudio.queue[portraitStudio.index].portrait) {
         portraitStudio.index += 1;
       }
       if (portraitStudio.index >= portraitStudio.queue.length) { stopPortraitStudio(''); return; }
@@ -6453,7 +6464,7 @@
       portraitStudio.current = person;
       portraitStudio.lastId = person.id;
       portraitStudio.currentStartedAt = Date.now();
-      portraitStudioStatus.textContent = (portraitStudio.automatic ? 'Making portraits of new people: ' : 'Making portraits: ') +
+      portraitStudioStatus.textContent = (portraitStudio.automatic ? 'Making portraits of new people: ' : portraitStudio.replace ? 'Remaking portraits: ' : 'Making portraits: ') +
         (portraitStudio.index + 1) + ' of ' + portraitStudio.queue.length + ' \u00b7 ' + person.name +
         (portraitStudio.automatic ? '. Press anything to stop.' : '');
       clearTimeout(portraitStudio.timer);
@@ -6484,6 +6495,7 @@
     }
 
     portraitStudioStart.addEventListener('click', function () { startPortraitStudio(); });
+    portraitStudioRemake.addEventListener('click', function () { startPortraitStudio(null, true); });
     portraitStudioStop.addEventListener('click', function () { stopPortraitStudio('Stopped'); });
 
     // New people: the first time People shows after DovahHub opens, everyone met since last time
@@ -6933,6 +6945,11 @@
       if (person.refId > 0) personViews.push({ kind: 'live', mode: person.creature ? 'model' : 'head', refId: person.refId });
       if (person.loaded && !person.dead && person.refId > 0) {
         personViews.push({ kind: 'live', mode: 'body', refId: person.refId });
+      }
+      // A remake shows the drawn head, not the saved picture, so the head can be saved again.
+      if (portraitStudio.active && portraitStudio.replace) {
+        const live = personViews.findIndex(function (v) { return v.kind === 'live' && v.mode !== 'body'; });
+        if (live >= 0) personViewIndex = live;
       }
       showPersonView();
     }

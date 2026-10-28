@@ -3970,6 +3970,7 @@ namespace
     }
 
     void PaintItem3DBackdrop();
+    bool PortraitCapturePending();
 
     // The game draws every 3D view (items and people) through this menu; see the game-3D section below.
     void Game3DBeforeRender(RE::Inventory3DManager& a_manager);
@@ -4265,12 +4266,14 @@ namespace
     }
 
     // Solid backdrop under the game's item: just before it draws, ClearView the preview box with
-    // the panel colour so the page's hole shows the item on that instead of the world.
+    // the panel colour so the page's hole shows the item on that instead of the world. A portrait
+    // being saved always gets it, so the picture doesn't carry whatever the world or another menu
+    // drew under the head.
     void ShadeItem3DBox();
 
     void PaintItem3DBackdrop()
     {
-        if (g_item3DBox.valid && !g_item3DBox.paintBackdrop) {
+        if (g_item3DBox.valid && !g_item3DBox.paintBackdrop && !PortraitCapturePending()) {
             ShadeItem3DBox();
             return;
         }
@@ -4519,6 +4522,17 @@ namespace
         }
     }
 
+    // The page's panel colour for the backdrop, as r, g, b out of 255.
+    void ReadBackdropColour(const char* a_payload, Item3DBox& a_box)
+    {
+        static constexpr const char* kNames[] = { "r", "g", "b" };
+        for (int channel = 0; channel < 3; ++channel) {
+            if (const auto value = ExtractJsonNumberField(a_payload, kNames[channel]); value && std::isfinite(*value)) {
+                a_box.backdrop[channel] = static_cast<float>(std::clamp(*value / 255.0, 0.0, 1.0));
+            }
+        }
+    }
+
     void OnWebSetItem3DBox(const char* a_payload)
     {
         Item3DBox box;
@@ -4534,12 +4548,7 @@ namespace
         if (const auto shade = ExtractJsonNumberField(a_payload, "shade"); shade && std::isfinite(*shade)) {
             box.shade = static_cast<float>(std::clamp(*shade, 0.0, 0.95));
         }
-        for (int channel = 0; channel < 3; ++channel) {
-            static constexpr const char* kNames[] = { "r", "g", "b" };
-            if (const auto value = ExtractJsonNumberField(a_payload, kNames[channel]); value && std::isfinite(*value)) {
-                box.backdrop[channel] = static_cast<float>(std::clamp(*value / 255.0, 0.0, 1.0));
-            }
-        }
+        ReadBackdropColour(a_payload, box);
         SKSE::GetTaskInterface()->AddTask([box]() {
             // The page sends the item box only while an item view shows, so a person still shown gives way.
             if (PersonShown()) {
@@ -4714,10 +4723,10 @@ namespace
         return std::format("textures\\actors\\character\\FaceGenData\\FaceTint\\{}\\{:08X}.dds", a_key.plugin, a_key.id);
     }
 
-    // A plain file name (letters, digits, . _ -), as the portrait folder serves. The prefix
-    // changes whenever the drawing does, so heads saved by an older renderer are made again.
-    // pr1_ is for heads drawn by the game under PrismaUI.
-    constexpr std::string_view kAutoPortraitPrefix = "pr11_";  // bumped whenever head drawing changes
+    // A plain file name (letters, digits, . _ -), as the portrait folder serves. Heads saved under
+    // another prefix are ignored, so changing it makes everyone's head again on the next visit:
+    // leave it alone, and let people use Remake all when the drawing improves.
+    constexpr std::string_view kAutoPortraitPrefix = "pr11_";
 
     std::string AutoPortraitName(const FaceGenKey& a_key)
     {
@@ -4883,7 +4892,25 @@ namespace
                 g_autoPortraits.insert(name);
             }
         }
-        logger::info("DovahHub: {} saved FaceGen portrait(s) found", g_autoPortraits.size());
+        // A head saved under an earlier prefix is dead weight once the current one exists.
+        std::vector<std::filesystem::path> stale;
+        for (const auto& entry : std::filesystem::directory_iterator(GetPortraitDirectory(), ec)) {
+            const auto name = entry.path().filename().string();
+            const auto underscore = name.find('_');
+            if (!name.starts_with("pr") || name.starts_with(kAutoPortraitPrefix) || underscore == std::string::npos ||
+                name.find_first_not_of("0123456789", 2) != underscore) {
+                continue;
+            }
+            if (g_autoPortraits.contains(std::string(kAutoPortraitPrefix) + name.substr(underscore + 1))) {
+                stale.push_back(entry.path());
+            }
+        }
+        std::size_t removed = 0;
+        for (const auto& path : stale) {
+            std::error_code removeError;
+            removed += std::filesystem::remove(path, removeError) ? 1 : 0;
+        }
+        logger::info("DovahHub: {} saved FaceGen portrait(s) found, {} older copies removed", g_autoPortraits.size(), removed);
     }
 
     // People already offered an automatic portrait, as hex ref IDs in portraits/known.txt, so
@@ -7770,6 +7797,8 @@ namespace
     };
     PortraitRequest g_portraitRequest;  // game thread
 
+    bool PortraitCapturePending() { return g_portraitRequest.pending; }
+
     void SendPortraitSaved(std::uint32_t a_formId, std::string_view a_name, std::string_view a_reason);
 
     // A card picture goes back to the card, never into a portrait.
@@ -8165,11 +8194,12 @@ namespace
         const bool visible = ExtractJsonBoolField(a_payload, "visible", false);
         box.valid = box.w > 4 && box.h > 4 && box.viewW > 0 && box.viewH > 0 && IsSaneScreenValue(box.x) && IsSaneScreenValue(box.y);
         // The page asks for no backdrop so the person stands over the (blurred) world like the item
-        // does; older pages still get one.
+        // does; older pages still get one. The colour is for saving a portrait.
         box.paintBackdrop = ExtractJsonBoolField(a_payload, "backdrop", true);
         if (const auto shade = ExtractJsonNumberField(a_payload, "shade"); shade && std::isfinite(*shade)) {
             box.shade = static_cast<float>(std::clamp(*shade, 0.0, 0.95));
         }
+        ReadBackdropColour(a_payload, box);
         if (visible && box.valid) {
             g_peopleSurfaceSize.store((std::min)(box.w, box.h));
         }
