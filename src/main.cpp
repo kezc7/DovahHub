@@ -4728,6 +4728,14 @@ namespace
     // leave it alone, and let people use Remake all when the drawing improves.
     constexpr std::string_view kAutoPortraitPrefix = "pr11_";
 
+    // A saved head, under this prefix or an earlier one (pr<n>_ or fg<n>_), as against a chosen picture.
+    bool IsAutoHeadName(const std::string& a_name)
+    {
+        const auto underscore = a_name.find('_');
+        return (a_name.starts_with("pr") || a_name.starts_with("fg")) && underscore != std::string::npos &&
+               a_name.find_first_not_of("0123456789", 2) == underscore && a_name.ends_with(".png");
+    }
+
     std::string AutoPortraitName(const FaceGenKey& a_key)
     {
         std::string name(kAutoPortraitPrefix);
@@ -4808,8 +4816,7 @@ namespace
                     const std::string name = entry.path().filename().string();
                     const std::string lowered = lower(name);
                     const bool list = lowered == "notes.txt" || lowered == "portraits.txt" || lowered == "ranks.txt" || lowered == "wardrobe.json";
-                    const bool autoHead = name.rfind("fg", 0) == 0 && name.find('_') != std::string::npos &&
-                                          std::all_of(name.begin() + 2, name.begin() + name.find('_'), [](unsigned char c) { return std::isdigit(c); });
+                    const bool autoHead = IsAutoHeadName(name);
                     if (autoHead && name.rfind(prefix, 0) != 0) {
                         continue;  // an older renderer's head: it will be saved again
                     }
@@ -4896,12 +4903,10 @@ namespace
         std::vector<std::filesystem::path> stale;
         for (const auto& entry : std::filesystem::directory_iterator(GetPortraitDirectory(), ec)) {
             const auto name = entry.path().filename().string();
-            const auto underscore = name.find('_');
-            if (!name.starts_with("pr") || name.starts_with(kAutoPortraitPrefix) || underscore == std::string::npos ||
-                name.find_first_not_of("0123456789", 2) != underscore) {
+            if (!IsAutoHeadName(name) || name.starts_with(kAutoPortraitPrefix)) {
                 continue;
             }
-            if (g_autoPortraits.contains(std::string(kAutoPortraitPrefix) + name.substr(underscore + 1))) {
+            if (g_autoPortraits.contains(std::string(kAutoPortraitPrefix) + name.substr(name.find('_') + 1))) {
                 stale.push_back(entry.path());
             }
         }
@@ -13289,6 +13294,38 @@ namespace
         SKSE::GetTaskInterface()->AddTask([ids = list("refIds"), failed = list("failed")]() { MarkPortraitKnown(ids, failed); });
     }
 
+    // Remake all: every saved head goes, here and in the backup, and the page's studio makes them again.
+    void OnWebClearAutoPortraits(const char*)
+    {
+        SKSE::GetTaskInterface()->AddTask([]() {
+            std::size_t removed = 0;
+            for (const auto& folder : { GetPortraitDirectory(), GetPortraitStore() }) {
+                std::error_code ec;
+                if (folder.empty() || !std::filesystem::is_directory(folder, ec)) {
+                    continue;
+                }
+                std::vector<std::filesystem::path> heads;
+                for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+                    if (IsAutoHeadName(entry.path().filename().string())) {
+                        heads.push_back(entry.path());
+                    }
+                }
+                for (const auto& path : heads) {
+                    std::error_code removeError;
+                    removed += std::filesystem::remove(path, removeError) ? 1 : 0;
+                }
+            }
+            g_autoPortraits.clear();
+            logger::info("DovahHub: {} saved head(s) removed for a remake", removed);
+            if (g_viewApi && g_viewApi->IsValid(g_view)) {
+                RefreshPeople(g_view);
+                RefreshCompanions(g_view);
+                RefreshFamily(g_view);
+                g_viewApi->ExecuteJavaScript(g_view, std::format("window.dovahhubAutoPortraitsCleared && window.dovahhubAutoPortraitsCleared({{\"removed\":{}}});", removed).c_str());
+            }
+        });
+    }
+
     void OnWebSetOStimEncounters(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", true);
@@ -18142,6 +18179,7 @@ namespace
             { "dovahhubSetAutoPortraits", OnWebSetAutoPortraits },
             { "dovahhubSetWebAccess", OnWebSetWebAccess },
             { "dovahhubMarkPortraitsKnown", OnWebMarkPortraitsKnown },
+            { "dovahhubClearAutoPortraits", OnWebClearAutoPortraits },
             { "dovahhubSetMuseumTab", OnWebSetMuseumTab },
             { "dovahhubSetNativeItem3D", OnWebSetNativeItem3D },
             { "dovahhubSetContainerTest", OnWebSetContainerTest },

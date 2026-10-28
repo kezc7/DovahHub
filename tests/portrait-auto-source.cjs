@@ -4,12 +4,13 @@ const page = fs.readFileSync('web/index.html', 'utf8');
 const native = fs.readFileSync('src/main.cpp', 'utf8');
 // Start makes everyone missing; the automatic run only takes people new since last time, once per opening.
 assert(page.includes("portraitStudioStart.addEventListener('click', function () { startPortraitStudio(); });"));
-assert(page.includes('const queue = automatic ? newPeople : portraitStudioCandidates(replaceAll);'));
-// Remake all does everyone listed again: it shows the drawn head, saves over the saved one, and skips nobody.
-assert(page.includes('id="portrait-studio-remake"') && page.includes('startPortraitStudio(null, true)'));
-assert(page.includes("(person.portrait && !portraitStudio.replace)"));
-assert(page.includes('while (!portraitStudio.replace && portraitStudio.index'));
-assert(page.includes("v.kind === 'live' && v.mode !== 'body'"));
+assert(page.includes('const queue = automatic ? newPeople : portraitStudioCandidates();'));
+// Remake all asks twice, clears every saved head (served folder and backup) and only then starts the studio.
+const web = fs.readFileSync('src/WebAccess.cpp', 'utf8');
+assert(page.includes('id="portrait-studio-remake"') && page.includes("portraitStudioRemake.textContent = 'Remake all: sure?'"));
+assert(page.includes("window.dovahhubClearAutoPortraits('{}')") && page.includes('window.dovahhubAutoPortraitsCleared = function'));
+assert(native.includes('{ "dovahhubClearAutoPortraits", OnWebClearAutoPortraits }') && native.includes('GetPortraitDirectory(), GetPortraitStore()'));
+assert(web.includes('"dovahhubClearAutoPortraits"'));
 // The prefix stays put: an update must not make everyone's head again.
 assert(native.includes('kAutoPortraitPrefix = "pr11_";') && !native.includes('bumped whenever head drawing changes'));
 // A portrait being saved gets the page's panel colour behind the head, whatever the page asked for.
