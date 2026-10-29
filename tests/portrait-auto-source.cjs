@@ -17,6 +17,9 @@ assert(native.includes('kAutoPortraitPrefix = "pr11_";') && !native.includes('bu
 assert(native.includes('!g_item3DBox.paintBackdrop && !PortraitCapturePending()'));
 assert(native.split('ReadBackdropColour(a_payload, box);').length === 3);
 assert(page.includes('r: colour[0], g: colour[1], b: colour[2]'));
+// With no 3D view on screen the page says so and native stops shading the old box.
+assert(page.includes("window.dovahhubSetItem3DBox(JSON.stringify({ hide: true }));"));
+assert(native.includes('if (ExtractJsonBoolField(a_payload, "hide", false))') && native.includes('g_item3DBox.valid = false;'));
 assert(!page.includes('scheduleAutomaticPortraits'));
 assert(page.includes('newPortraitsDue = true;') && page.includes('newPortraitsDue = false;'));
 assert(page.includes('p.portraitNew') && page.includes('dovahhubMarkPortraitsKnown'));

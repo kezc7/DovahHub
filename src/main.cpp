@@ -4535,6 +4535,16 @@ namespace
 
     void OnWebSetItem3DBox(const char* a_payload)
     {
+        // No 3D view on screen. The game's 3D session keeps running while DovahHub is open, so
+        // without this the last box stayed shaded on every other tab. A person on screen keeps theirs.
+        if (ExtractJsonBoolField(a_payload, "hide", false)) {
+            SKSE::GetTaskInterface()->AddTask([]() {
+                if (!(PersonShown() && g_personBoxVisible.load())) {
+                    g_item3DBox.valid = false;
+                }
+            });
+            return;
+        }
         Item3DBox box;
         box.x = ExtractJsonNumberField(a_payload, "x").value_or(0.0);
         box.y = ExtractJsonNumberField(a_payload, "y").value_or(0.0);
