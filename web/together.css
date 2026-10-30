@@ -1,7 +1,7 @@
 /* Together: the Companions tab's history view. */
 .wf-together-switch { margin: .4rem 0 1rem; }
 .hearth-companion-copy.is-together > #companion-detail-facts,
-.hearth-companion-copy.is-together > .wf-wardrobe-summary { display: none; }
+.hearth-companion-copy.is-together > .wf-wardrobe-summary, .hearth-companion-copy.is-together > .wf-companion-party { display: none; }
 .wf-together { display: flex; flex-direction: column; min-height: 0; }
 .wf-together[hidden] { display: none; }
 .wf-together-since { margin: 0 0 1rem; color: var(--ink-soft); font-size: 1.05rem; }

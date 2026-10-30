@@ -8,6 +8,7 @@
 #include "host/HostView.h"
 #include "BodySkin.h"
 #include "CreaturePreview.h"
+#include "Dismiss.h"
 #include "Family.h"
 #include "LibraryBookReturn.h"
 #include "Biography.h"
@@ -17816,6 +17817,38 @@ namespace
     }
 
     // Page: {refId}. Back to what they wear for real.
+    // Page: {refId, force}. Dismisses a companion (Dismiss.h), then sends the companions again once
+    // the follower scripts have had a moment.
+    void OnWebDismissCompanion(const char* a_payload)
+    {
+        const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
+        const bool force = ExtractJsonBoolField(a_payload, "force", false);
+        SKSE::GetTaskInterface()->AddTask([refId, force]() {
+            auto* actor = refId >= 1.0 ? RE::TESForm::LookupByID<RE::Actor>(static_cast<RE::FormID>(refId)) : nullptr;
+            nlohmann::json result;
+            if (!actor || actor->IsPlayerRef()) {
+                result = { { "ok", false }, { "route", "none" }, { "message", "They aren't here." } };
+            } else if (!actor->IsPlayerTeammate()) {
+                result = { { "ok", false }, { "route", "none" }, { "message", "They aren't following you." } };
+            } else {
+                result = DovahHub::Dismiss::Companion(actor, force);
+            }
+            result["refId"] = static_cast<std::uint32_t>(refId);
+            if (g_viewApi && g_viewApi->IsValid(g_view)) {
+                const std::string script = "window.dovahhubDismissResult && window.dovahhubDismissResult(" + result.dump() + ");";
+                g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+            }
+            std::thread([]() {
+                std::this_thread::sleep_for(std::chrono::milliseconds(2500));
+                SKSE::GetTaskInterface()->AddTask([]() {
+                    if (g_isOpen) {
+                        RefreshCompanions(g_view);
+                    }
+                });
+            }).detach();
+        });
+    }
+
     void OnWebWardrobeCancel(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
@@ -18451,6 +18484,7 @@ namespace
             { "dovahhubWardrobeSituation", OnWebWardrobeSituation },
             { "dovahhubWardrobeWig", OnWebWardrobeWig },
             { "dovahhubWardrobeHair", OnWebWardrobeHair },
+            { "dovahhubDismissCompanion", OnWebDismissCompanion },
             { "dovahhubWheelGet", OnWebWheelGet },
             { "dovahhubItemDetail", OnWebItemDetail },
             { "dovahhubCharge", OnWebCharge },

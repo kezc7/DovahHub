@@ -1443,6 +1443,10 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 .wf-companion-wardrobe-current { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin: .3rem 0 .6rem; }
 .wf-companion-wardrobe-current .wf-wardrobe-wearing { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .wf-companion-wardrobe-current .hearth-proof-button { flex: 0 0 auto; align-self: center; }
+.wf-companion-party { margin-top: 1rem; }
+.wf-companion-party-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .3rem 0 .4rem; }
+.wf-companion-party-confirm p { margin: .3rem 0 .2rem; color: var(--ink-soft); }
+.wf-companion-party .hearth-detail-note:empty { display: none; }
 /* When they wear what, and Wig & hair, in the middle column. */
 .wf-wardrobe-when { padding: 1.5rem 1.8rem; }
 .wf-wardrobe-when h2 { margin: .2rem 0 1rem; }

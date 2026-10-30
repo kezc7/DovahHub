@@ -248,7 +248,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.2<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.3<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -686,6 +686,22 @@
                     <button type="button" class="hearth-proof-button" id="companion-wardrobe-open">Change in Wardrobe</button>
                   </div>
                   <!-- Situational outfits and wig & hair are chosen on the Wardrobe tab. -->
+                </div>
+                <!-- Dismiss through NFF or the game; Force kick when they still follow. -->
+                <div class="wf-companion-party">
+                  <div class="hearth-detail-kicker">Party</div>
+                  <div class="wf-companion-party-actions">
+                    <button type="button" class="hearth-proof-button hearth-proof-button--danger" id="companion-dismiss">Dismiss</button>
+                    <button type="button" class="hearth-proof-button hearth-proof-button--danger" id="companion-force-kick" hidden>Force kick</button>
+                  </div>
+                  <div class="wf-companion-party-confirm" id="companion-dismiss-confirm" hidden>
+                    <p id="companion-dismiss-question"></p>
+                    <div class="wf-companion-party-actions">
+                      <button type="button" class="hearth-proof-button hearth-proof-button--danger" id="companion-dismiss-yes">Yes</button>
+                      <button type="button" class="hearth-proof-button" id="companion-dismiss-no">Cancel</button>
+                    </div>
+                  </div>
+                  <p class="hearth-detail-note" id="companion-dismiss-note" aria-live="polite"></p>
                 </div>
               </div>
               <div class="hearth-companion-portrait-column">
@@ -5899,8 +5915,85 @@
       setTimeout(function () { pollPeopleStatus(generation); }, PREVIEW_POLL_INTERVAL_MS);
     }
 
+    // --- Dismiss and Force kick (native: Dismiss.cpp). A dismiss is checked against the next
+    // companions send: someone still following is offered Force kick. ---
+    const companionDismiss = document.getElementById('companion-dismiss');
+    const companionForceKick = document.getElementById('companion-force-kick');
+    const companionDismissConfirm = document.getElementById('companion-dismiss-confirm');
+    const companionDismissQuestion = document.getElementById('companion-dismiss-question');
+    const companionDismissNote = document.getElementById('companion-dismiss-note');
+    let dismissAsk = null;   // {refId, force} awaiting Yes
+    let dismissSent = null;  // {refId, name, force, answered, stillFollowing}
+
+    function renderCompanionDismiss(companion) {
+      const here = !!companion && companion.refId > 0 && companion.following;
+      const mine = function (state) { return !!state && !!companion && state.refId === companion.refId; };
+      if (!mine(dismissAsk)) dismissAsk = null;
+      const sent = mine(dismissSent) ? dismissSent : null;
+      companionDismiss.hidden = !here || !!dismissAsk;
+      companionForceKick.hidden = !here || !!dismissAsk || !(sent && sent.stillFollowing && !sent.force);
+      companionDismissConfirm.hidden = !dismissAsk;
+      if (!sent) companionDismissNote.textContent = '';
+    }
+
+    function askDismiss(force) {
+      const companion = companionById(selectedCompanionId);
+      if (!companion || !(companion.refId > 0)) return;
+      // A dismiss already on its way: wait for the answer.
+      if (!force && dismissSent && dismissSent.refId === companion.refId && !dismissSent.stillFollowing) return;
+      dismissAsk = { refId: companion.refId, force: force };
+      companionDismissQuestion.textContent = force
+        ? 'Force kick ' + companion.name + '? This clears the game\u2019s follower marks. Followers with their own AI (Inigo, Lucien, Auri and the like) may still need their own dismiss.'
+        : 'Dismiss ' + companion.name + ' from your party?';
+      renderCompanionDismiss(companion);
+      document.getElementById('companion-dismiss-yes').focus();
+    }
+
+    companionDismiss.addEventListener('click', function () { askDismiss(false); });
+    companionForceKick.addEventListener('click', function () { askDismiss(true); });
+    document.getElementById('companion-dismiss-no').addEventListener('click', function () {
+      dismissAsk = null;
+      renderCompanionDismiss(companionById(selectedCompanionId));
+      companionDismiss.focus();
+    });
+    document.getElementById('companion-dismiss-yes').addEventListener('click', function () {
+      const companion = companionById(selectedCompanionId);
+      if (!dismissAsk || !companion || typeof window.dovahhubDismissCompanion !== 'function') return;
+      dismissSent = { refId: dismissAsk.refId, name: companion.name, force: dismissAsk.force, answered: false, stillFollowing: false };
+      window.dovahhubDismissCompanion(JSON.stringify({ refId: dismissAsk.refId, force: dismissAsk.force }));
+      dismissAsk = null;
+      companionDismissNote.textContent = (dismissSent.force ? 'Kicking ' : 'Dismissing ') + companion.name + '\u2026';
+      renderCompanionDismiss(companion);
+      // The pad's highlight goes back to the button the confirm replaced.
+      companionDismiss.focus();
+    });
+
+    window.dovahhubDismissResult = function (result) {
+      if (!result || !dismissSent || result.refId !== dismissSent.refId) return;
+      dismissSent.answered = true;
+      companionDismissNote.textContent = String(result.message || '');
+      // Nothing took them: Force kick is the way left.
+      if (!result.ok && result.route === 'none' && !dismissSent.force) dismissSent.stillFollowing = true;
+      renderCompanionDismiss(companionById(selectedCompanionId));
+    };
+
+    // Called with each companions send.
+    function checkDismissed() {
+      if (!dismissSent || !dismissSent.answered) return;
+      const still = latestCompanions.find(function (companion) { return companion.refId === dismissSent.refId && companion.following; });
+      if (!still) {
+        dismissSent = null;
+        return;
+      }
+      dismissSent.stillFollowing = true;
+      companionDismissNote.textContent = dismissSent.force
+        ? still.name + ' still follows you: their own AI keeps them. Dismiss them in their own dialogue or menu.'
+        : still.name + ' is still following you. Force kick clears the game\u2019s follower marks as well.';
+    }
+
     function showCompanionDetails(companion) {
       if (window.dovahhubTogetherCompanion) window.dovahhubTogetherCompanion(companion);
+      renderCompanionDismiss(companion);
       if (!companion) {
         companionDetailKicker.textContent = '—';
         companionDetailName.textContent = 'Select a companion';
@@ -6060,6 +6153,7 @@
         };
       });
 
+      checkDismissed();
       renderCompanionList();
       // The Wardrobe tab's try-on list and view follow the party.
       if (!wardrobeRoutePanel.hidden) {

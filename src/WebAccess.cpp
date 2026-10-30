@@ -47,7 +47,7 @@ namespace DovahHub::Web
             "dovahhubEnchantRename", "dovahhubEnchantStrength", "dovahhubGiftAction", "dovahhubImproveItem",
             "dovahhubAnswerGameQuestion", "dovahhubSaveViewState", "dovahhubWardrobePreview", "dovahhubWardrobeCancel",
             "dovahhubSetPortrait", "dovahhubCardPicture", "dovahhubSaveCard", "dovahhubSetWebAccess",
-            "dovahhubClearAutoPortraits",
+            "dovahhubClearAutoPortraits", "dovahhubDismissCompanion",
         };
 
         // The in-game menu's own opening and closing; a browser page keeps running regardless.
