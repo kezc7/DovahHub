@@ -6770,6 +6770,7 @@ namespace
     {
         RE::NiPointer<RE::NiNode> node;
         std::vector<RE::NiPointer<RE::NiNode>> wigs;
+        bool headgear = false;  // wigs are hoods: the head's own hair goes once one is on the head
         RE::NiNode* parent = nullptr;
         RE::NiAVObject* carrier = nullptr;
         RE::NiMatrix3 baseRotate{};
@@ -7066,10 +7067,14 @@ namespace
     // Hair-tint shaders also occur on custom hairstyles with names such as
     // "Soc_Hepburn". Do not require "hair" in the shape name. Named brows,
     // lashes and facial hair remain visible; other material types stay put.
-    int HideFaceGenHairUnderHeadgear(RE::NiNode* a_head)
+    // a_keep: the headgear's own shapes, attached under the head by then.
+    int HideFaceGenHairUnderHeadgear(RE::NiNode* a_head, const std::vector<RE::BSGeometry*>& a_keep = {})
     {
         int hidden = 0;
         RE::BSVisit::TraverseScenegraphGeometries(a_head, [&](RE::BSGeometry* a_geometry) {
+            if (std::find(a_keep.begin(), a_keep.end(), a_geometry) != a_keep.end()) {
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
             const char* name = a_geometry ? a_geometry->name.c_str() : nullptr;
             auto* shader = a_geometry ? a_geometry->lightingShaderProp_cast() : nullptr;
             if (!name || !shader || !shader->material || shader->material->GetFeature() != RE::BSShaderMaterial::Feature::kHairTint) {
@@ -7607,10 +7612,8 @@ namespace
             }
         };
         loadAttachments(headgear);
-        if (!attachments.empty()) {
-            logger::info("DovahHub: person {:08X} head: {} FaceGen hair shape(s) hidden beneath {} headgear model(s)", a_formId,
-                         HideFaceGenHairUnderHeadgear(head.get()), attachments.size());
-        } else {
+        const bool underHeadgear = !attachments.empty();
+        if (!underHeadgear) {
             // Failed/rejected headgear must not leave a bald FaceGen head.
             loadAttachments(HairModelsFor(actor));
         }
@@ -7637,6 +7640,7 @@ namespace
         // after placing the head, then aligns their head bones, so a collision body no longer drops
         // the whole wig.
         g_person.wigs = std::move(attachments);
+        g_person.headgear = underHeadgear;
     }
 
     void ClearPreviewCullCache(RE::NiAVObject& object)
@@ -7725,9 +7729,42 @@ namespace
                         wig->local.translate += node.local.rotate.Transpose() * delta * (1.0f / node.local.scale);
                     }
                     g_person.parent->Update(wigData);
+                    // A hood that didn't land on the head would leave the head bald once its hair is
+                    // hidden: it is dropped, and the head keeps its own hair.
+                    if (g_person.headgear && headBone) {
+                        const float reach = 35.0f * node.local.scale;
+                        float nearest = -1.0f;
+                        RE::BSVisit::TraverseScenegraphGeometries(wig.get(), [&](RE::BSGeometry* a_geometry) {
+                            const auto& bound = a_geometry->worldBound;
+                            if (a_geometry->GetAppCulled() || !(bound.radius > 0.0f) || bound.radius > reach) {
+                                return RE::BSVisit::BSVisitControl::kContinue;
+                            }
+                            const RE::NiPoint3 d = bound.center - headBone->world.translate;
+                            const float distance = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+                            if (nearest < 0.0f || distance < nearest) nearest = distance;
+                            return RE::BSVisit::BSVisitControl::kContinue;
+                        });
+                        if (nearest < 0.0f || nearest > reach) {
+                            logger::info("DovahHub: person {:08X} head: headgear left off, it isn't on the head (nearest piece {:.1f}, reach {:.1f})",
+                                         g_person.formId, nearest, reach);
+                            node.DetachChild(wig.get());
+                            continue;
+                        }
+                    }
                     kept.push_back(wig);
                 }
                 g_person.wigs = std::move(kept);
+                if (g_person.headgear && !g_person.wigs.empty()) {
+                    std::vector<RE::BSGeometry*> hood;
+                    for (auto& wig : g_person.wigs) {
+                        RE::BSVisit::TraverseScenegraphGeometries(wig.get(), [&](RE::BSGeometry* a_geometry) {
+                            hood.push_back(a_geometry);
+                            return RE::BSVisit::BSVisitControl::kContinue;
+                        });
+                    }
+                    logger::info("DovahHub: person {:08X} head: {} FaceGen hair shape(s) hidden beneath {} headgear model(s)", g_person.formId,
+                                 HideFaceGenHairUnderHeadgear(g_person.node.get(), hood), g_person.wigs.size());
+                }
                 logger::info("DovahHub: person {:08X} head: rest pose moved {} bone(s), {} worn hair piece(s) kept", g_person.formId,
                              moved, g_person.wigs.size());
             }

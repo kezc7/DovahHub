@@ -170,4 +170,9 @@ int main(){
  assert(HideFaceGenHairUnderHeadgear(&head)==2);
  assert(hepburn.geometry.culled && hepburnHL.geometry.culled && !brows.geometry.culled && !beard.geometry.culled && !lashes.geometry.culled && !face.geometry.culled);
  std::cout<<"PASS Dumitra custom hairstyle names hidden by shader; brows, lashes, facial hair and face remain\n";
+ Shape ownHair(1,0,RE::BSShaderMaterial::Feature::kHairTint),hoodTrim(1,0,RE::BSShaderMaterial::Feature::kHairTint);
+ ownHair.geometry.name="CS_Serana_Hair";hoodTrim.geometry.name="HoodFur";
+ RE::NiNode hooded{{&ownHair.geometry,&hoodTrim.geometry}};
+ assert(HideFaceGenHairUnderHeadgear(&hooded,{&hoodTrim.geometry})==1 && ownHair.geometry.culled && !hoodTrim.geometry.culled);
+ std::cout<<"PASS the head's hair hides under a hood; the hood's own hair-tinted parts stay\n";
 }

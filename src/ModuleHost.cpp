@@ -98,17 +98,11 @@ namespace DovahHub::ModuleHost
         }
 
         // ---- DovahMenu --------------------------------------------------------------------------
-        struct MenuEntry
-        {
-            DOVAHMENU_API::EntryId entry = 0;
-            std::string* id = nullptr;  // handed to onOpen; freed with the entry
-        };
         struct MenuState
         {
             const DOVAHMENU_API::DovahMenuApi1* api = nullptr;
             bool looked = false;
             DOVAHMENU_API::EntryId hub = 0;
-            std::map<Modules::ModuleId, MenuEntry> entries;
         };
         MenuState g_menu;  // game thread
 
@@ -125,60 +119,6 @@ namespace DovahHub::ModuleHost
             Core::OpenHub();
         }
 
-        Result ApiOpenTab(const char* a_id);
-
-        void OpenModuleFromMenu(void* a_user)
-        {
-            const auto* id = static_cast<const std::string*>(a_user);
-            const auto result = ApiOpenTab(id->c_str());
-            logger::info("DovahHub: DovahMenu opened DovahHub on {} ({})", *id, ResultName(result));
-        }
-
-        // Game thread: one DovahMenu entry per module tab, added and removed with the modules.
-        void SyncMenu()
-        {
-            if (!g_menu.api) {
-                return;
-            }
-            const auto modules = Modules::Modules().List();
-            for (auto it = g_menu.entries.begin(); it != g_menu.entries.end();) {
-                const bool kept = std::any_of(modules.begin(), modules.end(), [&](const Module& m) { return m.handle == it->first && !m.tab.empty(); });
-                if (kept) {
-                    ++it;
-                    continue;
-                }
-                g_menu.api->Unregister(it->second.entry);
-                delete it->second.id;
-                it = g_menu.entries.erase(it);
-            }
-            for (const auto& module : modules) {
-                if (module.tab.empty() || g_menu.entries.contains(module.handle)) {
-                    continue;
-                }
-                const std::string entryId = "DovahHub." + module.id;
-                const std::string name = "DovahHub \xE2\x80\xBA " + module.tab;
-                const std::string description = "DovahHub, on the " + module.tab + " tab";
-                auto* user = new std::string(module.id);
-                DOVAHMENU_API::EntryDesc desc{};
-                desc.size = sizeof(desc);
-                desc.id = entryId.c_str();
-                desc.name = name.c_str();
-                desc.description = description.c_str();
-                desc.version = module.version.empty() ? nullptr : module.version.c_str();
-                desc.framework = MenuFramework();
-                desc.onOpen = &OpenModuleFromMenu;
-                desc.user = user;
-                DOVAHMENU_API::EntryId entry = 0;
-                const auto result = g_menu.api->Register(&desc, &entry);
-                if (result == DOVAHMENU_API::Result::Ok) {
-                    g_menu.entries[module.handle] = { entry, user };
-                } else {
-                    delete user;
-                    logger::warn("DovahHub: DovahMenu entry {} not added ({})", entryId, static_cast<int>(result));
-                }
-            }
-        }
-
         // ---- the API table ------------------------------------------------------------------------
         Result ApiRegister(const DOVAHHUB_API::ModuleDesc* a_desc, Modules::ModuleId* a_out)
         {
@@ -192,7 +132,6 @@ namespace DovahHub::ModuleHost
                 logger::info("DovahHub: module {} registered (tab {}, version {})", id,
                              module && !module->tab.empty() ? module->tab : std::string("none"),
                              module && !module->version.empty() ? module->version : std::string("?"));
-                SyncMenu();
             } else {
                 logger::warn("DovahHub: module {} not registered ({})", id, ResultName(result));
             }
@@ -208,7 +147,6 @@ namespace DovahHub::ModuleHost
             const auto result = Modules::Modules().Unregister(a_module);
             if (result == Result::Ok) {
                 logger::info("DovahHub: module {} unregistered", module ? module->id : std::string("?"));
-                SyncMenu();
             }
             return result;
         }
@@ -539,7 +477,6 @@ namespace DovahHub::ModuleHost
             }
             logger::info("DovahHub: page-only module {} registered from modules/{}/module.json (tab {})", *user, folderName, tab.empty() ? "none" : tab);
         }
-        SyncMenu();
     }
 
     void ConnectDovahMenu()
@@ -570,7 +507,6 @@ namespace DovahHub::ModuleHost
             const auto result = g_menu.api->Register(&desc, &g_menu.hub);
             logger::info("DovahHub: added to DovahMenu ({})", static_cast<int>(result));
         }
-        SyncMenu();
     }
 
     void SetMenuHotkey(const std::string& a_key)
@@ -649,7 +585,15 @@ namespace DovahHub::ModuleHost
         for (const auto& mod : kSuite) {
             rows.push_back(SuiteRow(mod));
         }
+        // A suite mod's own tab goes on its row (its tab is named after it), not a second one.
         for (const auto& module : Modules::Modules().List()) {
+            const auto same = std::find_if(rows.begin(), rows.end(), [&](const Json& a_row) {
+                return !module.tab.empty() && _stricmp(a_row.value("name", std::string()).c_str(), module.tab.c_str()) == 0;
+            });
+            if (same != rows.end()) {
+                (*same)["status"] = (*same).value("status", std::string()) + ", tab added";
+                continue;
+            }
             rows.push_back({ { "name", module.tab.empty() ? module.id : module.tab + " (" + module.id + ")" }, { "dll", "" },
                              { "suite", true }, { "module", true }, { "version", module.version },
                              { "status", module.fromManifest ? "registered (page only)" : "registered" } });
