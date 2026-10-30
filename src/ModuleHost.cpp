@@ -189,8 +189,8 @@ namespace DovahHub::ModuleHost
             const std::string id = a_desc && a_desc->id ? std::string(a_desc->id).substr(0, 40) : std::string("<none>");
             if (result == Result::Ok) {
                 const auto module = Modules::Modules().Find(id);
-                logger::info("DovahHub: module {} registered (tab {}, group {}, version {})", id,
-                             module && !module->tab.empty() ? module->tab : std::string("none"), module ? module->group : std::string(),
+                logger::info("DovahHub: module {} registered (tab {}, version {})", id,
+                             module && !module->tab.empty() ? module->tab : std::string("none"),
                              module && !module->version.empty() ? module->version : std::string("?"));
                 SyncMenu();
             } else {
@@ -503,7 +503,6 @@ namespace DovahHub::ModuleHost
             const auto field = [&](const char* a_key) { return manifest.contains(a_key) && manifest[a_key].is_string() ? manifest[a_key].get<std::string>() : std::string(); };
             const auto id = field("id").empty() ? folderName : field("id");
             const auto tab = field("tab");
-            const auto group = field("group");
             const auto version = field("version");
             const auto pageDir = "modules/" + folderName + "/";
             auto* user = new std::string(Lower(id));
@@ -511,7 +510,6 @@ namespace DovahHub::ModuleHost
             desc.size = sizeof(desc);
             desc.id = id.c_str();
             desc.tab = tab.empty() ? nullptr : tab.c_str();
-            desc.group = group.empty() ? nullptr : group.c_str();
             desc.pageDir = pageDir.c_str();
             desc.version = version.empty() ? nullptr : version.c_str();
             desc.onRequest = &ManifestRequest;
@@ -624,8 +622,7 @@ namespace DovahHub::ModuleHost
     {
         Json out = Json::array();
         for (const auto& module : Modules::Modules().List()) {
-            Json row{ { "id", module.id }, { "tab", module.tab }, { "group", module.group }, { "coreGroup", module.coreGroup },
-                      { "pageDir", module.pageDir }, { "version", module.version }, { "registered", true }, { "pageOnly", module.fromManifest } };
+            Json row{ { "id", module.id }, { "tab", module.tab }, { "pageDir", module.pageDir }, { "version", module.version }, { "registered", true }, { "pageOnly", module.fromManifest } };
             row["settings"] = module.settings.empty() ? Json(nullptr) : Json::parse(module.settings, nullptr, false);
             out.push_back(std::move(row));
         }

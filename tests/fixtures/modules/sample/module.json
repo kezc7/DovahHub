@@ -1,7 +1,6 @@
 {
   "id": "sample",
   "tab": "Sample",
-  "group": "Sample",
   "version": "1.0.0",
   "settings": {
     "title": "Sample module",

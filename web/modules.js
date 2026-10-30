@@ -1,11 +1,12 @@
 /* Modules other SKSE plugins register with DovahHub (src/api/DovahHub_API.h). Each one with a tab
-   gets a tab button in its group, a panel with its own index.html, css and js (read by native from
+   gets a tab button under Integrations, a panel with its own index.html, css and js (read by native from
    the module's pageDir), and one object, window.dovahhubModule("<id>"), that talks to its DLL
    through native. Modules with settings get a section on the Settings tab. Also the Dovah suite
    table under Settings, Diagnostics. Runs after index.html's script, whose tab code it reuses. */
 (function () {
   'use strict';
   const PREFIX = 'module-';
+  const GROUP = 'integrations';
   const CALL_TIMEOUT_MS = 15000;
   // Replies come back to every page showing DovahHub (the game and any browser), so tokens carry
   // this page's own prefix.
@@ -23,10 +24,6 @@
 
   function safe(fn, what, value) {
     try { fn(value); } catch (error) { warn(what + ': ' + (error && error.message ? error.message : error)); }
-  }
-
-  function slug(text) {
-    return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'group';
   }
 
   function makeApi(entry) {
@@ -106,45 +103,27 @@
   };
 
   // ---- tabs and panels ----
-  function groupKey(info) {
-    if (info.coreGroup) return info.group;
-    const key = 'mod-' + slug(info.group);
-    let button = document.querySelector('.wf-nav-group[data-group="' + CSS.escape(key) + '"]');
-    if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'wf-nav-group';
-      button.dataset.group = key;
-      button.textContent = info.group;
-      // New groups go after Collections, before Settings, in the order they first appear.
-      const settings = document.querySelector('.wf-nav-group[data-group="settings"]');
-      settings.parentNode.insertBefore(button, settings);
-      if (typeof navGroupButtons !== 'undefined') navGroupButtons.splice(navGroupButtons.indexOf(settings), 0, button);
-      button.addEventListener('click', function () { navGroupClicked(button); });
-    }
-    return key;
-  }
-
   function buildTab(entry) {
     const info = entry.info;
-    const group = groupKey(info);
     const route = PREFIX + entry.id;
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.className = 'hearth-route-tab';
-    tab.dataset.group = group;
+    tab.dataset.group = GROUP;
     tab.dataset.route = route;
     tab.dataset.module = entry.id;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', 'false');
     tab.innerHTML = '<svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-mods"/></svg><span></span>';
     tab.querySelector('span').textContent = info.tab;
-    // After the group's last tab (a new group's first goes before Settings' tabs).
+    // In title order, so the tabs don't move with the order the plugins happen to load in; before
+    // Settings' tabs.
     const routes = document.querySelector('.hearth-routes');
-    const inGroup = Array.from(routes.querySelectorAll('.hearth-route-tab[data-group="' + CSS.escape(group) + '"]'));
-    const after = inGroup[inGroup.length - 1];
-    if (after) after.after(tab);
-    else routes.insertBefore(tab, routes.querySelector('.hearth-route-tab[data-group="settings"]'));
+    const title = String(info.tab).toLowerCase();
+    const next = Array.from(routes.querySelectorAll('.hearth-route-tab[data-group="' + GROUP + '"]')).find(function (other) {
+      return other.textContent.toLowerCase() > title;
+    });
+    routes.insertBefore(tab, next || routes.querySelector('.hearth-route-tab[data-group="settings"]'));
     tab.addEventListener('click', function () { routeTabClicked(tab); });
     if (typeof navTabs !== 'undefined') {
       navTabs.length = 0;

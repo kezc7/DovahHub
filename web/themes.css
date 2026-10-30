@@ -135,7 +135,7 @@ html.is-native-3d[data-theme^="skyrim"].is-preview .hearth-shell { background: v
 }
 :root[data-theme^="skyrim"] .hearth-list-panel { border-color: transparent; background-image: none; }
 
-/* Top bar, after the Journal: five headings in spaced capitals between the LB / RB glyphs, a
+/* Top bar, after the Journal: six headings in spaced capitals between the LB / RB glyphs, a
    hairline with a knot, and the open heading's tabs underneath. */
 :root[data-theme^="skyrim"] .hearth-topbar::before {
   inset: auto 1.2rem 0;

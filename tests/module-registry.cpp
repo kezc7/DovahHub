@@ -42,7 +42,7 @@ int main()
     Registry registry;
     DOVAHHUB_API::ModuleId stable = 0;
 
-    // Register: everything copied, the page folder cleaned, the group matched.
+    // Register: everything copied, the page folder cleaned.
     {
         std::string id = "stable";
         auto desc = Stable();
@@ -51,7 +51,7 @@ int main()
         id = "changed";  // the registry kept its own copy
         const auto module = registry.Get(stable);
         assert(module && module->id == "stable" && module->tab == "Stables" && module->version == "0.3.0");
-        assert(module->group == "character" && module->coreGroup && module->pageDir == "modules/stable/");
+        assert(module->pageDir == "modules/stable/");
         assert(module->onEvent == &OnEvent && module->user == &g_requests);
         assert(registry.Find("STABLE") && registry.Find("STABLE")->handle == stable);
     }
@@ -110,19 +110,15 @@ int main()
         assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);
     }
 
-    // A new group keeps its name as given; no group is Collections.
+    // The group is ignored, whatever it says.
     {
         auto desc = Stable();
         desc.id = "works";
         desc.group = "Suite";
-        DOVAHHUB_API::ModuleId works = 0;
-        assert(registry.Register(&desc, &works) == Result::Ok);
-        assert(registry.Get(works)->group == "Suite" && !registry.Get(works)->coreGroup);
+        assert(registry.Register(&desc, nullptr) == Result::Ok);
         desc.id = "chronicle";
         desc.group = nullptr;
-        DOVAHHUB_API::ModuleId chronicle = 0;
-        assert(registry.Register(&desc, &chronicle) == Result::Ok);
-        assert(registry.Get(chronicle)->group == "collections" && registry.Get(chronicle)->coreGroup);
+        assert(registry.Register(&desc, nullptr) == Result::Ok);
     }
 
     // Settings: JSON with a settings array, bounded.

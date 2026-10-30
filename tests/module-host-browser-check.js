@@ -34,6 +34,7 @@ const STUB = `
   window.dovahhubModuleFiles = function (raw) {
     const module = JSON.parse(raw).module;
     __moduleTest.files += 1;
+    if (module !== 'sample') { setTimeout(function () { window.dovahhubModuleFilesLoaded(module, { html: '<p>' + module + '</p>', css: [], js: [] }); }, 10); return; }
     Promise.all(['index.html', 'sample.css', 'sample.js'].map(function (f) { return fetch('/modules/sample/' + f).then(function (r) { return r.text(); }); }))
       .then(function (t) { window.dovahhubModuleFilesLoaded(module, { html: t[0], css: [{ name: 'sample.css', text: t[1] }], js: [{ name: 'sample.js', text: t[2] }] }); });
   };
@@ -60,7 +61,9 @@ const CHECKS = `
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (fn, ms) => { for (let t = 0; t < (ms || 3000); t += 50) { if (fn()) return true; await wait(50); } return false; };
   const manifest = await (await fetch('/modules/sample/module.json')).json();
-  const info = { id: 'sample', tab: manifest.tab, group: manifest.group, coreGroup: false, pageDir: 'modules/sample/', version: manifest.version,
+  const groupButton = document.querySelector('.wf-nav-group[data-group="integrations"]');
+  check(groupButton && groupButton.hidden, 'Integrations is hidden with no module tab');
+  const info = { id: 'sample', tab: manifest.tab, pageDir: 'modules/sample/', version: manifest.version,
                  registered: true, pageOnly: true, settings: manifest.settings };
   window.dovahhubSetModules(['sample'], [info]);
   window.dovahhubShowSuite([
@@ -72,11 +75,10 @@ const CHECKS = `
     { name: 'Sample (sample)', dll: '', suite: true, module: true, version: '1.0.0', status: 'registered (page only)' }]);
 
   const groups = Array.from(document.querySelectorAll('.wf-nav-group')).map((b) => b.dataset.group);
-  check(groups.indexOf('mod-sample') === groups.indexOf('settings') - 1 && groups.indexOf('collections') < groups.indexOf('mod-sample'), 'a new group goes after Collections, before Settings');
-  const groupButton = document.querySelector('.wf-nav-group[data-group="mod-sample"]');
-  check(groupButton.textContent === 'Sample' && !groupButton.hidden, 'the group button shows its name');
+  check(groups.indexOf('integrations') === groups.indexOf('settings') - 1 && groups.indexOf('collections') === groups.indexOf('integrations') - 1, 'Integrations is between Collections and Settings');
+  check(!groupButton.hidden, 'Integrations shows once a module has a tab');
   const tab = document.querySelector('.hearth-route-tab[data-route="module-sample"]');
-  check(tab && tab.dataset.group === 'mod-sample' && tab.textContent === 'Sample', 'the tab is in its group');
+  check(tab && tab.dataset.group === 'integrations' && tab.textContent === 'Sample', 'the tab is under Integrations');
   check(navTabs.includes(tab), 'the tab is in the LB/RB order');
   const order = navTabs.map((t) => t.dataset.route);
   check(order.indexOf('module-sample') > order.indexOf('loot') && order.indexOf('module-sample') < order.indexOf('settings'), 'LB/RB reaches it between Collections and Settings');
@@ -127,6 +129,13 @@ const CHECKS = `
   check(tab.classList.contains('is-active'), 'OpenTab switches to the module tab');
   window.dovahhubShowTab('module-nope');
   check(tab.classList.contains('is-active'), 'an unknown route changes nothing');
+
+  // Two more tabs, listed out of order: the tabs go in title order, whatever order they come in.
+  const extra = (id, title) => ({ id: id, tab: title, pageDir: 'modules/' + id + '/', version: '1.0.0', registered: true, pageOnly: true, settings: null });
+  window.dovahhubSetModules(['sample', 'zz', 'aa'], [extra('zz', 'Zebra'), info, extra('aa', 'Anvil')]);
+  const titles = navTabs.filter((t) => t.dataset.group === 'integrations').map((t) => t.textContent);
+  check(titles.join(',') === 'Anvil,Sample,Zebra', 'Integrations tabs are in title order');
+  check(navTabs.indexOf(document.querySelector('[data-route="module-zz"]')) === navTabs.indexOf(document.querySelector('[data-route="settings"]')) - 1, 'the last one is just before Settings');
 
   window.dovahhubSetModules([], []);
   check(!document.querySelector('[data-route="module-sample"]') && !document.querySelector('[data-route-panel="module-sample"]'), 'an unregistered module loses its tab and panel');

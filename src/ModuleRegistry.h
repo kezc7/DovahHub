@@ -25,16 +25,11 @@ namespace DovahHub::Modules
     inline constexpr std::size_t kMaxPushBytes = 1024 * 1024;
     inline constexpr std::size_t kMaxSettingsBytes = 64 * 1024;
 
-    // The core groups, as the page's data-group names. Anything else is a new group.
-    inline constexpr std::string_view kCoreGroups[] = { "people", "character", "journey", "collections", "settings" };
-
     struct Module
     {
         ModuleId handle = 0;
         std::string id;        // lower-case slug
         std::string tab;       // empty: settings-only
-        std::string group;     // a core group name (lower case) or the new group's title as given
-        bool coreGroup = false;
         std::string pageDir;   // "modules/<id>/", always ending in '/'; empty when there is no tab
         std::string version;
         DOVAHHUB_API::ModuleRequestFn onRequest = nullptr;
@@ -48,15 +43,14 @@ namespace DovahHub::Modules
     bool IsSlug(std::string_view text);
     // Relative, no "..", no drive or leading slash, [A-Za-z0-9_./-]; returned with a trailing '/'.
     std::optional<std::string> CleanPageDir(std::string_view text);
-    // A core group's name for "People", "character", ...; nullopt for anything else.
-    std::optional<std::string> CoreGroup(std::string_view text);
     bool IsJson(std::string_view text);
 
     class Registry
     {
     public:
-        // Copies the desc, reading only the fields `size` covers. a_fromManifest marks a page-only
-        // module DovahHub registered itself from module.json.
+        // Copies the desc, reading only the fields `size` covers. The desc's group is not kept: every
+        // module tab goes under Integrations. a_fromManifest marks a page-only module DovahHub
+        // registered itself from module.json.
         Result Register(const DOVAHHUB_API::ModuleDesc* a_desc, ModuleId* a_out, bool a_fromManifest = false);
         Result Unregister(ModuleId a_module);
         Result SetSettings(ModuleId a_module, std::string_view a_schema);

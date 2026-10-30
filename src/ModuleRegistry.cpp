@@ -69,17 +69,6 @@ namespace DovahHub::Modules
         return dir;
     }
 
-    std::optional<std::string> CoreGroup(std::string_view text)
-    {
-        const auto lower = Lower(text);
-        for (const auto group : kCoreGroups) {
-            if (lower == group) {
-                return std::string(group);
-            }
-        }
-        return std::nullopt;
-    }
-
     bool IsJson(std::string_view text)
     {
         return nlohmann::json::accept(text);
@@ -110,13 +99,6 @@ namespace DovahHub::Modules
                 return Result::InvalidArgument;
             }
             module.pageDir = *dir;
-            const auto group = Text(a_desc->group);
-            if (const auto core = group.empty() ? std::optional<std::string>("collections") : CoreGroup(group)) {
-                module.group = *core;
-                module.coreGroup = true;
-            } else {
-                module.group = group;
-            }
         }
         module.version = Text(a_desc->version);
         module.onRequest = a_desc->onRequest;

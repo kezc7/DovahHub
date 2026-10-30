@@ -33,7 +33,7 @@ namespace DovahHub::ModuleHost
     // Any thread: the view exists and its DOM is ready (or no longer is).
     void SetViewReady(bool a_ready);
 
-    // For the page: [{id, tab, group, coreGroup, pageDir, version, registered: true, settings?}].
+    // For the page: [{id, tab, pageDir, version, registered: true, settings?}].
     std::string PageJson();
     // Every installed module's id, marker modules' style (for data-module gating).
     std::vector<std::string> RegisteredIds();

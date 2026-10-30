@@ -215,6 +215,7 @@
           <button type="button" class="wf-nav-group" data-group="character">Character</button>
           <button type="button" class="wf-nav-group" data-group="journey">Journey</button>
           <button type="button" class="wf-nav-group" data-group="collections">Collections</button>
+          <button type="button" class="wf-nav-group" data-group="integrations">Integrations</button>
           <button type="button" class="wf-nav-group" data-group="settings">Settings</button>
           <span class="wf-nav-glyph" id="nav-glyph-next" aria-hidden="true">RB</span>
         </div>
@@ -247,7 +248,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.0<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.1<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -3894,7 +3895,7 @@
       stepSkill(event.key === 'ArrowLeft' ? -1 : 1);
     });
 
-    // --- Journal-style navigation. Tabs are grouped under five headings (data-group); only the
+    // --- Journal-style navigation. Tabs are grouped under six headings (data-group); only the
     // open heading's tabs are on screen. A heading opens the tab last used under it, or its first.
     // The tabs' own click handlers still switch; an observer keeps the headings in step. ---
     const navRoutes = document.querySelector('.hearth-routes');
