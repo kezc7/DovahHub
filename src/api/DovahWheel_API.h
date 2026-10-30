@@ -1,0 +1,207 @@
+#pragma once
+// DovahWheel_API.h — the DovahWheel action-wheel API for SKSE plugins. Header-only, no import
+// library: DovahWheel.dll is reached by GetModuleHandle/GetProcAddress, so a mod that includes this
+// still loads when DovahWheel is not installed (RequestApi returns nullptr).
+//
+// The proposed DovahWheel API, which DovahWheel does not serve yet; DovahHub uses it only when the DLL
+// answers. Same loader pattern, Result enum, size field and version rules as DovahMenu_API.h.
+//
+// Two halves:
+//
+// 1. The WHEEL EDIT half mirrors the leading part of Wheeler Refined's IWheelerAPI (API_VERSION 2,
+//    src/bin/API/WheelerAPI.h in c0kadam/Wheeler-Refined), in Wheeler's order and with Wheeler's
+//    signatures, so a consumer written for Wheeler (DovahHub's "Add to wheel" editor, Milestone 55)
+//    works against DovahWheel with one `if` swapped: try DovahWheel first, then Wheeler. The names
+//    are Wheeler's; the semantics are DovahWheel's (wheels 0..15, entries 0..39, one item per entry
+//    today, so itemIndex is always 0 and AddItemByFormID on a full entry replaces).
+//
+// 2. The ACTION REGISTRY is new. Another mod offers a wheel entry that runs its code ("Everyone
+//    wait", "Call horse", "Dump All"). The slot stores the action's string id in DovahWheel's co-save,
+//    so a slot whose mod is gone shows as empty instead of breaking the wheel.
+//
+//   #include "DovahWheel_API.h"
+//
+//   static void CallHorse(const char*, void*) { Stable::CallNearest(); }   // game thread, wheel closed
+//
+//   // at SKSE kPostPostLoad or kDataLoaded:
+//   if (const auto* wheel = DOVAHWHEEL_API::RequestApi()) {
+//       DOVAHWHEEL_API::ActionDesc a{};
+//       a.size     = sizeof(a);
+//       a.id       = "stable.call";                     // "<mod>.<action>", stored in the co-save
+//       a.name     = "Call horse";
+//       a.iconPath = "icons/dovahstable/horse-call.png"; // relative to DovahWheel's view, or a DovahIcons id
+//       a.onUse    = &CallHorse;
+//       wheel->RegisterAction(&a, &g_callHorse);
+//   }
+//
+// C++17. Depends only on <windows.h> (for the loader; define DOVAHWHEEL_API_NO_LOADER to drop it)
+// and the standard library. Include CommonLib (or your precompiled header) before this header.
+
+#include <cstdint>
+
+#ifndef DOVAHWHEEL_API_NO_LOADER
+#    ifndef WIN32_LEAN_AND_MEAN
+#        define WIN32_LEAN_AND_MEAN
+#    endif
+#    ifndef NOMINMAX
+#        define NOMINMAX
+#    endif
+#    include <windows.h>
+#endif
+
+namespace DOVAHWHEEL_API
+{
+    inline constexpr std::uint32_t kApiVersion1 = 1;
+
+    using ActionId = std::uint32_t;   // 0 = invalid
+
+    enum class Result : std::int32_t
+    {
+        Ok = 0,
+        HostAbsent = 1,       // consumer-side only: RequestApi returned nullptr
+        InvalidArgument = 2,  // nullptr desc, missing id/onUse, bad size, id not "<mod>.<action>", index out of range
+        Duplicate = 3,        // an action with that id (case-insensitive) is already registered
+        InvalidAction = 4,    // unknown or unregistered ActionId
+        NotReady = 5,         // before kDataLoaded, or no save loaded (wheels live in the co-save)
+        Busy = 6,             // the wheel is open or in edit mode: nothing is changed while it is on screen
+        NotFound = 7,         // no such wheel, entry or item
+        Full = 8,             // 16 wheels, or 40 slots on this wheel
+        ReadOnly = 9,         // a managed wheel (owned by another plugin through CreateManagedWheel)
+    };
+
+    // Game thread, after the wheel has closed and the game speed is restored. Run the action exactly as
+    // your own hotkey would. hand is "right", "left" or "" (A / click), for actions that care.
+    using UseFn = void (*)(const char* hand, void* user);
+
+    // Game thread, optional. Return false to draw the entry greyed ("not available now": no horse yet,
+    // no follower). Called when the wheel opens, once per slot that holds your action; keep it cheap.
+    using AvailableFn = bool (*)(void* user);
+
+    struct ActionDesc
+    {
+        std::uint32_t size;       // = sizeof(ActionDesc) — forward-compat
+        const char* id;           // "<mod>.<action>", [a-z0-9_.-], 3..64 chars; stored in the co-save per slot
+        const char* name;         // label the wheel draws (icons never carry text); nullptr = id
+        const char* description;  // one line for the wheel's centre; optional
+        const char* iconPath;     // a png/svg relative to PrismaUI/views/DovahWheel/, or "dovahicons:<id>"
+                                  // for a DovahIcons render; nullptr = DovahWheel's generic action glyph
+        UseFn onUse;              // required
+        AvailableFn isAvailable;  // optional
+        void* user;               // handed back to both callbacks
+    };
+
+    // Wheeler-compatible wheel config, for CreateManagedWheel (a wheel another plugin owns and fills).
+    struct WheelConfig
+    {
+        std::uint32_t size;       // = sizeof(WheelConfig)
+        const char* name;         // "Horses"
+        const char* ownerId;      // "<mod>": the wheel is listed read-only in editors, and deleted with Unregister
+        std::int32_t slotCount;   // 4..40; 0 = DovahWheel's default (20)
+    };
+
+    struct DovahWheelApi1
+    {
+        std::uint32_t apiVersion;        // = kApiVersion1
+        const char* hostVersion;         // "0.1.4"
+        std::uint32_t hostVersionNumber; // MAJOR*10000 + MINOR*100 + PATCH
+
+        // ---- Wheeler Refined's leading subset, in Wheeler's order. Game thread only. ----------------
+        //
+        // DovahHub looks the table up on every call and calls it only on the game thread; the same
+        // rules apply here. Every edit is refused with Busy while the wheel is open or in edit mode,
+        // and is saved with DovahWheel's own co-save data.
+
+        bool (*IsInitialized)();                                   // a save is loaded and the model is ready
+        bool (*IsInEditMode)();
+        bool (*IsWheelOpen)();
+        std::int32_t (*CreateManagedWheel)(const WheelConfig* config);   // index, or -1 (Full / Busy)
+        Result (*DeleteManagedWheel)(std::int32_t wheelIndex);
+        bool (*IsManagedWheel)(std::int32_t wheelIndex);
+        std::int32_t (*GetWheelCount)();
+        std::int32_t (*GetActiveWheelIndex)();
+        Result (*SetActiveWheelIndex)(std::int32_t index);
+        bool (*IsWheelEmpty)(std::int32_t wheelIndex);
+        std::int32_t (*GetEntryCount)(std::int32_t wheelIndex);         // DovahWheel: slot count
+        std::int32_t (*AddEntry)(std::int32_t wheelIndex);              // new empty slot's index, or -1
+        Result (*DeleteEntry)(std::int32_t wheelIndex, std::int32_t entryIndex);  // only an empty slot
+        bool (*IsEntryEmpty)(std::int32_t wheelIndex, std::int32_t entryIndex);
+        std::int32_t (*GetItemCount)(std::int32_t wheelIndex, std::int32_t entryIndex);   // 0 or 1 today
+        // uniqueID = the piece's ExtraUniqueID for a specific worn/tempered copy, 0 = any copy. Replaces
+        // whatever the slot held. Returns the item index (0), or -1.
+        std::int32_t (*AddItemByFormID)(std::int32_t wheelIndex, std::int32_t entryIndex, std::uint32_t formID, std::uint16_t uniqueID);
+        Result (*RemoveItem)(std::int32_t wheelIndex, std::int32_t entryIndex, std::int32_t itemIndex);
+        Result (*ClearEntry)(std::int32_t wheelIndex, std::int32_t entryIndex);
+        std::uint32_t (*GetItemFormID)(std::int32_t wheelIndex, std::int32_t entryIndex, std::int32_t itemIndex);  // 0 = empty or an action
+
+        // ---- Beyond Wheeler -------------------------------------------------------------------------
+
+        // Game thread. The slot holds an action instead of an item: the action's id, or nullptr. The
+        // pointer is valid until the next call on the game thread.
+        const char* (*GetEntryActionId)(std::int32_t wheelIndex, std::int32_t entryIndex);
+        // Game thread. Put a registered action in a slot (replaces an item). Busy while the wheel is open.
+        Result (*SetEntryAction)(std::int32_t wheelIndex, std::int32_t entryIndex, const char* actionId);
+        // Game thread. The wheel's name and layout, for DovahHub's "Wheels" tab. nullptr = keep.
+        Result (*SetWheelText)(std::int32_t wheelIndex, const char* name, const char* layout);  // layout "square" | "circle"
+        const char* (*GetWheelName)(std::int32_t wheelIndex);
+        // Game thread. The whole model as JSON, the same shape the page gets ({wheels:[{name,layout,
+        // slots:[{formId,name,action}|null]}],active}), for an editor that wants one read instead of many.
+        const char* (*GetModelJson)();
+
+        // ---- Action registry ---------------------------------------------------------------------
+
+        // Game thread, at kPostPostLoad or kDataLoaded. Strings are copied; the desc need not outlive the
+        // call. Idempotent per id: the same id again returns Duplicate and keeps the first. A slot that
+        // already stores this id (from an earlier session) comes back to life when the action registers.
+        Result (*RegisterAction)(const ActionDesc* desc, ActionId* outAction);
+        // Slots keep the id; they draw as empty until the action registers again.
+        Result (*UnregisterAction)(ActionId action);
+        // Update name/description/icon (nullptr = keep). The open wheel redraws on its next open.
+        Result (*SetActionText)(ActionId action, const char* name, const char* description, const char* iconPath);
+
+        // Game thread. Open the wheel as the hotkey would (DovahHub's "try it" button) or close it.
+        Result (*Open)();
+        Result (*Close)();
+    };
+
+    inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)
+    {
+        return major * 10000 + minor * 100 + patch;
+    }
+
+#ifndef DOVAHWHEEL_API_NO_LOADER
+    // nullptr when DovahWheel is not installed or does not serve this version.
+    inline const void* RequestApiRaw(std::uint32_t version)
+    {
+        const HMODULE mod = GetModuleHandleW(L"DovahWheel.dll");
+        if (!mod) {
+            return nullptr;
+        }
+        using RequestFn = const void* (*)(std::uint32_t);
+        const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahWheel_RequestApi"));
+        return request ? request(version) : nullptr;
+    }
+
+    inline const DovahWheelApi1* RequestApi()
+    {
+        return static_cast<const DovahWheelApi1*>(RequestApiRaw(kApiVersion1));
+    }
+#endif
+}
+
+// ---- Wheeler compatibility note --------------------------------------------------------------
+//
+// DovahWheel can ALSO export `GetWheelerAPI()` returning a Wheeler-shaped table (version 2) whose
+// leading members are the same function pointers as above, so a mod written only for Wheeler
+// Refined finds DovahWheel without changes. That export is optional and is NOT this header; it
+// would only be added if a third-party consumer needs it, since Wheeler's table is a different
+// struct (no apiVersion/hostVersion prefix) and the two must never be confused.
+
+// ---- SKSE messaging (push side) ---------------------------------------------------------------
+//
+// DovahWheel dispatches with SKSE::GetMessagingInterface()->Dispatch(type, data, size, nullptr) to
+// every plugin that RegisterListener("DovahWheel", ...). Data is a UTF-8 JSON string. Game thread.
+//
+//   kMsgOpened     = 0x44574801  'DWH' 1   {"wheel":0}
+//   kMsgClosed     = 0x44574802  'DWH' 2   {}
+//   kMsgEdited     = 0x44574803  'DWH' 3   {"wheel":0,"entry":4}   a slot changed (any source), for editors
+//   kMsgActionUsed = 0x44574804  'DWH' 4   {"action":"stable.call","hand":"right"}

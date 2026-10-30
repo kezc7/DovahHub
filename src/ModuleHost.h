@@ -1,0 +1,69 @@
+#pragma once
+
+// DovahHub as the suite's module host: the DovahHub_RequestApi export (api/DovahHub_API.h), the
+// relay between a module's page and its DLL, the Dovah suite diagnostics, and DovahHub's own entries
+// in DovahMenu. The registry itself is ModuleRegistry.h.
+
+#include "ModuleRegistry.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+namespace DovahHub::ModuleHost
+{
+    // SKSEPlugin_Load (the game thread): game-thread-only API calls check against it.
+    void MarkGameThread();
+    bool OnGameThread();
+
+    // kDataLoaded: page-only modules from PrismaUI/views/DovahHub/modules/<dir>/module.json.
+    void LoadManifests();
+    // kPostPostLoad and kDataLoaded (game thread): DovahHub's entries in DovahMenu, when it answers.
+    void ConnectDovahMenu();
+    // The open key changed (game thread).
+    void SetMenuHotkey(const std::string& a_key);
+
+    // Game thread. DovahHub opened or closed: "opened"/"closed" (and the active module tab's
+    // tabShown/tabHidden) to every module, and kMsgOpened/kMsgClosed over SKSE messaging.
+    void SetOpen(bool a_open);
+    bool IsOpen();  // any thread
+    // Game thread. The page's active tab (its data-route), from the view state it reports.
+    void OnActiveRoute(const std::string& a_route);
+    // Any thread: the view exists and its DOM is ready (or no longer is).
+    void SetViewReady(bool a_ready);
+
+    // For the page: [{id, tab, group, coreGroup, pageDir, version, registered: true, settings?}].
+    std::string PageJson();
+    // Every installed module's id, marker modules' style (for data-module gating).
+    std::vector<std::string> RegisteredIds();
+    std::uint64_t Generation();
+
+    // Settings → Diagnostics → Dovah suite: [{name, dll, version, status}].
+    std::string SuiteJson();
+    void LogSuite();
+
+    // Listeners (any thread; the work is queued to the game thread or a worker).
+    void OnModuleCall(const char* a_payload);   // {module, request, payload, token}
+    void OnModuleFiles(const char* a_payload);  // {module}: its index.html, css and js
+
+    // SKSE messaging to listeners of "DovahHub" (game thread).
+    void Dispatch(std::uint32_t a_type, const std::string& a_json);
+}
+
+// Implemented in main.cpp, where the view and the wardrobe live. Game thread unless noted.
+namespace DovahHub::Core
+{
+    void RunScript(const std::string& a_script);           // the in-game page (and web browsers)
+    DOVAHHUB_API::Result OpenRoute(const std::string& a_route);  // open on that tab, or switch to it
+    bool CoreRouteAvailable(std::string_view a_route);      // a core tab that is on in this install
+    std::filesystem::path ViewDirectory();                  // PrismaUI/views/DovahHub through the Data view; any thread
+    const char* HostName();                                  // "Magelight", "PrismaUI", "None"; any thread
+    std::string OpenKeyName();                               // "N"
+    void OpenHub();                                          // as the hotkey does
+
+    DOVAHHUB_API::Result SaveOutfit(const char* a_actor, const char* a_name, std::uint32_t* a_outId);
+    DOVAHHUB_API::Result EquipOutfit(const char* a_actor, std::uint32_t a_id);
+    DOVAHHUB_API::Result SetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id);
+    const char* GetOutfitsJson(const char* a_actor);
+}

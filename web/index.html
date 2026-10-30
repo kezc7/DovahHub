@@ -247,7 +247,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.91.1<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.0<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -2004,7 +2004,20 @@
 
               <div class="hearth-rule"></div>
 
-              <div class="hearth-detail-kicker" data-module="crafting">Diagnostics</div>
+              <!-- Settings of modules other mods registered (modules.js). -->
+              <div id="module-settings"></div>
+
+              <div class="hearth-detail-kicker">Diagnostics</div>
+              <div class="wf-suite">
+                <div class="hearth-setting-label">
+                  <b>Dovah suite</b>
+                  <small>Which of the suite's mods are installed, and whether they answer DovahHub. The same list is written to DovahHub.log when the game starts.</small>
+                </div>
+                <table class="wf-suite-table">
+                  <thead><tr><th scope="col">Mod</th><th scope="col">Version</th><th scope="col">Status</th></tr></thead>
+                  <tbody id="suite-rows"><tr><td colspan="3">Shown in the game.</td></tr></tbody>
+                </table>
+              </div>
               <div class="hearth-setting-row" data-module="crafting">
                 <div class="hearth-setting-label">
                   <b>Station test</b>
@@ -3912,14 +3925,15 @@
         if (next.textContent !== controlLabel('rightShoulder')) next.textContent = controlLabel('rightShoulder');
       } catch (error) { /* not ready yet */ }
     }
+    function navGroupClicked(button) {
+      const group = button.dataset.group;
+      const remembered = navLastTab[group];
+      const tab = remembered && navTabAvailable(remembered) ? remembered :
+        navTabs.find(function (t) { return t.dataset.group === group && navTabAvailable(t); });
+      if (tab && !tab.classList.contains('is-active')) tab.click();
+    }
     navGroupButtons.forEach(function (button) {
-      button.addEventListener('click', function () {
-        const group = button.dataset.group;
-        const remembered = navLastTab[group];
-        const tab = remembered && navTabAvailable(remembered) ? remembered :
-          navTabs.find(function (t) { return t.dataset.group === group && navTabAvailable(t); });
-        if (tab && !tab.classList.contains('is-active')) tab.click();
-      });
+      button.addEventListener('click', function () { navGroupClicked(button); });
     });
     // LB / RB: every available tab in order, across the headings.
     function stepRoute(step) {
@@ -3937,7 +3951,9 @@
     // --- Route switching: each top-nav tab with a data-route shows its
     // matching data-route-panel section. ---
     document.querySelectorAll('.hearth-route-tab[data-route]').forEach(function (tab) {
-      tab.addEventListener('click', function () {
+      tab.addEventListener('click', function () { routeTabClicked(tab); });
+    });
+    function routeTabClicked(tab) {
         const route = tab.dataset.route;
         if (route !== 'family' && peopleSurfaceOwner === 'family') stopLivePortrait();
         if (route !== 'story' && window.dovahhubStoryClosed) window.dovahhubStoryClosed();
@@ -3987,8 +4003,12 @@
         if (route !== 'wardrobe') endWardrobePreview();
         // Wig & hair lives on the Wardrobe tab; leaving it closes it.
         if (route !== 'wardrobe' && wardrobeOpen) { wardrobeOpen = false; document.getElementById('wardrobe-editor').hidden = true; }
-      });
-    });
+        // Module tabs hear they're shown or hidden; Settings asks modules for their values. Native
+        // learns the tab at once, for the modules' DLLs.
+        if (window.dovahhubModulesRouteChanged) window.dovahhubModulesRouteChanged(route);
+        if (route === 'settings' && window.dovahhubModuleSettingsEnter) window.dovahhubModuleSettingsEnter();
+        sendViewState();
+    }
 
     // --- Vanilla General Stats: one read-only snapshot; no custom tracking. ---
     const statsCategories = ['General', 'Quest', 'Combat', 'Magic', 'Crafting', 'Crime'];
@@ -12001,7 +12021,10 @@
     // shows only when one of those is installed. Outside the game everything shows.
     let installedModules = null;
     function moduleOn(name) { return !installedModules || installedModules.includes(name); }
-    function applyModules(list) {
+    // registered: the modules other plugins registered (modules.js builds their tabs first, so the
+    // gating below covers them too).
+    function applyModules(list, registered) {
+      if (Array.isArray(registered) && window.dovahhubApplyRegisteredModules) window.dovahhubApplyRegisteredModules(registered);
       installedModules = Array.isArray(list) ? list.filter(function (m) { return typeof m === 'string'; }) : null;
       document.querySelectorAll('[data-module]').forEach(function (el) {
         el.classList.toggle('wf-module-off', !el.dataset.module.split(' ').some(moduleOn));
@@ -12795,6 +12818,7 @@
       if (value('alchemy')) selectedAlchemyKey = value('alchemy');
       const tab = value('route') && document.querySelector('.hearth-route-tab[data-route="' + CSS.escape(value('route')) + '"]');
       if (tab && !tab.hidden && !tab.classList.contains('wf-module-off') && !tab.classList.contains('is-active')) tab.click();
+      else if (!tab && value('route') && value('route').indexOf('module-') === 0 && window.dovahhubPendingModuleRoute) window.dovahhubPendingModuleRoute(value('route'));
       restoreScrollPending = true;
     }
 
@@ -12839,7 +12863,8 @@
       controllerFactHost.textContent = typeof payload.host === 'string' && payload.host ? payload.host : '—';
       applyWebAccess(payload.web);
       applyNativeItem3D(payload.nativeItem3D === true);
-      if (Array.isArray(payload.modules)) applyModules(payload.modules);
+      if (Array.isArray(payload.modules)) applyModules(payload.modules, payload.registeredModules);
+      if (Array.isArray(payload.suite) && window.dovahhubShowSuite) window.dovahhubShowSuite(payload.suite);
       settingMuseumTab.setAttribute('aria-checked', payload.museumTab === true ? 'true' : 'false');
       document.getElementById('setting-museum-tab-status').hidden = !(payload.museumTab === true && payload.museumAvailable === false);
       applyMuseumAvailable(payload.museumTab === true && payload.museumAvailable === true);
@@ -13726,5 +13751,6 @@
   <script src="homes.js"></script>
   <script src="milestones.js"></script>
   <script src="dropdowns.js"></script>
+  <script src="modules.js"></script>
 </body>
 </html>

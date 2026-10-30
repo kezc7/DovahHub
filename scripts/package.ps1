@@ -39,6 +39,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\homes.css') -Destination
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\milestones.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\milestones.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\milestones.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\milestones.css') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.css') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules\story.module') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\story.module') -Force

@@ -1,0 +1,175 @@
+// The module registry behind DovahHub_API.h: register, duplicate, unregister, short descs,
+// settings and page directories. Built with /DDOVAHHUB_MODULE_TEST and src/ModuleRegistry.cpp.
+#include "ModuleRegistry.h"
+
+#include <cassert>
+#include <cstddef>
+#include <iostream>
+#include <string>
+
+using DovahHub::Modules::Registry;
+using DOVAHHUB_API::ModuleDesc;
+using DOVAHHUB_API::Result;
+
+namespace
+{
+    int g_requests = 0;
+    const char* OnRequest(const char*, const char*, void*)
+    {
+        ++g_requests;
+        return "{}";
+    }
+    void OnEvent(const char*, void*) {}
+
+    ModuleDesc Stable()
+    {
+        ModuleDesc desc{};
+        desc.size = sizeof(desc);
+        desc.id = "stable";
+        desc.tab = "Stables";
+        desc.group = "Character";
+        desc.pageDir = "modules\\stable";
+        desc.version = "0.3.0";
+        desc.onRequest = &OnRequest;
+        desc.onEvent = &OnEvent;
+        desc.user = &g_requests;
+        return desc;
+    }
+}
+
+int main()
+{
+    Registry registry;
+    DOVAHHUB_API::ModuleId stable = 0;
+
+    // Register: everything copied, the page folder cleaned, the group matched.
+    {
+        std::string id = "stable";
+        auto desc = Stable();
+        desc.id = id.c_str();
+        assert(registry.Register(&desc, &stable) == Result::Ok && stable != 0);
+        id = "changed";  // the registry kept its own copy
+        const auto module = registry.Get(stable);
+        assert(module && module->id == "stable" && module->tab == "Stables" && module->version == "0.3.0");
+        assert(module->group == "character" && module->coreGroup && module->pageDir == "modules/stable/");
+        assert(module->onEvent == &OnEvent && module->user == &g_requests);
+        assert(registry.Find("STABLE") && registry.Find("STABLE")->handle == stable);
+    }
+
+    // Duplicates, any case, keep the first.
+    {
+        auto desc = Stable();
+        desc.id = "Stable";
+        desc.tab = "Other";
+        DOVAHHUB_API::ModuleId again = 99;
+        assert(registry.Register(&desc, &again) == Result::Duplicate && again == 0);
+        assert(registry.Get(stable)->tab == "Stables" && registry.List().size() == 1);
+    }
+
+    // Bad descs.
+    {
+        assert(registry.Register(nullptr, nullptr) == Result::InvalidArgument);
+        auto desc = Stable();
+        desc.id = "pets";
+        desc.onRequest = nullptr;
+        assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);  // onRequest is required
+        desc = Stable();
+        desc.id = "pets!";
+        assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);  // not a slug
+        desc.id = "a-very-long-module-id-over-32-chars";
+        assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);
+        desc = Stable();
+        desc.id = "pets";
+        desc.pageDir = nullptr;
+        assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);  // a tab needs its page
+        for (const char* dir : { "../outside/", "/rooted/", "C:/drive/", "modules/./x/", "modules//x/", "mod ules/" }) {
+            desc.pageDir = dir;
+            assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);
+        }
+        desc.pageDir = "modules/pets/";
+        desc.tab = "   ";
+        assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);  // a tab with no title
+        assert(registry.List().size() == 1);
+    }
+
+    // size smaller than sizeof: must cover onRequest; onEvent and user are read only when covered.
+    {
+        auto desc = Stable();
+        desc.id = "damage";
+        desc.tab = nullptr;  // settings-only
+        desc.pageDir = nullptr;
+        desc.size = static_cast<std::uint32_t>(offsetof(ModuleDesc, onRequest));
+        assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);
+        desc.size = static_cast<std::uint32_t>(offsetof(ModuleDesc, onEvent));
+        DOVAHHUB_API::ModuleId damage = 0;
+        assert(registry.Register(&desc, &damage) == Result::Ok);
+        const auto module = registry.Get(damage);
+        assert(module && module->tab.empty() && module->pageDir.empty() && !module->onEvent && !module->user);
+        desc.size = 0;
+        desc.id = "zero";
+        assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);
+    }
+
+    // A new group keeps its name as given; no group is Collections.
+    {
+        auto desc = Stable();
+        desc.id = "works";
+        desc.group = "Suite";
+        DOVAHHUB_API::ModuleId works = 0;
+        assert(registry.Register(&desc, &works) == Result::Ok);
+        assert(registry.Get(works)->group == "Suite" && !registry.Get(works)->coreGroup);
+        desc.id = "chronicle";
+        desc.group = nullptr;
+        DOVAHHUB_API::ModuleId chronicle = 0;
+        assert(registry.Register(&desc, &chronicle) == Result::Ok);
+        assert(registry.Get(chronicle)->group == "collections" && registry.Get(chronicle)->coreGroup);
+    }
+
+    // Settings: JSON with a settings array, bounded.
+    {
+        const auto before = registry.Generation();
+        assert(registry.SetSettings(stable, R"({"title":"Stables","settings":[{"key":"names","type":"toggle","value":true}]})") == Result::Ok);
+        assert(registry.Generation() > before);
+        assert(registry.Get(stable)->settings.find("\"names\"") != std::string::npos);
+        assert(registry.SetSettings(stable, "not json") == Result::InvalidArgument);
+        assert(registry.SetSettings(stable, R"({"settings":{}})") == Result::InvalidArgument);
+        assert(registry.SetSettings(stable, std::string(DovahHub::Modules::kMaxSettingsBytes + 1, ' ')) == Result::InvalidArgument);
+        assert(registry.SetSettings(12345, R"({"settings":[]})") == Result::InvalidModule);
+    }
+
+    // Unregister: gone, the id free again, the handle never reused.
+    {
+        assert(registry.Unregister(stable) == Result::Ok);
+        assert(!registry.Get(stable) && !registry.Find("stable"));
+        assert(registry.Unregister(stable) == Result::InvalidModule);
+        assert(registry.Unregister(0) == Result::InvalidModule);
+        auto desc = Stable();
+        DOVAHHUB_API::ModuleId again = 0;
+        assert(registry.Register(&desc, &again) == Result::Ok && again != stable);
+    }
+
+    // Registration order is kept, for the order of tabs in a group.
+    {
+        const auto list = registry.List();
+        assert(list.size() == 4 && list[0].id == "damage" && list[1].id == "works" && list[2].id == "chronicle" && list[3].id == "stable");
+    }
+
+    // PushJson: dropped before the view exists, checked, and turned into the page's call.
+    {
+        const auto module = registry.Find("stable")->handle;
+        std::string script = "left over";
+        assert(registry.PreparePush(module, R"({"renamed":{"name":"Frost"}})", false, script) == Result::NotReady && script.empty());
+        assert(registry.PreparePush(module, nullptr, true, script) == Result::InvalidArgument);
+        assert(registry.PreparePush(module, "{bad", true, script) == Result::InvalidArgument);
+        assert(registry.PreparePush(4242, "{}", true, script) == Result::InvalidModule);
+        const std::string big(DovahHub::Modules::kMaxPushBytes + 1, ' ');
+        assert(registry.PreparePush(module, big.c_str(), true, script) == Result::InvalidArgument);
+        assert(registry.PreparePush(module, R"( {"renamed":{"name":"Frost</script>"}} )", true, script) == Result::Ok);
+        assert(script == R"(window.dovahhubModulePush && window.dovahhubModulePush("stable",{"renamed":{"name":"Frost</script>"}});)");
+    }
+
+    // Callbacks are only ever called by the caller, with copies.
+    assert(g_requests == 0);
+    std::cout << "PASS module registry: register, duplicate, short descs, groups, settings, unregister, order\n";
+    return 0;
+}

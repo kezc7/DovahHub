@@ -1547,6 +1547,22 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 /* Web access. */
 .wf-web-port { width: 8rem; height: 2.5rem; padding: 0 .9rem; border: 1px solid rgba(190, 172, 132, .42); background: rgba(0, 0, 0, .38); color: var(--ink); font: .95rem var(--font-body); }
 .wf-web-port:focus { outline: 1px solid var(--line-strong); }
+
+/* Modules other mods register (modules.js): one panel holding the module's own page. */
+.hearth-workspace.hearth-workspace--module { grid-template-columns: minmax(0, 1fr); }
+.wf-module-panel { overflow: auto; min-height: 0; }
+.wf-module-body { padding: 1.4rem 1.8rem; }
+.wf-module-text { width: 16rem; height: 2.5rem; padding: 0 .9rem; border: 1px solid rgba(190, 172, 132, .42); background: rgba(0, 0, 0, .38); color: var(--ink); font: .95rem var(--font-body); }
+.wf-module-text:focus { outline: 1px solid var(--line-strong); }
+/* Settings, Diagnostics: the Dovah suite. */
+.wf-suite { display: flex; flex-direction: column; gap: .7rem; padding: .4rem 0 1rem; }
+.wf-suite-table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.wf-suite-table th, .wf-suite-table td { padding: .42rem .6rem; border-bottom: 1px solid var(--line-soft); text-align: left; font-weight: 400; }
+.wf-suite-table thead th { color: var(--muted); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
+.wf-suite-table tbody th { color: var(--ink); }
+.wf-suite-table tr.is-absent th, .wf-suite-table tr.is-absent td { color: var(--muted); }
+.wf-suite-table tr.is-warning td:last-child { color: var(--accent, #d98b5f); }
+.wf-suite-table tr.is-other th { font-style: italic; }
 .wf-web-code { display: flex; align-items: center; gap: .8rem; }
 .wf-web-code .hearth-keycap { font-size: 1.1rem; letter-spacing: .3em; padding: 0 .9rem; height: 2.3rem; }
 .wf-web-status { position: fixed; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 9999; padding: .45rem 1rem; border: 1px solid #e3a05b; background: rgba(12, 12, 13, .92); color: #e3a05b; font: .85rem var(--font-body); letter-spacing: .04em; }

@@ -259,6 +259,22 @@ namespace DovahHub::PlayerOutfits
         SKSE::GetTaskInterface()->AddTask([op](){Step(op);});
     }
     std::uint64_t Epoch(){return epoch.load();}
+    Json Presets()
+    {
+        const std::lock_guard lock{mutex};
+        Json out={{"outfits",Json::array()},{"automatic",state.automatic.enabled},{"slots",state.automatic.slots}};
+        for(const auto& preset:state.presets)out["outfits"].push_back({{"id",preset.id},{"name",preset.name}});
+        return out;
+    }
+    std::uint32_t PresetIdByName(std::string_view name)
+    {
+        const auto same=[](std::string_view a,std::string_view b){
+            return a.size()==b.size() && std::equal(a.begin(),a.end(),b.begin(),[](char x,char y){return std::tolower(static_cast<unsigned char>(x))==std::tolower(static_cast<unsigned char>(y));});
+        };
+        const std::lock_guard lock{mutex};
+        for(const auto& preset:state.presets)if(same(preset.name,name))return preset.id;
+        return 0;
+    }
     std::uint64_t Revision(){return appearanceRevision.load();}
     Json Snapshot(BusyCheck busy)
     {

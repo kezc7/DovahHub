@@ -21,6 +21,8 @@
 #include "RuntimeCompatibility.h"
 #include "VanillaStats.h"
 #include "WebAccess.h"
+#include "ModuleHost.h"
+#include "api/DovahWheel_API.h"
 #include "WorldMap.h"
 #include "plugin.h"
 #include "third_party/miniz/miniz.h"
@@ -2258,6 +2260,11 @@ namespace
                 json += json.size() > 1 ? "," : "";
                 json += "\"" + std::string(kModuleNames[i]) + "\"";
             }
+        }
+        // Modules other plugins registered (DovahHub_API.h) gate their tabs the same way.
+        for (const auto& id : DovahHub::ModuleHost::RegisteredIds()) {
+            json += json.size() > 1 ? "," : "";
+            json += "\"" + id + "\"";
         }
         return json + "]";
     }
@@ -11201,6 +11208,9 @@ namespace
                     slot = value;
                     g_viewStateDirty = true;
                 }
+                if (field == "route") {
+                    DovahHub::ModuleHost::OnActiveRoute(value);
+                }
             }
         });
     }
@@ -11268,6 +11278,7 @@ namespace
         ++g_storyUiRequest;
         g_isOpen = false;
         g_surfacesAllowed = false;
+        DovahHub::ModuleHost::SetOpen(false);
 
         // The station test hands the game's menu back open.
         const bool gameMenuStays = g_alchemyProbeHidden;
@@ -12553,18 +12564,19 @@ namespace
         SendPlayerOutfitState();
     }
 
-    void OpenView(std::string_view a_screen = {}, std::function<void(Host::View::ViewHandle)> a_first = {})
+    // True when the host gave focus (or already had it).
+    bool OpenView(std::string_view a_screen = {}, std::function<void(Host::View::ViewHandle)> a_first = {})
     {
         logger::info("DovahHub: N/open request{}{}", a_screen.empty() ? "" : " for ", a_screen);
 
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
             logger::warn("DovahHub: open ignored because the PrismaUI view is invalid");
-            return;
+            return false;
         }
 
         if (g_isOpen || g_closePending) {
             logger::info("DovahHub: open ignored because the view is already open");
-            return;
+            return false;
         }
 
         // A manual open supersedes any older Library handoff.
@@ -12586,6 +12598,7 @@ namespace
         if (focusResult == Host::View::FocusResult::Granted ||
             focusResult == Host::View::FocusResult::AlreadyFocused) {
             g_isOpen = true;
+            DovahHub::ModuleHost::SetOpen(true);
             g_viewApi->ExecuteJavaScript(g_view,"window.dovahhubStoryResume && window.dovahhubStoryResume();");
             logger::info("DovahHub: TEST view open");
             SKSE::GetTaskInterface()->AddTask([]() { DovahHub::Together::Checkpoint(); });
@@ -12603,18 +12616,19 @@ namespace
                     RefreshPlayerName(view);
                     logger::info("DovahHub: opened for the {} screen; other tabs not refreshed", screen);
                 });
-                return;
+                return true;
             }
             SKSE::GetTaskInterface()->AddTask([view, generation]() {
                 if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
                 RefreshEverything(view);
             });
-        } else {
-            g_surfacesAllowed = false;
-            const bool hidden = g_viewApi->Hide(g_view);
-            logger::warn("DovahHub: focus failed; view hidden ({})",
-                         hidden ? "true" : "false");
+            return true;
         }
+        g_surfacesAllowed = false;
+        const bool hidden = g_viewApi->Hide(g_view);
+        logger::warn("DovahHub: focus failed; view hidden ({})",
+                     hidden ? "true" : "false");
+        return false;
     }
 
     // --- Settings, in Data/SKSE/Plugins/DovahHub.ini: controller support, the controller open
@@ -13169,6 +13183,10 @@ namespace
         script += g_settings.nativeItem3D ? "true" : "false";
         script += ",\"modules\":";
         script += ModuleListJson();
+        script += ",\"registeredModules\":";
+        script += DovahHub::ModuleHost::PageJson();
+        script += ",\"suite\":";
+        script += DovahHub::ModuleHost::SuiteJson();
         script += ",\"ostimFound\":";
         script += g_ostimFound.load() ? "true" : "false";
         script += ",\"viewState\":{";
@@ -13229,6 +13247,7 @@ namespace
             }
 
             g_openScanCode.store(g_settings.openScanCode);
+            DovahHub::ModuleHost::SetMenuHotkey(DovahHub::Core::OpenKeyName());
             if (!SaveSettings()) {
                 outcome = "saveFailed";
             }
@@ -16430,8 +16449,10 @@ namespace
                 g_viewApi->ExecuteJavaScript(view, "window.dovahhubClosed && window.dovahhubClosed();");
             }
             if (g_viewApi) {
-                const std::string modules = "window.dovahhubSetModules && window.dovahhubSetModules(" + ModuleListJson() + ");";
+                const std::string modules = "window.dovahhubSetModules && window.dovahhubSetModules(" + ModuleListJson() + "," +
+                                            DovahHub::ModuleHost::PageJson() + ");";
                 g_viewApi->ExecuteJavaScript(view, modules.c_str());
+                DovahHub::ModuleHost::SetViewReady(true);
             }
             RefreshPlayerName(view);
             // The theme applies before the menu is first shown.
@@ -17121,6 +17142,15 @@ namespace
 
     // What they should wear where they are now (their own outfit when the
     // wardrobe has nothing for them).
+    // kMsgOutfitChanged to every plugin listening to "DovahHub".
+    void DispatchOutfitChanged(const std::string& a_actor, int a_outfit, int a_situation)
+    {
+        static constexpr const char* kNames[] = { "everyday", "town", "home", "bed" };
+        const nlohmann::json message{ { "actor", a_actor }, { "outfit", (std::max)(0, a_outfit) },
+                                      { "situation", kNames[std::clamp(a_situation, 0, 3)] } };
+        DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump());
+    }
+
     bool WardrobeApplyAssigned(RE::Actor* a_actor, bool a_now)
     {
         const int situation = WardrobeSituationOf(a_actor);
@@ -17132,6 +17162,7 @@ namespace
             QueueHairRetint(a_actor, { 1, 5, 12 });
         }
         const auto* outfit = id > 0 ? WardrobeOutfitById(id) : nullptr;
+        DispatchOutfitChanged(person, outfit ? id : 0, situation);
         if (!outfit) {
             return WardrobeDressOwn(a_actor);
         }
@@ -17282,6 +17313,9 @@ namespace
     // except as the sleep menu opens in bed (so bed clothes go on before sleeping).
     void PlayerAutoOutfitAnnounce(bool ok, const std::string& message)
     {
+        if (auto* player = ok ? RE::PlayerCharacter::GetSingleton() : nullptr) {
+            DispatchOutfitChanged("player", 0, WardrobeSituationOf(player));
+        }
         RE::SendHUDMessage::ShowHUDMessage(message.c_str());
         if (!ok) logger::info("DovahHub: {}", message);
         if (g_viewApi && g_viewApi->IsValid(g_view)) SendPlayerOutfitState();
@@ -17450,10 +17484,17 @@ namespace
     {
         SKSE::GetTaskInterface()->AddTask([](){SendPlayerOutfitState();});
     }
+    // An equip that finished: the player was re-dressed.
+    void PlayerOutfitEquipResult(bool ok,const std::string& message)
+    {
+        if(auto* player=ok ? RE::PlayerCharacter::GetSingleton() : nullptr) DispatchOutfitChanged("player",0,WardrobeSituationOf(player));
+        PlayerOutfitResult(ok,message);
+    }
     void OnWebPlayerOutfitChange(const char* payload)
     {
         const std::string request=payload ? payload : "";
-        SKSE::GetTaskInterface()->AddTask([request](){DovahHub::PlayerOutfits::Change(request,PlayerOutfitInventoryBusy,PlayerOutfitResult);});
+        const bool equip=ExtractJsonStringField(payload,"action")=="equip";
+        SKSE::GetTaskInterface()->AddTask([request,equip](){DovahHub::PlayerOutfits::Change(request,PlayerOutfitInventoryBusy,equip ? PlayerOutfitEquipResult : PlayerOutfitResult);});
     }
 
     void SendWardrobeState(Host::View::ViewHandle a_view)
@@ -18011,10 +18052,59 @@ namespace
 
         using GetApiFn = IWheelerAPI* (*)();
 
+        // Which one answered last: DovahWheel's result codes are its own.
+        bool g_dovahWheel = false;
+
+        // DovahWheel's table starts with its own version fields, then Wheeler's leading functions with
+        // Wheeler's signatures, so a Wheeler-shaped copy of its pointers serves both.
+        IWheelerAPI* FromDovahWheel(const DOVAHWHEEL_API::DovahWheelApi1* a_api)
+        {
+            static IWheelerAPI adapter{};
+            static const DOVAHWHEEL_API::DovahWheelApi1* filled = nullptr;
+            if (filled != a_api) {
+                const auto copy = [](auto& a_to, auto a_from) { a_to = reinterpret_cast<std::remove_reference_t<decltype(a_to)>>(a_from); };
+                adapter.version = 2;
+                copy(adapter.IsInitialized, a_api->IsInitialized);
+                copy(adapter.IsInEditMode, a_api->IsInEditMode);
+                copy(adapter.IsWheelOpen, a_api->IsWheelOpen);
+                copy(adapter.CreateManagedWheel, a_api->CreateManagedWheel);
+                copy(adapter.DeleteManagedWheel, a_api->DeleteManagedWheel);
+                copy(adapter.IsManagedWheel, a_api->IsManagedWheel);
+                copy(adapter.GetWheelCount, a_api->GetWheelCount);
+                copy(adapter.GetActiveWheelIndex, a_api->GetActiveWheelIndex);
+                copy(adapter.SetActiveWheelIndex, a_api->SetActiveWheelIndex);
+                copy(adapter.IsWheelEmpty, a_api->IsWheelEmpty);
+                copy(adapter.GetEntryCount, a_api->GetEntryCount);
+                copy(adapter.AddEntry, a_api->AddEntry);
+                copy(adapter.DeleteEntry, a_api->DeleteEntry);
+                copy(adapter.IsEntryEmpty, a_api->IsEntryEmpty);
+                copy(adapter.GetItemCount, a_api->GetItemCount);
+                copy(adapter.AddItemByFormID, a_api->AddItemByFormID);
+                copy(adapter.RemoveItem, a_api->RemoveItem);
+                copy(adapter.ClearEntry, a_api->ClearEntry);
+                copy(adapter.GetItemFormID, a_api->GetItemFormID);
+                filled = a_api;
+            }
+            return &adapter;
+        }
+
         // The table, or null with why not. Looked up each time: cheap, and
-        // never holds on to a module that isn't there.
+        // never holds on to a module that isn't there. DovahWheel first, then Wheeler.
         IWheelerAPI* Get(std::string* a_why)
         {
+            if (const auto* dovahWheel = DOVAHWHEEL_API::RequestApi()) {
+                if (!g_dovahWheel) {
+                    logger::info("DovahHub: wheel editor uses DovahWheel {}", dovahWheel->hostVersion ? dovahWheel->hostVersion : "");
+                }
+                g_dovahWheel = true;
+                auto* api = FromDovahWheel(dovahWheel);
+                if (!api->IsInitialized()) {
+                    *a_why = "DovahWheel isn't ready yet.";
+                    return nullptr;
+                }
+                return api;
+            }
+            g_dovahWheel = false;
             auto* module = ::GetModuleHandleW(L"wheeler.dll");
             if (!module) {
                 *a_why = "Wheeler isn't installed.";
@@ -18035,6 +18125,16 @@ namespace
 
         const char* ResultText(std::int32_t a_result)
         {
+            if (g_dovahWheel) {
+                switch (static_cast<DOVAHWHEEL_API::Result>(a_result)) {
+                case DOVAHWHEEL_API::Result::Busy: return "Close the wheel first.";
+                case DOVAHWHEEL_API::Result::NotFound: return "That slot or wheel is gone.";
+                case DOVAHWHEEL_API::Result::Full: return "That wheel is full.";
+                case DOVAHWHEEL_API::Result::ReadOnly: return "Another mod looks after that wheel.";
+                case DOVAHWHEEL_API::Result::NotReady: return "DovahWheel isn't ready yet.";
+                default: return "DovahWheel said no.";
+                }
+            }
             switch (static_cast<Result>(a_result)) {
             case Result::InvalidWheelIndex: return "That wheel is gone.";
             case Result::InvalidEntryIndex: return "That slot is gone.";
@@ -18159,6 +18259,7 @@ namespace
                 return;
             }
             std::int32_t result = 0;
+            bool statusCode = false;
             std::string done;
             if (op == "add") {
                 auto* form = formId ? RE::TESForm::LookupByID(formId) : nullptr;
@@ -18185,6 +18286,7 @@ namespace
                     logger::info("DovahHub: wheel: added {:08X} (unique {}) to wheel {} slot {} -> {}", formId, unique, wheel, slot, result);
                 }
             } else if (op == "remove") {
+                statusCode = true;
                 result = static_cast<std::int32_t>(api->RemoveItem(wheel, entry, item));
                 done = "Removed.";
                 logger::info("DovahHub: wheel: removed item {} from wheel {} slot {} -> {}", item, wheel, entry, result);
@@ -18193,13 +18295,17 @@ namespace
                     SendWheelState("Empty the slot first.", false);
                     return;
                 }
+                statusCode = true;
                 result = static_cast<std::int32_t>(api->DeleteEntry(wheel, entry));
                 done = "Slot removed.";
                 logger::info("DovahHub: wheel: removed slot {} from wheel {} -> {}", entry, wheel, result);
             } else {
                 return;
             }
-            SendWheelState(result < 0 ? WheelerApi::ResultText(result) : done, result >= 0);
+            // A status code fails on anything but 0 (DovahWheel's are positive, Wheeler's negative); an
+            // index fails below 0 in both.
+            const bool failed = statusCode ? result != 0 : result < 0;
+            SendWheelState(failed ? WheelerApi::ResultText(result) : done, !failed);
         });
     }
 
@@ -18419,7 +18525,9 @@ namespace
                 });
             } },
             { "dovahhubStoryAction", [](const char* raw){ StoryRequest(raw,true); } },
-            { "dovahhubLog", OnWebLog }
+            { "dovahhubLog", OnWebLog },
+            { "dovahhubModuleCall", DovahHub::ModuleHost::OnModuleCall },
+            { "dovahhubModuleFiles", DovahHub::ModuleHost::OnModuleFiles }
         };
         for (const auto& [name, callback] : pageListeners) {
             const bool registered = g_viewApi->RegisterListener(g_view, name, callback);
@@ -18527,6 +18635,7 @@ namespace
         case SKSE::MessagingInterface::kPostPostLoad:
             logger::info("DovahHub: received kPostPostLoad");
             ConnectOStim();
+            DovahHub::ModuleHost::ConnectDovahMenu();
             break;
         case SKSE::MessagingInterface::kInputLoaded:
             logger::info("DovahHub: received kInputLoaded");
@@ -18536,7 +18645,10 @@ namespace
             logger::info("DovahHub: received kDataLoaded");
             StartPlayerLockWatch();
             CheckServedWebDirectory();
+            DovahHub::ModuleHost::LoadManifests();
             DetectModules();
+            DovahHub::ModuleHost::LogSuite();
+            DovahHub::ModuleHost::ConnectDovahMenu();
             DovahHub::Biography::Configure({FormKey,[](){
                 const auto* calendar=RE::Calendar::GetSingleton();
                 return calendar?FormatGameDate(*calendar)+", "+FormatGameClock(calendar->GetHour()):std::string{};
@@ -18682,6 +18794,482 @@ SKSE_EXPORT bool SKSEPlugin_Query(SKSE::QueryInterface*, SKSE::PluginInfo* a_plu
     return true;
 }
 
+// --- What the module host (ModuleHost.cpp) needs from here: the view, the tabs, and the outfit
+// calls of DovahHub_API.h on the wardrobe (NPCs, wardrobe.json) and PlayerOutfits ("player",
+// per save). Game thread unless a comment says otherwise. ---
+namespace DovahHub::Core
+{
+    namespace
+    {
+        using DOVAHHUB_API::Result;
+
+        // "Skyrim.esm|0x13BAB" and "Skyrim.esm|00013BAB" name the same form.
+        std::string CanonicalKey(std::string_view a_key)
+        {
+            const auto bar = a_key.rfind('|');
+            if (bar == std::string_view::npos || bar == 0) {
+                return std::string(a_key);
+            }
+            auto hex = a_key.substr(bar + 1);
+            if (hex.starts_with("0x") || hex.starts_with("0X")) {
+                hex.remove_prefix(2);
+            }
+            std::uint32_t local = 0;
+            const auto [end, error] = std::from_chars(hex.data(), hex.data() + hex.size(), local, 16);
+            if (error != std::errc{} || end != hex.data() + hex.size()) {
+                return std::string(a_key);
+            }
+            return std::string(a_key.substr(0, bar)) + "|" + HexFormId(local);
+        }
+
+        // A unique NPC's reference, from their base: nearby first, then every form (kept once found).
+        RE::Actor* ReferenceOf(RE::TESNPC* a_npc)
+        {
+            static std::unordered_map<RE::FormID, RE::FormID> found;
+            if (const auto it = found.find(a_npc->GetFormID()); it != found.end()) {
+                if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(it->second); actor && actor->GetActorBase() == a_npc) {
+                    return actor;
+                }
+            }
+            RE::Actor* match = nullptr;
+            if (auto* lists = RE::ProcessLists::GetSingleton()) {
+                lists->ForAllActors([&](RE::Actor* a_actor) {
+                    if (a_actor && a_actor->GetActorBase() == a_npc && !a_actor->IsDynamicForm()) {
+                        match = a_actor;
+                        return RE::BSContainer::ForEachResult::kStop;
+                    }
+                    return RE::BSContainer::ForEachResult::kContinue;
+                });
+            }
+            if (!match) {
+                const auto& [map, lock] = RE::TESForm::GetAllForms();
+                const RE::BSReadLockGuard guard{ lock };
+                if (map) {
+                    for (const auto& entry : *map) {
+                        auto* actor = entry.second && entry.second->GetFormType() == RE::FormType::ActorCharacter ? entry.second->As<RE::Actor>() : nullptr;
+                        if (actor && actor->GetActorBase() == a_npc && !actor->IsDynamicForm()) {
+                            match = actor;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (match) {
+                found[a_npc->GetFormID()] = match->GetFormID();
+            }
+            return match;
+        }
+
+        struct Target
+        {
+            RE::Actor* actor = nullptr;
+            bool player = false;
+            std::string key;  // the wardrobe's person key (the reference's FormKey), or "player"
+            Result error = Result::Ok;
+        };
+
+        Target ResolveActor(const char* a_key)
+        {
+            Target target;
+            if (!a_key || !*a_key) {
+                target.error = Result::InvalidArgument;
+                return target;
+            }
+            const std::string_view key(a_key, strnlen(a_key, 200));
+            if (key == "player") {
+                target.player = true;
+                target.key = "player";
+                target.actor = RE::PlayerCharacter::GetSingleton();
+                target.error = target.actor ? Result::Ok : Result::NotFound;
+                return target;
+            }
+            auto* form = FormFromKey(CanonicalKey(key));
+            auto* actor = form ? form->As<RE::Actor>() : nullptr;
+            if (!actor && form && form->Is(RE::FormType::NPC)) {
+                actor = ReferenceOf(form->As<RE::TESNPC>());
+            }
+            auto* npc = actor ? actor->GetActorBase() : nullptr;
+            if (!actor || actor->IsPlayerRef() || !npc) {
+                target.error = Result::NotFound;
+                return target;
+            }
+            if (!npc->IsUnique()) {
+                target.error = Result::InvalidArgument;  // their outfit is every copy's
+                return target;
+            }
+            target.actor = actor;
+            target.key = FormKey(actor);
+            return target;
+        }
+
+        bool NpcBusy(RE::Actor* a_actor)
+        {
+            return a_actor->IsDead() || a_actor->IsDisabled() || a_actor->IsInCombat() || g_wardrobePreviewing.contains(a_actor->GetFormID());
+        }
+
+        bool SameName(std::string_view a_left, std::string_view a_right)
+        {
+            return a_left.size() == a_right.size() && std::equal(a_left.begin(), a_left.end(), a_right.begin(), [](char x, char y) {
+                return std::tolower(static_cast<unsigned char>(x)) == std::tolower(static_cast<unsigned char>(y));
+            });
+        }
+
+        // PlayerOutfits::Change answers at once, except for an equip that is under way.
+        struct PlayerReply
+        {
+            bool called = false;
+            bool ok = false;
+            std::string message;
+        };
+        PlayerReply g_playerReply;
+
+        void PlayerApiNotify(bool a_ok, const std::string& a_message)
+        {
+            g_playerReply = { true, a_ok, a_message };
+            logger::info("DovahHub: player outfit (module API): {}", a_message);
+            if (g_viewApi && g_viewApi->IsValid(g_view)) {
+                SendPlayerOutfitState();
+            }
+        }
+
+        void PlayerApiEquipNotify(bool a_ok, const std::string& a_message)
+        {
+            g_playerReply = { true, a_ok, a_message };
+            logger::info("DovahHub: player outfit (module API): {}", a_message);
+            PlayerOutfitEquipResult(a_ok, a_message);
+        }
+
+        PlayerReply PlayerChange(nlohmann::json a_request, DovahHub::PlayerOutfits::Notify a_notify)
+        {
+            a_request["epoch"] = DovahHub::PlayerOutfits::Epoch();
+            g_playerReply = {};
+            DovahHub::PlayerOutfits::Change(a_request.dump(), PlayerOutfitInventoryBusy, a_notify);
+            return g_playerReply;
+        }
+
+        bool PlayerPresetExists(std::uint32_t a_id)
+        {
+            for (const auto& outfit : DovahHub::PlayerOutfits::Presets()["outfits"]) {
+                if (outfit.value("id", 0u) == a_id) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // An outfit id from the API (0xFFFFFFFF = -1), or nullopt when it can't be one.
+        std::optional<int> OutfitValue(std::uint32_t a_id)
+        {
+            if (a_id == 0xFFFFFFFFu) {
+                return -1;
+            }
+            if (a_id > static_cast<std::uint32_t>((std::numeric_limits<int>::max)())) {
+                return std::nullopt;
+            }
+            return static_cast<int>(a_id);
+        }
+
+        constexpr std::array<const char*, 4> kApiSituations{ "everyday", "town", "home", "bed" };
+    }
+
+    void RunScript(const std::string& a_script)
+    {
+        if (g_viewApi && g_viewApi->IsValid(g_view)) {
+            g_viewApi->ExecuteJavaScript(g_view, a_script.c_str());
+        }
+    }
+
+    Result OpenRoute(const std::string& a_route)
+    {
+        if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
+            return Result::NotReady;
+        }
+        const auto script = "window.dovahhubShowTab && window.dovahhubShowTab(" + EscapeJavaScriptString(a_route) + ");";
+        if (g_isOpen) {
+            g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+            return Result::Ok;
+        }
+        if (g_closePending || (g_viewApi->HasAnyFocus() && !g_viewApi->HasFocus(g_view))) {
+            return Result::Busy;
+        }
+        // The tab first, so the first frame shown is the right one.
+        g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+        return OpenView() ? Result::Ok : Result::Busy;
+    }
+
+    bool CoreRouteAvailable(std::string_view a_route)
+    {
+        static constexpr std::string_view kAlways[] = { "people", "companions", "relationships", "family", "character", "stats",
+            "milestones", "wardrobe", "homes", "journey", "library", "bestiary", "loot", "settings" };
+        if (std::find(std::begin(kAlways), std::end(kAlways), a_route) != std::end(kAlways)) {
+            return true;
+        }
+        if (a_route == "museum") {
+            return g_settings.museumTab;
+        }
+        static constexpr std::pair<std::string_view, Module> kGated[] = { { "skills", Module::Skills }, { "inventory", Module::Inventory },
+            { "magic", Module::Magic }, { "story", Module::Story }, { "quests", Module::Quests }, { "map", Module::Map }, { "mods", Module::Mods } };
+        for (const auto& [route, module] : kGated) {
+            if (route == a_route) {
+                return ModuleOn(module);
+            }
+        }
+        return false;
+    }
+
+    std::filesystem::path ViewDirectory()
+    {
+        return GetWritableWebDirectory();
+    }
+
+    const char* HostName()
+    {
+        const std::string_view name = g_viewApi ? g_viewApi->Name() : "";
+        return name.starts_with("Magelight") ? "Magelight" : name.starts_with("PrismaUI") ? "PrismaUI" : "None";
+    }
+
+    std::string OpenKeyName()
+    {
+        const auto code = g_settings.openScanCode;
+        static constexpr std::pair<std::uint32_t, const char*> kKeys[] = {
+            { 0x02, "1" }, { 0x03, "2" }, { 0x04, "3" }, { 0x05, "4" }, { 0x06, "5" }, { 0x07, "6" }, { 0x08, "7" }, { 0x09, "8" },
+            { 0x0A, "9" }, { 0x0B, "0" }, { 0x10, "Q" }, { 0x11, "W" }, { 0x12, "E" }, { 0x13, "R" }, { 0x14, "T" }, { 0x15, "Y" },
+            { 0x16, "U" }, { 0x17, "I" }, { 0x18, "O" }, { 0x19, "P" }, { 0x1E, "A" }, { 0x1F, "S" }, { 0x20, "D" }, { 0x21, "F" },
+            { 0x22, "G" }, { 0x23, "H" }, { 0x24, "J" }, { 0x25, "K" }, { 0x26, "L" }, { 0x2C, "Z" }, { 0x2D, "X" }, { 0x2E, "C" },
+            { 0x2F, "V" }, { 0x30, "B" }, { 0x31, "N" }, { 0x32, "M" }, { 0x3B, "F1" }, { 0x3C, "F2" }, { 0x3D, "F3" }, { 0x3E, "F4" },
+            { 0x3F, "F5" }, { 0x40, "F6" }, { 0x41, "F7" }, { 0x42, "F8" }, { 0x43, "F9" }, { 0x44, "F10" }, { 0x57, "F11" }, { 0x58, "F12" }
+        };
+        for (const auto& [scan, name] : kKeys) {
+            if (scan == code) {
+                return name;
+            }
+        }
+        return "N";
+    }
+
+    void OpenHub()
+    {
+        OpenView();
+    }
+
+    Result SaveOutfit(const char* a_actor, const char* a_name, std::uint32_t* a_outId)
+    {
+        if (a_outId) {
+            *a_outId = 0;
+        }
+        if (!g_saveReady.load()) {
+            return Result::NoSave;
+        }
+        std::string name = a_name ? std::string(a_name, strnlen(a_name, 80)) : std::string();
+        if (name.find_first_not_of(' ') == std::string::npos) {
+            return Result::InvalidArgument;
+        }
+        const auto target = ResolveActor(a_actor);
+        if (target.error != Result::Ok) {
+            return target.error;
+        }
+        if (target.player) {
+            const auto existing = DovahHub::PlayerOutfits::PresetIdByName(name);
+            const auto reply = PlayerChange({ { "action", "capture" }, { "name", name }, { "id", existing } }, PlayerApiNotify);
+            if (!reply.called || !reply.ok) {
+                return Result::Refused;
+            }
+            if (a_outId) {
+                *a_outId = DovahHub::PlayerOutfits::PresetIdByName(name);
+            }
+            return Result::Ok;
+        }
+        if (NpcBusy(target.actor)) {
+            return Result::Refused;
+        }
+        if (!g_wardrobeLoaded) {
+            LoadWardrobe();
+        }
+        std::vector<WardrobeItem> items;
+        const auto worn = target.actor->GetInventory([](RE::TESBoundObject& a_object) { return a_object.IsArmor(); });
+        for (const auto& [object, entry] : worn) {
+            const auto& data = entry.second;
+            auto* armor = object ? object->As<RE::TESObjectARMO>() : nullptr;
+            if (!data || !data->IsWorn() || data->IsQuestObject() || !armor || (armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0) {
+                continue;
+            }
+            if (items.size() >= 32) {
+                break;
+            }
+            const char* piece = armor->GetName();
+            items.push_back({ FormKey(armor), piece ? piece : "" });
+        }
+        WardrobeOutfit* outfit = nullptr;
+        for (auto& existing : g_wardrobe.outfits) {
+            if (SameName(existing.name, name)) {
+                outfit = &existing;
+            }
+        }
+        if (!outfit) {
+            g_wardrobe.outfits.push_back({ g_wardrobe.nextId++, name, {} });
+            outfit = &g_wardrobe.outfits.back();
+        }
+        outfit->items = std::move(items);
+        const int id = outfit->id;
+        const auto count = outfit->items.size();
+        SaveWardrobe();
+        SendWardrobeState();
+        logger::info("DovahHub: module API saved what {} wears as outfit {} '{}' ({} piece(s))", target.key, id, name, count);
+        if (a_outId) {
+            *a_outId = static_cast<std::uint32_t>(id);
+        }
+        return Result::Ok;
+    }
+
+    Result EquipOutfit(const char* a_actor, std::uint32_t a_id)
+    {
+        if (!g_saveReady.load()) {
+            return Result::NoSave;
+        }
+        const auto target = ResolveActor(a_actor);
+        if (target.error != Result::Ok) {
+            return target.error;
+        }
+        if (target.player) {
+            if (a_id == 0 || a_id == 0xFFFFFFFFu) {
+                return Result::InvalidArgument;  // the player has no "own outfit" to go back to
+            }
+            if (!PlayerPresetExists(a_id)) {
+                return Result::NotFound;
+            }
+            const auto reply = PlayerChange({ { "action", "equip" }, { "id", a_id } }, PlayerApiEquipNotify);
+            return reply.called && !reply.ok ? Result::Refused : Result::Ok;
+        }
+        if (!g_wardrobeLoaded) {
+            LoadWardrobe();
+        }
+        const auto id = OutfitValue(a_id);
+        if (!id || *id < 0 || (*id > 0 && !WardrobeOutfitById(*id))) {
+            return Result::NotFound;
+        }
+        if (NpcBusy(target.actor)) {
+            return Result::Refused;
+        }
+        if (*id > 0) {
+            g_wardrobe.assignments[target.key] = *id;
+        } else {
+            g_wardrobe.assignments.erase(target.key);
+        }
+        SaveWardrobe();
+        const auto handle = target.actor->GetHandle();
+        SKSE::GetTaskInterface()->AddTask([handle]() {
+            const auto actor = handle.get();
+            if (!actor) {
+                return;
+            }
+            WardrobeApplyAssigned(actor.get(), true);
+            if (g_isOpen) {
+                NotifyWhenDressed(handle);
+            }
+            SendWardrobeState();
+        });
+        logger::info("DovahHub: module API: {} wears outfit {} as usual", target.key, *id);
+        return Result::Ok;
+    }
+
+    Result SetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id)
+    {
+        if (!g_saveReady.load()) {
+            return Result::NoSave;
+        }
+        const auto situation = static_cast<std::size_t>(a_situation);
+        if (situation > 3) {
+            return Result::InvalidArgument;
+        }
+        const auto target = ResolveActor(a_actor);
+        if (target.error != Result::Ok) {
+            return target.error;
+        }
+        const auto id = OutfitValue(a_id);
+        if (!id) {
+            return Result::NotFound;
+        }
+        if (target.player) {
+            const auto wanted = static_cast<std::uint32_t>((std::max)(0, *id));
+            if (wanted && !PlayerPresetExists(wanted)) {
+                return Result::NotFound;
+            }
+            auto presets = DovahHub::PlayerOutfits::Presets();
+            auto slots = presets["slots"];
+            if (!slots.is_array() || slots.size() != 4) {
+                slots = nlohmann::json::array({ 0, 0, 0, 0 });
+            }
+            slots[situation] = wanted;
+            const bool enabled = presets.value("automatic", false) || wanted != 0;
+            const auto reply = PlayerChange({ { "action", "auto" }, { "enabled", enabled }, { "slots", slots } }, PlayerApiNotify);
+            return reply.called && reply.ok ? Result::Ok : Result::Refused;
+        }
+        if (!g_wardrobeLoaded) {
+            LoadWardrobe();
+        }
+        if (*id > 0 && !WardrobeOutfitById(*id)) {
+            return Result::NotFound;
+        }
+        auto slots = g_wardrobe.situations[target.key];
+        slots[situation] = *id;
+        if (slots == std::array<int, 4>{}) {
+            g_wardrobe.situations.erase(target.key);
+        } else {
+            g_wardrobe.situations[target.key] = slots;
+        }
+        // The situation tick re-dresses them when it differs from what they wear.
+        SaveWardrobe();
+        SendWardrobeState();
+        logger::info("DovahHub: module API: {} {} outfit set to {}", target.key, kApiSituations[situation], *id);
+        return Result::Ok;
+    }
+
+    const char* GetOutfitsJson(const char* a_actor)
+    {
+        static std::string out;
+        nlohmann::json json;
+        const auto finish = [&]() -> const char* {
+            out = json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+            return out.c_str();
+        };
+        if (!g_saveReady.load()) {
+            json = { { "error", "no save loaded" } };
+            return finish();
+        }
+        const bool libraryOnly = !a_actor || !*a_actor;
+        const auto target = libraryOnly ? Target{} : ResolveActor(a_actor);
+        if (!libraryOnly && target.error != Result::Ok) {
+            json = { { "error", target.error == Result::NotFound ? "no such actor" : "not a unique actor" } };
+            return finish();
+        }
+        if (target.player) {
+            const auto presets = DovahHub::PlayerOutfits::Presets();
+            const auto slots = presets.value("slots", nlohmann::json::array({ 0, 0, 0, 0 }));
+            json = { { "outfits", presets["outfits"] }, { "automatic", presets.value("automatic", false) }, { "usual", slots[0] } };
+            for (std::size_t i = 0; i < 4; ++i) {
+                json["situations"][kApiSituations[i]] = slots[i];
+            }
+            return finish();
+        }
+        if (!g_wardrobeLoaded) {
+            LoadWardrobe();
+        }
+        json["outfits"] = nlohmann::json::array();
+        for (const auto& outfit : g_wardrobe.outfits) {
+            json["outfits"].push_back({ { "id", outfit.id }, { "name", outfit.name } });
+        }
+        if (!libraryOnly) {
+            const auto usual = g_wardrobe.assignments.find(target.key);
+            json["usual"] = usual != g_wardrobe.assignments.end() ? usual->second : 0;
+            const auto slots = g_wardrobe.situations.find(target.key);
+            for (std::size_t i = 0; i < 4; ++i) {
+                json["situations"][kApiSituations[i]] = slots != g_wardrobe.situations.end() ? slots->second[i] : 0;
+            }
+        }
+        return finish();
+    }
+}
+
 extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_skse)
 {
     REL::Module::reset();
@@ -18697,6 +19285,7 @@ extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_s
     }
 
     SKSE::Init(a_skse);
+    DovahHub::ModuleHost::MarkGameThread();
     logger::info("DovahHub: plugin load");
     CarryOverFromWayframe();
     logger::info("DovahHub: SKSE initialized");

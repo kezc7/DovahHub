@@ -1,0 +1,15 @@
+{
+  "id": "sample",
+  "tab": "Sample",
+  "group": "Sample",
+  "version": "1.0.0",
+  "settings": {
+    "title": "Sample module",
+    "settings": [
+      { "key": "size", "label": "Card size", "type": "range", "min": 50, "max": 200, "step": 10, "value": 100, "unit": "%" },
+      { "key": "clock", "label": "Show the clock", "type": "toggle", "value": true, "note": "A toggle, sent to the module as true or false." },
+      { "key": "style", "label": "Card style", "type": "choice", "options": [ { "value": "plain", "label": "Plain" }, { "value": "gilded", "label": "Gilded" } ], "value": "plain" },
+      { "key": "title", "label": "Card title", "type": "text", "max": 40, "value": "Hello" }
+    ]
+  }
+}

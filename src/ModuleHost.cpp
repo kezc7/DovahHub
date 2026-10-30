@@ -1,0 +1,790 @@
+#include "pch.h"
+#include "ModuleHost.h"
+
+#include "api/DovahMenu_API.h"
+#include "plugin.h"
+#include "third_party/nlohmann/json.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <fstream>
+#include <map>
+#include <mutex>
+#include <thread>
+
+namespace DovahHub::ModuleHost
+{
+    namespace
+    {
+        using Json = nlohmann::json;
+        using DOVAHHUB_API::Result;
+        using Modules::Module;
+
+        constexpr std::string_view kModuleRoutePrefix = "module-";
+        constexpr std::size_t kMaxFileBytes = 1024 * 1024;
+        constexpr std::size_t kMaxPageBytes = 4 * 1024 * 1024;
+
+        std::atomic<std::uint32_t> g_gameThread{ 0 };
+        std::atomic<bool> g_open{ false };
+        std::atomic<bool> g_viewReady{ false };
+        std::string g_activeRoute;  // game thread
+
+        std::string Dump(const Json& a_json)
+        {
+            return a_json.dump(-1, ' ', false, Json::error_handler_t::replace);
+        }
+
+        std::string Lower(std::string_view a_text)
+        {
+            std::string out(a_text);
+            std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return out;
+        }
+
+        const char* ResultName(Result a_result)
+        {
+            switch (a_result) {
+            case Result::Ok: return "Ok";
+            case Result::InvalidArgument: return "InvalidArgument";
+            case Result::Duplicate: return "Duplicate";
+            case Result::InvalidModule: return "InvalidModule";
+            case Result::NotReady: return "NotReady";
+            case Result::Busy: return "Busy";
+            case Result::NotFound: return "NotFound";
+            case Result::NoSave: return "NoSave";
+            case Result::Refused: return "Refused";
+            default: return "?";
+            }
+        }
+
+        bool GameThreadOnly(const char* a_call)
+        {
+            if (OnGameThread()) {
+                return true;
+            }
+            logger::warn("DovahHub: module API {} was called off the game thread; refused (NotReady)", a_call);
+            return false;
+        }
+
+        std::optional<Module> ModuleOfRoute(std::string_view a_route)
+        {
+            if (!a_route.starts_with(kModuleRoutePrefix)) {
+                return std::nullopt;
+            }
+            return Modules::Modules().Find(a_route.substr(kModuleRoutePrefix.size()));
+        }
+
+        // Game thread. Callbacks run outside the registry's lock: List() and Find() return copies.
+        void Fire(const Module& a_module, const char* a_event)
+        {
+            if (a_module.onEvent) {
+                a_module.onEvent(a_event, a_module.user);
+            }
+        }
+
+        void FireAll(const char* a_event)
+        {
+            for (const auto& module : Modules::Modules().List()) {
+                Fire(module, a_event);
+            }
+        }
+
+        void FireRoute(std::string_view a_route, const char* a_event)
+        {
+            if (const auto module = ModuleOfRoute(a_route)) {
+                Fire(*module, a_event);
+            }
+        }
+
+        // ---- DovahMenu --------------------------------------------------------------------------
+        struct MenuEntry
+        {
+            DOVAHMENU_API::EntryId entry = 0;
+            std::string* id = nullptr;  // handed to onOpen; freed with the entry
+        };
+        struct MenuState
+        {
+            const DOVAHMENU_API::DovahMenuApi1* api = nullptr;
+            bool looked = false;
+            DOVAHMENU_API::EntryId hub = 0;
+            std::map<Modules::ModuleId, MenuEntry> entries;
+        };
+        MenuState g_menu;  // game thread
+
+        DOVAHMENU_API::Framework MenuFramework()
+        {
+            const std::string_view host = Core::HostName();
+            return host == "Magelight" ? DOVAHMENU_API::Framework::Magelight :
+                   host == "PrismaUI"  ? DOVAHMENU_API::Framework::PrismaUI :
+                                         DOVAHMENU_API::Framework::Other;
+        }
+
+        void OpenHubFromMenu(void*)
+        {
+            Core::OpenHub();
+        }
+
+        Result ApiOpenTab(const char* a_id);
+
+        void OpenModuleFromMenu(void* a_user)
+        {
+            const auto* id = static_cast<const std::string*>(a_user);
+            const auto result = ApiOpenTab(id->c_str());
+            logger::info("DovahHub: DovahMenu opened DovahHub on {} ({})", *id, ResultName(result));
+        }
+
+        // Game thread: one DovahMenu entry per module tab, added and removed with the modules.
+        void SyncMenu()
+        {
+            if (!g_menu.api) {
+                return;
+            }
+            const auto modules = Modules::Modules().List();
+            for (auto it = g_menu.entries.begin(); it != g_menu.entries.end();) {
+                const bool kept = std::any_of(modules.begin(), modules.end(), [&](const Module& m) { return m.handle == it->first && !m.tab.empty(); });
+                if (kept) {
+                    ++it;
+                    continue;
+                }
+                g_menu.api->Unregister(it->second.entry);
+                delete it->second.id;
+                it = g_menu.entries.erase(it);
+            }
+            for (const auto& module : modules) {
+                if (module.tab.empty() || g_menu.entries.contains(module.handle)) {
+                    continue;
+                }
+                const std::string entryId = "DovahHub." + module.id;
+                const std::string name = "DovahHub \xE2\x80\xBA " + module.tab;
+                const std::string description = "DovahHub, on the " + module.tab + " tab";
+                auto* user = new std::string(module.id);
+                DOVAHMENU_API::EntryDesc desc{};
+                desc.size = sizeof(desc);
+                desc.id = entryId.c_str();
+                desc.name = name.c_str();
+                desc.description = description.c_str();
+                desc.version = module.version.empty() ? nullptr : module.version.c_str();
+                desc.framework = MenuFramework();
+                desc.onOpen = &OpenModuleFromMenu;
+                desc.user = user;
+                DOVAHMENU_API::EntryId entry = 0;
+                const auto result = g_menu.api->Register(&desc, &entry);
+                if (result == DOVAHMENU_API::Result::Ok) {
+                    g_menu.entries[module.handle] = { entry, user };
+                } else {
+                    delete user;
+                    logger::warn("DovahHub: DovahMenu entry {} not added ({})", entryId, static_cast<int>(result));
+                }
+            }
+        }
+
+        // ---- the API table ------------------------------------------------------------------------
+        Result ApiRegister(const DOVAHHUB_API::ModuleDesc* a_desc, Modules::ModuleId* a_out)
+        {
+            if (!GameThreadOnly("RegisterModule")) {
+                return Result::NotReady;
+            }
+            const auto result = Modules::Modules().Register(a_desc, a_out);
+            const std::string id = a_desc && a_desc->id ? std::string(a_desc->id).substr(0, 40) : std::string("<none>");
+            if (result == Result::Ok) {
+                const auto module = Modules::Modules().Find(id);
+                logger::info("DovahHub: module {} registered (tab {}, group {}, version {})", id,
+                             module && !module->tab.empty() ? module->tab : std::string("none"), module ? module->group : std::string(),
+                             module && !module->version.empty() ? module->version : std::string("?"));
+                SyncMenu();
+            } else {
+                logger::warn("DovahHub: module {} not registered ({})", id, ResultName(result));
+            }
+            return result;
+        }
+
+        Result ApiUnregister(Modules::ModuleId a_module)
+        {
+            if (!GameThreadOnly("UnregisterModule")) {
+                return Result::NotReady;
+            }
+            const auto module = Modules::Modules().Get(a_module);
+            const auto result = Modules::Modules().Unregister(a_module);
+            if (result == Result::Ok) {
+                logger::info("DovahHub: module {} unregistered", module ? module->id : std::string("?"));
+                SyncMenu();
+            }
+            return result;
+        }
+
+        Result ApiPushJson(Modules::ModuleId a_module, const char* a_json)
+        {
+            std::string script;
+            const auto result = Modules::Modules().PreparePush(a_module, a_json, g_viewReady.load(), script);
+            if (result != Result::Ok) {
+                return result;
+            }
+            SKSE::GetTaskInterface()->AddTask([script = std::move(script)]() {
+                if (g_viewReady.load()) {
+                    Core::RunScript(script);
+                }
+            });
+            return Result::Ok;
+        }
+
+        Result ApiOpenTab(const char* a_id)
+        {
+            if (!GameThreadOnly("OpenTab")) {
+                return Result::NotReady;
+            }
+            if (!a_id || !*a_id) {
+                return Result::NotFound;
+            }
+            if (!g_viewReady.load()) {
+                return Result::NotReady;
+            }
+            std::string route;
+            if (const auto module = Modules::Modules().Find(a_id); module && !module->tab.empty()) {
+                route = std::string(kModuleRoutePrefix) + module->id;
+            } else if (const auto core = Lower(std::string_view(a_id).substr(0, 40)); Core::CoreRouteAvailable(core)) {
+                route = core;
+            } else {
+                return Result::NotFound;
+            }
+            return Core::OpenRoute(route);
+        }
+
+        Result ApiAddSettings(Modules::ModuleId a_module, const char* a_schema)
+        {
+            if (!GameThreadOnly("AddSettings")) {
+                return Result::NotReady;
+            }
+            if (!a_schema) {
+                return Result::InvalidArgument;
+            }
+            const auto result = Modules::Modules().SetSettings(a_module, std::string_view(a_schema, strnlen(a_schema, Modules::kMaxSettingsBytes + 1)));
+            if (result != Result::Ok) {
+                logger::warn("DovahHub: module settings not added ({})", ResultName(result));
+            }
+            return result;
+        }
+
+        bool ApiIsOpen()
+        {
+            return g_open.load();
+        }
+
+        Result ApiSaveOutfit(const char* a_actor, const char* a_name, std::uint32_t* a_out)
+        {
+            return GameThreadOnly("SaveOutfit") ? Core::SaveOutfit(a_actor, a_name, a_out) : Result::NotReady;
+        }
+
+        Result ApiEquipOutfit(const char* a_actor, std::uint32_t a_id)
+        {
+            return GameThreadOnly("EquipOutfit") ? Core::EquipOutfit(a_actor, a_id) : Result::NotReady;
+        }
+
+        Result ApiSetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id)
+        {
+            return GameThreadOnly("SetSituationOutfit") ? Core::SetSituationOutfit(a_actor, a_situation, a_id) : Result::NotReady;
+        }
+
+        const char* ApiGetOutfitsJson(const char* a_actor)
+        {
+            if (!GameThreadOnly("GetOutfitsJson")) {
+                return R"({"error":"called off the game thread"})";
+            }
+            return Core::GetOutfitsJson(a_actor);
+        }
+
+        std::string g_hostVersion;
+        DOVAHHUB_API::DovahHubApi1 g_api{};
+
+        const DOVAHHUB_API::DovahHubApi1* Table()
+        {
+            static std::once_flag once;
+            std::call_once(once, []() {
+                const auto& v = Plugin::VERSION;
+                g_hostVersion = std::format("{}.{}.{}", v.major(), v.minor(), v.patch());
+                g_api.apiVersion = DOVAHHUB_API::kApiVersion1;
+                g_api.hostVersion = g_hostVersion.c_str();
+                g_api.hostVersionNumber = DOVAHHUB_API::PackVersion(v.major(), v.minor(), v.patch());
+                g_api.RegisterModule = &ApiRegister;
+                g_api.UnregisterModule = &ApiUnregister;
+                g_api.PushJson = &ApiPushJson;
+                g_api.OpenTab = &ApiOpenTab;
+                g_api.AddSettings = &ApiAddSettings;
+                g_api.IsOpen = &ApiIsOpen;
+                g_api.SaveOutfit = &ApiSaveOutfit;
+                g_api.EquipOutfit = &ApiEquipOutfit;
+                g_api.SetSituationOutfit = &ApiSetSituationOutfit;
+                g_api.GetOutfitsJson = &ApiGetOutfitsJson;
+            });
+            // The UI host is found at kInputLoaded, after some callers have asked.
+            g_api.host = Core::HostName();
+            return &g_api;
+        }
+
+        // ---- page-only modules (module.json) -----------------------------------------------------
+        // A page with no DLL behind it. DovahHub answers its calls: "ping", "push" (a PushJson from a
+        // worker thread a moment later) and the settings pair, kept in memory.
+        struct ManifestModule
+        {
+            Modules::ModuleId handle = 0;
+            std::map<std::string, Json> values;
+        };
+        std::mutex g_manifestMutex;
+        std::map<std::string, ManifestModule> g_manifests;
+
+        const char* ManifestRequest(const char* a_request, const char* a_json, void* a_user)
+        {
+            static std::string reply;  // game thread; copied by the relay before the next call
+            const auto& id = *static_cast<const std::string*>(a_user);
+            const std::string_view request = a_request ? a_request : "";
+            if (request == "ping") {
+                const auto* calendar = RE::Calendar::GetSingleton();
+                reply = Dump(Json{ { "pong", true }, { "module", id }, { "gameDays", calendar ? calendar->GetDaysPassed() : 0.0 } });
+            } else if (request == "push") {
+                Modules::ModuleId handle = 0;
+                {
+                    const std::lock_guard lock{ g_manifestMutex };
+                    handle = g_manifests[id].handle;
+                }
+                std::thread([handle, id]() {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+                    const auto json = Dump(Json{ { "pushed", true }, { "module", id }, { "from", "a worker thread, through PushJson" } });
+                    const auto result = ApiPushJson(handle, json.c_str());
+                    logger::info("DovahHub: page-only module {} pushed a test message ({})", id, ResultName(result));
+                }).detach();
+                reply = R"({"queued":true})";
+            } else if (request == "settings") {
+                const std::lock_guard lock{ g_manifestMutex };
+                Json values = Json::object();
+                for (const auto& [key, value] : g_manifests[id].values) {
+                    values[key] = value;
+                }
+                reply = Dump(values);
+            } else if (request == "setting") {
+                const auto change = Json::parse(a_json ? a_json : "", nullptr, false);
+                if (!change.is_object() || !change.contains("key") || !change["key"].is_string() || !change.contains("value")) {
+                    reply = R"({"ok":false})";
+                } else {
+                    const std::lock_guard lock{ g_manifestMutex };
+                    g_manifests[id].values[change["key"].get<std::string>()] = change["value"];
+                    logger::info("DovahHub: page-only module {} setting {} = {}", id, change["key"].get<std::string>(), Dump(change["value"]).substr(0, 80));
+                    reply = R"({"ok":true})";
+                }
+            } else {
+                return nullptr;
+            }
+            return reply.c_str();
+        }
+
+        // ---- the Dovah suite ---------------------------------------------------------------------
+        struct SuiteMod
+        {
+            const char* name;
+            const wchar_t* dll;
+            const wchar_t* altDll;  // an older name, or nullptr
+            const char* exportName;  // <Mod>_RequestApi when there's a header for it, else nullptr
+            bool suite;  // a Dovah suite mod (else: a fix with no API, listed by DLL presence)
+        };
+        constexpr SuiteMod kSuite[] = {
+            { "DovahMenu", L"DovahMenu.dll", nullptr, "DovahMenu_RequestApi", true },
+            { "DovahWheel", L"DovahWheel.dll", nullptr, "DovahWheel_RequestApi", true },
+            { "Chronicle", L"Chronicle.dll", nullptr, "Chronicle_RequestApi", true },
+            { "MiniPets", L"MiniPets.dll", L"DragonbornXP.dll", "MiniPets_RequestApi", true },
+            { "DovahDamage", L"DovahDamage.dll", nullptr, "DovahDamage_RequestApi", true },
+            { "DovahStable", L"DovahStable.dll", nullptr, nullptr, true },
+            { "DovahWorks", L"DovahWorks.dll", nullptr, nullptr, true },
+            { "DFC", L"DovahFollowerControl.dll", nullptr, nullptr, true },
+            { "Combat Group Deadlock Fix", L"CombatGroupDeadlockFix.dll", nullptr, nullptr, false },
+            { "Interrupt Package Deadlock Fix", L"InterruptPackageDeadlockFix.dll", nullptr, nullptr, false },
+            { "FSMP", L"hdtSMP64.dll", nullptr, nullptr, false },
+            { "OverlayFix", L"OverlayFix.dll", nullptr, nullptr, false },
+        };
+
+        // Every suite table starts like this (see the headers' "one table per major version").
+        struct TablePrefix
+        {
+            std::uint32_t apiVersion;
+            const char* hostVersion;
+        };
+
+        std::string Narrow(const wchar_t* a_text)
+        {
+            std::string out;
+            for (const wchar_t* p = a_text; p && *p; ++p) {
+                out.push_back(*p < 0x80 ? static_cast<char>(*p) : '?');
+            }
+            return out;
+        }
+
+        // The SKSE plugin's own version (SKSEPlugin_Version: dataVersion, then the packed version).
+        std::string PluginVersion(HMODULE a_module)
+        {
+            const auto* data = reinterpret_cast<const std::uint32_t*>(::GetProcAddress(a_module, "SKSEPlugin_Version"));
+            if (!data || !data[1]) {
+                return {};
+            }
+            const auto v = data[1];
+            return std::format("{}.{}.{}", (v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 4) & 0xFFF);
+        }
+
+        Json SuiteRow(const SuiteMod& a_mod)
+        {
+            const wchar_t* dll = a_mod.dll;
+            HMODULE module = ::GetModuleHandleW(dll);
+            if (!module && a_mod.altDll) {
+                dll = a_mod.altDll;
+                module = ::GetModuleHandleW(dll);
+            }
+            Json row{ { "name", a_mod.name }, { "dll", Narrow(dll) }, { "suite", a_mod.suite }, { "version", "" } };
+            if (!module) {
+                row["status"] = "not installed";
+                return row;
+            }
+            row["version"] = PluginVersion(module);
+            if (!a_mod.exportName) {
+                row["status"] = "installed";
+                return row;
+            }
+            using RequestFn = const void* (*)(std::uint32_t);
+            const auto request = reinterpret_cast<RequestFn>(::GetProcAddress(module, a_mod.exportName));
+            const auto* table = request ? static_cast<const TablePrefix*>(request(1)) : nullptr;
+            if (!table) {
+                row["status"] = "no API in this version";
+                return row;
+            }
+            row["status"] = "answered";
+            if (table->hostVersion) {
+                row["version"] = std::string(table->hostVersion, strnlen(table->hostVersion, 32));
+            }
+            return row;
+        }
+    }
+
+    void MarkGameThread()
+    {
+        g_gameThread = ::GetCurrentThreadId();
+    }
+
+    bool OnGameThread()
+    {
+        return g_gameThread.load() == ::GetCurrentThreadId();
+    }
+
+    void LoadManifests()
+    {
+        namespace fs = std::filesystem;
+        const auto root = Core::ViewDirectory() / "modules";
+        std::error_code error;
+        if (!fs::is_directory(root, error)) {
+            return;
+        }
+        std::vector<fs::path> folders;
+        for (const auto& entry : fs::directory_iterator(root, error)) {
+            std::error_code entryError;
+            if (entry.is_directory(entryError) && fs::exists(entry.path() / "module.json", entryError)) {
+                folders.push_back(entry.path());
+            }
+        }
+        std::sort(folders.begin(), folders.end());
+        for (const auto& folder : folders) {
+            const auto file = folder / "module.json";
+            if (fs::file_size(file, error) > Modules::kMaxSettingsBytes) {
+                logger::warn("DovahHub: {} is too big; skipped", file.string());
+                continue;
+            }
+            std::ifstream in(file, std::ios::binary);
+            const std::string text{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
+            const auto manifest = Json::parse(text, nullptr, false, true);
+            const auto folderName = folder.filename().string();
+            if (!manifest.is_object()) {
+                logger::warn("DovahHub: modules/{}/module.json isn't JSON; skipped", folderName);
+                continue;
+            }
+            const auto field = [&](const char* a_key) { return manifest.contains(a_key) && manifest[a_key].is_string() ? manifest[a_key].get<std::string>() : std::string(); };
+            const auto id = field("id").empty() ? folderName : field("id");
+            const auto tab = field("tab");
+            const auto group = field("group");
+            const auto version = field("version");
+            const auto pageDir = "modules/" + folderName + "/";
+            auto* user = new std::string(Lower(id));
+            DOVAHHUB_API::ModuleDesc desc{};
+            desc.size = sizeof(desc);
+            desc.id = id.c_str();
+            desc.tab = tab.empty() ? nullptr : tab.c_str();
+            desc.group = group.empty() ? nullptr : group.c_str();
+            desc.pageDir = pageDir.c_str();
+            desc.version = version.empty() ? nullptr : version.c_str();
+            desc.onRequest = &ManifestRequest;
+            desc.user = user;
+            Modules::ModuleId handle = 0;
+            const auto result = Modules::Modules().Register(&desc, &handle, true);
+            if (result != Result::Ok) {
+                delete user;
+                logger::warn("DovahHub: page-only module {} not registered ({})", id, ResultName(result));
+                continue;
+            }
+            ManifestModule state;
+            state.handle = handle;
+            if (manifest.contains("settings") && manifest["settings"].is_object()) {
+                const auto& schema = manifest["settings"];
+                if (Modules::Modules().SetSettings(handle, Dump(schema)) == Result::Ok) {
+                    for (const auto& setting : schema["settings"]) {
+                        if (setting.is_object() && setting.contains("key") && setting["key"].is_string() && setting.contains("value")) {
+                            state.values[setting["key"].get<std::string>()] = setting["value"];
+                        }
+                    }
+                }
+            }
+            {
+                const std::lock_guard lock{ g_manifestMutex };
+                g_manifests[*user] = std::move(state);
+            }
+            logger::info("DovahHub: page-only module {} registered from modules/{}/module.json (tab {})", *user, folderName, tab.empty() ? "none" : tab);
+        }
+        SyncMenu();
+    }
+
+    void ConnectDovahMenu()
+    {
+        if (!g_menu.api) {
+            g_menu.api = DOVAHMENU_API::RequestApi();
+            if (!g_menu.api) {
+                if (!g_menu.looked) {
+                    logger::info("DovahHub: DovahMenu didn't answer; no entries added there");
+                }
+                g_menu.looked = true;
+                return;
+            }
+        }
+        if (!g_menu.hub) {
+            const auto key = Core::OpenKeyName();
+            const auto& v = Plugin::VERSION;
+            const auto version = std::format("{}.{}.{}", v.major(), v.minor(), v.patch());
+            DOVAHMENU_API::EntryDesc desc{};
+            desc.size = sizeof(desc);
+            desc.id = "DovahHub";
+            desc.name = "DovahHub";
+            desc.description = "The people you've met, your companions, your character and your story";
+            desc.version = version.c_str();
+            desc.hotkey = key.c_str();
+            desc.framework = MenuFramework();
+            desc.onOpen = &OpenHubFromMenu;
+            const auto result = g_menu.api->Register(&desc, &g_menu.hub);
+            logger::info("DovahHub: added to DovahMenu ({})", static_cast<int>(result));
+        }
+        SyncMenu();
+    }
+
+    void SetMenuHotkey(const std::string& a_key)
+    {
+        if (g_menu.api && g_menu.hub) {
+            g_menu.api->SetHotkey(g_menu.hub, a_key.c_str());
+        }
+    }
+
+    void SetOpen(bool a_open)
+    {
+        if (g_open.exchange(a_open) == a_open) {
+            return;
+        }
+        if (a_open) {
+            Dispatch(DOVAHHUB_API::kMsgOpened, "{}");
+            FireAll("opened");
+            FireRoute(g_activeRoute, "tabShown");
+        } else {
+            FireRoute(g_activeRoute, "tabHidden");
+            FireAll("closed");
+            Dispatch(DOVAHHUB_API::kMsgClosed, "{}");
+        }
+    }
+
+    bool IsOpen()
+    {
+        return g_open.load();
+    }
+
+    void OnActiveRoute(const std::string& a_route)
+    {
+        if (a_route.empty() || a_route == g_activeRoute) {
+            return;
+        }
+        const auto previous = std::exchange(g_activeRoute, a_route);
+        if (g_open.load()) {
+            FireRoute(previous, "tabHidden");
+            FireRoute(a_route, "tabShown");
+        }
+    }
+
+    void SetViewReady(bool a_ready)
+    {
+        g_viewReady = a_ready;
+    }
+
+    std::string PageJson()
+    {
+        Json out = Json::array();
+        for (const auto& module : Modules::Modules().List()) {
+            Json row{ { "id", module.id }, { "tab", module.tab }, { "group", module.group }, { "coreGroup", module.coreGroup },
+                      { "pageDir", module.pageDir }, { "version", module.version }, { "registered", true }, { "pageOnly", module.fromManifest } };
+            row["settings"] = module.settings.empty() ? Json(nullptr) : Json::parse(module.settings, nullptr, false);
+            out.push_back(std::move(row));
+        }
+        return Dump(out);
+    }
+
+    std::vector<std::string> RegisteredIds()
+    {
+        std::vector<std::string> ids;
+        for (const auto& module : Modules::Modules().List()) {
+            ids.push_back(module.id);
+        }
+        return ids;
+    }
+
+    std::uint64_t Generation()
+    {
+        return Modules::Modules().Generation();
+    }
+
+    std::string SuiteJson()
+    {
+        Json rows = Json::array();
+        for (const auto& mod : kSuite) {
+            rows.push_back(SuiteRow(mod));
+        }
+        for (const auto& module : Modules::Modules().List()) {
+            rows.push_back({ { "name", module.tab.empty() ? module.id : module.tab + " (" + module.id + ")" }, { "dll", "" },
+                             { "suite", true }, { "module", true }, { "version", module.version },
+                             { "status", module.fromManifest ? "registered (page only)" : "registered" } });
+        }
+        return Dump(rows);
+    }
+
+    void LogSuite()
+    {
+        const auto rows = Json::parse(SuiteJson(), nullptr, false);
+        logger::info("DovahHub: Dovah suite:");
+        for (const auto& row : rows) {
+            logger::info("DovahHub:   {:<32} {:<10} {}", row.value("name", std::string()), row.value("version", std::string()), row.value("status", std::string()));
+        }
+    }
+
+    void OnModuleCall(const char* a_payload)
+    {
+        const auto call = Json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (!call.is_object()) {
+            return;
+        }
+        const auto text = [&](const char* a_key) { return call.contains(a_key) && call[a_key].is_string() ? call[a_key].get<std::string>() : std::string(); };
+        std::string token = call.contains("token") && call["token"].is_number_unsigned() ? std::to_string(call["token"].get<std::uint64_t>()) : text("token");
+        if (token.empty() || token.size() > 64 ||
+            !std::all_of(token.begin(), token.end(), [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_'; })) {
+            return;
+        }
+        const auto module = text("module").substr(0, 40);
+        const auto request = text("request").substr(0, 64);
+        const auto payload = call.contains("payload") ? Dump(call["payload"]) : std::string("{}");
+        SKSE::GetTaskInterface()->AddTask([token, module, request, payload]() {
+            Json reply;
+            const auto found = Modules::Modules().Find(module);
+            if (!found) {
+                reply = { { "error", "no such module" } };
+            } else if (request.empty()) {
+                reply = { { "error", "unknown request" } };
+            } else {
+                const char* raw = found->onRequest(request.c_str(), payload.c_str(), found->user);
+                if (!raw) {
+                    reply = { { "error", "unknown request" } };
+                } else {
+                    reply = Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxPushBytes + 1)), nullptr, false);
+                    if (reply.is_discarded()) {
+                        logger::warn("DovahHub: module {} answered {} with something that isn't JSON", module, request);
+                        reply = { { "error", "bad reply" } };
+                    }
+                }
+            }
+            Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(reply) + ");");
+        });
+    }
+
+    void OnModuleFiles(const char* a_payload)
+    {
+        const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (!request.is_object() || !request.contains("module") || !request["module"].is_string()) {
+            return;
+        }
+        const auto id = request["module"].get<std::string>().substr(0, 40);
+        // Read off the game thread; the script goes back through the task queue.
+        std::thread([id]() {
+            namespace fs = std::filesystem;
+            Json files{ { "html", "" }, { "css", Json::array() }, { "js", Json::array() } };
+            const auto module = Modules::Modules().Find(id);
+            if (!module || module->tab.empty()) {
+                files["error"] = "no such module";
+            } else {
+                const auto dir = Core::ViewDirectory() / fs::path(module->pageDir).make_preferred();
+                std::size_t total = 0;
+                const auto read = [&](const fs::path& a_file, std::string& a_out) {
+                    std::error_code error;
+                    const auto size = fs::file_size(a_file, error);
+                    if (error || size > kMaxFileBytes || total + size > kMaxPageBytes) {
+                        if (!error) {
+                            logger::warn("DovahHub: module {}: {} is too big; left out", id, a_file.filename().string());
+                        }
+                        return false;
+                    }
+                    std::ifstream in(a_file, std::ios::binary);
+                    a_out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+                    total += a_out.size();
+                    return true;
+                };
+                std::string html;
+                if (!read(dir / "index.html", html)) {
+                    files["error"] = "no index.html in " + module->pageDir;
+                }
+                files["html"] = html;
+                std::vector<fs::path> styles, scripts;
+                std::error_code error;
+                for (const auto& entry : fs::directory_iterator(dir, error)) {
+                    std::error_code entryError;
+                    if (!entry.is_regular_file(entryError)) {
+                        continue;
+                    }
+                    const auto extension = Lower(entry.path().extension().string());
+                    if (extension == ".css") {
+                        styles.push_back(entry.path());
+                    } else if (extension == ".js") {
+                        scripts.push_back(entry.path());
+                    }
+                }
+                std::sort(styles.begin(), styles.end());
+                std::sort(scripts.begin(), scripts.end());
+                for (const auto& file : styles) {
+                    if (std::string text; read(file, text)) {
+                        files["css"].push_back({ { "name", file.filename().string() }, { "text", text } });
+                    }
+                }
+                for (const auto& file : scripts) {
+                    if (std::string text; read(file, text)) {
+                        files["js"].push_back({ { "name", file.filename().string() }, { "text", text } });
+                    }
+                }
+                logger::info("DovahHub: module {} page: {} bytes of html, {} css, {} js from {}", id, html.size(), files["css"].size(), files["js"].size(), module->pageDir);
+            }
+            auto script = "window.dovahhubModuleFilesLoaded && window.dovahhubModuleFilesLoaded(" + Dump(id) + "," + Dump(files) + ");";
+            SKSE::GetTaskInterface()->AddTask([script = std::move(script)]() { Core::RunScript(script); });
+        }).detach();
+    }
+
+    void Dispatch(std::uint32_t a_type, const std::string& a_json)
+    {
+        if (auto* messaging = SKSE::GetMessagingInterface()) {
+            messaging->Dispatch(a_type, const_cast<char*>(a_json.c_str()), static_cast<std::uint32_t>(a_json.size() + 1), nullptr);
+        }
+    }
+}
+
+extern "C" __declspec(dllexport) const void* DovahHub_RequestApi(std::uint32_t a_version)
+{
+    return a_version == DOVAHHUB_API::kApiVersion1 ? DovahHub::ModuleHost::Table() : nullptr;
+}

@@ -13,6 +13,10 @@ namespace DovahHub::PlayerOutfits
     // into it. announce reports the result (a HUD line).
     void Tick(int situation,BusyCheck busy,Notify announce);
     std::uint64_t Epoch();
+    // The saved outfits ({id, name}) and the automatic slots, without reading the inventory.
+    nlohmann::json Presets();
+    // Any case; 0 when there's none.
+    std::uint32_t PresetIdByName(std::string_view name);
     std::uint64_t Revision();
     void Save(SKSE::SerializationInterface* serialization);
     void Load(SKSE::SerializationInterface* serialization,std::uint32_t version,std::uint32_t length);

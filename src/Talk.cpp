@@ -1,6 +1,9 @@
 #include "pch.h"
 #include "Talk.h"
+#include "api/Chronicle_API.h"
 #include <atomic>
+#include <charconv>
+#include <cstddef>
 #include <chrono>
 #include <mutex>
 #include <thread>
@@ -166,6 +169,46 @@ namespace DovahHub::Talk
             following = speaking.size();
         }
 
+        // With Chronicle installed it is the one capture of what NPCs say: its "npc" lines come here
+        // instead of DovahHub reading the subtitles itself.
+        CHRONICLE_API::SubscriptionId chronicle = 0;
+
+        // Chronicle writes "Skyrim.esm|0x000D4E"; DovahHub's keys are "Skyrim.esm|00000D4E".
+        std::string OurKey(std::string_view key)
+        {
+            const auto bar = key.rfind('|');
+            if (bar == std::string_view::npos || bar == 0) return std::string(key);
+            auto hex = key.substr(bar + 1);
+            if (hex.starts_with("0x") || hex.starts_with("0X")) hex.remove_prefix(2);
+            std::uint32_t local = 0;
+            const auto [end, error] = std::from_chars(hex.data(), hex.data() + hex.size(), local, 16);
+            if (error != std::errc{} || end != hex.data() + hex.size()) return std::string(key);
+            char buffer[9]{};
+            std::snprintf(buffer, sizeof(buffer), "%08X", local);
+            return std::string(key.substr(0, bar)) + "|" + buffer;
+        }
+
+        // Game thread, as Chronicle captures the line.
+        void OnChronicleLine(const CHRONICLE_API::Message* m, void*)
+        {
+            using Message = CHRONICLE_API::Message;
+            if (!m || m->size < offsetof(Message, place) + sizeof(m->place) || !ready.load()) return;
+            if (m->kind != CHRONICLE_API::Kind::Subtitle || !m->speakerFormId || !m->text || !*m->text) return;
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(m->speakerFormId);
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            auto* base = actor ? actor->GetActorBase() : nullptr;
+            if (!actor || actor == player || !base || !base->IsUnique()) return;  // named people, as Begin keeps
+            // People keys people by their reference, so the line goes there rather than under speakerBase.
+            const auto key = helpers.key ? helpers.key(actor) : std::string{};
+            const auto name = Name(m->speaker && *m->speaker ? m->speaker : actor->GetName());
+            const std::string kind = m->topicKind ? m->topicKind : "";
+            if (key.empty() || name.empty() || !KnownKind(kind)) return;
+            const std::string quest = kind == "quest" && m->ownerQuest && *m->ownerQuest ? OurKey(m->ownerQuest) : std::string{};
+            const std::string place = m->place ? Name(m->place) : std::string{};
+            const std::lock_guard lock{ mutex };
+            store.Add(key, name, m->gameDays, helpers.date ? helpers.date() : std::string{}, place, Clip(m->text, kMaxText), kind, quest);
+        }
+
         class Sink final : public RE::BSTEventSink<RE::TESTopicInfoEvent>
         {
         public:
@@ -194,10 +237,22 @@ namespace DovahHub::Talk
     void Configure(Helpers value)
     {
         helpers = std::move(value);
+        if (const auto* chat = CHRONICLE_API::RequestApi()) {
+            CHRONICLE_API::SubscribeDesc desc{};
+            desc.size = sizeof(desc);
+            desc.channels = "npc";
+            desc.onMessage = &OnChronicleLine;
+            const auto result = chat->Subscribe(&desc, &chronicle);
+            if (result == CHRONICLE_API::Result::Ok) {
+                logger::info("DovahHub: What they told you takes its lines from Chronicle {}", chat->hostVersion ? chat->hostVersion : "");
+                return;
+            }
+            logger::warn("DovahHub: Chronicle refused the subscription ({}); reading the subtitles instead", static_cast<int>(result));
+        }
         if (auto* source = RE::ScriptEventSourceHolder::GetSingleton()) {
             source->AddEventSink<RE::TESTopicInfoEvent>(&sink);
             StartFollower();
-            logger::info("DovahHub: What they told you listening");
+            logger::info("DovahHub: What they told you listening (reading the subtitles itself)");
         }
     }
 
