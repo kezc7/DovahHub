@@ -47,7 +47,7 @@ namespace DovahHub::Web
             "dovahhubEnchantRename", "dovahhubEnchantStrength", "dovahhubGiftAction", "dovahhubImproveItem",
             "dovahhubAnswerGameQuestion", "dovahhubSaveViewState", "dovahhubWardrobePreview", "dovahhubWardrobeCancel",
             "dovahhubSetPortrait", "dovahhubCardPicture", "dovahhubSaveCard", "dovahhubSetWebAccess",
-            "dovahhubClearAutoPortraits", "dovahhubDismissCompanion",
+            "dovahhubClearAutoPortraits", "dovahhubDismissCompanion", "dovahhubSetCutout",
         };
 
         // The in-game menu's own opening and closing; a browser page keeps running regardless.
@@ -219,6 +219,7 @@ namespace DovahHub::Web
             const char* FocusMenuName() const override { return real->FocusMenuName(); }
             bool FeedsGamepad() const override { return real->FeedsGamepad(); }
             void PushGamepad(Host::View::ViewHandle a_view, const char* a_json) override { real->PushGamepad(a_view, a_json); }
+            bool SetCutout(Host::View::ViewHandle a_view, int a_x, int a_y, int a_w, int a_h) override { return real->SetCutout(a_view, a_x, a_y, a_w, a_h); }
             const char* Name() const override { return real->Name(); }
         };
         TeeView tee;

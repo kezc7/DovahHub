@@ -39,7 +39,7 @@ namespace DovahHub::Together
             lists->ForAllActors([&](RE::Actor* actor) {
                 if (actor && actor != player && actor->IsPlayerTeammate() && !actor->IsDead() &&
                     !(helpers.summon && helpers.summon(actor))) {
-                    const auto name = Name(actor->GetName());
+                    const auto name = Name(PersonName(actor));
                     const auto key = Key(actor);
                     if (!name.empty() && !key.empty()) party.emplace(key, name);
                 }
@@ -103,7 +103,7 @@ namespace DovahHub::Together
                         auto* race = actor->GetRace();
                         const bool dragon = race && race->HasKeywordString("ActorTypeDragon");
                         const std::lock_guard lock{ mutex };
-                        store.Kill(now, Name(actor->GetName()), race ? Name(race->GetName()) : std::string{}, dragon);
+                        store.Kill(now, Name(PersonName(actor)), race ? Name(race->GetName()) : std::string{}, dragon);
                     });
                 }
                 return RE::BSEventNotifyControl::kContinue;

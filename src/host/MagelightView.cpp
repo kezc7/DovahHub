@@ -330,6 +330,16 @@ namespace Host::View
                 }
             }
 
+            // The compositor drops the rect on the CPU and GPU paths alike; the CPU path doesn't
+            // honour the page's CSS mask.
+            bool SetCutout(ViewHandle a_view, int a_x, int a_y, int a_w, int a_h) override
+            {
+                if (!IsValid(a_view) || g_api->QueryCapability("cutout") != 1) {
+                    return false;
+                }
+                return g_api->SetViewCutout(a_view, a_x, a_y, a_w, a_h) == ML::Result::Ok;
+            }
+
             const char* Name() const override { return g_hostName.c_str(); }
         };
     }

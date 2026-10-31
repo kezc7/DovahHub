@@ -185,7 +185,7 @@ namespace DovahHub::Biography
                         auto* base=actor->GetActorBase(); auto* race=actor->GetRace();
                         const bool dragon=race && race->HasKeywordString("ActorTypeDragon");
                         if(!base || (!dragon && !base->IsUnique())) return;
-                        Event event; event.kind=dragon?"dragon":"named-death"; event.subject=Name(actor->GetName()); event.subjectId=Key(base);
+                        Event event; event.kind=dragon?"dragon":"named-death"; event.subject=Name(PersonName(actor)); event.subjectId=Key(base);
                         if(event.subject.empty()) return;
                         if(race) event.race=Clip(Name(race->GetName()),160);
                         actor->VisitFactions([&](RE::TESFaction* faction,std::int8_t rank){ if(event.affiliation.empty() && faction && rank>=0) event.affiliation=Clip(Name(faction->GetName()),160); return false; });

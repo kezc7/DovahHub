@@ -166,7 +166,7 @@ namespace DOVAHHUB_API
         // Game thread. Open DovahHub on a tab: a module id ("stable") or a core tab id: people, companions,
         // relationships, family, character, stats, milestones, wardrobe, homes, journey, library, bestiary,
         // loot, settings (and skills, inventory, magic, story, quests, map, mods when that optional module is
-        // installed). A mod's own DovahMenu entry can use this to open its tab. Opens the hub as its hotkey would
+        // installed). DovahMenu uses this for "DovahHub › Stables" entries. Opens the hub as its hotkey would
         // when it is closed; switches tabs when it is already open.
         Result (*OpenTab)(const char* moduleOrTabId);
 

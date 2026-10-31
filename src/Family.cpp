@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <mutex>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace DovahHub::Family
@@ -27,8 +28,7 @@ namespace DovahHub::Family
         }
         std::string Name(RE::Actor* actor)
         {
-            const char* name=actor ? actor->GetDisplayFullName() : nullptr;
-            if (!name || !*name) name=actor ? actor->GetName() : nullptr;
+            const char* name=PersonName(actor);
             return name && *name ? name : "Unknown NPC";
         }
         Json ActorInfo(RE::Actor* actor)
@@ -118,14 +118,27 @@ namespace DovahHub::Family
             if (!names || !stages || !indices || !refs || names->size()>kMaxMembers || stages->size()!=names->size() || indices->size()!=names->size()) {
                 providers.push_back({{"name","Fertility Mode / FM+"},{"status","Unverified or unavailable registry schema; use manual family assignment"}}); return;
             }
+            // A small child has no actor slot in the registry. Fertility Mode names the spawned child
+            // on the reference, so a loaded actor of its own whose shown name is exactly the record's
+            // is that child; a name two of them share binds nobody.
+            std::unordered_map<std::string, RE::FormID> spawned;
+            if (auto* lists=RE::ProcessLists::GetSingleton()) lists->ForAllActors([&](RE::Actor* actor) {
+                auto* base=actor ? actor->GetActorBase() : nullptr;
+                auto* file=base ? base->GetFile(0) : nullptr;
+                const char* name=actor ? PersonName(actor) : nullptr;
+                if (file && name && *name && std::string_view(file->GetFilename())=="Fertility Mode.esm" && !actor->IsDeleted()) {
+                    const auto [it,added]=spawned.emplace(name,actor->GetFormID());
+                    if (!added) it->second=0;
+                }
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
             std::unordered_set<std::string> uniqueNames;
             std::unordered_set<RE::FormID> uniqueActors;
             std::vector<Member> discovered;
             for (std::uint32_t i=0;i<names->size();++i) {
                 if (!(*names)[i].IsString() || !(*stages)[i].IsInt() || !(*indices)[i].IsInt()) { discovered.clear(); break; }
                 Member m; m.name=std::string((*names)[i].GetString()); m.source="Fertility Mode Reloaded";
-                // This inspected registry requires unique child names. They
-                // identify provider records only, never a name-matched NPC.
+                // This inspected registry requires unique child names.
                 m.sourceKey="fmr-child:"+m.name;
                 // The registry has the child and their life stage, not who the parents are.
                 m.parentage="unspecified";
@@ -135,6 +148,13 @@ namespace DovahHub::Family
                 // These are adult actor slots, not the small child's actor.
                 if (stage==2 && index>=0 && static_cast<std::uint32_t>(index)<refs->size() && (*refs)[static_cast<std::uint32_t>(index)].IsObject()) {
                     if (auto* actor=(*refs)[static_cast<std::uint32_t>(index)].Unpack<RE::Actor*>(); actor && !actor->IsPlayerRef() && !actor->IsDeleted()) m.actor=actor->GetFormID();
+                }
+                if (!m.actor) {
+                    if (const auto it=spawned.find(m.name); it!=spawned.end() && it->second && !uniqueActors.contains(it->second)) {
+                        m.actor=it->second;
+                        static std::unordered_set<std::string> logged;  // Family is read often
+                        if (logged.insert(m.name).second) logger::info("DovahHub: family: Fertility Mode child {} is {:08X}, by their shown name", m.name, m.actor);
+                    }
                 }
                 if (m.actor && !uniqueActors.insert(m.actor).second) { discovered.clear(); break; }
                 discovered.push_back(std::move(m));
@@ -193,7 +213,7 @@ namespace DovahHub::Family
         for (const auto id:*candidates) {
             auto* actor=RE::TESForm::LookupByID<RE::Actor>(id);
             if (!actor || actor==player || actor->IsDeleted() || (actor->IsDisabled() && !actor->IsDead())) continue;
-            const char* name=actor->GetName();
+            const char* name=PersonName(actor);
             if (name && *name && Lower(name).find(needle)!=std::string::npos) matches.push_back(actor);
         }
         std::ranges::sort(matches,[](RE::Actor* a,RE::Actor* b) { return Name(a)==Name(b) ? a->GetFormID()<b->GetFormID() : Name(a)<Name(b); });

@@ -70,6 +70,10 @@ namespace Host::View
         virtual bool FeedsGamepad() const { return false; }
         // The pad state script, sent to the in-game page only (never to web browsers).
         virtual void PushGamepad(ViewHandle, const char*) {}
+        // Leaves a rectangle of the view (CSS px times the page's devicePixelRatio) undrawn so the
+        // game shows through; an empty one clears it. False when the host can't (PrismaUI: the
+        // page masks the hole itself).
+        virtual bool SetCutout(ViewHandle, int, int, int, int) { return false; }
         virtual const char* Name() const { return "PrismaUI"; }
     };
 

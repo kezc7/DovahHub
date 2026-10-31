@@ -65,6 +65,8 @@ html.is-native-3d .hearth-shell {
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
+/* Magelight leaves the hole out of the view itself. */
+html.is-native-3d.is-host-cutout .hearth-shell { -webkit-mask-image: none; mask-image: none; }
 html.is-native-3d-seethrough .hearth-shell { opacity: .3; }
 /* At a station the screen keeps its own see-through gradient. */
 html.is-native-3d.is-station body { background: linear-gradient(90deg, rgba(8, 6, 6, .55), rgba(8, 6, 6, .35) 30%, rgba(8, 6, 6, 0) 52%) !important; }

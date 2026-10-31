@@ -248,7 +248,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.3<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.4<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -2338,6 +2338,37 @@
       hearthShell.style.setProperty('--patch-w', (on ? box.width : 0) + 'px');
       hearthShell.style.setProperty('--patch-h', (on ? box.height : 0) + 'px');
     }
+    // Magelight cuts the hole itself (its CPU renderer ignores the shell's mask); the page only
+    // tells it where. PrismaUI keeps the mask.
+    // Asked each time: the host's page script may land after this one.
+    function hostCutout() {
+      const on = !!(window.__MAGELIGHT__ && window.__MAGELIGHT__.capabilities && window.__MAGELIGHT__.capabilities.cutout) &&
+        typeof window.dovahhubSetCutout === 'function';
+      document.documentElement.classList.toggle('is-host-cutout', on);
+      return on;
+    }
+    let lastCutoutKey = '';
+    function sendCutout(x, y, w, h) {
+      const rect = w > 0 && h > 0 ? [x, y, w, h].map(Math.round) : [0, 0, 0, 0];
+      const key = rect.join(',') + '@' + (window.devicePixelRatio || 1);
+      if (key === lastCutoutKey) return;
+      lastCutoutKey = key;
+      window.dovahhubSetCutout(JSON.stringify({ x: rect[0], y: rect[1], w: rect[2], h: rect[3], scale: window.devicePixelRatio || 1 }));
+    }
+    // The hole, in viewport px. With a host cutout, a patch along the frame's foot (People's
+    // portrait arrows) is kept by stopping the cut above it.
+    function setHole(x, y, w, h) {
+      const shellBox = hearthShell.getBoundingClientRect();
+      hearthShell.style.setProperty('--hole-x', (w > 0 ? x - shellBox.left : 0) + 'px');
+      hearthShell.style.setProperty('--hole-y', (h > 0 ? y - shellBox.top : 0) + 'px');
+      hearthShell.style.setProperty('--hole-w', Math.max(0, w) + 'px');
+      hearthShell.style.setProperty('--hole-h', Math.max(0, h) + 'px');
+      if (!hostCutout()) return;
+      const patchW = parseFloat(hearthShell.style.getPropertyValue('--patch-w')) || 0;
+      const patchY = (parseFloat(hearthShell.style.getPropertyValue('--patch-y')) || 0) + shellBox.top;
+      if (patchW > 0 && patchY > y && patchY < y + h) h = patchY - y - 2;
+      sendCutout(x, y, w, h);
+    }
     function updateNative3DHole() {
       if (!hearthShell) return;
       setHolePatch(null);
@@ -2348,17 +2379,12 @@
           // Native still gets a visible rectangle so the carrier can load and the copy be measured.
           // Cover the game until Ready rather than showing the temporary placeholder through the mask.
           if (parts.frame.classList.contains('is-loading')) {
-            hearthShell.style.setProperty('--hole-w', '0px');
-            hearthShell.style.setProperty('--hole-h', '0px');
+            setHole(0, 0, 0, 0);
             traceHole('person loading covered ' + peopleSurfaceOwner);
             return;
           }
           setHolePatch(parts.frame.querySelector('.hearth-carousel'));
-          const shellBox = hearthShell.getBoundingClientRect();
-          hearthShell.style.setProperty('--hole-x', (frame.left - shellBox.left) + 'px');
-          hearthShell.style.setProperty('--hole-y', (frame.top - shellBox.top) + 'px');
-          hearthShell.style.setProperty('--hole-w', frame.width + 'px');
-          hearthShell.style.setProperty('--hole-h', frame.height + 'px');
+          setHole(frame.left, frame.top, frame.width, frame.height);
           traceHole('person hole ' + peopleSurfaceOwner + ' ' + [frame.left, frame.top, frame.width, frame.height].map(Math.round).join(','));
           return;
         }
@@ -2373,8 +2399,7 @@
         craftingPanel && !craftingPanel.hidden && document.documentElement.classList.contains('is-station'));
       if (atStation) {
         // No hole at a station: the screen is see-through where the item goes.
-        hearthShell.style.setProperty('--hole-w', '0px');
-        hearthShell.style.setProperty('--hole-h', '0px');
+        setHole(0, 0, 0, 0);
         const area = document.getElementById(atContainer ? 'container-preview' : 'crafting-preview').getBoundingClientRect();
         const key = ['station', area.left, area.top, area.width, area.height, window.innerWidth, window.innerHeight].map(function (v) { return typeof v === 'number' ? Math.round(v) : v; }).join(',');
         if (key !== lastItem3DBoxKey && typeof window.dovahhubSetItem3DBox === 'function' && area.width > 4) {
@@ -2390,11 +2415,8 @@
         window.innerWidth + 'x' + window.innerHeight : 'off (game 3D ' + document.documentElement.classList.contains('is-native-3d') +
         ', inventory ' + (inventoryPanel ? (inventoryPanel.hidden ? 'hidden' : 'shown') : 'missing') + ', model ' + (previewModelPath ? 'yes' : 'no') + ')') +
         ', box listener ' + typeof window.dovahhubSetItem3DBox);
-      const shell = hearthShell.getBoundingClientRect();
-      hearthShell.style.setProperty('--hole-x', (show ? frame.left - shell.left : 0) + 'px');
-      hearthShell.style.setProperty('--hole-y', (show ? frame.top - shell.top : 0) + 'px');
-      hearthShell.style.setProperty('--hole-w', (show ? frame.width : 0) + 'px');
-      hearthShell.style.setProperty('--hole-h', (show ? frame.height : 0) + 'px');
+      if (show) setHole(frame.left, frame.top, frame.width, frame.height);
+      else setHole(0, 0, 0, 0);
       if (!show && lastItem3DBoxKey !== 'hidden' && typeof window.dovahhubSetItem3DBox === 'function') {
         // Nothing 3D on screen: native stops shading the last box it was given.
         lastItem3DBoxKey = 'hidden';
@@ -11822,9 +11844,22 @@
       }, 180);
     });
 
+    // Native sends the museum in pages ({send, page, pages}); the list waits for the last one.
+    let museumIncoming = null;  // {send, pages, received, items}
     window.dovahhubSetMuseum = function (payload) {
       const text = function (value) { return typeof value === 'string' ? value : ''; };
-      const items = payload && Array.isArray(payload.items) ? payload.items : [];
+      let items = payload && Array.isArray(payload.items) ? payload.items : [];
+      const pages = payload && payload.pages > 1 ? payload.pages : 1;
+      if (pages > 1) {
+        if (!museumIncoming || museumIncoming.send !== payload.send) museumIncoming = { send: payload.send, pages: pages, received: 0, items: [] };
+        museumIncoming.received++;
+        museumIncoming.items = museumIncoming.items.concat(items);
+        window.wfTrace('museum page ' + (payload.page + 1) + ' of ' + pages + ': ' + items.length + ' item(s)');
+        if (museumIncoming.received < pages) return;
+        items = museumIncoming.items;
+        museumIncoming = null;
+      }
+      if (payload && payload.available) window.wfTrace('museum received: ' + items.length + ' item(s)');
       museumItems = items.filter(function (i) {
         return i && typeof i.id === 'string' && typeof i.name === 'string' && i.name && MUSEUM_VIEWS[i.state];
       }).map(function (i) {

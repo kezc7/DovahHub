@@ -19,6 +19,7 @@ struct Slots {
  template<class... T> bool none(T... values) const {return !any(values...);}
 };
 #include "headgear-predicate.inc"
+namespace logger {template<class... A>void info(A&&...){}}
 namespace RE {
  enum SEXES {kMale,kFemale};
  namespace BIPED_MODEL {using BipedObjectSlot=::Slot;}
@@ -31,8 +32,19 @@ namespace RE {
  struct Outfit {std::vector<TESForm*> outfitItems;};
  struct TESNPC {Outfit* defaultOutfit=nullptr;TESObjectARMO* skin=nullptr;SEXES GetSex() const{return SEXES::kFemale;}};
  struct Entry {bool worn=true;bool IsWorn() const{return worn;}};
+ template<class T>using BSTSmartPointer=std::shared_ptr<T>;
+ struct NiAVObject;
+ struct BipedAnim {struct Part {TESForm* item=nullptr;std::shared_ptr<NiAVObject> partClone;};std::vector<Part> objects;};
+ struct TESObjectCELL {bool interior=false;bool IsInteriorCell() const{return interior;}};
+ inline TESNPC* seranaBase=nullptr;
+ struct TESDataHandler {
+  static TESDataHandler* GetSingleton(){static TESDataHandler data;return &data;}
+  template<class T>T* LookupForm(std::uint32_t id,const char* file){return id==0x2B6C && std::string_view(file)=="Dawnguard.esm" ? seranaBase : nullptr;}
+ };
  struct Actor {
-  TESNPC npc;TESRace race;bool loaded=true;
+  TESNPC npc;TESRace race;bool loaded=true;TESObjectCELL* cell=nullptr;BSTSmartPointer<BipedAnim> biped;
+  std::uint32_t GetFormID() const{return 0x14;}TESObjectCELL* GetParentCell() const{return cell;}
+  BSTSmartPointer<BipedAnim> GetBiped(bool) const{return biped;}
   std::vector<std::pair<TESForm*,std::pair<int,std::shared_ptr<Entry>>>> inventory;
   TESNPC* GetActorBase(){return &npc;}TESRace* GetRace(){return &race;}bool Is3DLoaded()const{return loaded;}
   const auto& GetInventory()const{return inventory;}
@@ -62,7 +74,7 @@ namespace RE {
   void SetAppCulled(bool value){culled=value;}
   bool GetAppCulled() const{return culled;}
  };
- struct NiAVObject {std::vector<BSGeometry*> shapes;};
+ struct NiAVObject {std::vector<BSGeometry*> shapes;bool culled=false;bool GetAppCulled() const{return culled;}};
  using NiNode=NiAVObject;
  namespace BSVisit {
   enum class BSVisitControl{kContinue,kStop};
@@ -114,6 +126,25 @@ int main(){
  actor.loaded=false;assert(HeadgearModelsFor(&actor).size()==1);
  actor.inventory.push_back({&helmetArmor,{1,std::make_shared<RE::Entry>()}});assert(HeadgearModelsFor(&actor).empty());
  assert(HeadgearModelsFor(nullptr).empty());
+ {
+  // Worn but not drawn on the loaded actor (a script keeps it equipped): not on the portrait.
+  RE::Actor hooded;hooded.inventory.push_back({&hoodArmor,{1,std::make_shared<RE::Entry>()}});
+  hooded.biped=std::make_shared<RE::BipedAnim>();
+  assert(HeadgearModelsFor(&hooded).empty());
+  auto clone=std::make_shared<RE::NiAVObject>();hooded.biped->objects.push_back({&hoodArmor,clone});
+  assert(HeadgearModelsFor(&hooded).size()==1);
+  clone->culled=true;assert(HeadgearModelsFor(&hooded).empty());
+  // Serana's scripted vampire hood is off indoors, on outside.
+  RE::TESObjectARMA vampireAddon;vampireAddon.bipedModelData.bipedObjectSlots.bits=bits(Slot::kHead);vampireAddon.bipedModels[1].path="DLC01\\Clothes\\Vampire\\Hood_1.nif";
+  RE::TESObjectARMO vampireHood;vampireHood.name="Vampire Hood";vampireHood.armorAddons={&vampireAddon};
+  availableModels.insert("meshes\\DLC01\\Clothes\\Vampire\\Hood_1.nif");
+  RE::Actor serana;RE::seranaBase=&serana.npc;RE::TESObjectCELL inside{true},outside{false};
+  serana.inventory.push_back({&vampireHood,{1,std::make_shared<RE::Entry>()}});
+  serana.cell=&inside;assert(HeadgearModelsFor(&serana).empty());
+  serana.cell=&outside;assert(HeadgearModelsFor(&serana).size()==1);
+  RE::Actor vampire;vampire.cell=&inside;vampire.inventory=serana.inventory;assert(HeadgearModelsFor(&vampire).size()==1);
+  RE::seranaBase=nullptr;
+ }
  std::cout<<"PASS actual hood discovery: worn hood accepted, worn helmet excluded, loaded/known-worn state prevents phantom default hood\n";
  RE::TESObjectARMA seerAddon,wigAddon,circletAddon;
  // Installed Seer ARMA 0x3802: Hair + LongHair + Circlet + Ears, no Head.

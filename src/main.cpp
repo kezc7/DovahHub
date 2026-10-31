@@ -927,6 +927,8 @@ namespace
                            }) != a_name.end();
     }
 
+    constexpr std::size_t kMuseumPageItems = 400;
+
     void SendMuseum(Host::View::ViewHandle a_view = Host::View::INVALID_VIEW_HANDLE)
     {
         const auto view = a_view == Host::View::INVALID_VIEW_HANDLE ? g_view : a_view;
@@ -965,9 +967,9 @@ namespace
             }
         }
 
-        std::string script = "window.dovahhubSetMuseum && window.dovahhubSetMuseum({\"available\":true,\"items\":[";
-        script.reserve(states.size() * 80 + 128);
-        std::size_t sent = 0, unnamed = 0, replicas = 0;
+        std::vector<std::string> items;
+        items.reserve(states.size());
+        std::size_t unnamed = 0, replicas = 0;
         std::array<std::size_t, 4> counts{};  // displayed, carried, found, needed
         for (const auto& [id, state] : states) {
             const auto* form = RE::TESForm::LookupByID(id);
@@ -989,17 +991,30 @@ namespace
             const std::string plugin = file ? std::string(file->GetFilename()) : std::string();
             const std::string_view namedSource = MuseumSourceName(plugin);
             const std::string source = namedSource.empty() ? plugin : std::string(namedSource);
-            script += sent ? "," : "";
-            script += "{\"id\":\"" + std::format("{:08X}", id) + "\",\"name\":" + EscapeJavaScriptString(name) +
-                      ",\"type\":" + EscapeJavaScriptString(MuseumItemType(form)) + ",\"plugin\":" + EscapeJavaScriptString(plugin) +
-                      ",\"source\":" + EscapeJavaScriptString(source) +
-                      ",\"state\":" + EscapeJavaScriptString(status) + "}";
-            ++sent;
+            items.push_back("{\"id\":\"" + std::format("{:08X}", id) + "\",\"name\":" + EscapeJavaScriptString(name) +
+                            ",\"type\":" + EscapeJavaScriptString(MuseumItemType(form)) + ",\"plugin\":" + EscapeJavaScriptString(plugin) +
+                            ",\"source\":" + EscapeJavaScriptString(source) +
+                            ",\"state\":" + EscapeJavaScriptString(status) + "}");
         }
-        script += "]});";
-        g_viewApi->ExecuteJavaScript(view, script.c_str());
-        logger::info("DovahHub: museum sent: {} displayed, {} carried, {} found elsewhere, {} needed ({} replicas and {} unnamed left out) in {} ms",
-                     counts[0], counts[1], counts[2], counts[3], replicas, unnamed,
+        // In pages: Magelight drops one call of a few hundred KB without a word. The page keeps
+        // the whole list back until the last page of this send is in.
+        static std::uint32_t sendId = 0;
+        ++sendId;
+        const std::size_t pages = (std::max)(std::size_t{ 1 }, (items.size() + kMuseumPageItems - 1) / kMuseumPageItems);
+        for (std::size_t page = 0; page < pages; ++page) {
+            std::string script = std::format("window.dovahhubSetMuseum && window.dovahhubSetMuseum({{\"available\":true,\"send\":{},\"page\":{},\"pages\":{},\"items\":[",
+                                             sendId, page, pages);
+            const auto first = page * kMuseumPageItems;
+            const auto last = (std::min)(items.size(), first + kMuseumPageItems);
+            for (auto i = first; i < last; ++i) {
+                script += i > first ? "," : "";
+                script += items[i];
+            }
+            script += "]});";
+            g_viewApi->ExecuteJavaScript(view, script.c_str());
+        }
+        logger::info("DovahHub: museum sent in {} page(s): {} displayed, {} carried, {} found elsewhere, {} needed ({} replicas and {} unnamed left out) in {} ms",
+                     pages, counts[0], counts[1], counts[2], counts[3], replicas, unnamed,
                      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
     }
 
@@ -5091,7 +5106,7 @@ namespace
                     const bool recruitable =
                         potentialFollowerFaction && actor->IsInFaction(potentialFollowerFaction);
 
-                    const char* name = actor->GetName();
+                    const char* name = PersonName(actor);
                     if (!name || name[0] == '\0') {
                         return RE::BSContainer::ForEachResult::kContinue;
                     }
@@ -5946,7 +5961,7 @@ namespace
             if (!actor || actor == player || !base || !base->IsUnique() || actor->IsDynamicForm() || !actor->Is3DLoaded()) {
                 return RE::BSContainer::ForEachResult::kContinue;
             }
-            const char* name = actor->GetName();
+            const char* name = PersonName(actor);
             if (!name || !name[0]) {
                 return RE::BSContainer::ForEachResult::kContinue;
             }
@@ -6008,7 +6023,7 @@ namespace
                 }
                 total = ++it->second;
             }
-            const char* name = actor->GetName();
+            const char* name = PersonName(actor);
             logger::info("DovahHub: OStim encounter counted for {} ({}), now {}", name ? name : "", key, total);
         }
     }
@@ -6150,7 +6165,7 @@ namespace
                     if (IsRetiredLivingPerson(actor)) {
                         ++retiredLiving;
                         if (HasTalkedToPlayer(actor, player) || EncounterCount(FormKey(actor)) > 0) {
-                            const char* retiredName = actor->GetName();
+                            const char* retiredName = PersonName(actor);
                             logger::info("DovahHub: people: {} ({:08X}) left out: disabled living reference",
                                          retiredName ? retiredName : "<unnamed>", actor->GetFormID());
                         }
@@ -6208,7 +6223,7 @@ namespace
                 if (!base || !base->IsUnique()) {
                     continue;
                 }
-                const char* name = actor->GetName();
+                const char* name = PersonName(actor);
                 if (!name || name[0] == '\0') {
                     continue;
                 }
@@ -6599,6 +6614,22 @@ namespace
         return models;
     }
 
+    // Whether a worn piece is on the actor as the game shows them. A script can keep a piece
+    // equipped but undrawn; unloaded actors can't be checked and count as showing it.
+    bool DrawnOnActor(RE::Actor* a_actor, const RE::TESObjectARMO* a_armor)
+    {
+        const auto& biped = a_actor && a_actor->Is3DLoaded() ? a_actor->GetBiped(false) : RE::BSTSmartPointer<RE::BipedAnim>{};
+        if (!biped) {
+            return true;
+        }
+        for (const auto& part : biped->objects) {
+            if (part.item == a_armor && part.partClone && !part.partClone->GetAppCulled()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Portrait policy: hoods yes, helmets no. Only actual head/hair-slot
     // hood/cowl addons cover the natural hairstyle; shoulder cowls do not.
     // The live Full body preview still shows the actor's real equipment.
@@ -6611,6 +6642,11 @@ namespace
             return models;
         }
         const bool female = npc->GetSex() == RE::SEXES::kFemale;
+        // Serana's hood is scripted off indoors while it stays equipped.
+        auto* data = RE::TESDataHandler::GetSingleton();
+        auto* serana = data ? data->LookupForm<RE::TESNPC>(0x2B6C, "Dawnguard.esm") : nullptr;
+        auto* cell = a_actor->GetParentCell();
+        const bool seranaIndoors = serana && npc == serana && cell && cell->IsInteriorCell();
         using Slot = RE::BIPED_MODEL::BipedObjectSlot;
         const auto lower = [](std::string_view a_text) {
             std::string result(a_text);
@@ -6648,6 +6684,10 @@ namespace
                     (!slots.any(Slot::kHead) && !(slots.any(Slot::kHair, Slot::kLongHair) && hoodLike))) {
                     continue;
                 }
+                if (seranaIndoors && modelName.find("dlc01\\clothes\\vampire\\hood") != std::string::npos) {
+                    logger::info("DovahHub: {:08X}: hood {} left off indoors", a_actor->GetFormID(), path);
+                    continue;
+                }
                 if (modelName.rfind("meshes\\", 0) != 0 && modelName.rfind("meshes/", 0) != 0) {
                     path = "meshes\\" + path;
                 }
@@ -6661,6 +6701,11 @@ namespace
             if (object && entry.first > 0 && entry.second && entry.second->IsWorn()) {
                 if (auto* armor = object->As<RE::TESObjectARMO>()) {
                     hasWornArmor = true;
+                    if (!DrawnOnActor(a_actor, armor)) {
+                        logger::info("DovahHub: {:08X}: {} is worn but not drawn, so not on the portrait", a_actor->GetFormID(),
+                                     armor->GetName() ? armor->GetName() : "");
+                        continue;
+                    }
                     consider(armor);
                 }
             }
@@ -7730,14 +7775,16 @@ namespace
                         wig->local.translate += node.local.rotate.Transpose() * delta * (1.0f / node.local.scale);
                     }
                     g_person.parent->Update(wigData);
-                    // A hood that didn't land on the head would leave the head bald once its hair is
-                    // hidden: it is dropped, and the head keeps its own hair.
+                    // A hood that didn't land on the head, or has nothing to draw, would leave the head
+                    // bald once its hair is hidden: it is dropped, and the head keeps its own hair.
                     if (g_person.headgear && headBone) {
                         const float reach = 35.0f * node.local.scale;
                         float nearest = -1.0f;
                         RE::BSVisit::TraverseScenegraphGeometries(wig.get(), [&](RE::BSGeometry* a_geometry) {
                             const auto& bound = a_geometry->worldBound;
-                            if (a_geometry->GetAppCulled() || !(bound.radius > 0.0f) || bound.radius > reach) {
+                            auto* shape = a_geometry->AsTriShape();
+                            if (a_geometry->GetAppCulled() || !(bound.radius > 0.0f) || bound.radius > reach ||
+                                (shape && shape->GetTrishapeRuntimeData().triangleCount == 0)) {
                                 return RE::BSVisit::BSVisitControl::kContinue;
                             }
                             const RE::NiPoint3 d = bound.center - headBone->world.translate;
@@ -8320,6 +8367,19 @@ namespace
             }
             g_portraitRequest = PortraitRequest{ true, formId, name, 0, false, generation };
         });
+    }
+
+    // The page's 3D hole on hosts that cut it themselves: {x, y, w, h, scale}, CSS px.
+    void OnWebSetCutout(const char* a_payload)
+    {
+        const double scale = (std::max)(1.0, ExtractJsonNumberField(a_payload, "scale").value_or(1.0));
+        const auto at = [&](const char* a_field) {
+            return static_cast<int>(std::lround(ExtractJsonNumberField(a_payload, a_field).value_or(0.0) * scale));
+        };
+        const int x = at("x"), y = at("y"), w = at("w"), h = at("h");
+        if (g_viewApi && !g_viewApi->SetCutout(g_view, x, y, w, h)) {
+            logger::warn("DovahHub: the UI host didn't take the 3D cutout {},{} {}x{}", x, y, w, h);
+        }
     }
 
     void OnWebSetPeopleRect(const char* a_payload)
@@ -16447,9 +16507,6 @@ namespace
         } else {
             logger::error("DovahHub: no UI host found (install Magelight UI 1.5+ or Prisma UI 1.5+)");
         }
-        // Meridian's preview APIs aren't used under PrismaUI; phase 3 of
-        // the port draws previews with the game's own renderer instead.
-        logger::info("DovahHub: 3D previews are off until the PrismaUI port's phase 3");
     }
 
     // The page's console (Ultralight's UI thread): warnings, errors and the page's own "[wf]" lines.
@@ -18495,6 +18552,7 @@ namespace
             { "dovahhubCardPicture", OnWebCardPicture },
             { "dovahhubSaveCard", OnWebSaveCard },
             { "dovahhubSetPeopleRect", OnWebSetPeopleRect },
+            { "dovahhubSetCutout", OnWebSetCutout },
             { "dovahhubSetPeopleCamera", OnWebSetPeopleCamera },
             { "dovahhubGetPeopleStatus", OnWebGetPeopleStatus },
             { "dovahhubGetOBodyPreset", OnWebGetOBodyPreset },

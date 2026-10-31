@@ -152,7 +152,7 @@ namespace DovahHub::Talk
             if (!actor || !info || !player || actor == player || actor->IsDead()) return;
             auto* base = actor->GetActorBase();
             if (!base || !base->IsUnique()) return;  // named people, not guards and bandits
-            const auto name = Name(actor->GetName());
+            const auto name = Name(PersonName(actor));
             const auto key = helpers.key ? helpers.key(actor) : std::string{};
             if (name.empty() || key.empty()) return;
             const auto* topics = RE::MenuTopicManager::GetSingleton();
@@ -200,7 +200,7 @@ namespace DovahHub::Talk
             if (!actor || actor == player || !base || !base->IsUnique()) return;  // named people, as Begin keeps
             // People keys people by their reference, so the line goes there rather than under speakerBase.
             const auto key = helpers.key ? helpers.key(actor) : std::string{};
-            const auto name = Name(m->speaker && *m->speaker ? m->speaker : actor->GetName());
+            const auto name = Name(m->speaker && *m->speaker ? m->speaker : PersonName(actor));
             const std::string kind = m->topicKind ? m->topicKind : "";
             if (key.empty() || name.empty() || !KnownKind(kind)) return;
             const std::string quest = kind == "quest" && m->ownerQuest && *m->ownerQuest ? OurKey(m->ownerQuest) : std::string{};
