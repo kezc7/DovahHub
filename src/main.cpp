@@ -5106,13 +5106,14 @@ namespace
         if (!g_autoPortraits.contains(name)) {
             return {};
         }
-        if (HeadRulesOf(name) < kHeadRules) {
+        if (const int rules = HeadRulesOf(name); rules < kHeadRules) {
             if (HeadRulesTouch(a_actor)) {
                 ListPortraitKnown();
                 g_autoPortraits.erase(name);
                 g_portraitKnown.erase(a_actor->GetFormID());
                 g_portraitFails.erase(a_actor->GetFormID());
-                logger::info("DovahHub: saved head {} predates head rules {} and wears headgear; it will be made again", name, kHeadRules);
+                logger::info("DovahHub: person {:08X}: saved head {} drawn under head rules {}, now {}, and wears headgear; it will be made again",
+                             a_actor->GetFormID(), name, rules, kHeadRules);
                 return {};
             }
             StampHeadRules(name);

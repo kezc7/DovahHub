@@ -154,7 +154,8 @@ namespace DOVAHHUB_API
         std::uint32_t hostVersionNumber; // MAJOR*10000 + MINOR*100 + PATCH
         const char* host;                // "Magelight" | "PrismaUI" | "None": which UI host DovahHub found
 
-        // Game thread, at kPostPostLoad or kDataLoaded (later works too). Strings are copied; the desc need
+        // Any thread, at kPostPostLoad or kDataLoaded (later works too; some loaders send kDataLoaded off the
+        // game thread, so this one call is taken from any thread). Strings are copied; the desc need
         // not outlive the call. Idempotent per id: registering the same id again returns Duplicate and keeps
         // the first. The tab appears the next time DovahHub opens; the page files are loaded from pageDir then.
         Result (*RegisterModule)(const ModuleDesc* desc, ModuleId* outModule);
