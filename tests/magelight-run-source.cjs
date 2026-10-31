@@ -1,5 +1,5 @@
 // Fixes from the first Magelight run: the museum goes in pages, people are named as the game shows
-// them, Magelight cuts the 3D hole itself, and module tabs have their DovahMenu entries.
+// them, Magelight cuts the 3D hole itself, and module tabs without a DovahMenu entry get one.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const main = fs.readFileSync('src/main.cpp', 'utf8');
@@ -38,7 +38,10 @@ const hole = page.slice(page.indexOf('    function updateNative3DHole()'), page.
 assert(!hole.includes("setProperty('--hole-"), 'every hole goes through setHole');
 assert(!main.includes("until the PrismaUI port's phase 3"));
 
-// DovahMenu: an entry per module tab, synced as modules come and go.
+// DovahMenu: a "DovahHub > tab" entry only for a module without its own (it asks, or is page-only),
+// synced as modules come and go.
+assert(host.includes('if (module.tab.empty() || !module.menuRow || g_menu.entries.contains(module.handle))'));
+assert(fs.readFileSync('src/ModuleRegistry.cpp', 'utf8').includes('module.menuRow = a_fromManifest || (Covers(a_desc, offsetof(Desc, menuRow), sizeof(Desc::menuRow)) && a_desc->menuRow);'));
 assert(host.includes('const std::string name = "DovahHub \\xE2\\x80\\xBA " + module.tab;'));
 assert((host.match(/SyncMenu\(\);/g) || []).length >= 4);
 console.log('PASS museum in pages, shown names, Magelight cutout, DovahMenu module entries');

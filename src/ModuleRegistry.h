@@ -37,6 +37,7 @@ namespace DovahHub::Modules
         void* user = nullptr;
         std::string settings;  // AddSettings's schema, checked JSON; empty when none
         bool fromManifest = false;  // a modules/<id>/module.json with no DLL behind it
+        bool menuRow = false;       // gets a "DovahHub > tab" DovahMenu entry (page-only modules always do)
     };
 
     // [a-z0-9_-], 1..32.

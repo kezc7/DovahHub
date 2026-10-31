@@ -110,6 +110,27 @@ int main()
         assert(registry.Register(&desc, nullptr) == Result::InvalidArgument);
     }
 
+    // DovahMenu row: asked for, read only when covered; page-only modules always get it.
+    {
+        auto desc = Stable();
+        desc.menuRow = true;
+        desc.id = "rowed";
+        DOVAHHUB_API::ModuleId rowed = 0, older = 0, page = 0, own = 0;
+        assert(registry.Register(&desc, &rowed) == Result::Ok && registry.Get(rowed)->menuRow);
+        desc.id = "older";
+        desc.size = static_cast<std::uint32_t>(offsetof(ModuleDesc, menuRow));
+        assert(registry.Register(&desc, &older) == Result::Ok && !registry.Get(older)->menuRow);
+        desc.size = sizeof(desc);
+        desc.menuRow = false;
+        desc.id = "own";
+        assert(registry.Register(&desc, &own) == Result::Ok && !registry.Get(own)->menuRow);
+        desc.id = "pageonly";
+        assert(registry.Register(&desc, &page, true) == Result::Ok && registry.Get(page)->menuRow);
+        for (const auto handle : { rowed, older, own, page }) {
+            assert(registry.Unregister(handle) == Result::Ok);
+        }
+    }
+
     // The group is ignored, whatever it says.
     {
         auto desc = Stable();

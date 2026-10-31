@@ -109,6 +109,7 @@ namespace DovahHub::Modules
             module.user = a_desc->user;
         }
         module.fromManifest = a_fromManifest;
+        module.menuRow = a_fromManifest || (Covers(a_desc, offsetof(Desc, menuRow), sizeof(Desc::menuRow)) && a_desc->menuRow);
 
         const std::lock_guard lock{ mutex_ };
         for (const auto& existing : modules_) {

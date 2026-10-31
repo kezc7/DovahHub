@@ -125,6 +125,10 @@ namespace DOVAHHUB_API
         ModuleRequestFn onRequest;  // required
         EventFn onEvent;          // optional
         void* user;               // handed back to both callbacks
+        bool menuRow;             // true: DovahHub adds a "DovahHub › <tab>" DovahMenu entry that opens your tab.
+                                  // Set it only when your mod has no DovahMenu entry of its own (no PrismaUI view
+                                  // folder or Magelight manifest of its own), or DovahMenu lists the mod twice.
+                                  // Page-only modules (module.json) always get the entry. Read only when size covers it
     };
 
     // ---- Outfits: DovahHub's Wardrobe owns follower and player outfits --------------------------

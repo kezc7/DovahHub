@@ -142,7 +142,7 @@ namespace DovahHub::ModuleHost
             }
             const auto modules = Modules::Modules().List();
             for (auto it = g_menu.entries.begin(); it != g_menu.entries.end();) {
-                const bool kept = std::any_of(modules.begin(), modules.end(), [&](const Module& m) { return m.handle == it->first && !m.tab.empty(); });
+                const bool kept = std::any_of(modules.begin(), modules.end(), [&](const Module& m) { return m.handle == it->first && !m.tab.empty() && m.menuRow; });
                 if (kept) {
                     ++it;
                     continue;
@@ -152,7 +152,8 @@ namespace DovahHub::ModuleHost
                 it = g_menu.entries.erase(it);
             }
             for (const auto& module : modules) {
-                if (module.tab.empty() || g_menu.entries.contains(module.handle)) {
+                // A mod with its own DovahMenu entry would be listed twice.
+                if (module.tab.empty() || !module.menuRow || g_menu.entries.contains(module.handle)) {
                     continue;
                 }
                 const std::string entryId = "DovahHub." + module.id;
