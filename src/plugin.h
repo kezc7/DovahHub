@@ -7,5 +7,5 @@
 namespace Plugin
 {
     inline constexpr std::string_view NAME = "DovahHub";
-    inline constexpr REL::Version VERSION{ 0, 93, 2, 0 };
+    inline constexpr REL::Version VERSION{ 0, 93, 3, 0 };
 }

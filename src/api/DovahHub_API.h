@@ -145,7 +145,9 @@ namespace DOVAHHUB_API
         Bed = 3,
     };
 
-    // Every call marked "Game thread" returns NotReady (and logs it) when made from another thread;
+    // Only RegisterModule, UnregisterModule and AddSettings may be called off the game thread (some loaders
+    // send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
+    // when made from another thread;
     // GetOutfitsJson returns {"error":"called off the game thread"}.
     struct DovahHubApi1
     {
@@ -159,7 +161,7 @@ namespace DOVAHHUB_API
         // not outlive the call. Idempotent per id: registering the same id again returns Duplicate and keeps
         // the first. The tab appears the next time DovahHub opens; the page files are loaded from pageDir then.
         Result (*RegisterModule)(const ModuleDesc* desc, ModuleId* outModule);
-        // Game thread. The tab goes the next time DovahHub opens.
+        // Any thread. The tab goes the next time DovahHub opens.
         Result (*UnregisterModule)(ModuleId module);
 
         // ANY thread. Queued to the UI thread through SKSE's task interface (DovahHub's OBody rule), so it is
@@ -175,7 +177,7 @@ namespace DOVAHHUB_API
         // when it is closed; switches tabs when it is already open.
         Result (*OpenTab)(const char* moduleOrTabId);
 
-        // Game thread, once after RegisterModule (again replaces it). Adds the module's options to DovahHub's
+        // Any thread, once after RegisterModule (again replaces it). Adds the module's options to DovahHub's
         // Settings tab, so DovahHub becomes the suite's MCM. schemaJson: {"title":"MiniPets","settings":[
         //   {"key":"scale","label":"Card size","type":"range","min":50,"max":200,"step":10,"value":100},
         //   {"key":"clock","label":"Show the clock","type":"toggle","value":true},
