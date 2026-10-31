@@ -33,6 +33,7 @@ The first beta. Everything since 0.91.1. One DLL runs on Magelight UI 1.5 or lat
 
 ### Magelight
 - Magelight cuts the hole for the 3D view.
+- Built against Magelight UI 1.7.1's API header. DovahHub's page is not a main-menu page.
 - DovahHub does not open at the main menu or during a load, from any of its openers. If the main menu or a load screen opens while it is up, it closes.
 
 ### Startup

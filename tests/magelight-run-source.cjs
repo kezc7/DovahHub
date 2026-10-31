@@ -108,3 +108,13 @@ console.log('PASS module settings from any thread');
   assert.equal((main.match(/g_viewApi->Show\(/g) || []).length, 1);
   console.log('PASS no open before a game is loaded; closed when the main menu or a load screen opens');
 }
+
+// Magelight 1.7.1's header; DovahHub's page is never a main-menu page (no SetViewMainMenu, no manifest key).
+{
+  const mlApi = fs.readFileSync('src/host/magelight/MagelightUI_API.h', 'utf8');
+  assert(mlApi.includes('Result (*SetViewMainMenu)(ViewId view, bool on);') && mlApi.includes('Result (*SetViewGamepad)(ViewId view, const GamepadConfig* config);'));
+  const sources = fs.readdirSync('src', { recursive: true }).filter((f) => /\.(cpp|h)$/.test(f) && !f.endsWith('MagelightUI_API.h'));
+  for (const f of sources) assert(!fs.readFileSync('src/' + f, 'utf8').includes('SetViewMainMenu'), f);
+  assert(!fs.readdirSync('web').some((f) => /magelight\.json$/i.test(f) && fs.readFileSync('web/' + f, 'utf8').includes('mainMenu')));
+  console.log('PASS Magelight 1.7.1 header; no main-menu page');
+}
