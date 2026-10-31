@@ -10,15 +10,33 @@ const magelight = fs.readFileSync('src/host/MagelightView.cpp', 'utf8');
 const web = fs.readFileSync('src/WebAccess.cpp', 'utf8');
 const family = fs.readFileSync('src/Family.cpp', 'utf8');
 
-// Museum: one call per page of items, each tagged with its send; the page waits for the last.
+// Museum: only the first page goes at once; the page asks for each next page (and again for a late
+// one), shows the counts so far, and the list waits for every page.
 const museum = main.slice(main.indexOf('    void SendMuseum('), main.indexOf('    void OnWebGetMuseum('));
 assert(main.includes('constexpr std::size_t kMuseumPageItems = 400;'));
-assert(/for \(std::size_t page = 0; page < pages; \+\+page\)[\s\S]*ExecuteJavaScript\(view, script\.c_str\(\)\);\s*\}/.test(museum));
+assert(museum.includes('g_museumPages.push_back(std::move(script));'));
+assert((museum.match(/ExecuteJavaScript\(/g) || []).length === 2, 'the unavailable answer and the first page only');
+assert(museum.includes('g_viewApi->ExecuteJavaScript(view, g_museumPages.front().c_str());'));
 assert(museum.includes('\\"send\\":{},\\"page\\":{},\\"pages\\":{}'));
+assert(main.includes('{ "dovahhubMuseumPage", OnWebMuseumPage }') && main.includes('if (send != g_museumSend || page >= g_museumPages.size()'));
 const handler = page.slice(page.indexOf('    window.dovahhubSetMuseum = function'), page.indexOf('    // The tab shows only when'));
-assert(handler.includes('if (museumIncoming.received < pages) return;'));
-assert(handler.indexOf('museumIncoming.received < pages') < handler.indexOf('museumLoaded = true;'));
-assert(handler.includes("window.wfTrace('museum page '") && handler.includes("window.wfTrace('museum received: '"));
+assert(handler.includes('if (incoming.received < pages) {') && handler.includes('askMuseumPage(next);'));
+assert(handler.indexOf('askMuseumPage(next);') < handler.indexOf('museumLoaded = true;'));
+assert(handler.includes('renderMuseumProgress();') && handler.includes('if (!incoming.got[payload.page])'));
+assert(page.includes("window.wfTrace('museum page ' + (page + 1) + ' of ' + incoming.pages + ' late, asking again');"));
+assert(page.includes("window.dovahhubMuseumPage(JSON.stringify({ send: incoming.send, page: page }));"));
+assert(page.includes("window.wfTrace('museum: nothing came, asking again');"));
+
+// Saved heads: redone once when the head rules changed for someone wearing headgear; the prefix stays.
+assert(main.includes('constexpr std::string_view kAutoPortraitPrefix = "pr11_";'));
+assert(main.includes('constexpr int kHeadRules = 2;'));
+const autoFor = main.slice(main.indexOf('    std::string AutoPortraitFor(RE::Actor* a_actor)'), main.indexOf('    bool GameFileExists('));
+assert(autoFor.includes('if (HeadRulesOf(name) < kHeadRules) {') && autoFor.includes('g_portraitKnown.erase(a_actor->GetFormID());'));
+assert(main.includes('g_autoPortraits.insert(name);\n                StampHeadRules(name);') || main.includes('g_autoPortraits.insert(name);\r\n                StampHeadRules(name);'));
+
+// Dismiss says why it found no follower system holding someone.
+const dismiss = fs.readFileSync('src/Dismiss.cpp', 'utf8');
+assert((dismiss.match(/: none, /g) || []).length === 4);
 
 // Names: the reference's own name wherever a person is named.
 assert(fs.readFileSync('src/pch.h', 'utf8').includes('inline const char* PersonName(RE::TESObjectREFR* a_ref)'));

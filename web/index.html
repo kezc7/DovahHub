@@ -248,7 +248,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.4<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.5<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -11822,8 +11822,21 @@
       showMuseumDetails(museumItems.find(function (i) { return i.id === selectedMuseumId; }) || null);
     }
 
+    // A first page that never arrives leaves nothing to ask after, so the whole send is asked for again.
+    let museumFirstTimer = 0;
     function enterMuseumTab() {
-      if (typeof window.dovahhubGetMuseum === 'function') window.dovahhubGetMuseum('');
+      if (typeof window.dovahhubGetMuseum === 'function') {
+        window.dovahhubGetMuseum('');
+        clearTimeout(museumFirstTimer);
+        let tries = 0;
+        const check = function () {
+          if (museumLoaded || museumIncoming || ++tries > 3) return;
+          window.wfTrace('museum: nothing came, asking again');
+          window.dovahhubGetMuseum('');
+          museumFirstTimer = setTimeout(check, 1500);
+        };
+        museumFirstTimer = setTimeout(check, 1500);
+      }
       renderMuseumList();
     }
 
@@ -11844,28 +11857,65 @@
       }, 180);
     });
 
-    // Native sends the museum in pages ({send, page, pages}); the list waits for the last one.
-    let museumIncoming = null;  // {send, pages, received, items}
-    window.dovahhubSetMuseum = function (payload) {
+    // Native sends the museum's first page ({send, page, pages}); the page asks for each next one
+    // once it has the last (Magelight drops calls sent together), asks again for one that doesn't
+    // come within a second, and shows the counts so far. The list waits for every page.
+    let museumIncoming = null;  // {send, pages, got: {page: items}, received, timer, tries}
+    function cleanMuseumItems(items) {
       const text = function (value) { return typeof value === 'string' ? value : ''; };
-      let items = payload && Array.isArray(payload.items) ? payload.items : [];
-      const pages = payload && payload.pages > 1 ? payload.pages : 1;
-      if (pages > 1) {
-        if (!museumIncoming || museumIncoming.send !== payload.send) museumIncoming = { send: payload.send, pages: pages, received: 0, items: [] };
-        museumIncoming.received++;
-        museumIncoming.items = museumIncoming.items.concat(items);
-        window.wfTrace('museum page ' + (payload.page + 1) + ' of ' + pages + ': ' + items.length + ' item(s)');
-        if (museumIncoming.received < pages) return;
-        items = museumIncoming.items;
-        museumIncoming = null;
-      }
-      if (payload && payload.available) window.wfTrace('museum received: ' + items.length + ' item(s)');
-      museumItems = items.filter(function (i) {
+      return items.filter(function (i) {
         return i && typeof i.id === 'string' && typeof i.name === 'string' && i.name && MUSEUM_VIEWS[i.state];
       }).map(function (i) {
         const plugin = text(i.plugin);
         return { id: i.id, name: i.name, type: text(i.type), plugin: plugin, source: text(i.source) || plugin, state: i.state };
       });
+    }
+    function askMuseumPage(page) {
+      const incoming = museumIncoming;
+      if (!incoming || typeof window.dovahhubMuseumPage !== 'function') return;
+      clearTimeout(incoming.timer);
+      window.dovahhubMuseumPage(JSON.stringify({ send: incoming.send, page: page }));
+      incoming.timer = setTimeout(function () {
+        if (museumIncoming !== incoming || incoming.got[page]) return;
+        if (++incoming.tries > 5) {
+          window.wfTrace('museum page ' + (page + 1) + ' of ' + incoming.pages + ' never came');
+          return;
+        }
+        window.wfTrace('museum page ' + (page + 1) + ' of ' + incoming.pages + ' late, asking again');
+        askMuseumPage(page);
+      }, 1000);
+    }
+    window.dovahhubSetMuseum = function (payload) {
+      let items = payload && Array.isArray(payload.items) ? payload.items : [];
+      const pages = payload && payload.pages > 1 ? payload.pages : 1;
+      if (pages > 1) {
+        if (!museumIncoming || museumIncoming.send !== payload.send) {
+          if (museumIncoming) clearTimeout(museumIncoming.timer);
+          museumIncoming = { send: payload.send, pages: pages, got: {}, received: 0, timer: 0, tries: 0 };
+        }
+        const incoming = museumIncoming;
+        if (!incoming.got[payload.page]) {
+          incoming.got[payload.page] = items;
+          incoming.received++;
+          incoming.tries = 0;
+          window.wfTrace('museum page ' + (payload.page + 1) + ' of ' + pages + ': ' + items.length + ' item(s)');
+        }
+        let all = [];
+        for (let page = 0; page < pages; page++) if (incoming.got[page]) all = all.concat(incoming.got[page]);
+        if (incoming.received < pages) {
+          museumItems = cleanMuseumItems(all);
+          renderMuseumProgress();
+          let next = 0;
+          while (incoming.got[next]) next++;
+          askMuseumPage(next);
+          return;
+        }
+        clearTimeout(incoming.timer);
+        items = all;
+        museumIncoming = null;
+      }
+      if (payload && payload.available) window.wfTrace('museum received: ' + items.length + ' item(s)');
+      museumItems = cleanMuseumItems(items);
       museumLoaded = true;
       renderMuseumProgress();
       renderMuseumList(true);

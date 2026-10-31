@@ -85,13 +85,16 @@ namespace DovahHub::Dismiss
                 // (custom-AI followers it is told to leave alone). 0, 0: its usual dismissed notice,
                 // no spoken line, at once.
                 if (!HeldBy(nff, a_actor)) {
+                    logger::info("DovahHub: dismiss {:08X}: none, NFF's controller quest {:08X} has {} alias(es) and none holds them",
+                                 a_actor->GetFormID(), nff->GetFormID(), nff->aliases.size());
                     return "none";
                 }
                 const auto script = QuestScript(nff, "nwsFollowerControllerScript");
                 if (script && Call(script, "RemoveFollower", a_actor, static_cast<std::int32_t>(0), static_cast<std::int32_t>(0))) {
                     return "nff";
                 }
-                logger::warn("DovahHub: dismiss: NFF is installed but its controller script wasn't found");
+                logger::warn("DovahHub: dismiss {:08X}: none, NFF's controller quest {:08X} ({} alias(es)) holds them but {} wasn't found or didn't start",
+                             a_actor->GetFormID(), nff->GetFormID(), nff->aliases.size(), script ? "RemoveFollower" : "nwsFollowerControllerScript");
                 return "none";
             }
             auto* quest = data->LookupForm<RE::TESQuest>(kDialogueFollower, "Skyrim.esm");
@@ -100,7 +103,12 @@ namespace DovahHub::Dismiss
                 if (script && Call(script, "DismissFollower", static_cast<std::int32_t>(0), static_cast<std::int32_t>(0))) {
                     return "game";
                 }
+                logger::warn("DovahHub: dismiss {:08X}: none, DialogueFollower holds them but {} wasn't found or didn't start",
+                             a_actor->GetFormID(), script ? "DismissFollower" : "DialogueFollowerScript");
+                return "none";
             }
+            logger::info("DovahHub: dismiss {:08X}: none, no NFF, and DialogueFollower {} ({} alias(es)) doesn't hold them",
+                         a_actor->GetFormID(), quest ? "is there" : "is missing", quest ? quest->aliases.size() : 0);
             return "none";
         }
     }

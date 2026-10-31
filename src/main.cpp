@@ -928,6 +928,11 @@ namespace
     }
 
     constexpr std::size_t kMuseumPageItems = 400;
+    // The last museum send, page by page: the page asks for each next one (and again for one that
+    // didn't arrive), since Magelight drops calls sent in the same frame. Game thread.
+    std::vector<std::string> g_museumPages;
+    std::uint32_t g_museumSend = 0;
+    Host::View::ViewHandle g_museumView = Host::View::INVALID_VIEW_HANDLE;
 
     void SendMuseum(Host::View::ViewHandle a_view = Host::View::INVALID_VIEW_HANDLE)
     {
@@ -996,14 +1001,15 @@ namespace
                             ",\"source\":" + EscapeJavaScriptString(source) +
                             ",\"state\":" + EscapeJavaScriptString(status) + "}");
         }
-        // In pages: Magelight drops one call of a few hundred KB without a word. The page keeps
-        // the whole list back until the last page of this send is in.
-        static std::uint32_t sendId = 0;
-        ++sendId;
+        // In pages: Magelight drops one call of a few hundred KB without a word. The first page goes
+        // now; the page asks for the rest one at a time and keeps the list back until it has them all.
+        ++g_museumSend;
+        g_museumView = view;
+        g_museumPages.clear();
         const std::size_t pages = (std::max)(std::size_t{ 1 }, (items.size() + kMuseumPageItems - 1) / kMuseumPageItems);
         for (std::size_t page = 0; page < pages; ++page) {
             std::string script = std::format("window.dovahhubSetMuseum && window.dovahhubSetMuseum({{\"available\":true,\"send\":{},\"page\":{},\"pages\":{},\"items\":[",
-                                             sendId, page, pages);
+                                             g_museumSend, page, pages);
             const auto first = page * kMuseumPageItems;
             const auto last = (std::min)(items.size(), first + kMuseumPageItems);
             for (auto i = first; i < last; ++i) {
@@ -1011,8 +1017,9 @@ namespace
                 script += items[i];
             }
             script += "]});";
-            g_viewApi->ExecuteJavaScript(view, script.c_str());
+            g_museumPages.push_back(std::move(script));
         }
+        g_viewApi->ExecuteJavaScript(view, g_museumPages.front().c_str());
         logger::info("DovahHub: museum sent in {} page(s): {} displayed, {} carried, {} found elsewhere, {} needed ({} replicas and {} unnamed left out) in {} ms",
                      pages, counts[0], counts[1], counts[2], counts[3], replicas, unnamed,
                      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
@@ -1021,6 +1028,20 @@ namespace
     void OnWebGetMuseum(const char*)
     {
         SKSE::GetTaskInterface()->AddTask([]() { SendMuseum(); });
+    }
+
+    // Page: {send, page}: the next page of that send, or one that didn't arrive.
+    void OnWebMuseumPage(const char* a_payload)
+    {
+        const auto send = static_cast<std::uint32_t>(ExtractJsonNumberField(a_payload, "send").value_or(0.0));
+        const auto page = static_cast<std::size_t>((std::max)(0.0, ExtractJsonNumberField(a_payload, "page").value_or(0.0)));
+        SKSE::GetTaskInterface()->AddTask([send, page]() {
+            if (send != g_museumSend || page >= g_museumPages.size() || !g_viewApi || !g_viewApi->IsValid(g_museumView)) {
+                logger::info("DovahHub: museum page {} of send {} not sent (current send {}, {} page(s))", page + 1, send, g_museumSend, g_museumPages.size());
+                return;
+            }
+            g_viewApi->ExecuteJavaScript(g_museumView, g_museumPages[page].c_str());
+        });
     }
 
     struct InventoryRow
@@ -5021,7 +5042,59 @@ namespace
         return fails == g_portraitFails.end() || fails->second < kMaxPortraitTries;
     }
 
-    // "portraits/fg_....png" when this person's head has been saved.
+    // The head drawing's rules. Raise it when a change should redo the saved heads of the people it
+    // touches (HeadRulesTouch says who): each of theirs is made once more, everyone else's is kept,
+    // and the prefix stays. Saved heads are stamped in portraits/heads.txt ("name rules" lines); a
+    // head without a line was drawn under rules 1.
+    constexpr int kHeadRules = 2;  // 2: hoods only when drawn, Serana's hood off indoors
+    std::unordered_map<std::string, int> g_headRules;  // main-thread task queue only
+    bool g_headRulesListed = false;
+
+    std::filesystem::path HeadRulesFile() { return GetPortraitDirectory() / "heads.txt"; }
+
+    int HeadRulesOf(const std::string& a_name)
+    {
+        if (!g_headRulesListed) {
+            g_headRulesListed = true;
+            std::ifstream file(HeadRulesFile());
+            std::string name;
+            int rules = 0;
+            while (file >> name >> rules) {
+                g_headRules[name] = rules;
+            }
+        }
+        const auto it = g_headRules.find(a_name);
+        return it == g_headRules.end() ? 1 : it->second;
+    }
+
+    void StampHeadRules(const std::string& a_name)
+    {
+        if (HeadRulesOf(a_name) == kHeadRules) {
+            return;
+        }
+        g_headRules[a_name] = kHeadRules;
+        std::error_code ec;
+        std::filesystem::create_directories(GetPortraitDirectory(), ec);
+        std::ofstream(HeadRulesFile(), std::ios::app) << a_name << ' ' << kHeadRules << '\n';
+    }
+
+    // Who rules 2 changed: anyone wearing something in a head or hair slot.
+    bool HeadRulesTouch(RE::Actor* a_actor)
+    {
+        using Slot = RE::BIPED_MODEL::BipedObjectSlot;
+        for (const auto& [object, entry] : a_actor->GetInventory()) {
+            auto* armor = object ? object->As<RE::TESObjectARMO>() : nullptr;
+            if (armor && entry.first > 0 && entry.second && entry.second->IsWorn() &&
+                armor->bipedModelData.bipedObjectSlots.any(Slot::kHead, Slot::kHair, Slot::kLongHair)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // "portraits/fg_....png" when this person's head has been saved under the current rules. One
+    // saved under older rules that touch this person is dropped and offered again, so the automatic
+    // run makes it once more.
     std::string AutoPortraitFor(RE::Actor* a_actor)
     {
         ListAutoPortraits();
@@ -5030,7 +5103,21 @@ namespace
             return {};
         }
         const auto name = AutoPortraitName(*key);
-        return g_autoPortraits.contains(name) ? "portraits/" + name : std::string{};
+        if (!g_autoPortraits.contains(name)) {
+            return {};
+        }
+        if (HeadRulesOf(name) < kHeadRules) {
+            if (HeadRulesTouch(a_actor)) {
+                ListPortraitKnown();
+                g_autoPortraits.erase(name);
+                g_portraitKnown.erase(a_actor->GetFormID());
+                g_portraitFails.erase(a_actor->GetFormID());
+                logger::info("DovahHub: saved head {} predates head rules {} and wears headgear; it will be made again", name, kHeadRules);
+                return {};
+            }
+            StampHeadRules(name);
+        }
+        return "portraits/" + name;
     }
 
     bool GameFileExists(const std::string& a_path)
@@ -8141,6 +8228,7 @@ namespace
                     return;
                 }
                 g_autoPortraits.insert(name);
+                StampHeadRules(name);
                 BackUpPortraitFile(name);
                 logger::info("DovahHub: portrait of {:08X} saved as {}", formId, name);
                 SendPortraitSaved(formId, name, "saved");
@@ -18553,6 +18641,7 @@ namespace
             { "dovahhubSaveCard", OnWebSaveCard },
             { "dovahhubSetPeopleRect", OnWebSetPeopleRect },
             { "dovahhubSetCutout", OnWebSetCutout },
+            { "dovahhubMuseumPage", OnWebMuseumPage },
             { "dovahhubSetPeopleCamera", OnWebSetPeopleCamera },
             { "dovahhubGetPeopleStatus", OnWebGetPeopleStatus },
             { "dovahhubGetOBodyPreset", OnWebGetOBodyPreset },
