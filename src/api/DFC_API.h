@@ -96,9 +96,11 @@ namespace DFC_API
     inline constexpr std::int32_t kFollowerNone = 0;    // neither of the below: NFF's, the game's DialogueFollower's, or nobody's
     inline constexpr std::int32_t kFollowerMember = 1;  // in DFC's party: dismiss through Dismiss, never by clearing the
                                                         // teammate flag or factions yourself (DFC's slot holds them)
-    inline constexpr std::int32_t kFollowerOwnAI = 2;   // comes with their own AI and quests (Serana, Inigo, ...; the INI's
-                                                        // [Party] OwnAI list). DFC never recruits them; their own dialogue
-                                                        // takes them on and lets them go
+    inline constexpr std::int32_t kFollowerOwnAI = 2;   // comes with their own AI and quests (Serana, Inigo, ...): on the
+                                                        // INI's [Party] OwnAI list, named by an ignore-token SPID file,
+                                                        // carrying DFC_IgnoreToken (or NFF's nwsIgnoreToken), or held by
+                                                        // another quest's alias with its own packages. DFC never recruits
+                                                        // them; their own dialogue takes them on and lets them go
 
     struct DFCApi1
     {
@@ -141,7 +143,7 @@ namespace DFC_API
         Result (*Command)(std::uint32_t formID, std::int32_t command);
         Result (*PartyCommand)(const char* command);
 
-        // Any thread. kFollower* for a reference's form ID; kFollowerNone for 0 or anything that isn't an actor.
+        // Game thread. kFollower* for a reference's form ID; kFollowerNone for 0 or anything that isn't an actor.
         std::int32_t (*GetFollowerKind)(std::uint32_t formID);
 
         // Parts ways with a member, as their "We should part ways." line does: DFC releases their slot and
