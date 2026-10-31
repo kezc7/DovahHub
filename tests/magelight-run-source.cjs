@@ -91,3 +91,20 @@ console.log('PASS module settings from any thread');
   assert(!main.includes('copy_options::skip_existing'));
   console.log('PASS Wayframe carry-over: existing files skipped before copying, one log line');
 }
+
+// Nothing opens DovahHub before a game is loaded: the hotkey, DovahMenu, OpenHub and OpenTab all reach
+// OpenView, which refuses at the main menu or a load; OpenTab answers NoSave. The view closes if the
+// main menu or a load screen opens while it is up.
+{
+  const inGame = main.slice(main.indexOf('    bool InGame()'), main.indexOf('    bool OpenView('));
+  assert(inGame.includes('g_saveReady.load()') && inGame.includes('player->GetParentCell()') && inGame.includes('RE::MainMenu::MENU_NAME') && inGame.includes('RE::LoadingMenu::MENU_NAME'));
+  const open = main.slice(main.indexOf('    bool OpenView('), main.indexOf('    // --- Settings, in Data/SKSE/Plugins/DovahHub.ini'));
+  assert(open.indexOf('if (!InGame()) {') > 0 && open.indexOf('if (!InGame()) {') < open.indexOf('g_libraryBookReturn.Cancel();'));
+  assert(open.includes('logger::info("DovahHub: open refused: no game loaded yet (main menu or loading)");'));
+  const route = main.slice(main.indexOf('    Result OpenRoute('), main.indexOf('    bool CoreRouteAvailable('));
+  assert(route.indexOf('!InGame()') < route.indexOf('ExecuteJavaScript') && route.includes('return Result::NoSave;'));
+  assert(main.includes("opened while DovahHub was open; closing it"));
+  // No view opens except through OpenView.
+  assert.equal((main.match(/g_viewApi->Show\(/g) || []).length, 1);
+  console.log('PASS no open before a game is loaded; closed when the main menu or a load screen opens');
+}

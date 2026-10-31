@@ -12779,10 +12779,25 @@ namespace
         SendPlayerOutfitState();
     }
 
+    // A game is loaded and the player is in the world: not the main menu (where a host can open
+    // pages before any game, and which comes back after quitting with no SKSE message), not a load.
+    bool InGame()
+    {
+        auto* ui = RE::UI::GetSingleton();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        return g_saveReady.load() && ui && player && player->GetParentCell() &&
+               !ui->IsMenuOpen(RE::MainMenu::MENU_NAME) && !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME);
+    }
+
     // True when the host gave focus (or already had it).
     bool OpenView(std::string_view a_screen = {}, std::function<void(Host::View::ViewHandle)> a_first = {})
     {
         logger::info("DovahHub: N/open request{}{}", a_screen.empty() ? "" : " for ", a_screen);
+
+        if (!InGame()) {
+            logger::info("DovahHub: open refused: no game loaded yet (main menu or loading)");
+            return false;
+        }
 
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
             logger::warn("DovahHub: open ignored because the PrismaUI view is invalid");
@@ -16293,8 +16308,14 @@ namespace
                 (a_event->menuName == RE::MainMenu::MENU_NAME || a_event->menuName == RE::LoadingMenu::MENU_NAME)) {
                 if(a_event->menuName==RE::MainMenu::MENU_NAME) { ++g_storyUiRequest; DovahHub::Biography::SetReady(false); DovahHub::Together::SetReady(false); DovahHub::Scrapbook::SetReady(false); DovahHub::Talk::SetReady(false); DovahHub::Homes::SetReady(false); }
                 const auto token = g_libraryBookReturn.epoch.load();
-                SKSE::GetTaskInterface()->AddTask([token]() {
+                const bool mainMenu = a_event->menuName == RE::MainMenu::MENU_NAME;
+                SKSE::GetTaskInterface()->AddTask([token, mainMenu]() {
                     if (g_libraryBookReturn.Matches(token)) g_libraryBookReturn.Cancel();
+                    // Nothing of ours stays over the main menu or a load screen.
+                    if (g_isOpen) {
+                        logger::info("DovahHub: {} opened while DovahHub was open; closing it", mainMenu ? "the main menu" : "a load screen");
+                        CloseView();
+                    }
                 });
             }
             if (a_event && a_event->opening && a_event->menuName == RE::SleepWaitMenu::MENU_NAME) {
@@ -19331,6 +19352,10 @@ namespace DovahHub::Core
     {
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
             return Result::NotReady;
+        }
+        if (!g_isOpen && !InGame()) {
+            logger::info("DovahHub: open of tab {} refused: no game loaded yet (main menu or loading)", a_route);
+            return Result::NoSave;
         }
         const auto script = "window.dovahhubShowTab && window.dovahhubShowTab(" + EscapeJavaScriptString(a_route) + ");";
         if (g_isOpen) {

@@ -86,7 +86,7 @@ namespace DOVAHHUB_API
         NotReady = 5,         // the hub page does not exist yet (host UI absent, or before DOM ready)
         Busy = 6,             // OpenTab while another mod holds the host's UI mode
         NotFound = 7,         // OpenTab: no tab or module with that id; outfit calls: no such outfit or actor
-        NoSave = 8,           // outfit calls before a save is loaded
+        NoSave = 8,           // outfit calls before a save is loaded; OpenTab at the main menu or during a load
         Refused = 9,          // outfit calls while the actor is busy (dead, disabled, in combat, being previewed)
     };
 
@@ -174,7 +174,8 @@ namespace DOVAHHUB_API
         // relationships, family, character, stats, milestones, wardrobe, homes, journey, library, bestiary,
         // loot, settings (and skills, inventory, magic, story, quests, map, mods when that optional module is
         // installed). DovahMenu uses this for "DovahHub › Stables" entries. Opens the hub as its hotkey would
-        // when it is closed; switches tabs when it is already open.
+        // when it is closed; switches tabs when it is already open. NoSave until a game is loaded and the
+        // player is in the world.
         Result (*OpenTab)(const char* moduleOrTabId);
 
         // Any thread, once after RegisterModule (again replaces it). Adds the module's options to DovahHub's
