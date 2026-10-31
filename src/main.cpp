@@ -18862,6 +18862,11 @@ namespace
             break;
         case SKSE::MessagingInterface::kDataLoaded:
             logger::info("DovahHub: received kDataLoaded");
+            // Some loaders send this on a loading thread; a task always runs on the game's own.
+            SKSE::GetTaskInterface()->AddTask([]() {
+                DovahHub::ModuleHost::MarkGameThread();
+                logger::info("DovahHub: game thread is {}", ::GetCurrentThreadId());
+            });
             StartPlayerLockWatch();
             CheckServedWebDirectory();
             DovahHub::ModuleHost::LoadManifests();

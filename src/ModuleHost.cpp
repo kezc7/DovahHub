@@ -181,6 +181,19 @@ namespace DovahHub::ModuleHost
         }
 
         // ---- the API table ------------------------------------------------------------------------
+        // DovahMenu is only called on the game thread: a change made elsewhere is synced from a task.
+        void SyncMenuOnGameThread(bool a_gameThread, const std::string& a_id)
+        {
+            if (a_gameThread) {
+                SyncMenu();
+            } else if (auto* tasks = SKSE::GetTaskInterface()) {
+                tasks->AddTask([a_id]() {
+                    SyncMenu();
+                    logger::info("DovahHub: DovahMenu entries synced on the game thread for module {}", a_id);
+                });
+            }
+        }
+
         // Taken from any thread: some loaders send kDataLoaded off the game thread. The registry
         // has its own lock; the DovahMenu entry is then made on the game thread.
         Result ApiRegister(const DOVAHHUB_API::ModuleDesc* a_desc, Modules::ModuleId* a_out)
@@ -193,12 +206,8 @@ namespace DovahHub::ModuleHost
                 logger::info("DovahHub: module {} registered (tab {}, version {}){}", id,
                              module && !module->tab.empty() ? module->tab : std::string("none"),
                              module && !module->version.empty() ? module->version : std::string("?"),
-                             gameThread ? "" : "; called off the game thread, so its DovahMenu entry waits for the game thread");
-                if (gameThread) {
-                    SyncMenu();
-                } else if (auto* tasks = SKSE::GetTaskInterface()) {
-                    tasks->AddTask([]() { SyncMenu(); });
-                }
+                             gameThread ? "" : std::format("; called on thread {}, not the game thread, so its DovahMenu entry waits for the game thread", ::GetCurrentThreadId()));
+                SyncMenuOnGameThread(gameThread, id);
             } else {
                 logger::warn("DovahHub: module {} not registered ({})", id, ResultName(result));
             }
@@ -207,14 +216,13 @@ namespace DovahHub::ModuleHost
 
         Result ApiUnregister(Modules::ModuleId a_module)
         {
-            if (!GameThreadOnly("UnregisterModule")) {
-                return Result::NotReady;
-            }
+            const bool gameThread = OnGameThread();
             const auto module = Modules::Modules().Get(a_module);
             const auto result = Modules::Modules().Unregister(a_module);
             if (result == Result::Ok) {
-                logger::info("DovahHub: module {} unregistered", module ? module->id : std::string("?"));
-                SyncMenu();
+                const std::string id = module ? module->id : std::string("?");
+                logger::info("DovahHub: module {} unregistered{}", id, gameThread ? "" : std::format(" (thread {}, not the game thread)", ::GetCurrentThreadId()));
+                SyncMenuOnGameThread(gameThread, id);
             }
             return result;
         }
