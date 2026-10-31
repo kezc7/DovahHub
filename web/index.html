@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="homes.css">
   <link rel="stylesheet" href="milestones.css">
   <link rel="stylesheet" href="dropdowns.css">
+  <link rel="stylesheet" href="wheels.css">
   <!-- Controller support under PrismaUI: our own window.MeridianInput on top of the gamepad. -->
   <script src="controller.js"></script>
   <script>
@@ -243,12 +244,13 @@
           <button type="button" data-group="collections" class="hearth-route-tab" data-route="bestiary" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-bestiary"/></svg><span>Kill Log</span></button>
           <button type="button" data-group="collections" class="hearth-route-tab" data-route="museum" role="tab" aria-selected="false" id="museum-tab" hidden><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-museum"/></svg><span>Museum</span></button>
           <button type="button" data-group="collections" class="hearth-route-tab" data-route="loot" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-loot"/></svg><span>Loot</span></button>
+          <button type="button" data-group="integrations" class="hearth-route-tab" data-route="wheels" role="tab" aria-selected="false" id="wheels-tab" hidden><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-magic"/></svg><span>Wheels</span></button>
           <button type="button" data-group="settings" class="hearth-route-tab" data-route="settings" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-settings"/></svg><span>Settings</span></button>
           <button type="button" data-group="settings" class="hearth-route-tab" data-route="mods" data-module="mods" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-mods"/></svg><span>Mods</span></button>
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.92.5<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.93.0<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -1330,6 +1332,18 @@
         </div>
       </section>
       <!-- Homes (homes.js). -->
+      <!-- Wheels: DovahWheel's (or Wheeler Refined's) wheels; wheels.js fills it. -->
+      <section class="hearth-route" data-route-panel="wheels" aria-label="DovahHub wheels" hidden>
+        <div class="hearth-workspace hearth-workspace--wheels">
+          <aside class="hearth-panel wf-wheels-rail"><div class="hearth-panel-heading">Your wheels</div><div id="wheels-list"></div></aside>
+          <section class="hearth-panel wf-wheels-main">
+            <h2 id="wheels-title">Wheels</h2>
+            <p id="wheels-sub"></p>
+            <div id="wheels-body" class="wf-wheels-body"></div>
+          </section>
+          <aside class="hearth-panel hearth-detail-panel wf-wheels-side" id="wheels-side"></aside>
+        </div>
+      </section>
       <section class="hearth-route" data-route-panel="homes" aria-label="DovahHub homes" hidden>
         <div class="hearth-workspace hearth-workspace--homes">
           <aside class="hearth-panel wf-homes-rail"><div class="hearth-panel-heading">Your homes</div><div id="homes-list"></div></aside>
@@ -4036,6 +4050,7 @@
           if (route === 'stats' && typeof window.dovahhubGetStats === 'function') window.dovahhubGetStats('');
           if (route === 'story' && window.dovahhubStoryEnter) window.dovahhubStoryEnter();
           if (route === 'homes' && window.dovahhubHomesEnter) window.dovahhubHomesEnter();
+          if (route === 'wheels' && window.dovahhubWheelsEnter) window.dovahhubWheelsEnter();
           if (route === 'milestones' && window.dovahhubMilestonesEnter) window.dovahhubMilestonesEnter();
         }
         // Leaving the Wardrobe tab undoes a try-on.
@@ -8150,6 +8165,7 @@
       };
       if (state && typeof state.message === 'string') wheelSay(state.message, state.ok !== false);
       else if (wheelState.available) wheelSay('');
+      if (window.dovahhubWheelsTab) window.dovahhubWheelsTab(state);
       if (wheelOpen()) renderWheelEditor();
       else if (wasReady !== wheelState.available) {
         renderItemActions(selectedItem());
@@ -13930,6 +13946,7 @@
   <script src="card.js"></script>
   <script src="homes.js"></script>
   <script src="milestones.js"></script>
+  <script src="wheels.js"></script>
   <script src="dropdowns.js"></script>
   <script src="modules.js"></script>
 </body>

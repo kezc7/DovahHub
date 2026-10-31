@@ -18374,12 +18374,47 @@ namespace
         state["available"] = api != nullptr;
         state["why"] = why;
         state["wheels"] = nlohmann::json::array();
-        if (api) {
+        state["host"] = api ? (WheelerApi::g_dovahWheel ? "DovahWheel" : "Wheeler") : "";
+        const auto* dovahWheel = api && WheelerApi::g_dovahWheel ? DOVAHWHEEL_API::RequestApi() : nullptr;
+        auto model = dovahWheel && dovahWheel->GetModelJson ? nlohmann::json::parse(dovahWheel->GetModelJson(), nullptr, false) : nlohmann::json();
+        if (model.is_object() && model["wheels"].is_array()) {
+            // DovahWheel: names, layouts, owners and action slots too. The actions offered are the
+            // registered ones already on a wheel: the API doesn't list the rest yet.
+            state["busy"] = api->IsInEditMode() || api->IsWheelOpen();
+            state["active"] = model.value("active", 0);
+            nlohmann::json actions = nlohmann::json::object();
+            std::int32_t w = 0;
+            for (const auto& wheel : model["wheels"]) {
+                nlohmann::json out{ { "index", w++ }, { "managed", wheel.value("managed", false) }, { "name", wheel.value("name", std::string()) },
+                                    { "layout", wheel.value("layout", std::string()) }, { "owner", wheel.value("owner", std::string()) },
+                                    { "entries", nlohmann::json::array() } };
+                for (const auto& slot : wheel.value("slots", nlohmann::json::array())) {
+                    nlohmann::json entry{ { "items", nlohmann::json::array() } };
+                    if (slot.is_object() && slot.contains("action")) {
+                        const auto id = slot.value("action", std::string());
+                        const bool registered = slot.value("registered", false);
+                        entry["action"] = { { "id", id }, { "name", slot.value("name", id) }, { "registered", registered } };
+                        if (registered) {
+                            actions[id] = slot.value("name", id);
+                        }
+                    } else if (slot.is_object() && slot.contains("formId")) {
+                        const auto formId = slot["formId"].is_number() ? slot["formId"].get<std::uint32_t>() : 0u;
+                        entry["items"].push_back({ { "formId", std::to_string(formId) }, { "name", slot.value("name", std::format("{:08X}", formId)) } });
+                    }
+                    out["entries"].push_back(std::move(entry));
+                }
+                state["wheels"].push_back(std::move(out));
+            }
+            state["actions"] = nlohmann::json::array();
+            for (const auto& [id, name] : actions.items()) {
+                state["actions"].push_back({ { "id", id }, { "name", name } });
+            }
+        } else if (api) {
             state["busy"] = api->IsInEditMode() || api->IsWheelOpen();
             state["active"] = api->GetActiveWheelIndex();
             const auto wheels = api->GetWheelCount();
             for (std::int32_t w = 0; w < wheels && w < 64; ++w) {
-                nlohmann::json wheel{ { "index", w }, { "managed", api->IsManagedWheel(w) }, { "entries", nlohmann::json::array() } };
+                nlohmann::json wheel{ { "index", w }, { "managed", api->IsManagedWheel(w) }, { "name", std::format("Wheel {}", w + 1) }, { "entries", nlohmann::json::array() } };
                 const auto entries = api->GetEntryCount(w);
                 for (std::int32_t e = 0; e < entries && e < 64; ++e) {
                     nlohmann::json items = nlohmann::json::array();
@@ -18438,8 +18473,9 @@ namespace
         return first;
     }
 
-    // Page: {op: "add"|"remove"|"removeSlot", wheel, entry (-1 = a new
-    // slot, for add), item (for remove), formId (for add, decimal)}.
+    // Page: {op, wheel, entry, item, formId, name, layout, action}. op: "add" (formId, decimal; entry
+    // -1 = a new slot), "remove" (item), "removeSlot", "addSlot", "clear"; DovahWheel only: "rename"
+    // (name), "layout" ("square" | "circle"), "action" (a registered action's id), "try" (open it).
     void OnWebWheelEdit(const char* a_payload)
     {
         const auto request = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
@@ -18454,11 +18490,32 @@ namespace
         if (const auto text = request.value("formId", std::string()); !text.empty()) {
             std::from_chars(text.data(), text.data() + text.size(), formId);
         }
-        SKSE::GetTaskInterface()->AddTask([op, wheel, entry, item, formId]() {
+        const std::string text = request.value("name", std::string()).substr(0, 48);
+        const std::string layout = request.value("layout", std::string());
+        const std::string action = request.value("action", std::string());
+        SKSE::GetTaskInterface()->AddTask([op, wheel, entry, item, formId, text, layout, action]() {
             std::string why;
             auto* api = WheelerApi::Get(&why);
             if (!api) {
                 SendWheelState(why, false);
+                return;
+            }
+            const auto* dovahWheel = WheelerApi::g_dovahWheel ? DOVAHWHEEL_API::RequestApi() : nullptr;
+            if (op == "try") {
+                if (!dovahWheel || !dovahWheel->Open) {
+                    SendWheelState("Only DovahWheel can be tried from here.", false);
+                    return;
+                }
+                // DovahHub closes first: the wheel won't open over a menu.
+                CloseView();
+                std::thread([]() {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+                    SKSE::GetTaskInterface()->AddTask([]() {
+                        const auto* wheelApi = DOVAHWHEEL_API::RequestApi();
+                        const auto result = wheelApi && wheelApi->Open ? wheelApi->Open() : DOVAHWHEEL_API::Result::HostAbsent;
+                        logger::info("DovahHub: wheel: try it -> {}", static_cast<int>(result));
+                    });
+                }).detach();
                 return;
             }
             if (api->IsInEditMode() || api->IsWheelOpen()) {
@@ -18505,6 +18562,34 @@ namespace
                 result = static_cast<std::int32_t>(api->RemoveItem(wheel, entry, item));
                 done = "Removed.";
                 logger::info("DovahHub: wheel: removed item {} from wheel {} slot {} -> {}", item, wheel, entry, result);
+            } else if (op == "addSlot") {
+                result = api->AddEntry(wheel);
+                done = result >= 0 ? std::format("Slot {} added.", result + 1) : std::string();
+                logger::info("DovahHub: wheel: added a slot to wheel {} -> {}", wheel, result);
+            } else if (op == "clear") {
+                statusCode = true;
+                result = static_cast<std::int32_t>(api->ClearEntry(wheel, entry));
+                done = "Slot cleared.";
+                logger::info("DovahHub: wheel: cleared wheel {} slot {} -> {}", wheel, entry, result);
+            } else if (op == "rename" || op == "layout" || op == "action") {
+                if (!dovahWheel) {
+                    SendWheelState("Only DovahWheel's wheels can do that.", false);
+                    return;
+                }
+                statusCode = true;
+                if (op == "rename") {
+                    result = text.empty() ? static_cast<std::int32_t>(DOVAHWHEEL_API::Result::InvalidArgument) :
+                                            static_cast<std::int32_t>(dovahWheel->SetWheelText(wheel, text.c_str(), nullptr));
+                    done = "Renamed.";
+                } else if (op == "layout") {
+                    result = layout != "square" && layout != "circle" ? static_cast<std::int32_t>(DOVAHWHEEL_API::Result::InvalidArgument) :
+                                                                         static_cast<std::int32_t>(dovahWheel->SetWheelText(wheel, nullptr, layout.c_str()));
+                    done = layout == "circle" ? "Drawn as a circle." : "Drawn as a square.";
+                } else {
+                    result = static_cast<std::int32_t>(dovahWheel->SetEntryAction(wheel, entry, action.c_str()));
+                    done = std::format("Put in slot {}.", entry + 1);
+                }
+                logger::info("DovahHub: wheel: {} wheel {} slot {} ({}{}{}) -> {}", op, wheel, entry, text, layout, action, result);
             } else if (op == "removeSlot") {
                 if (api->GetItemCount(wheel, entry) > 0) {
                     SendWheelState("Empty the slot first.", false);

@@ -133,7 +133,7 @@ const CHECKS = `
   // Two more tabs, listed out of order: the tabs go in title order, whatever order they come in.
   const extra = (id, title) => ({ id: id, tab: title, pageDir: 'modules/' + id + '/', version: '1.0.0', registered: true, pageOnly: true, settings: null });
   window.dovahhubSetModules(['sample', 'zz', 'aa'], [extra('zz', 'Zebra'), info, extra('aa', 'Anvil')]);
-  const titles = navTabs.filter((t) => t.dataset.group === 'integrations').map((t) => t.textContent);
+  const titles = navTabs.filter((t) => t.dataset.group === 'integrations' && !t.hidden).map((t) => t.textContent);
   check(titles.join(',') === 'Anvil,Sample,Zebra', 'Integrations tabs are in title order');
   check(navTabs.indexOf(document.querySelector('[data-route="module-zz"]')) === navTabs.indexOf(document.querySelector('[data-route="settings"]')) - 1, 'the last one is just before Settings');
 
