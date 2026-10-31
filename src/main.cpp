@@ -2466,15 +2466,40 @@ namespace
                 logger::info("DovahHub: settings carried over from Wayframe.ini ({})", error ? error.message() : "ok");
             }
         }
-        const auto copyFolder = [](const std::filesystem::path& a_from, const std::filesystem::path& a_to) {
+        // Files already there are skipped before any copy is tried: copy with skip_existing tries
+        // each copy first and fails it as "file exists", one failed call per file per start.
+        std::string carried;
+        const auto copyFolder = [&carried](const std::filesystem::path& a_from, const std::filesystem::path& a_to) {
             std::error_code e;
             if (!std::filesystem::is_directory(a_from, e)) {
                 return;
             }
-            std::filesystem::create_directories(a_to, e);
-            std::filesystem::copy(a_from, a_to,
-                std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing, e);
-            logger::info("DovahHub: carried over {} ({})", a_from.filename().string(), e ? e.message() : "ok");
+            std::size_t copied = 0;
+            std::size_t present = 0;
+            std::size_t failed = 0;
+            for (auto it = std::filesystem::recursive_directory_iterator(a_from, e); !e && it != std::filesystem::recursive_directory_iterator(); it.increment(e)) {
+                std::error_code fileError;
+                if (!it->is_regular_file(fileError)) {
+                    continue;
+                }
+                const auto target = a_to / std::filesystem::relative(it->path(), a_from, fileError);
+                if (fileError) {
+                    ++failed;
+                    continue;
+                }
+                if (std::filesystem::exists(target, fileError)) {
+                    ++present;
+                    continue;
+                }
+                std::filesystem::create_directories(target.parent_path(), fileError);
+                if (std::filesystem::copy_file(it->path(), target, fileError) && !fileError) {
+                    ++copied;
+                } else {
+                    ++failed;
+                }
+            }
+            carried += std::format("{}{} {} copied, {} already there, {} failed{}", carried.empty() ? "" : "; ", a_from.parent_path().filename().string() + "/" + a_from.filename().string(),
+                                   copied, present, failed, e ? " (listing stopped: " + e.message() + ")" : std::string());
         };
         if (const auto logs = SKSE::log::log_directory()) {
             for (const char* folder : { "portraits", "Stories" }) {
@@ -2484,6 +2509,9 @@ namespace
         const auto oldWeb = plugins.parent_path().parent_path() / "PrismaUI" / "views" / "Wayframe";
         for (const char* folder : { "portraits", "maps" }) {
             copyFolder(oldWeb / folder, GetWritableWebDirectory() / folder);
+        }
+        if (!carried.empty()) {
+            logger::info("DovahHub: carried over from Wayframe: {}", carried);
         }
     }
 

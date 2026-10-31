@@ -80,3 +80,14 @@ const addSettings = host.slice(host.indexOf('        Result ApiAddSettings('), h
 assert(!addSettings.includes('GameThreadOnly(') && addSettings.includes('not the game thread'));
 assert(fs.readFileSync('src/api/DovahHub_API.h', 'utf8').includes('Only RegisterModule, UnregisterModule and AddSettings may be called off the game thread'));
 console.log('PASS module settings from any thread');
+
+// The Wayframe carry-over checks each file before copying: copy() with skip_existing fails one
+// CopyFileExW per file already there (error 80), on every start. One summary line per start.
+{
+  const carry = main.slice(main.indexOf('    void CarryOverFromWayframe()'), main.indexOf('    void MigratePortraitFolder()'));
+  assert(!carry.includes('copy_options::skip_existing') && !carry.includes('std::filesystem::copy(a_from'));
+  assert(carry.indexOf('std::filesystem::exists(target, fileError)') < carry.indexOf('std::filesystem::copy_file(it->path(), target, fileError)'));
+  assert(carry.includes('logger::info("DovahHub: carried over from Wayframe: {}", carried);'));
+  assert(!main.includes('copy_options::skip_existing'));
+  console.log('PASS Wayframe carry-over: existing files skipped before copying, one log line');
+}
