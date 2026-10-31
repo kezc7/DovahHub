@@ -18407,8 +18407,10 @@ namespace
                 state["wheels"].push_back(std::move(out));
             }
             state["actions"] = nlohmann::json::array();
-            if (model["actions"].is_array()) {
-                for (const auto& action : model["actions"]) {
+            const char* listed = DOVAHWHEEL_API::ActionsJson(dovahWheel);  // nullptr before 0.1.6
+            auto offered = listed ? nlohmann::json::parse(listed, nullptr, false) : model["actions"];
+            if (offered.is_array()) {
+                for (const auto& action : offered) {
                     if (action.is_object() && action.value("id", std::string()).size()) {
                         state["actions"].push_back({ { "id", action.value("id", std::string()) }, { "name", action.value("name", action.value("id", std::string())) },
                                                      { "mod", action.value("mod", std::string()) }, { "description", action.value("description", std::string()) } });
@@ -18956,6 +18958,11 @@ namespace
             break;
         case SKSE::MessagingInterface::kDataLoaded:
             logger::info("DovahHub: received kDataLoaded");
+            // Some loaders send this on a loading thread; a task always runs on the game's own.
+            SKSE::GetTaskInterface()->AddTask([]() {
+                DovahHub::ModuleHost::MarkGameThread();
+                logger::info("DovahHub: game thread is {}", ::GetCurrentThreadId());
+            });
             StartPlayerLockWatch();
             CheckServedWebDirectory();
             DovahHub::ModuleHost::LoadManifests();

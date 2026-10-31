@@ -26,5 +26,5 @@ assert(tab.includes('tab.hidden = !(next && next.available);'));
 assert(tab.includes('const editable = !wheel.managed && !state.busy && !pending;'));
 assert(pack.includes("web\\wheels.js") && pack.includes("web\\wheels.css"));
 // DovahWheel 0.1.6's full action list when the model carries it, else the actions already on a wheel.
-assert(api.includes('kHostWithActionsJson = 106') && state.includes('if (model["actions"].is_array())'));
+assert(api.includes('kHostWithActionsJson = 106') && state.includes('DOVAHWHEEL_API::ActionsJson(dovahWheel)') && state.includes('if (offered.is_array())'));
 console.log('PASS wheels tab: one model read, action list, edits, managed wheels read-only, tab only with a wheel host');

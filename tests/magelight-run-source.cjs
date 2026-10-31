@@ -67,5 +67,11 @@ console.log('PASS museum in pages, shown names, Magelight cutout, DovahMenu modu
 // A module registering off the game thread (kDataLoaded from a loader thread) is taken; its DovahMenu
 // entry is made on the game thread.
 const register = host.slice(host.indexOf('        Result ApiRegister('), host.indexOf('        Result ApiUnregister('));
-assert(!register.includes('GameThreadOnly(') && register.includes('tasks->AddTask([]() { SyncMenu(); });'));
+assert(!register.includes('GameThreadOnly(') && register.includes('SyncMenuOnGameThread(gameThread, id);'));
 console.log('PASS module registration from any thread');
+// Unregistering is taken from any thread too, and the game thread is marked again from a task.
+const unregister = host.slice(host.indexOf('        Result ApiUnregister('), host.indexOf('        Result ApiUnregister(') + 900);
+assert(!unregister.includes('GameThreadOnly(') && unregister.includes('SyncMenuOnGameThread(gameThread, id);'));
+assert(host.includes('DovahMenu entries synced on the game thread for module {}'));
+assert(/kDataLoaded:[\s\S]{0,200}AddTask\(\[\]\(\) \{\s*DovahHub::ModuleHost::MarkGameThread\(\);/.test(main));
+console.log('PASS module unregistration from any thread, game thread marked from a task');
