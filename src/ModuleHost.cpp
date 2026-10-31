@@ -264,17 +264,19 @@ namespace DovahHub::ModuleHost
             return Core::OpenRoute(route);
         }
 
+        // Taken from any thread, like RegisterModule (a module often adds its settings right after
+        // registering): the schema is static data kept under the registry's lock.
         Result ApiAddSettings(Modules::ModuleId a_module, const char* a_schema)
         {
-            if (!GameThreadOnly("AddSettings")) {
-                return Result::NotReady;
-            }
             if (!a_schema) {
                 return Result::InvalidArgument;
             }
             const auto result = Modules::Modules().SetSettings(a_module, std::string_view(a_schema, strnlen(a_schema, Modules::kMaxSettingsBytes + 1)));
             if (result != Result::Ok) {
                 logger::warn("DovahHub: module settings not added ({})", ResultName(result));
+            } else if (!OnGameThread()) {
+                const auto module = Modules::Modules().Get(a_module);
+                logger::info("DovahHub: module {} settings added on thread {}, not the game thread", module ? module->id : std::string("?"), ::GetCurrentThreadId());
             }
             return result;
         }

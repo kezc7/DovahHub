@@ -75,3 +75,8 @@ assert(!unregister.includes('GameThreadOnly(') && unregister.includes('SyncMenuO
 assert(host.includes('DovahMenu entries synced on the game thread for module {}'));
 assert(/kDataLoaded:[\s\S]{0,200}AddTask\(\[\]\(\) \{\s*DovahHub::ModuleHost::MarkGameThread\(\);/.test(main));
 console.log('PASS module unregistration from any thread, game thread marked from a task');
+// AddSettings is taken from any thread too; the header says which calls may be.
+const addSettings = host.slice(host.indexOf('        Result ApiAddSettings('), host.indexOf('        bool ApiIsOpen()'));
+assert(!addSettings.includes('GameThreadOnly(') && addSettings.includes('not the game thread'));
+assert(fs.readFileSync('src/api/DovahHub_API.h', 'utf8').includes('Only RegisterModule, UnregisterModule and AddSettings may be called off the game thread'));
+console.log('PASS module settings from any thread');
