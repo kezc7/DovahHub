@@ -5106,13 +5106,14 @@ namespace
         if (!g_autoPortraits.contains(name)) {
             return {};
         }
-        if (HeadRulesOf(name) < kHeadRules) {
+        if (const int rules = HeadRulesOf(name); rules < kHeadRules) {
             if (HeadRulesTouch(a_actor)) {
                 ListPortraitKnown();
                 g_autoPortraits.erase(name);
                 g_portraitKnown.erase(a_actor->GetFormID());
                 g_portraitFails.erase(a_actor->GetFormID());
-                logger::info("DovahHub: saved head {} predates head rules {} and wears headgear; it will be made again", name, kHeadRules);
+                logger::info("DovahHub: person {:08X}: saved head {} drawn under head rules {}, now {}, and wears headgear; it will be made again",
+                             a_actor->GetFormID(), name, rules, kHeadRules);
                 return {};
             }
             StampHeadRules(name);
@@ -18378,8 +18379,8 @@ namespace
         const auto* dovahWheel = api && WheelerApi::g_dovahWheel ? DOVAHWHEEL_API::RequestApi() : nullptr;
         auto model = dovahWheel && dovahWheel->GetModelJson ? nlohmann::json::parse(dovahWheel->GetModelJson(), nullptr, false) : nlohmann::json();
         if (model.is_object() && model["wheels"].is_array()) {
-            // DovahWheel: names, layouts, owners and action slots too. The actions offered are the
-            // registered ones already on a wheel: the API doesn't list the rest yet.
+            // DovahWheel: names, layouts, owners and action slots too, and the actions other mods
+            // offer (0.1.6 lists them; before that only the registered ones already on a wheel).
             state["busy"] = api->IsInEditMode() || api->IsWheelOpen();
             state["active"] = model.value("active", 0);
             nlohmann::json actions = nlohmann::json::object();
@@ -18406,8 +18407,17 @@ namespace
                 state["wheels"].push_back(std::move(out));
             }
             state["actions"] = nlohmann::json::array();
-            for (const auto& [id, name] : actions.items()) {
-                state["actions"].push_back({ { "id", id }, { "name", name } });
+            if (model["actions"].is_array()) {
+                for (const auto& action : model["actions"]) {
+                    if (action.is_object() && action.value("id", std::string()).size()) {
+                        state["actions"].push_back({ { "id", action.value("id", std::string()) }, { "name", action.value("name", action.value("id", std::string())) },
+                                                     { "mod", action.value("mod", std::string()) }, { "description", action.value("description", std::string()) } });
+                    }
+                }
+            } else {
+                for (const auto& [id, name] : actions.items()) {
+                    state["actions"].push_back({ { "id", id }, { "name", name } });
+                }
             }
         } else if (api) {
             state["busy"] = api->IsInEditMode() || api->IsWheelOpen();

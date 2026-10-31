@@ -181,19 +181,24 @@ namespace DovahHub::ModuleHost
         }
 
         // ---- the API table ------------------------------------------------------------------------
+        // Taken from any thread: some loaders send kDataLoaded off the game thread. The registry
+        // has its own lock; the DovahMenu entry is then made on the game thread.
         Result ApiRegister(const DOVAHHUB_API::ModuleDesc* a_desc, Modules::ModuleId* a_out)
         {
-            if (!GameThreadOnly("RegisterModule")) {
-                return Result::NotReady;
-            }
+            const bool gameThread = OnGameThread();
             const auto result = Modules::Modules().Register(a_desc, a_out);
             const std::string id = a_desc && a_desc->id ? std::string(a_desc->id).substr(0, 40) : std::string("<none>");
             if (result == Result::Ok) {
                 const auto module = Modules::Modules().Find(id);
-                logger::info("DovahHub: module {} registered (tab {}, version {})", id,
+                logger::info("DovahHub: module {} registered (tab {}, version {}){}", id,
                              module && !module->tab.empty() ? module->tab : std::string("none"),
-                             module && !module->version.empty() ? module->version : std::string("?"));
-                SyncMenu();
+                             module && !module->version.empty() ? module->version : std::string("?"),
+                             gameThread ? "" : "; called off the game thread, so its DovahMenu entry waits for the game thread");
+                if (gameThread) {
+                    SyncMenu();
+                } else if (auto* tasks = SKSE::GetTaskInterface()) {
+                    tasks->AddTask([]() { SyncMenu(); });
+                }
             } else {
                 logger::warn("DovahHub: module {} not registered ({})", id, ResultName(result));
             }

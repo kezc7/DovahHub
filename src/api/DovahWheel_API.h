@@ -52,6 +52,12 @@
 namespace DOVAHWHEEL_API
 {
     inline constexpr std::uint32_t kApiVersion1 = 1;
+    // Additions to the version-1 table, all at its end, so an older consumer sees the same leading
+    // layout. A member listed below is only there when the host is at least the version named; a
+    // consumer built with this header against an older host must check hostVersionNumber first.
+    //   minor 1 (host 0.1.6, hostVersionNumber >= 106): GetActionsJson; "actions" in GetModelJson
+    inline constexpr std::uint32_t kApiVersion1Minor = 1;
+    inline constexpr std::uint32_t kHostWithActionsJson = 106;
 
     using ActionId = std::uint32_t;   // 0 = invalid
 
@@ -145,7 +151,8 @@ namespace DOVAHWHEEL_API
         Result (*SetWheelText)(std::int32_t wheelIndex, const char* name, const char* layout);  // layout "square" | "circle"
         const char* (*GetWheelName)(std::int32_t wheelIndex);
         // Game thread. The whole model as JSON, for an editor that wants one read instead of many:
-        // {wheels:[{name,layout,managed,owner,slots:[{formId,name}|{action,name,registered}|null]}],active,ready}.
+        // {wheels:[{name,layout,managed,owner,slots:[{formId,name}|{action,name,registered}|null]}],active,ready,
+        //  actions:[...]} where actions (host 0.1.6 and later) is the same array GetActionsJson returns.
         // The pointer is valid until the next call on the game thread.
         const char* (*GetModelJson)();
 
@@ -165,7 +172,21 @@ namespace DOVAHWHEEL_API
         // says what did), Busy when it is already open.
         Result (*Open)();
         Result (*Close)();
+
+        // ---- minor 1 (host 0.1.6): check hostVersionNumber >= kHostWithActionsJson before reading -----
+
+        // Game thread. Every registered action, for an editor that offers them:
+        // [{id,name,mod,description,iconPath}] in registration order; iconPath is the string the action
+        // registered ("dovahicons:<id>", a path relative to PrismaUI/views/DovahWheel/, or "" for the
+        // generic glyph). The pointer is valid until the next call on the game thread.
+        const char* (*GetActionsJson)();
     };
+
+    // nullptr-safe: the list is only served by a host that has it.
+    inline const char* ActionsJson(const DovahWheelApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithActionsJson && api->GetActionsJson ? api->GetActionsJson() : nullptr;
+    }
 
     inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)
     {

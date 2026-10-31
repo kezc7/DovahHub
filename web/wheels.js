@@ -199,15 +199,18 @@
     side.appendChild(el('div', 'hearth-detail-kicker', 'Put an action here'));
     const offered = Array.isArray(state.actions) ? state.actions : [];
     if (!offered.length) {
-      side.appendChild(el('p', 'hearth-detail-note', 'Actions other mods offer can be picked here once they are on one of your wheels; DovahWheel’s own editor lists them all.'));
+      side.appendChild(el('p', 'hearth-detail-note', 'No mod offers an action yet. (Before DovahWheel 0.1.6 only actions already on a wheel are listed here.)'));
       return;
     }
     const actionList = el('div', 'wf-wheels-items');
     offered.forEach(function (action) {
       const current = entry.action && entry.action.id === action.id;
-      actionList.appendChild(button(current ? action.name + ' (here)' : action.name, function () {
+      const row = button(current ? action.name + ' (here)' : action.name, function () {
         edit({ op: 'action', wheel: wheel.index, entry: slot, action: action.id });
-      }, !editable || current, 'wf-wheels-item'));
+      }, !editable || current, 'wf-wheels-item');
+      if (action.mod) row.appendChild(el('small', '', action.mod));
+      if (action.description) row.title = action.description;
+      actionList.appendChild(row);
     });
     side.appendChild(actionList);
   }

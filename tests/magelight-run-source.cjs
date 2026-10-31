@@ -31,7 +31,7 @@ assert(page.includes("window.wfTrace('museum: nothing came, asking again');"));
 assert(main.includes('constexpr std::string_view kAutoPortraitPrefix = "pr11_";'));
 assert(main.includes('constexpr int kHeadRules = 2;'));
 const autoFor = main.slice(main.indexOf('    std::string AutoPortraitFor(RE::Actor* a_actor)'), main.indexOf('    bool GameFileExists('));
-assert(autoFor.includes('if (HeadRulesOf(name) < kHeadRules) {') && autoFor.includes('g_portraitKnown.erase(a_actor->GetFormID());'));
+assert(autoFor.includes('if (const int rules = HeadRulesOf(name); rules < kHeadRules) {') && autoFor.includes('drawn under head rules {}, now {}') && autoFor.includes('g_portraitKnown.erase(a_actor->GetFormID());'));
 assert(main.includes('g_autoPortraits.insert(name);\n                StampHeadRules(name);') || main.includes('g_autoPortraits.insert(name);\r\n                StampHeadRules(name);'));
 
 // Dismiss says why it found no follower system holding someone.
@@ -63,3 +63,9 @@ assert(fs.readFileSync('src/ModuleRegistry.cpp', 'utf8').includes('module.menuRo
 assert(host.includes('const std::string name = "DovahHub \\xE2\\x80\\xBA " + module.tab;'));
 assert((host.match(/SyncMenu\(\);/g) || []).length >= 4);
 console.log('PASS museum in pages, shown names, Magelight cutout, DovahMenu module entries');
+
+// A module registering off the game thread (kDataLoaded from a loader thread) is taken; its DovahMenu
+// entry is made on the game thread.
+const register = host.slice(host.indexOf('        Result ApiRegister('), host.indexOf('        Result ApiUnregister('));
+assert(!register.includes('GameThreadOnly(') && register.includes('tasks->AddTask([]() { SyncMenu(); });'));
+console.log('PASS module registration from any thread');
