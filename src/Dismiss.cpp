@@ -1,6 +1,8 @@
 #include "pch.h"
 #include "Dismiss.h"
 
+#include "api/DFC_API.h"
+
 #include <memory>
 #include <string>
 
@@ -122,6 +124,30 @@ namespace DovahHub::Dismiss
         }
         const char* rawName = a_actor->GetDisplayFullName();
         const std::string name = rawName && *rawName ? rawName : "They";
+        // DFC's slot alias holds its members: clearing their flags here would leave DFC and the game
+        // out of step, so neither kind is force kicked.
+        if (const auto* dfc = DFC_API::RequestApi2(); dfc && dfc->GetFollowerKind && dfc->Dismiss) {
+            const auto kind = dfc->GetFollowerKind(a_actor->GetFormID());
+            if (kind == DFC_API::kFollowerOwnAI) {
+                result["route"] = "own";
+                result["message"] = name + " follows you their own way; part ways in their dialogue.";
+                logger::info("DovahHub: dismiss {:08X} {}: own (DFC leaves them to their own AI){}", a_actor->GetFormID(), name, a_force ? ", force kick refused" : "");
+                return result;
+            }
+            if (kind == DFC_API::kFollowerMember) {
+                const auto done = dfc->Dismiss(a_actor->GetFormID());
+                if (done != DFC_API::Result::NotInParty) {
+                    result["route"] = "dfc";
+                    result["ok"] = done == DFC_API::Result::Ok;
+                    result["message"] = done == DFC_API::Result::Ok ? name + " left your party." :
+                                        done == DFC_API::Result::NotReady ? "Dovah Follower Control is switched off, so " + name + " can't be dismissed here." :
+                                                                            "Dovah Follower Control didn't dismiss " + name + ".";
+                    logger::info("DovahHub: dismiss {:08X} {}: dfc -> {}{}", a_actor->GetFormID(), name, static_cast<int>(done), a_force ? ", force kick refused" : "");
+                    return result;
+                }
+                logger::info("DovahHub: dismiss {:08X}: DFC called them a member but its Dismiss says not in the party; trying the other routes", a_actor->GetFormID());
+            }
+        }
         const auto route = Normal(a_actor);
         if (!a_force) {
             result["route"] = route;

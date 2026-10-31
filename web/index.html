@@ -250,7 +250,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.93.3<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.93.4<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -689,7 +689,7 @@
                   </div>
                   <!-- Situational outfits and wig & hair are chosen on the Wardrobe tab. -->
                 </div>
-                <!-- Dismiss through NFF or the game; Force kick when they still follow. -->
+                <!-- Dismiss through DFC, NFF or the game; Force kick when they still follow (never DFC's). -->
                 <div class="wf-companion-party">
                   <div class="hearth-detail-kicker">Party</div>
                   <div class="wf-companion-party-actions">
@@ -5960,7 +5960,7 @@
     const companionDismissQuestion = document.getElementById('companion-dismiss-question');
     const companionDismissNote = document.getElementById('companion-dismiss-note');
     let dismissAsk = null;   // {refId, force} awaiting Yes
-    let dismissSent = null;  // {refId, name, force, answered, stillFollowing}
+    let dismissSent = null;  // {refId, name, force, answered, stillFollowing, dfc}
 
     function renderCompanionDismiss(companion) {
       const here = !!companion && companion.refId > 0 && companion.following;
@@ -5968,7 +5968,7 @@
       if (!mine(dismissAsk)) dismissAsk = null;
       const sent = mine(dismissSent) ? dismissSent : null;
       companionDismiss.hidden = !here || !!dismissAsk;
-      companionForceKick.hidden = !here || !!dismissAsk || !(sent && sent.stillFollowing && !sent.force);
+      companionForceKick.hidden = !here || !!dismissAsk || !(sent && sent.stillFollowing && !sent.force && !sent.dfc);
       companionDismissConfirm.hidden = !dismissAsk;
       if (!sent) companionDismissNote.textContent = '';
     }
@@ -5996,7 +5996,7 @@
     document.getElementById('companion-dismiss-yes').addEventListener('click', function () {
       const companion = companionById(selectedCompanionId);
       if (!dismissAsk || !companion || typeof window.dovahhubDismissCompanion !== 'function') return;
-      dismissSent = { refId: dismissAsk.refId, name: companion.name, force: dismissAsk.force, answered: false, stillFollowing: false };
+      dismissSent = { refId: dismissAsk.refId, name: companion.name, force: dismissAsk.force, answered: false, stillFollowing: false, dfc: false };
       window.dovahhubDismissCompanion(JSON.stringify({ refId: dismissAsk.refId, force: dismissAsk.force }));
       dismissAsk = null;
       companionDismissNote.textContent = (dismissSent.force ? 'Kicking ' : 'Dismissing ') + companion.name + '\u2026';
@@ -6009,6 +6009,8 @@
       if (!result || !dismissSent || result.refId !== dismissSent.refId) return;
       dismissSent.answered = true;
       companionDismissNote.textContent = String(result.message || '');
+      // Dovah Follower Control's members and own-AI followers are never force kicked.
+      if (result.route === 'dfc' || result.route === 'own') dismissSent.dfc = true;
       // Nothing took them: Force kick is the way left.
       if (!result.ok && result.route === 'none' && !dismissSent.force) dismissSent.stillFollowing = true;
       renderCompanionDismiss(companionById(selectedCompanionId));
@@ -6023,6 +6025,10 @@
         return;
       }
       dismissSent.stillFollowing = true;
+      if (dismissSent.dfc) {
+        companionDismissNote.textContent = still.name + ' still follows you. Part ways in their dialogue.';
+        return;
+      }
       companionDismissNote.textContent = dismissSent.force
         ? still.name + ' still follows you: their own AI keeps them. Dismiss them in their own dialogue or menu.'
         : still.name + ' is still following you. Force kick clears the game\u2019s follower marks as well.';
