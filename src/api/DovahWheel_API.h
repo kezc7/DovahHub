@@ -3,8 +3,8 @@
 // library: DovahWheel.dll is reached by GetModuleHandle/GetProcAddress, so a mod that includes this
 // still loads when DovahWheel is not installed (RequestApi returns nullptr).
 //
-// The proposed DovahWheel API, which DovahWheel does not serve yet; DovahHub uses it only when the DLL
-// answers. Same loader pattern, Result enum, size field and version rules as DovahMenu_API.h.
+// Same loader pattern, Result enum, size field and version rules as DovahMenu_API.h. Served by
+// DovahWheel 0.1.5 and later; the master copy is src/api/DovahWheel_API.h in the DovahWheel repo.
 //
 // Two halves:
 //
@@ -66,7 +66,8 @@ namespace DOVAHWHEEL_API
         Busy = 6,             // the wheel is open or in edit mode: nothing is changed while it is on screen
         NotFound = 7,         // no such wheel, entry or item
         Full = 8,             // 16 wheels, or 40 slots on this wheel
-        ReadOnly = 9,         // a managed wheel (owned by another plugin through CreateManagedWheel)
+        ReadOnly = 9,         // a managed wheel (owned by another plugin through CreateManagedWheel): DovahWheel's own
+                              // editor refuses to change one; the API edits any wheel, so a consumer never sees this today
     };
 
     // Game thread, after the wheel has closed and the game speed is restored. Run the action exactly as
@@ -102,7 +103,7 @@ namespace DOVAHWHEEL_API
     struct DovahWheelApi1
     {
         std::uint32_t apiVersion;        // = kApiVersion1
-        const char* hostVersion;         // "0.1.4"
+        const char* hostVersion;         // "0.1.5.21": VERSION plus the build number
         std::uint32_t hostVersionNumber; // MAJOR*10000 + MINOR*100 + PATCH
 
         // ---- Wheeler Refined's leading subset, in Wheeler's order. Game thread only. ----------------
@@ -122,10 +123,10 @@ namespace DOVAHWHEEL_API
         Result (*SetActiveWheelIndex)(std::int32_t index);
         bool (*IsWheelEmpty)(std::int32_t wheelIndex);
         std::int32_t (*GetEntryCount)(std::int32_t wheelIndex);         // DovahWheel: slot count
-        std::int32_t (*AddEntry)(std::int32_t wheelIndex);              // new empty slot's index, or -1
-        Result (*DeleteEntry)(std::int32_t wheelIndex, std::int32_t entryIndex);  // only an empty slot
+        std::int32_t (*AddEntry)(std::int32_t wheelIndex);              // new empty slot's index, or -1 (40 slots, Busy)
+        Result (*DeleteEntry)(std::int32_t wheelIndex, std::int32_t entryIndex);  // only an empty slot, never below 4 (InvalidArgument otherwise)
         bool (*IsEntryEmpty)(std::int32_t wheelIndex, std::int32_t entryIndex);
-        std::int32_t (*GetItemCount)(std::int32_t wheelIndex, std::int32_t entryIndex);   // 0 or 1 today
+        std::int32_t (*GetItemCount)(std::int32_t wheelIndex, std::int32_t entryIndex);   // 0 or 1 today (an action counts 0); -1 = no such slot
         // uniqueID = the piece's ExtraUniqueID for a specific worn/tempered copy, 0 = any copy. Replaces
         // whatever the slot held. Returns the item index (0), or -1.
         std::int32_t (*AddItemByFormID)(std::int32_t wheelIndex, std::int32_t entryIndex, std::uint32_t formID, std::uint16_t uniqueID);
@@ -143,8 +144,9 @@ namespace DOVAHWHEEL_API
         // Game thread. The wheel's name and layout, for DovahHub's "Wheels" tab. nullptr = keep.
         Result (*SetWheelText)(std::int32_t wheelIndex, const char* name, const char* layout);  // layout "square" | "circle"
         const char* (*GetWheelName)(std::int32_t wheelIndex);
-        // Game thread. The whole model as JSON, the same shape the page gets ({wheels:[{name,layout,
-        // slots:[{formId,name,action}|null]}],active}), for an editor that wants one read instead of many.
+        // Game thread. The whole model as JSON, for an editor that wants one read instead of many:
+        // {wheels:[{name,layout,managed,owner,slots:[{formId,name}|{action,name,registered}|null]}],active,ready}.
+        // The pointer is valid until the next call on the game thread.
         const char* (*GetModelJson)();
 
         // ---- Action registry ---------------------------------------------------------------------
@@ -158,7 +160,9 @@ namespace DOVAHWHEEL_API
         // Update name/description/icon (nullptr = keep). The open wheel redraws on its next open.
         Result (*SetActionText)(ActionId action, const char* name, const char* description, const char* iconPath);
 
-        // Game thread. Open the wheel as the hotkey would (DovahHub's "try it" button) or close it.
+        // Game thread. Open the wheel as the hotkey would (DovahHub's "try it" button) or close it. A wheel
+        // opened this way stays until B, Escape, a menu, or Close(); NotReady when gameplay blocks it (the log
+        // says what did), Busy when it is already open.
         Result (*Open)();
         Result (*Close)();
     };
@@ -203,5 +207,11 @@ namespace DOVAHWHEEL_API
 //
 //   kMsgOpened     = 0x44574801  'DWH' 1   {"wheel":0}
 //   kMsgClosed     = 0x44574802  'DWH' 2   {}
-//   kMsgEdited     = 0x44574803  'DWH' 3   {"wheel":0,"entry":4}   a slot changed (any source), for editors
-//   kMsgActionUsed = 0x44574804  'DWH' 4   {"action":"stable.call","hand":"right"}
+//   kMsgEdited     = 0x44574803  'DWH' 3   {"wheel":0,"entry":4}   a slot changed (any source), for editors;
+//                                           entry -1 = the wheel's structure or text changed (slot or wheel
+//                                           added or removed, renamed, layout)
+//   kMsgActionUsed = 0x44574804  'DWH' 4   {"action":"stable.call","hand":"right"}   sent after onUse returned
+//
+// The data pointer is only valid during the callback. Messages are sent on the game thread, under
+// DovahWheel's own lock: a listener may call the API from inside one (the lock is recursive), but an
+// edit during kMsgOpened is refused with Busy like any other while the wheel is on screen.
