@@ -9,6 +9,7 @@ More for other mods through `DovahHub_API.h`. The new calls are added to the end
 - **Blocks on DovahHub's tabs:** `AddSection` lets a mod add a titled list of rows to Companions (for the selected companion), Character or Bestiary (for the selected foe).
 - **More setting types:** a button that sends the mod an action, a status line the mod updates with `SetSettingStatus`, and a key or controller binding the player sets by pressing it.
 - **Wheels:** when DovahWheel registers its own tab, the built-in Wheels tab stops editing DovahWheel's wheels. It still edits Wheeler's.
+- **Keys other mods use:** with DovahMenu 0.2.2 or later, picking DovahHub's open key, or a key for a mod's binding setting, shows which mod already opens with that key. The key is still saved.
 
 ## 0.94.0-beta
 

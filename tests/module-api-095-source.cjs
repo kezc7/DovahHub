@@ -30,7 +30,10 @@ assert(host.includes('row["sections"]') && host.includes('row["statuses"]'));
 assert(host.includes('module.onRequest("section", payload.c_str(), module.user)') && host.includes('window.dovahhubModuleSectionsReply'));
 
 assert(main.includes('{ "dovahhubModuleSections", DovahHub::ModuleHost::OnModuleSections }'));
-assert.equal((main.match(/WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModule\("wheel"\)/g) || []).length, 2, 'Wheels: state and edits');
+// Only once DovahWheel's module has a tab of its own: a settings-only "wheel" module leaves the editor here.
+assert.equal((main.match(/WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModuleTab\("wheel"\)/g) || []).length, 2, 'Wheels: state and edits');
+assert(!main.includes('HasModule("wheel")'));
+assert(host.includes('return module && !module->tab.empty();'));
 assert(main.includes('std::string FormatGameDateOfDays(const RE::Calendar& calendar, double a_days)'));
 assert(main.includes('bool CloseHub()') && main.includes('std::string ActorKey(std::uint32_t a_refId)'));
 
@@ -44,4 +47,9 @@ for (const tab of ['companions', 'character', 'bestiary']) {
 assert(modules.includes("setting.type === 'button'") && modules.includes("setting.type === 'status'") && modules.includes("setting.type === 'binding'"));
 assert(modules.includes("entry.api.call('action', { key: key })") && modules.includes('window.dovahhubModuleStatus = function'));
 assert(story.includes("row.kind === 'module'") && story.includes('window.dovahhubModuleTitle'));
-console.log('PASS module API 0.95: appended calls, host table, story moments, sections, setting types, Wheels hand-off');
+// DovahMenu 0.2.2's FindKeyOwner, asked when a key is picked; nothing when DovahMenu is absent or older.
+const menuApi = fs.readFileSync('src/api/DovahMenu_API.h', 'utf8');
+assert(menuApi.includes('const char* (*FindKeyOwner)(const char* chord);') && menuApi.includes('const char* (*GetHotkey)();'));
+assert(host.includes('menu->hostVersionNumber >= 202 && menu->FindKeyOwner') && main.includes('{ "dovahhubKeyOwner", DovahHub::ModuleHost::OnKeyOwner }'));
+assert(page.includes('window.dovahhubAskKeyOwner(picked.label)') && modules.includes('window.dovahhubAskKeyOwner(chordText(value))'));
+console.log('PASS module API 0.95: appended calls, host table, story moments, sections, setting types, Wheels hand-off, key owners');

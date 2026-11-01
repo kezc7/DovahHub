@@ -50,8 +50,13 @@ namespace DovahHub::ModuleHost
     // that tab, asked of the modules on the game thread.
     void OnModuleSections(const char* a_payload);
 
-    // A module with that id is registered (any thread).
+    // {chord, token}: which mod DovahMenu says opens with that key ("F3", "Shift+N"), answered to
+    // window.dovahhubKeyOwnerReply(token, {available, owner}). available is false without DovahMenu 0.2.2.
+    void OnKeyOwner(const char* a_payload);
+
+    // A module with that id is registered (any thread); HasModuleTab: with a tab of its own.
     bool HasModule(std::string_view a_id);
+    bool HasModuleTab(std::string_view a_id);
 
     // SKSE messaging to listeners of "DovahHub" (game thread).
     void Dispatch(std::uint32_t a_type, const std::string& a_json);

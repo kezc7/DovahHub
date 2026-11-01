@@ -1890,6 +1890,7 @@
                 <div class="hearth-setting-label">
                   <b>Open DovahHub</b>
                   <small>Letters, number keys and F1&ndash;F12.</small>
+                  <small class="wf-key-owner" id="setting-open-key-owner" hidden></small>
                 </div>
                 <select class="hearth-select" id="setting-open-key" aria-label="Keyboard key that opens DovahHub"></select>
               </div>
@@ -12117,7 +12118,21 @@
     });
     settingOpenModifier.addEventListener('change', function () { saveSettings({ openModifier: settingOpenModifier.value }); });
     settingOpenButton.addEventListener('change', function () { saveSettings({ openButton: settingOpenButton.value }); });
-    settingOpenKey.addEventListener('change', function () { saveSettings({ openKey: Number(settingOpenKey.value) }); });
+    // DovahMenu, when it's there, says which mod already opens with the key picked. Saved either way.
+    const settingOpenKeyOwner = document.getElementById('setting-open-key-owner');
+    settingOpenKey.addEventListener('change', function () {
+      const code = Number(settingOpenKey.value);
+      const picked = OPEN_KEYS.find(function (key) { return key.code === code; });
+      settingOpenKeyOwner.hidden = true;
+      if (picked && window.dovahhubAskKeyOwner) {
+        window.dovahhubAskKeyOwner(picked.label).then(function (reply) {
+          if (Number(settingOpenKey.value) !== code || !reply.owner) return;
+          settingOpenKeyOwner.textContent = picked.label + ' also opens ' + reply.owner + ' (DovahMenu).';
+          settingOpenKeyOwner.hidden = false;
+        });
+      }
+      saveSettings({ openKey: code });
+    });
 
     const SETTINGS_OUTCOMES = {
       saved: ['Saved.', 'is-ok'],

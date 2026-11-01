@@ -335,6 +335,34 @@
     return row;
   }
 
+  // ---- Which mod already opens with a key, from DovahMenu (FindKeyOwner); resolves {available, owner}.
+  // DovahHub's own entries don't count. ----
+  const ownerAsks = new Map();
+  window.dovahhubAskKeyOwner = function (chord) {
+    return new Promise(function (resolve) {
+      if (typeof window.dovahhubKeyOwner !== 'function' || !chord) { resolve({ available: false, owner: '' }); return; }
+      const token = pageToken + '-k' + (nextCall++);
+      const timer = setTimeout(function () { ownerAsks.delete(token); resolve({ available: false, owner: '' }); }, 3000);
+      ownerAsks.set(token, function (reply) { clearTimeout(timer); resolve(reply); });
+      window.dovahhubKeyOwner(JSON.stringify({ chord: String(chord), token: token }));
+    });
+  };
+  window.dovahhubKeyOwnerReply = function (token, reply) {
+    const done = ownerAsks.get(String(token));
+    if (!done) return;
+    ownerAsks.delete(String(token));
+    const owner = reply && typeof reply.owner === 'string' ? reply.owner : '';
+    done({ available: !!(reply && reply.available), owner: /^DovahHub(\.|$)/.test(owner) ? '' : owner });
+  };
+
+  // DovahMenu's key text: modifiers, then the key's name ("Shift+N"), or its scan code for keys
+  // without a plain name.
+  function chordText(value) {
+    const plain = /^Key[A-Z]$|^Digit[0-9]$|^F([1-9]|1[0-2])$/;
+    const name = value.codeName && plain.test(value.codeName) ? value.codeName.replace(/^Key|^Digit/, '') : String(value.code);
+    return [value.ctrl ? 'Ctrl' : '', value.alt ? 'Alt' : '', value.shift ? 'Shift' : ''].filter(Boolean).concat([name]).join('+');
+  }
+
   // ---- "binding" settings: the next key (with Shift, Ctrl or Alt held) or pad button (with a
   // bumper held) is the binding. Codes are the DirectInput scan codes the game's key events carry. ----
   const DIK = (function () {
@@ -385,7 +413,10 @@
     clear.type = 'button';
     clear.className = 'hearth-proof-button';
     clear.textContent = 'Clear';
-    wrap.append(button, clear);
+    const owner = document.createElement('small');
+    owner.className = 'wf-key-owner';
+    owner.hidden = true;
+    wrap.append(button, clear, owner);
     let current = null;
     let stop = null;
     const show = function () { button.textContent = bindingName(current); clear.hidden = !current; };
@@ -393,7 +424,20 @@
       if (stop) stop();
       stop = null;
       wrap.classList.remove('is-capturing');
-      if (value !== undefined) { current = value; send(value); }
+      if (value !== undefined) {
+        current = value;
+        owner.hidden = true;
+        // Saved either way; the player sees who else opens with it and can pick again.
+        if (value && value.device === 'keyboard') {
+          window.dovahhubAskKeyOwner(chordText(value)).then(function (reply) {
+            if (current !== value || !reply.owner) return;
+            owner.textContent = 'Also opens ' + reply.owner + ' (DovahMenu).';
+            owner.hidden = false;
+          });
+        }
+        if (value) delete value.codeName;
+        send(value);
+      }
       show();
     };
     const capture = function () {
@@ -412,7 +456,7 @@
         const code = DIK[event.code];
         if (!code) return;
         const parts = [event.ctrlKey ? 'Ctrl' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : ''].filter(Boolean);
-        finish({ device: 'keyboard', code: code, name: parts.concat([keyName(event)]).join(' + '), shift: !!event.shiftKey, ctrl: !!event.ctrlKey, alt: !!event.altKey });
+        finish({ device: 'keyboard', code: code, codeName: event.code, name: parts.concat([keyName(event)]).join(' + '), shift: !!event.shiftKey, ctrl: !!event.ctrlKey, alt: !!event.altKey });
       };
       const onKeyUp = function (event) {
         event.preventDefault();

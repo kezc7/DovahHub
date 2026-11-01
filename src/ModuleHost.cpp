@@ -817,9 +817,33 @@ namespace DovahHub::ModuleHost
         });
     }
 
+    void OnKeyOwner(const char* a_payload)
+    {
+        const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (!request.is_object() || !request.contains("chord") || !request["chord"].is_string() || !request.contains("token") || !request["token"].is_string()) {
+            return;
+        }
+        const auto chord = request["chord"].get<std::string>().substr(0, 40);
+        const auto token = request["token"].get<std::string>().substr(0, 64);
+        SKSE::GetTaskInterface()->AddTask([chord, token]() {
+            // DovahMenu 0.2.2 added FindKeyOwner at the end of its table.
+            const auto* menu = g_menu.api ? g_menu.api : DOVAHMENU_API::RequestApi();
+            const bool available = menu && menu->hostVersionNumber >= 202 && menu->FindKeyOwner;
+            const char* owner = available ? menu->FindKeyOwner(chord.c_str()) : nullptr;
+            const Json reply{ { "available", available }, { "owner", owner ? std::string(owner, strnlen(owner, 128)) : std::string() } };
+            Core::RunScript("window.dovahhubKeyOwnerReply && window.dovahhubKeyOwnerReply(" + Dump(token) + "," + Dump(reply) + ");");
+        });
+    }
+
     bool HasModule(std::string_view a_id)
     {
         return Modules::Modules().Find(a_id).has_value();
+    }
+
+    bool HasModuleTab(std::string_view a_id)
+    {
+        const auto module = Modules::Modules().Find(a_id);
+        return module && !module->tab.empty();
     }
 
     void OnModuleSections(const char* a_payload)

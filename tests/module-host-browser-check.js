@@ -153,6 +153,12 @@ const CHECKS = `
   check(await until(() => document.querySelector('.hearth-route-tab[data-route="module-sample"]').classList.contains('is-active')), 'a restored module tab opens once it is back');
 
   // 0.95: button, status and binding settings; AddSection blocks; a module's title for Your Story.
+  window.__keyAsks = [];
+  window.dovahhubKeyOwner = function (raw) {
+    const ask = JSON.parse(raw); __keyAsks.push(ask.chord);
+    const owner = ask.chord === 'Shift+H' ? 'OStimNG' : ask.chord === 'N' ? 'DovahHub' : ask.chord === 'K' ? 'TrueHUD' : '';
+    setTimeout(function () { window.dovahhubKeyOwnerReply(ask.token, { available: true, owner: owner }); }, 10);
+  };
   window.__sectionAsks = [];
   window.dovahhubModuleSections = function (raw) { __sectionAsks.push(JSON.parse(raw)); };
   const extras = { id: 'extras', tab: '', pageDir: '', version: '0.1.0', registered: true, pageOnly: false,
@@ -185,6 +191,9 @@ const CHECKS = `
   const sent = __moduleTest.calls.filter((c) => c.module === 'extras' && c.request === 'setting').pop();
   check(sent && sent.payload.key === 'summon' && sent.payload.value.device === 'keyboard' && sent.payload.value.code === 0x23 && sent.payload.value.shift === true && sent.payload.value.name === 'Shift + H', 'Shift+H is sent as scan code 0x23 with Shift');
   check(bind.textContent === 'Shift + H' && !rows[2].querySelector('.wf-module-binding').classList.contains('is-capturing'), 'the capture ends on the key');
+  const bindOwner = rows[2].querySelector('.wf-key-owner');
+  check(__keyAsks.pop() === 'Shift+H' && await until(() => !bindOwner.hidden) && bindOwner.textContent === 'Also opens OStimNG (DovahMenu).', 'DovahMenu says who else opens with the key');
+  check(!('codeName' in sent.payload.value), 'the module is sent the binding only');
   bind.click();
   document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
   check(bind.textContent === 'Shift + H', 'Escape cancels a capture and keeps the binding');
@@ -204,6 +213,13 @@ const CHECKS = `
   check(!__sectionAsks.length && document.querySelector('[data-module-sections="bestiary"]').hidden, 'a tab with no blocks asks nothing');
   window.dovahhubModuleSectionsFor('companions', null);
   check(companionBlocks.hidden && !companionBlocks.children.length, 'nobody shown clears the blocks');
+  const openKey = document.getElementById('setting-open-key');
+  const openOwner = document.getElementById('setting-open-key-owner');
+  openKey.value = String(0x25); openKey.dispatchEvent(new Event('change'));
+  check(await until(() => !openOwner.hidden) && openOwner.textContent === 'K also opens TrueHUD (DovahMenu).', 'the open key picker shows the mod that holds the key');
+  openKey.value = String(0x31); openKey.dispatchEvent(new Event('change'));
+  await wait(150);
+  check(openOwner.hidden && __keyAsks.pop() === 'N', 'DovahHub’s own entry is not a clash');
   check(window.dovahhubModuleTitle('extras') === 'Extras' && window.dovahhubModuleTitle('sample') === manifest.tab, 'Your Story labels a module moment with the module');
   return checks;
 `;

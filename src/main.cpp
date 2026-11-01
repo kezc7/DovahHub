@@ -18446,7 +18446,7 @@ namespace
         nlohmann::json state;
         std::string why;
         auto* api = WheelerApi::Get(&why);
-        if (api && WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModule("wheel")) {
+        if (api && WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModuleTab("wheel")) {
             api = nullptr;
             why = "DovahWheel's own tab, under Integrations, edits its wheels.";
         }
@@ -18586,7 +18586,7 @@ namespace
         SKSE::GetTaskInterface()->AddTask([op, wheel, entry, item, formId, text, layout, action]() {
             std::string why;
             auto* api = WheelerApi::Get(&why);
-            if (api && WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModule("wheel")) {
+            if (api && WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModuleTab("wheel")) {
                 api = nullptr;
                 why = "DovahWheel's own tab, under Integrations, edits its wheels.";
             }
@@ -18925,7 +18925,8 @@ namespace
             { "dovahhubLog", OnWebLog },
             { "dovahhubModuleCall", DovahHub::ModuleHost::OnModuleCall },
             { "dovahhubModuleFiles", DovahHub::ModuleHost::OnModuleFiles },
-            { "dovahhubModuleSections", DovahHub::ModuleHost::OnModuleSections }
+            { "dovahhubModuleSections", DovahHub::ModuleHost::OnModuleSections },
+            { "dovahhubKeyOwner", DovahHub::ModuleHost::OnKeyOwner }
         };
         for (const auto& [name, callback] : pageListeners) {
             const bool registered = g_viewApi->RegisterListener(g_view, name, callback);

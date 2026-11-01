@@ -55,7 +55,7 @@ namespace DOVAHMENU_API
         InvalidArgument = 2,  // nullptr desc, missing id/onOpen, bad size, id not a slug
         Duplicate = 3,        // an entry with that id (case-insensitive) is already registered
         InvalidEntry = 4,     // unknown or unregistered EntryId
-        NotReady = 5,         // Open/Close before the hub page exists (Magelight UI absent or not loaded yet)
+        NotReady = 5,         // Open/Close before the hub page exists (Magelight UI absent or not loaded yet), or Open at the main menu
         Busy = 6,             // Open while another mod holds Magelight's UI mode
     };
 
@@ -107,6 +107,19 @@ namespace DOVAHMENU_API
         bool (*IsOpen)();
         Result (*Open)();   // open the hub as its hotkey would
         Result (*Close)();
+
+        // ---- appended in 0.2.2: gate on hostVersionNumber >= 202 ------------------------------------
+        // Suite key awareness, so two mods never claim the same key. Game thread.
+        //
+        // Who opens with this key ("F3", "N", "Shift+N", "Ctrl+Alt+M", or a scancode number): "DovahMenu"
+        // for the hub's own key, the id of the listed entry that opens with it (a registered hotkey, a
+        // manifest or dovahmenu.json hotkey, or a relay key), or "" when nobody listed claims it, or for
+        // text that is not a key. Left and right Shift/Ctrl/Alt count as one; N and Shift+N differ. It
+        // rescans, so call it when the player picks a key, not every frame. The string lives until the
+        // next call on the same thread.
+        const char* (*FindKeyOwner)(const char* chord);
+        // The hub's own key as a key name ("Home"). The string lives until the next call on the same thread.
+        const char* (*GetHotkey)();
     };
 
     inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)
