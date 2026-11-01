@@ -21,8 +21,10 @@ target('DovahHub')
         target:data_set('commonlib.plugin.config', {
             name        = 'DovahHub',
             author      = 'KezC7',
-            description = 'DovahHub: Skyrim menus as a web page, on PrismaUI.'
+            description = 'DovahHub: Skyrim menus as a web page, on Magelight UI or PrismaUI.'
         })
+        -- The version as set_version has it ("0.94.0-beta"), for the page's corner.
+        target:add('defines', 'DOVAHHUB_VERSION_TEXT="' .. (target:version() or '') .. '"')
     end)
 
     add_files('src/**.cpp|WebAccess.cpp')

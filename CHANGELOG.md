@@ -11,6 +11,11 @@ More for other mods through `DovahHub_API.h`. The new calls are added to the end
 - **Wheels:** when DovahWheel registers its own tab, the built-in Wheels tab stops editing DovahWheel's wheels. It still edits Wheeler's.
 - **Keys other mods use:** with DovahMenu 0.2.2 or later, picking DovahHub's open key, or a key for a mod's binding setting, shows which mod already opens with that key. The key is still saved.
 
+For players:
+- **Hide encounter counts:** a new OStim setting keeps counting encounters but doesn't show the numbers on Relationships, for screenshots. Off by default.
+- The version in the corner comes from DovahHub itself, so it's always the one installed.
+- Messages that named only PrismaUI now name Magelight UI too.
+
 ## 0.94.0-beta
 
 The first beta. Everything since 0.91.1. One DLL runs on Magelight UI 1.5 or later, or on PrismaUI.

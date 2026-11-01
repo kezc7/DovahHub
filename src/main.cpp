@@ -12915,6 +12915,8 @@ namespace
         bool museumMarkers = false;
         // Count OStim Standalone encounters. On by default; does nothing without OStim.
         bool ostimEncounters = true;
+        // Keep counting, but don't show the numbers on Relationships (for screenshots). Off by default.
+        bool hideEncounterCounts = false;
         // Make portraits of people met since last time when People opens. On by default.
         bool autoPortraits = true;
         bool nativeItem3D = false;  // experimental
@@ -13194,6 +13196,12 @@ namespace
                     } else {
                         logger::warn("DovahHub: DovahHub.ini AutoPortraits is not true or false; using true");
                     }
+                } else if (key == "HideCounts") {
+                    if (value == "true" || value == "1" || value == "false" || value == "0") {
+                        loaded.hideEncounterCounts = value == "true" || value == "1";
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini HideCounts is not true or false; using false");
+                    }
                 } else if (key == "CountEncounters") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.ostimEncounters = value == "true" || value == "1";
@@ -13309,6 +13317,8 @@ namespace
              << "[OStim]\n"
              << "; count OStim Standalone scenes with each person, for Relationships\n"
              << "CountEncounters=" << (g_settings.ostimEncounters ? "true" : "false") << '\n'
+             << "; keep counting, but don't show the numbers on Relationships\n"
+             << "HideCounts=" << (g_settings.hideEncounterCounts ? "true" : "false") << '\n'
              << "[Preview]\n"
              << "; draw item previews with the game's own inventory renderer (experimental)\n"
              << "GameRenderer=" << (g_settings.nativeItem3D ? "true" : "false") << '\n'
@@ -13422,6 +13432,10 @@ namespace
         script += g_museumLookup == MuseumLookup::kNotSearched ? "null" : (g_museumLookup == MuseumLookup::kFound ? "true" : "false");
         script += ",\"ostimEncounters\":";
         script += g_settings.ostimEncounters ? "true" : "false";
+        script += ",\"hideEncounterCounts\":";
+        script += g_settings.hideEncounterCounts ? "true" : "false";
+        script += ",\"version\":";
+        script += EscapeJavaScriptString(std::string(Plugin::VERSION_TEXT));
         script += ",\"autoPortraits\":";
         script += g_settings.autoPortraits ? "true" : "false";
         script += ",\"host\":";
@@ -13738,6 +13752,17 @@ namespace
                 RefreshFamily(g_view);
                 g_viewApi->ExecuteJavaScript(g_view, std::format("window.dovahhubAutoPortraitsCleared && window.dovahhubAutoPortraitsCleared({{\"removed\":{}}});", removed).c_str());
             }
+        });
+    }
+
+    void OnWebSetHideEncounterCounts(const char* a_payload)
+    {
+        const bool on = ExtractJsonBoolField(a_payload, "on", false);
+        SKSE::GetTaskInterface()->AddTask([on]() {
+            g_settings.hideEncounterCounts = on;
+            const bool saved = SaveSettings();
+            logger::info("DovahHub: OStim encounter counts {} on Relationships{}", on ? "hidden" : "shown", saved ? "" : " (save failed)");
+            RefreshSettings(g_view, saved ? "ostimEncountersSaved" : "saveFailed");
         });
     }
 
@@ -18831,6 +18856,7 @@ namespace
             { "dovahhubSetAlchemyProbe", OnWebSetAlchemyProbe },
             { "dovahhubSetMuseumMarkers", OnWebSetMuseumMarkers },
             { "dovahhubSetOStimEncounters", OnWebSetOStimEncounters },
+            { "dovahhubSetHideEncounterCounts", OnWebSetHideEncounterCounts },
             { "dovahhubSetAutoPortraits", OnWebSetAutoPortraits },
             { "dovahhubSetWebAccess", OnWebSetWebAccess },
             { "dovahhubMarkPortraitsKnown", OnWebMarkPortraitsKnown },

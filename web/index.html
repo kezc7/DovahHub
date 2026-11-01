@@ -250,7 +250,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.95.0<span></span></div>
+      <div class="hearth-topbar-version"><i></i><b id="topbar-version">DovahHub v0.95.0</b><span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -2011,7 +2011,7 @@
               <div class="hearth-setting-row" hidden>
                 <div class="hearth-setting-label">
                   <b>Game renderer (experimental)</b>
-                  <small>Draws the Inventory preview with Skyrim's own inventory 3D -- real lighting and enchantment glows -- instead of Meridian's renderer. A test: it may not show anything yet. Turn it off if the preview disappears.</small>
+                  <small>Draws the Inventory preview with Skyrim's own inventory 3D -- real lighting and enchantment glows -- instead of the UI's own renderer. A test: it may not show anything yet. Turn it off if the preview disappears.</small>
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-native-item3d" role="checkbox" aria-checked="false" aria-label="Item preview game renderer"></button>
               </div>
@@ -2035,6 +2035,10 @@
                   <button type="button" class="wf-check" role="checkbox" aria-checked="true" id="setting-ostim-encounters" aria-describedby="setting-ostim-note">OStim</button>
                   <small id="setting-ostim-note">Counts encounters on Relationships, and they make someone a Lover.</small>
                   <small class="hearth-setting-warning" id="setting-ostim-status" hidden>OStim Standalone wasn’t found.</small>
+                </div>
+                <div class="wf-integration">
+                  <button type="button" class="wf-check" role="checkbox" aria-checked="false" id="setting-ostim-hide-counts" aria-describedby="setting-ostim-hide-note">Hide encounter counts</button>
+                  <small id="setting-ostim-hide-note">Still counted, but the numbers aren’t shown on Relationships. For screenshots.</small>
                 </div>
               </div>
 
@@ -2275,7 +2279,7 @@
     // reason: a Meridian status name, 'timeout', or 'missing' (no native listener / extension).
     // Unsupported is about the mesh, so it never counts against the renderer.
     function nifFailureMessage(reason, subject) {
-      if (reason === 'missing') return document.documentElement.classList.contains('is-web') ? '3D views are only shown in the game.' : '3D previews need Prisma UI 1.5 or later.';
+      if (reason === 'missing') return document.documentElement.classList.contains('is-web') ? '3D views are only shown in the game.' : '3D previews need Magelight UI 1.5 or PrismaUI 1.5 or later.';
       if (reason === 'NoHead') return 'No usable model is available. Visit this NPC and try Head again, or set a portrait.';
       if (reason === 'Unsupported') return subject === 'item'
         ? 'This item’s mesh can’t be shown in the 3D preview.'
@@ -8562,12 +8566,14 @@
       return box;
     }
 
+    // The OStim setting "Hide encounter counts": the counts stay (a Lover is still a Lover), unshown.
+    let hideEncounterCounts = false;
     function relationshipChips(person) {
       const chips = [];
       if (person.following) chips.push(['Following', 'is-ok']);
       if (person.dead) chips.push(['Deceased', 'is-muted']);
       else if (person.hostile) chips.push(['Hostile', 'is-warning']);
-      if (person.encounters) chips.push(['Encounters ' + person.encounters, '']);
+      if (person.encounters && !hideEncounterCounts) chips.push(['Encounters ' + person.encounters, '']);
       return chips.map(function (c) { return '<span class="wf-rel-chip ' + c[1] + '">' + escapeHtml(c[0]) + '</span>'; }).join('');
     }
 
@@ -8658,7 +8664,7 @@
           const label = document.createElement('span');
           label.innerHTML = '<b>' + escapeHtml(p.name) + '</b><small>' +
             escapeHtml(p.dead ? 'Deceased' : p.following ? 'Following you' : (p.location || p.hold || '')) +
-            (p.encounters ? ' · Encounters ' + p.encounters : '') + '</small>';
+            (p.encounters && !hideEncounterCounts ? ' · Encounters ' + p.encounters : '') + '</small>';
           card.appendChild(label);
           grid.appendChild(card);
         });
@@ -12072,7 +12078,7 @@
       let status = '';
       let tone = '';
       if (!s.controllerAvailable) {
-        status = 'No controller support was found (it needs Prisma UI 1.5 or later), so DovahHub is keyboard and mouse only.';
+        status = 'No controller support was found (it needs Magelight UI 1.5 or PrismaUI 1.5 or later), so DovahHub is keyboard and mouse only.';
         tone = 'is-warning';
       } else if (s.shortcutStatus === 'ok') {
         status = 'Hold ' + controlLabel(s.openModifier) + ', then press ' + controlLabel(s.openButton) + ' to open DovahHub.';
@@ -12915,6 +12921,21 @@
     function applyOStimEncounters(on) {
       settingOStimEncounters.setAttribute('aria-checked', on ? 'true' : 'false');
     }
+    const settingOStimHideCounts = document.getElementById('setting-ostim-hide-counts');
+    function applyHideEncounterCounts(on) {
+      settingOStimHideCounts.setAttribute('aria-checked', on ? 'true' : 'false');
+      if (hideEncounterCounts === on) return;
+      hideEncounterCounts = on;
+      renderRelationshipList();
+    }
+    settingOStimHideCounts.addEventListener('click', function () {
+      const on = settingOStimHideCounts.getAttribute('aria-checked') !== 'true';
+      applyHideEncounterCounts(on);
+      if (typeof window.dovahhubSetHideEncounterCounts === 'function') {
+        settingsSaving = true;
+        window.dovahhubSetHideEncounterCounts(JSON.stringify({ on: on }));
+      }
+    });
     settingOStimEncounters.addEventListener('click', function () {
       const on = settingOStimEncounters.getAttribute('aria-checked') !== 'true';
       applyOStimEncounters(on);
@@ -13083,6 +13104,9 @@
       // null until native has searched this game for the lists.
       settingMuseumStatus.hidden = !(payload.museumMarkers === true && payload.museumListsFound === false);
       applyOStimEncounters(payload.ostimEncounters !== false);
+      applyHideEncounterCounts(payload.hideEncounterCounts === true);
+      // The DLL's own version in the corner, so the mark is right even if the page files are older.
+      if (typeof payload.version === 'string' && payload.version) document.getElementById('topbar-version').textContent = 'DovahHub v' + payload.version;
       applyAutoPortraits(payload.autoPortraits !== false);
       controllerFactHost.textContent = typeof payload.host === 'string' && payload.host ? payload.host : '—';
       applyWebAccess(payload.web);
