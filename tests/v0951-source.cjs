@@ -30,5 +30,5 @@ assert(page.includes("backdrop: peopleSurfaceOwner === 'family',"));
 // Homes: a possible home only once visited (or while standing in it).
 assert(homes.includes('if (confidence != "confirmed" && visit == visits.end() && house != here) continue;'));
 
-assert(fs.existsSync('docs/MODULE-STYLE.md') && fs.readFileSync('docs/MODULE-STYLE.md', 'utf8').includes('DovahDamage'));
+assert(fs.existsSync('src/api/MODULE-STYLE.md') && fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8').includes('DovahDamage'));
 console.log('PASS 0.95.1: journal quests only, plain suite rows, backed family card, no unfound homes, module style guide');

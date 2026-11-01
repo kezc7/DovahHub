@@ -55,7 +55,8 @@
 //   mod.onEvent(name => ...)         // "tabShown", "tabHidden"
 //
 // Rows and buttons that should take the controller's highlight use the same .wf-* classes and plain
-// <button>s as DovahHub's own tabs; the panel is an ordinary tab for LB/RB and the D-pad.
+// <button>s as DovahHub's own tabs; the panel is an ordinary tab for LB/RB and the D-pad. MODULE-STYLE.md,
+// beside this header, lists the classes, variables and rules that make a page look like part of DovahHub.
 //
 // C++17. Depends only on <windows.h> (for the loader; define DOVAHHUB_API_NO_LOADER to drop it)
 // and the standard library. Include CommonLib (or your precompiled header) before this header.
