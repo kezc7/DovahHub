@@ -375,9 +375,34 @@ namespace
         return fallback;
     }
 
+    std::string FormatGameDateFields(std::uint32_t a_dayOfWeek, std::uint32_t a_month, int a_day);
+
     // e.g. "Morndas, 17th of Last Seed". Day of week follows RE::Calendar's
     // own rule (whole days passed, mod 7, Sundas first).
     std::string FormatGameDate(const RE::Calendar& calendar)
+    {
+        return FormatGameDateFields(calendar.GetDayOfWeek() % 7, calendar.GetMonth() % 12, static_cast<int>(calendar.GetDay()));
+    }
+
+    // The date a_days (days passed, as the calendar counts them) fell on: counted back from today,
+    // with the game's month lengths.
+    std::string FormatGameDateOfDays(const RE::Calendar& calendar, double a_days)
+    {
+        static constexpr int kMonthDays[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+        const auto back = static_cast<int>(std::floor(calendar.GetDaysPassed()) - std::floor(a_days));
+        int month = static_cast<int>(calendar.GetMonth() % 12);
+        int day = static_cast<int>(calendar.GetDay());
+        for (int i = 0; i < back && i < 400 * 365; ++i) {
+            if (--day < 1) {
+                month = (month + 11) % 12;
+                day = kMonthDays[month];
+            }
+        }
+        const int dayOfWeek = ((static_cast<int>(calendar.GetDayOfWeek() % 7) - back) % 7 + 7) % 7;
+        return FormatGameDateFields(static_cast<std::uint32_t>(dayOfWeek), static_cast<std::uint32_t>(month), day);
+    }
+
+    std::string FormatGameDateFields(std::uint32_t a_dayOfWeek, std::uint32_t a_month, int a_day)
     {
         static constexpr const char* kDays[7][2] = {
             { "sDaySunday", "Sundas" }, { "sDayMonday", "Morndas" }, { "sDayTuesday", "Tirdas" },
@@ -391,9 +416,9 @@ namespace
             { "sMonthOctober", "Frostfall" }, { "sMonthNovember", "Sun's Dusk" }, { "sMonthDecember", "Evening Star" }
         };
 
-        const auto dayOfWeek = calendar.GetDayOfWeek() % 7;
-        const auto month = calendar.GetMonth() % 12;
-        const int day = static_cast<int>(calendar.GetDay());
+        const auto dayOfWeek = a_dayOfWeek % 7;
+        const auto month = a_month % 12;
+        const int day = a_day;
         const char* suffixSetting = "sDefaultOrdSuffix";
         const char* suffixFallback = "th";
         if (day == 1 || day == 21 || day == 31) {
@@ -18421,6 +18446,10 @@ namespace
         nlohmann::json state;
         std::string why;
         auto* api = WheelerApi::Get(&why);
+        if (api && WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModule("wheel")) {
+            api = nullptr;
+            why = "DovahWheel's own tab, under Integrations, edits its wheels.";
+        }
         state["available"] = api != nullptr;
         state["why"] = why;
         state["wheels"] = nlohmann::json::array();
@@ -18557,6 +18586,10 @@ namespace
         SKSE::GetTaskInterface()->AddTask([op, wheel, entry, item, formId, text, layout, action]() {
             std::string why;
             auto* api = WheelerApi::Get(&why);
+            if (api && WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModule("wheel")) {
+                api = nullptr;
+                why = "DovahWheel's own tab, under Integrations, edits its wheels.";
+            }
             if (!api) {
                 SendWheelState(why, false);
                 return;
@@ -18891,7 +18924,8 @@ namespace
             { "dovahhubStoryAction", [](const char* raw){ StoryRequest(raw,true); } },
             { "dovahhubLog", OnWebLog },
             { "dovahhubModuleCall", DovahHub::ModuleHost::OnModuleCall },
-            { "dovahhubModuleFiles", DovahHub::ModuleHost::OnModuleFiles }
+            { "dovahhubModuleFiles", DovahHub::ModuleHost::OnModuleFiles },
+            { "dovahhubModuleSections", DovahHub::ModuleHost::OnModuleSections }
         };
         for (const auto& [name, callback] : pageListeners) {
             const bool registered = g_viewApi->RegisterListener(g_view, name, callback);
@@ -19423,6 +19457,27 @@ namespace DovahHub::Core
     void OpenHub()
     {
         OpenView();
+    }
+
+    bool CloseHub()
+    {
+        if (!g_isOpen || g_closePending) {
+            return false;
+        }
+        CloseView();
+        return true;
+    }
+
+    std::string ActorKey(std::uint32_t a_refId)
+    {
+        auto* actor = a_refId ? RE::TESForm::LookupByID<RE::Actor>(a_refId) : nullptr;
+        return actor ? FormKey(actor) : std::string();
+    }
+
+    std::string GameDate(double a_days)
+    {
+        const auto* calendar = RE::Calendar::GetSingleton();
+        return calendar ? FormatGameDateOfDays(*calendar, a_days) : std::string();
     }
 
     Result SaveOutfit(const char* a_actor, const char* a_name, std::uint32_t* a_outId)

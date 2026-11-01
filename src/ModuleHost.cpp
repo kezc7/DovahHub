@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "ModuleHost.h"
 
+#include "Biography.h"
 #include "api/DovahMenu_API.h"
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
@@ -286,6 +287,82 @@ namespace DovahHub::ModuleHost
             return g_open.load();
         }
 
+        Result ApiClose()
+        {
+            if (!GameThreadOnly("Close")) {
+                return Result::NotReady;
+            }
+            const bool closed = Core::CloseHub();
+            logger::info("DovahHub: module API Close: {}", closed ? "closed" : "wasn't open (NotReady)");
+            return closed ? Result::Ok : Result::NotReady;
+        }
+
+        // Checked here, told on the game thread.
+        Result ApiAddStoryEvent(Modules::ModuleId a_module, const char* a_json)
+        {
+            const auto module = Modules::Modules().Get(a_module);
+            if (!module) {
+                return Result::InvalidModule;
+            }
+            std::string why;
+            const auto moment = a_json ? Biography::ReadModuleMoment(module->id, std::string_view(a_json, strnlen(a_json, Biography::kMaxModuleEventBytes + 1)), &why) : std::nullopt;
+            if (!moment) {
+                logger::warn("DovahHub: module {} story event refused: {}", module->id, a_json ? why : std::string("nullptr"));
+                return Result::InvalidArgument;
+            }
+            switch (Biography::Accept(*moment)) {
+            case Biography::ModuleAnswer::NoSave:
+                return Result::NoSave;
+            case Biography::ModuleAnswer::Refused:
+                logger::info("DovahHub: module {} story event {} not recorded: the story or its category is off", module->id, moment->kind);
+                return Result::Refused;
+            case Biography::ModuleAnswer::Duplicate:
+                return Result::Duplicate;
+            default:
+                break;
+            }
+            logger::info("DovahHub: module {} story event {} ({}) queued", module->id, moment->kind, moment->event.key.substr(0, 80));
+            SKSE::GetTaskInterface()->AddTask([moment = *moment]() mutable { Biography::Tell(std::move(moment), &Core::GameDate); });
+            return Result::Ok;
+        }
+
+        Result ApiAddSection(Modules::ModuleId a_module, const char* a_tab, const char* a_title)
+        {
+            if (!a_tab) {
+                return Result::InvalidArgument;
+            }
+            const std::string_view title = a_title ? std::string_view(a_title, strnlen(a_title, Modules::kMaxTextLength + 1)) : std::string_view();
+            const auto result = Modules::Modules().SetSection(a_module, std::string_view(a_tab, strnlen(a_tab, 32)), title);
+            const auto module = Modules::Modules().Get(a_module);
+            logger::info("DovahHub: module {} section on {}: {} ({})", module ? module->id : std::string("?"), std::string(a_tab, strnlen(a_tab, 32)),
+                         title.empty() ? std::string("removed") : std::string(title), ResultName(result));
+            return result;
+        }
+
+        Result ApiSetSettingStatus(Modules::ModuleId a_module, const char* a_key, const char* a_text)
+        {
+            if (!a_key) {
+                return Result::InvalidArgument;
+            }
+            std::string id;
+            const std::string_view text = a_text ? std::string_view(a_text, strnlen(a_text, Modules::kMaxStatusLength + 1)) : std::string_view();
+            const std::string key(a_key, strnlen(a_key, 64));
+            const auto result = Modules::Modules().SetStatus(a_module, key, text, &id);
+            if (result != Result::Ok) {
+                return result;
+            }
+            const auto stored = Modules::Modules().Get(a_module);
+            const auto shown = stored && stored->statuses.contains(key) ? stored->statuses.at(key) : std::string();
+            if (g_viewReady.load()) {
+                SKSE::GetTaskInterface()->AddTask([script = "window.dovahhubModuleStatus && window.dovahhubModuleStatus(" + Dump(id) + "," + Dump(key) + "," + Dump(shown) + ");"]() {
+                    if (g_viewReady.load()) {
+                        Core::RunScript(script);
+                    }
+                });
+            }
+            return Result::Ok;
+        }
+
         Result ApiSaveOutfit(const char* a_actor, const char* a_name, std::uint32_t* a_out)
         {
             return GameThreadOnly("SaveOutfit") ? Core::SaveOutfit(a_actor, a_name, a_out) : Result::NotReady;
@@ -331,6 +408,10 @@ namespace DovahHub::ModuleHost
                 g_api.EquipOutfit = &ApiEquipOutfit;
                 g_api.SetSituationOutfit = &ApiSetSituationOutfit;
                 g_api.GetOutfitsJson = &ApiGetOutfitsJson;
+                g_api.Close = &ApiClose;
+                g_api.AddStoryEvent = &ApiAddStoryEvent;
+                g_api.AddSection = &ApiAddSection;
+                g_api.SetSettingStatus = &ApiSetSettingStatus;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();
@@ -640,6 +721,14 @@ namespace DovahHub::ModuleHost
         for (const auto& module : Modules::Modules().List()) {
             Json row{ { "id", module.id }, { "tab", module.tab }, { "pageDir", module.pageDir }, { "version", module.version }, { "registered", true }, { "pageOnly", module.fromManifest } };
             row["settings"] = module.settings.empty() ? Json(nullptr) : Json::parse(module.settings, nullptr, false);
+            row["sections"] = Json::object();
+            for (const auto& [tab, title] : module.sections) {
+                row["sections"][tab] = title;
+            }
+            row["statuses"] = Json::object();
+            for (const auto& [key, text] : module.statuses) {
+                row["statuses"][key] = text;
+            }
             out.push_back(std::move(row));
         }
         return Dump(out);
@@ -725,6 +814,77 @@ namespace DovahHub::ModuleHost
                 }
             }
             Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(reply) + ");");
+        });
+    }
+
+    bool HasModule(std::string_view a_id)
+    {
+        return Modules::Modules().Find(a_id).has_value();
+    }
+
+    void OnModuleSections(const char* a_payload)
+    {
+        const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (!request.is_object()) {
+            return;
+        }
+        const auto text = [&](const char* a_key, std::size_t a_max) { return request.contains(a_key) && request[a_key].is_string() ? request[a_key].get<std::string>().substr(0, a_max) : std::string(); };
+        const auto tab = text("tab", 16);
+        const auto token = text("token", 64);
+        if (std::find(std::begin(Modules::kSectionTabs), std::end(Modules::kSectionTabs), tab) == std::end(Modules::kSectionTabs) ||
+            !std::all_of(token.begin(), token.end(), [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_'; })) {
+            return;
+        }
+        const auto refId = request.contains("refId") && request["refId"].is_number_unsigned() ? request["refId"].get<std::uint32_t>() : 0u;
+        const auto name = text("name", 120);
+        const auto race = text("race", 120);
+        SKSE::GetTaskInterface()->AddTask([tab, token, refId, name, race]() {
+            Json ask{ { "tab", tab } };
+            if (tab == "character") {
+                ask["actor"] = "player";
+            } else if (tab == "companions") {
+                ask["actor"] = Core::ActorKey(refId);
+            } else {
+                ask["actor"] = name;
+                ask["race"] = race;
+            }
+            const auto payload = Dump(ask);
+            Json blocks = Json::array();
+            if (!ask["actor"].get_ref<const std::string&>().empty()) {
+                for (const auto& module : Modules::Modules().List()) {
+                    const auto section = module.sections.find(tab);
+                    if (section == module.sections.end()) {
+                        continue;
+                    }
+                    const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                    const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxSettingsBytes + 1)), nullptr, false) : Json();
+                    if (!reply.is_array()) {
+                        if (raw) {
+                            logger::warn("DovahHub: module {} answered section {} with something that isn't a list of rows", module.id, tab);
+                        }
+                        continue;
+                    }
+                    Json rows = Json::array();
+                    const auto field = [](const Json& a_row, const char* a_key, std::size_t a_max) {
+                        if (!a_row.contains(a_key)) return std::string();
+                        const auto& value = a_row[a_key];
+                        return (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump() : std::string()).substr(0, a_max);
+                    };
+                    for (const auto& row : reply) {
+                        if (rows.size() >= 16 || !row.is_object()) {
+                            continue;
+                        }
+                        auto label = field(row, "label", 40);
+                        if (!label.empty()) {
+                            rows.push_back({ { "label", std::move(label) }, { "value", field(row, "value", 120) } });
+                        }
+                    }
+                    if (!rows.empty()) {
+                        blocks.push_back({ { "module", module.id }, { "title", section->second }, { "rows", std::move(rows) } });
+                    }
+                }
+            }
+            Core::RunScript("window.dovahhubModuleSectionsReply && window.dovahhubModuleSectionsReply(" + Dump(token) + "," + Dump(tab) + "," + Dump(blocks) + ");");
         });
     }
 

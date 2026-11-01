@@ -4,7 +4,9 @@
 // loads when DovahHub is not installed (RequestApi returns nullptr).
 //
 // Served by DovahHub 0.92.0 and later (API version 1). Same loader pattern, Result enum, size field
-// and version rules as DovahMenu_API.h.
+// and version rules as DovahMenu_API.h. DovahHub 0.95.0 appends Close, AddStoryEvent, AddSection and
+// SetSettingStatus to the end of the table, and the "button", "status" and "binding" setting types: check
+// hostVersionNumber before using them (Has095 below does), so a module still runs on 0.92 to 0.94.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -101,6 +103,9 @@ namespace DOVAHHUB_API
     //
     // Two requests come from DovahHub itself when you called AddSettings: "settings" (reply with the
     // current values, {"<key>":value,...}) and "setting" ({"key":...,"value":...}: the player changed one).
+    // From 0.95.0 also "action" ({"key":...}: the player pressed a "button" setting; reply {} or
+    // {"message":"Done."}, shown beside the button) and, after AddSection, "section" ({"tab":...,"actor":...}:
+    // reply with the rows to draw, see AddSection).
     using ModuleRequestFn = const char* (*)(const char* request, const char* json, void* user);
 
     // Game thread. event is "opened" (DovahHub opened), "closed", "tabShown" (your tab is on screen),
@@ -145,8 +150,10 @@ namespace DOVAHHUB_API
         Bed = 3,
     };
 
-    // Only RegisterModule, UnregisterModule and AddSettings may be called off the game thread (some loaders
-    // send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
+    inline constexpr std::uint32_t kHostWith095 = 9500;  // PackVersion(0, 95, 0): Close to SetSettingStatus
+
+    // Only RegisterModule, UnregisterModule and AddSettings (and from 0.95.0 AddStoryEvent, AddSection and
+    // SetSettingStatus) may be called off the game thread (some loaders send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
     // when made from another thread;
     // GetOutfitsJson returns {"error":"called off the game thread"}.
     struct DovahHubApi1
@@ -184,6 +191,17 @@ namespace DOVAHHUB_API
         //   {"key":"clock","label":"Show the clock","type":"toggle","value":true},
         //   {"key":"style","label":"Card style","type":"choice","options":[{"value":"plain","label":"Plain"},...],"value":"plain"},
         //   {"key":"title","label":"Card title","type":"text","max":40,"value":""}]}
+        // From 0.95.0 three more types:
+        //   {"key":"rebuild","label":"Rebuild the list","type":"button","text":"Rebuild"}  -> onRequest "action" {"key"}
+        //   {"key":"forge","label":"Forges","type":"status","value":"Starting"}            -> SetSettingStatus changes it
+        //   {"key":"summon","label":"Call your horse","type":"binding","allow":"both"}       -> "setting" with the binding:
+        //      {"device":"keyboard","code":34,"name":"G","shift":false,"ctrl":false,"alt":false} (code: the
+        //      DirectInput scan code, as the game's own key events give it), {"device":"gamepad","button":"north",
+        //      "modifier":"leftShoulder","name":"LB + Y"} (modifier "" for one button; the control names DovahHub's
+        //      own open chord uses), or null when the player cleared it. "allow": "keyboard", "gamepad" or "both"
+        //      (the default). Reply to "settings" with the same object to show the binding. The pad's B and
+        //      Escape cancel a capture, so neither can be bound.
+        // A host before 0.95.0 shows those three as text fields: send them only when Has095(hub).
         // "note" on any setting is shown under its label; options may also be plain strings. When the player
         // changes one, your onRequest gets request "setting" with {"key":...,"value":...}; you write your own
         // INI. The values shown come from your onRequest "settings" reply each time Settings opens ("value"
@@ -223,7 +241,71 @@ namespace DOVAHHUB_API
         // {"error":"..."} for an unknown actor or before a save is loaded.
         // The host copies nothing: the pointer is valid until the next call on the game thread.
         const char* (*GetOutfitsJson)(const char* actorKey);
+
+        // ---- appended in 0.95.0: check Has095(hub) first ----------------------------------------------
+
+        // Game thread. Closes DovahHub as Escape would, for a mod that takes the screen next (DovahMenu
+        // handing over to another menu). Ok when it was open; NotReady when it wasn't.
+        //   if (DOVAHHUB_API::Has095(hub) && hub->IsOpen()) hub->Close();
+        Result (*Close)();
+
+        // Any thread; recorded on the game thread a moment later. One moment of the player's life for Your
+        // Story, sent as the module sees it happen (send new happenings only: what was already true when the
+        // module started is not news). eventJson, at most 4 KiB:
+        //   {"key":"horse:Skyrim.esm|0x109C5:bought",   // required, 1..200 chars: one key is told once per save
+        //    "kind":"joined",                           // required, below
+        //    "subject":"Frost",                         // who or what, at most 120 chars
+        //    "detail":"bought at Riften's stables",     // optional, at most 240 chars, after the sentence
+        //    "value":0,                                 // optional, 0..1000000
+        //    "date":42.5,                               // optional: game days passed when it happened (now if absent)
+        //    "text":"Frost carried me out of Riften.",  // optional, at most 240 chars: your own line, used as is
+        //    "photo":true}                              // optional: a Your Story picture of the moment, when the
+        //                                               // player has pictures on (at most one every 20 seconds)
+        // Kinds, the story category each one follows, and DovahHub's sentence (shown in the first person; the
+        // player's perspective setting changes "I" and "me"):
+        //   "joined"    life         "Frost joined me."
+        //   "acquired"  life         "I came by Frost."           (bought, built or given)
+        //   "lost"      life         "I lost Frost."              (a pet died, a horse was sold)
+        //   "built"     progress     "I built a smelter."
+        //   "achieved"  progress     "I achieved Master Smith."   (a rank, a title, a record)
+        //   "found"     exploration  "I found the Dwemer cog."
+        //   "defeated"  combat       "I defeated the Frost Troll."
+        //   "note"      life         your "text" (required for this kind)
+        // "text" replaces the sentence for any kind; write it in the first person or neutrally, since DovahHub
+        // can't rewrite it for the third-person settings. Life moments are recorded whenever the story is on;
+        // the others only while the player records that category. Ok (queued), Duplicate (that key is already
+        // in this save's story), Refused (the story, or that kind's category, is off), NoSave (no game loaded),
+        // InvalidModule, InvalidArgument (not JSON, no key, an unknown kind, "note" without text).
+        // DovahHub 0.94 and older read these moments as milestones, so a save keeps its story if DovahHub
+        // goes back a version.
+        //   hub->AddStoryEvent(g_stable, R"({"key":"horse:Skyrim.esm|0x109C5","kind":"joined","subject":"Frost"})");
+        Result (*AddStoryEvent)(ModuleId module, const char* eventJson);
+
+        // Any thread. A block of your rows on one of DovahHub's own tabs: tabId "companions" (the selected
+        // companion), "character" (the player) or "bestiary" (the selected foe). Each time that tab shows
+        // someone, DovahHub calls your onRequest("section", {"tab":tabId,"actor":...}) on the game thread and
+        // draws the reply, [{"label":"Fed","value":"2 hours ago"},...] (at most 16 rows; a label at most 40
+        // chars, a value at most 120), under the title. actor is the companion's FormKey ("Skyrim.esm|0xA2C94"),
+        // "player", or for the bestiary the foe's name with its race beside it:
+        // {"tab":"bestiary","actor":"Frost Troll","race":"Troll"}. Reply [] to show nothing for that one.
+        // One block per module per tab: again changes its title; title nullptr or "" removes it.
+        // InvalidArgument for another tabId or a title over 64 chars.
+        //   hub->AddSection(g_pets, "companions", "Pet");
+        Result (*AddSection)(ModuleId module, const char* tabId, const char* title);
+
+        // Any thread. The text of a "status" setting (AddSettings), such as "2 forges running"; at most 200
+        // chars. Shown at once while Settings is on screen, and kept for the next time it opens. NotFound
+        // when the module's settings have no "status" setting with that key.
+        //   hub->SetSettingStatus(g_works, "forge", "2 forges running");
+        Result (*SetSettingStatus)(ModuleId module, const char* key, const char* text);
     };
+
+    // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
+    // the "button", "status" and "binding" setting types.
+    inline bool Has095(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWith095;
+    }
 
     inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)
     {

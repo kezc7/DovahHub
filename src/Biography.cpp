@@ -47,7 +47,7 @@ namespace DovahHub::Biography
         }
         std::function<void(std::uint64_t, const std::string&)> recorded;
         std::atomic<std::int64_t> lastLife{0};
-        void Record(Event event);
+        void Record(Event event, unsigned category=0, bool photo=false);
         // Look for new life facts. Runs off existing events (quest updates, player kills,
         // discoveries, opening the story), at most every 10 s.
         bool LifeDue(bool force) {
@@ -63,8 +63,8 @@ namespace DovahHub::Biography
             { const std::lock_guard lock{mutex}; told=store.Notice(facts); }
             for (auto& event:told) Record(std::move(event));
         }
-        void Record(Event event) {
-            if (!Recording(event.kind=="begin" ? All : CategoryOf(event.kind))) return;
+        void Record(Event event, unsigned category, bool photo) {
+            if (!Recording(event.kind=="begin" ? All : category ? category : CategoryOf(event.kind))) return;
             if (CategoryOf(event.kind)==Life && !event.date.empty()) {
                 // A life fact with its own date (a companion's first day with you): keep it.
                 const auto days=event.days; auto date=event.date; auto place=event.location;
@@ -79,7 +79,7 @@ namespace DovahHub::Biography
                     id=store.events.back().id; kind=store.events.back().kind;
                 }
             }
-            if (id && recorded) recorded(id,kind);  // outside the lock
+            if (id && recorded) recorded(id,photo ? std::string("module-photo") : kind);  // outside the lock
             if (id && CategoryOf(kind)!=Life) LifeCheck();
         }
         void Queue(unsigned category,std::function<void()> action) {
@@ -230,6 +230,21 @@ namespace DovahHub::Biography
         }
     }
     void OnRecorded(std::function<void(std::uint64_t, const std::string&)> callback) { recorded=std::move(callback); }
+    ModuleAnswer Accept(const ModuleMoment& moment) {
+        if (!installed.load() || !ready.load()) return ModuleAnswer::NoSave;
+        if (!Recording(ModuleCategory(moment.kind))) return ModuleAnswer::Refused;
+        const std::lock_guard lock{mutex};
+        for (const auto& e:store.events) if (e.key==moment.event.key) return ModuleAnswer::Duplicate;
+        return ModuleAnswer::Ok;
+    }
+    void Tell(ModuleMoment moment, const std::function<std::string(double)>& a_date) {
+        auto event=std::move(moment.event);
+        const auto* calendar=RE::Calendar::GetSingleton();
+        const double now=calendar ? calendar->GetDaysPassed() : 0.0;
+        // A day the module gave, if it isn't in the future: kept as the moment's own date, as a life fact's is.
+        if (moment.days>=0 && moment.days<=now && a_date) { event.days=moment.days; event.date=Clip(a_date(moment.days),128); }
+        Record(std::move(event),ModuleCategory(moment.kind),moment.photo);
+    }
     void Configure(Helpers value,bool present) { helpers=std::move(value); installed=present; Reconcile(); }
     void SetReady(bool value) {
         if(value) { const std::lock_guard lock{mutex}; enabled=store.options.enabled; categories=store.options.categories|Life; }
@@ -261,7 +276,7 @@ namespace DovahHub::Biography
             for(const auto& row:source) {
                 if(row.value("hidden",false) && search.empty()) continue;
                 if(!search.empty() && lower(row.dump()).find(search)==std::string::npos) continue;
-                if(view=="timeline" && category && !(CategoryOf(row.value("kind",std::string{}))&category)) continue;
+                if(view=="timeline" && category && !(row.value("category",CategoryOf(row.value("kind",std::string{})))&category)) continue;
                 filtered.push_back(&row);
             }
         };

@@ -8,6 +8,7 @@
 #include "api/DovahHub_API.h"
 
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -24,6 +25,9 @@ namespace DovahHub::Modules
     inline constexpr std::size_t kMaxTextLength = 64;
     inline constexpr std::size_t kMaxPushBytes = 1024 * 1024;
     inline constexpr std::size_t kMaxSettingsBytes = 64 * 1024;
+    inline constexpr std::size_t kMaxStatusLength = 200;
+    // The tabs AddSection can put a module's block on.
+    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary" };
 
     struct Module
     {
@@ -38,6 +42,8 @@ namespace DovahHub::Modules
         std::string settings;  // AddSettings's schema, checked JSON; empty when none
         bool fromManifest = false;  // a modules/<id>/module.json with no DLL behind it
         bool menuRow = false;       // gets a "DovahHub > tab" DovahMenu entry (page-only modules always do)
+        std::map<std::string, std::string> sections;  // AddSection: tab id -> block title
+        std::map<std::string, std::string> statuses;  // SetSettingStatus: "status" setting key -> text
     };
 
     // [a-z0-9_-], 1..32.
@@ -55,6 +61,12 @@ namespace DovahHub::Modules
         Result Register(const DOVAHHUB_API::ModuleDesc* a_desc, ModuleId* a_out, bool a_fromManifest = false);
         Result Unregister(ModuleId a_module);
         Result SetSettings(ModuleId a_module, std::string_view a_schema);
+        // AddSection: InvalidArgument for a tab not in kSectionTabs or a title over 64 bytes; an empty
+        // title removes the block.
+        Result SetSection(ModuleId a_module, std::string_view a_tab, std::string_view a_title);
+        // SetSettingStatus: NotFound unless the module's settings have a "status" setting with that key.
+        // Not a registry change for Generation(): the page is told directly.
+        Result SetStatus(ModuleId a_module, std::string_view a_key, std::string_view a_text, std::string* a_moduleId = nullptr);
 
         // PushJson's checks, and the script that delivers it: InvalidArgument for nullptr, over 1 MiB
         // or not JSON; InvalidModule for an unknown module; NotReady before the view exists.

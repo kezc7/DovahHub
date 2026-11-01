@@ -1,6 +1,7 @@
 #pragma once
 #include "third_party/nlohmann/json.hpp"
 #include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -46,6 +47,24 @@ namespace DovahHub::Biography
     };
     inline constexpr std::size_t kMaxKnown = 1024;
     unsigned CategoryOf(std::string_view kind);
+
+    // Moments other mods send (DovahHub_API.h AddStoryEvent). Saved as "milestone" events, which every
+    // build reads, with "module:<id>:<kind>" in source (":line" after it when detail is the module's own
+    // line), so a save keeps its story if DovahHub goes back a version.
+    inline constexpr std::size_t kMaxModuleEventBytes = 4096;
+    struct ModuleMoment {
+        std::string module, kind;  // the module's id; one of the kinds below
+        Event event;               // kind "milestone", source, key, subject, detail and value filled in
+        double days = -1;          // when it happened, if the module said; otherwise now
+        bool photo = false;
+    };
+    // The kinds a module may send and the story category each follows; 0 for anything else.
+    unsigned ModuleCategory(std::string_view kind);
+    // Checks a module's event JSON. Empty with *why set when it can't be told.
+    std::optional<ModuleMoment> ReadModuleMoment(std::string_view module, std::string_view json, std::string* why);
+    bool IsModuleEvent(const Event& event);
+    std::string ModuleKindOf(const Event& event);  // "" for DovahHub's own events
+    std::string ModuleIdOf(const Event& event);
     QuestClass ClassifyQuest(const QuestEvidence& evidence);
     std::string QuestClassName(QuestClass classification);
     QuestClass QuestClassFromName(std::string_view name);

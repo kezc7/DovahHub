@@ -52,7 +52,9 @@
       item.appendChild(figure);
     }
     const when = state.options.dates ? (row.dateEnd && row.dateEnd !== row.date ? row.date + ' – ' + row.dateEnd : row.date) : '';
-    item.appendChild(el('small', '', [when, kinds[row.kind] || 'Observed event', row.location].filter(Boolean).join(' · ')));
+    // Another mod's moment is labelled with that mod's tab.
+    const kind = row.kind === 'module' ? ((window.dovahhubModuleTitle && window.dovahhubModuleTitle(row.module)) || 'Another mod') : kinds[row.kind];
+    item.appendChild(el('small', '', [when, kind || 'Observed event', row.location].filter(Boolean).join(' · ')));
     item.appendChild(el('p', '', row.text || row.subject || 'Recorded event'));
     // A line someone in the quest said to the player.
     if (row.quote && typeof row.quote.text === 'string' && row.quote.text) {

@@ -1,8 +1,9 @@
 /* Modules other SKSE plugins register with DovahHub (src/api/DovahHub_API.h). Each one with a tab
    gets a tab button under Integrations, a panel with its own index.html, css and js (read by native from
    the module's pageDir), and one object, window.dovahhubModule("<id>"), that talks to its DLL
-   through native. Modules with settings get a section on the Settings tab. Also the Dovah suite
-   table under Settings, Diagnostics. Runs after index.html's script, whose tab code it reuses. */
+   through native. Modules with settings get a section on the Settings tab, and modules that call
+   AddSection a block on Companions, Character or Bestiary. Also the Dovah suite table under Settings,
+   Diagnostics. Runs after index.html's script, whose tab code it reuses. */
 (function () {
   'use strict';
   const PREFIX = 'module-';
@@ -55,6 +56,12 @@
     pending.delete(String(token));
     clearTimeout(call.timer);
     call.resolve(reply);
+  };
+
+  // A module's tab title, for Your Story's rows of its moments.
+  window.dovahhubModuleTitle = function (id) {
+    const entry = modules.get(String(id || ''));
+    return entry ? String(entry.info.tab || (entry.info.settings && entry.info.settings.title) || entry.id) : '';
   };
 
   window.dovahhubModulePush = function (id, json) {
@@ -236,7 +243,33 @@
       });
     };
     let control;
-    if (setting.type === 'toggle') {
+    if (setting.type === 'button') {
+      const wrap = document.createElement('div');
+      wrap.className = 'wf-module-action';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hearth-proof-button';
+      button.textContent = String(setting.text || setting.label || 'Run');
+      const note = document.createElement('small');
+      note.setAttribute('aria-live', 'polite');
+      button.addEventListener('click', function () {
+        button.disabled = true;
+        note.textContent = '';
+        entry.api.call('action', { key: key }).then(function (reply) {
+          button.disabled = false;
+          note.textContent = reply && typeof reply === 'object' ? String(reply.message || reply.error || '') : '';
+        });
+      });
+      wrap.append(button, note);
+      control = { el: wrap, set: function () {} };
+    } else if (setting.type === 'status') {
+      const text = document.createElement('span');
+      text.className = 'wf-module-status';
+      text.setAttribute('aria-live', 'polite');
+      control = { el: text, set: function (value) { text.textContent = value === undefined || value === null ? '' : String(value); } };
+    } else if (setting.type === 'binding') {
+      control = bindingControl(name.textContent, setting, send);
+    } else if (setting.type === 'toggle') {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'wf-check wf-check--solo';
@@ -297,8 +330,126 @@
     }
     row.appendChild(control.el);
     if (setting.value !== undefined) control.set(setting.value);
+    if (setting.type === 'status' && entry.info.statuses && entry.info.statuses[key] !== undefined) control.set(entry.info.statuses[key]);
     entry.controls[key] = control;
     return row;
+  }
+
+  // ---- "binding" settings: the next key (with Shift, Ctrl or Alt held) or pad button (with a
+  // bumper held) is the binding. Codes are the DirectInput scan codes the game's key events carry. ----
+  const DIK = (function () {
+    const map = { Space: 0x39, Tab: 0x0F, Enter: 0x1C, Backspace: 0x0E, Minus: 0x0C, Equal: 0x0D, BracketLeft: 0x1A, BracketRight: 0x1B,
+      Semicolon: 0x27, Quote: 0x28, Backquote: 0x29, Backslash: 0x2B, Comma: 0x33, Period: 0x34, Slash: 0x35,
+      F11: 0x57, F12: 0x58, NumpadMultiply: 0x37, NumpadSubtract: 0x4A, NumpadAdd: 0x4E, NumpadDecimal: 0x53, NumpadEnter: 0x9C, NumpadDivide: 0xB5,
+      ArrowUp: 0xC8, ArrowDown: 0xD0, ArrowLeft: 0xCB, ArrowRight: 0xCD, Insert: 0xD2, Delete: 0xD3, Home: 0xC7, End: 0xCF, PageUp: 0xC9, PageDown: 0xD1,
+      ShiftLeft: 0x2A, ShiftRight: 0x36, ControlLeft: 0x1D, ControlRight: 0x9D, AltLeft: 0x38, AltRight: 0xB8 };
+    [['QWERTYUIOP', 0x10], ['ASDFGHJKL', 0x1E], ['ZXCVBNM', 0x2C]].forEach(function (row) {
+      row[0].split('').forEach(function (letter, i) { map['Key' + letter] = row[1] + i; });
+    });
+    '1234567890'.split('').forEach(function (digit, i) { map['Digit' + digit] = 0x02 + i; });
+    for (let n = 1; n <= 10; n += 1) map['F' + n] = 0x3A + n;
+    [0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49].forEach(function (code, digit) { map['Numpad' + digit] = code; });
+    return map;
+  })();
+  const MODIFIER_KEYS = { ShiftLeft: 'shift', ShiftRight: 'shift', ControlLeft: 'ctrl', ControlRight: 'ctrl', AltLeft: 'alt', AltRight: 'alt' };
+  const PAD_BUTTONS = ['leftShoulder', 'rightShoulder', 'south', 'west', 'north', 'start', 'back', 'leftThumb', 'rightThumb', 'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight'];
+
+  function keyName(event) {
+    const code = String(event.code || '');
+    if (code.indexOf('Key') === 0 || code.indexOf('Digit') === 0) return code.slice(code.indexOf('Key') === 0 ? 3 : 5);
+    if (code.indexOf('Numpad') === 0) return 'Num ' + code.slice(6);
+    if (MODIFIER_KEYS[code]) return MODIFIER_KEYS[code] === 'ctrl' ? 'Ctrl' : MODIFIER_KEYS[code] === 'alt' ? 'Alt' : 'Shift';
+    return code.replace(/^Arrow/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  }
+
+  function padName(control) {
+    return typeof controlLabel === 'function' ? controlLabel(control) : control;
+  }
+
+  function bindingName(value) {
+    if (!value || typeof value !== 'object') return 'Not set';
+    if (value.name) return String(value.name);
+    if (value.device === 'gamepad') return (value.modifier ? padName(value.modifier) + ' + ' : '') + padName(value.button);
+    return 'Key ' + value.code;
+  }
+
+  function bindingControl(label, setting, send) {
+    const allow = setting.allow === 'keyboard' || setting.allow === 'gamepad' ? setting.allow : 'both';
+    const wrap = document.createElement('div');
+    wrap.className = 'wf-module-binding';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hearth-proof-button';
+    button.setAttribute('aria-label', label);
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'hearth-proof-button';
+    clear.textContent = 'Clear';
+    wrap.append(button, clear);
+    let current = null;
+    let stop = null;
+    const show = function () { button.textContent = bindingName(current); clear.hidden = !current; };
+    const finish = function (value) {
+      if (stop) stop();
+      stop = null;
+      wrap.classList.remove('is-capturing');
+      if (value !== undefined) { current = value; send(value); }
+      show();
+    };
+    const capture = function () {
+      if (stop) return;
+      wrap.classList.add('is-capturing');
+      button.textContent = allow === 'gamepad' ? 'Press a button\u2026' : allow === 'keyboard' ? 'Press a key\u2026' : 'Press a key or button\u2026';
+      let lone = '';
+      const onKey = function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === 'Escape') { finish(); return; }
+        if (allow === 'gamepad') return;
+        const modifier = MODIFIER_KEYS[event.code];
+        if (modifier) { lone = event.code; return; }
+        lone = '';
+        const code = DIK[event.code];
+        if (!code) return;
+        const parts = [event.ctrlKey ? 'Ctrl' : '', event.altKey ? 'Alt' : '', event.shiftKey ? 'Shift' : ''].filter(Boolean);
+        finish({ device: 'keyboard', code: code, name: parts.concat([keyName(event)]).join(' + '), shift: !!event.shiftKey, ctrl: !!event.ctrlKey, alt: !!event.altKey });
+      };
+      const onKeyUp = function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        // A modifier pressed and let go on its own is the binding.
+        if (lone && event.code === lone && allow !== 'gamepad') finish({ device: 'keyboard', code: DIK[lone], name: keyName(event), shift: false, ctrl: false, alt: false });
+      };
+      document.addEventListener('keydown', onKey, true);
+      document.addEventListener('keyup', onKeyUp, true);
+      let padStop = null;
+      if (allow !== 'keyboard' && window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
+        let modifier = '';
+        let used = false;
+        padStop = window.MeridianInput.attachNavigation({ root: wrap, initialFocus: button, onBack: function () { finish(); return true; }, onAction: function (event) {
+          const control = String(event.control || '');
+          if (event.phase === 'press' && control === 'east') { finish(); return true; }
+          if (PAD_BUTTONS.indexOf(control) < 0) return true;
+          if (event.phase === 'press') {
+            if ((control === 'leftShoulder' || control === 'rightShoulder') && !modifier) { modifier = control; used = false; return true; }
+            used = true;
+            finish({ device: 'gamepad', button: control, modifier: modifier, name: (modifier ? padName(modifier) + ' + ' : '') + padName(control) });
+          } else if (event.phase === 'release' && control === modifier && !used) {
+            finish({ device: 'gamepad', button: control, modifier: '', name: padName(control) });
+          }
+          return true;
+        } });
+      }
+      stop = function () {
+        document.removeEventListener('keydown', onKey, true);
+        document.removeEventListener('keyup', onKeyUp, true);
+        if (padStop) padStop();
+      };
+    };
+    button.addEventListener('click', capture);
+    clear.addEventListener('click', function () { finish(null); });
+    show();
+    return { el: wrap, set: function (value) { current = value && typeof value === 'object' ? value : null; if (!stop) show(); } };
   }
 
   // Rebuilt only when a module or its schema changes: every settings send passes the list again,
@@ -339,6 +490,60 @@
         });
       });
     });
+  };
+
+  window.dovahhubModuleStatus = function (id, key, text) {
+    const entry = modules.get(String(id));
+    if (!entry) return;
+    if (!entry.info.statuses) entry.info.statuses = {};
+    entry.info.statuses[String(key)] = String(text);
+    if (entry.controls[key]) entry.controls[key].set(String(text));
+  };
+
+  // ---- AddSection blocks: the tab asks when it shows someone; native asks each module ----
+  const sectionAsks = {};  // tab -> the token of its latest ask
+  window.dovahhubModuleSectionsFor = function (tab, who) {
+    const host = document.querySelector('[data-module-sections="' + CSS.escape(String(tab)) + '"]');
+    if (!host) return;
+    const wanted = Array.from(modules.values()).some(function (entry) { return entry.info.sections && entry.info.sections[tab]; });
+    if (!wanted || !who || typeof window.dovahhubModuleSections !== 'function') {
+      delete sectionAsks[tab];
+      host.replaceChildren();
+      host.hidden = true;
+      return;
+    }
+    const token = pageToken + '-s' + (nextCall++);
+    sectionAsks[tab] = token;
+    window.dovahhubModuleSections(JSON.stringify(Object.assign({ tab: String(tab), token: token }, who)));
+  };
+
+  window.dovahhubModuleSectionsReply = function (token, tab, blocks) {
+    if (sectionAsks[tab] !== token) return;  // another page's, or an older ask
+    const host = document.querySelector('[data-module-sections="' + CSS.escape(String(tab)) + '"]');
+    if (!host) return;
+    host.replaceChildren();
+    (Array.isArray(blocks) ? blocks : []).forEach(function (block) {
+      if (!block || !Array.isArray(block.rows) || !block.rows.length) return;
+      const rule = document.createElement('div');
+      rule.className = 'hearth-rule';
+      const kicker = document.createElement('div');
+      kicker.className = 'hearth-detail-kicker';
+      kicker.textContent = String(block.title || '');
+      const facts = document.createElement('dl');
+      facts.className = 'hearth-facts';
+      facts.dataset.module = String(block.module || '');
+      block.rows.forEach(function (row) {
+        const item = document.createElement('div');
+        const term = document.createElement('dt');
+        term.textContent = String(row.label || '');
+        const value = document.createElement('dd');
+        value.textContent = row.value === undefined || row.value === null || row.value === '' ? '\u2014' : String(row.value);
+        item.append(term, value);
+        facts.appendChild(item);
+      });
+      host.append(rule, kicker, facts);
+    });
+    host.hidden = !host.children.length;
   };
 
   // ---- Settings, Diagnostics: the Dovah suite ----

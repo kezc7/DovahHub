@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.95.0
+
+More for other mods through `DovahHub_API.h`. The new calls are added to the end of the table, so modules built for 0.92 to 0.94 keep working; a module checks `Has095(hub)` before using them.
+
+- **Close:** a mod can close DovahHub as Escape would, for example DovahMenu handing the screen to another menu.
+- **Your Story moments from other mods:** `AddStoryEvent` records a moment such as a horse joining you or a forge built. Each key is told once per save, and the player's story categories apply. DovahHub writes a sentence for each kind (joined, acquired, lost, built, achieved, found, defeated), or uses the mod's own line, and can take a picture. These moments are saved as milestones, so going back to 0.94 keeps the story.
+- **Blocks on DovahHub's tabs:** `AddSection` lets a mod add a titled list of rows to Companions (for the selected companion), Character or Bestiary (for the selected foe).
+- **More setting types:** a button that sends the mod an action, a status line the mod updates with `SetSettingStatus`, and a key or controller binding the player sets by pressing it.
+- **Wheels:** when DovahWheel registers its own tab, the built-in Wheels tab stops editing DovahWheel's wheels. It still edits Wheeler's.
+
 ## 0.94.0-beta
 
 The first beta. Everything since 0.91.1. One DLL runs on Magelight UI 1.5 or later, or on PrismaUI.

@@ -78,7 +78,7 @@ console.log('PASS module unregistration from any thread, game thread marked from
 // AddSettings is taken from any thread too; the header says which calls may be.
 const addSettings = host.slice(host.indexOf('        Result ApiAddSettings('), host.indexOf('        bool ApiIsOpen()'));
 assert(!addSettings.includes('GameThreadOnly(') && addSettings.includes('not the game thread'));
-assert(fs.readFileSync('src/api/DovahHub_API.h', 'utf8').includes('Only RegisterModule, UnregisterModule and AddSettings may be called off the game thread'));
+assert(fs.readFileSync('src/api/DovahHub_API.h', 'utf8').includes('Only RegisterModule, UnregisterModule and AddSettings (and from 0.95.0 AddStoryEvent, AddSection and'));
 console.log('PASS module settings from any thread');
 
 // The Wayframe carry-over checks each file before copying: copy() with skip_existing fails one

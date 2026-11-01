@@ -30,6 +30,25 @@ namespace DovahHub::Modules
             return out;
         }
 
+        // Like Text, for longer strings that are already sized: control characters become spaces and a
+        // cut never splits a UTF-8 character.
+        std::string Clip(std::string_view a_value, std::size_t a_max)
+        {
+            auto cut = (std::min)(a_value.size(), a_max);
+            if (cut < a_value.size()) {
+                while (cut && (static_cast<unsigned char>(a_value[cut]) & 0xC0) == 0x80) {
+                    --cut;
+                }
+            }
+            std::string out(a_value.substr(0, cut));
+            for (auto& c : out) {
+                if (static_cast<unsigned char>(c) < 0x20) {
+                    c = ' ';
+                }
+            }
+            return out;
+        }
+
         // Whether the caller's desc (size bytes of it) holds the field at a_offset.
         bool Covers(const DOVAHHUB_API::ModuleDesc* a_desc, std::size_t a_offset, std::size_t a_width)
         {
@@ -156,7 +175,56 @@ namespace DovahHub::Modules
             return Result::InvalidModule;
         }
         it->settings = schema.dump();
+        // A status whose setting is gone goes with it.
+        for (auto status = it->statuses.begin(); status != it->statuses.end();) {
+            const bool kept = std::any_of(schema["settings"].begin(), schema["settings"].end(), [&](const nlohmann::json& a_setting) {
+                return a_setting.is_object() && a_setting.value("type", std::string()) == "status" && a_setting.value("key", std::string()) == status->first;
+            });
+            status = kept ? std::next(status) : it->statuses.erase(status);
+        }
         ++generation_;
+        return Result::Ok;
+    }
+
+    Result Registry::SetSection(ModuleId a_module, std::string_view a_tab, std::string_view a_title)
+    {
+        if (std::find(std::begin(kSectionTabs), std::end(kSectionTabs), a_tab) == std::end(kSectionTabs) || a_title.size() > kMaxTextLength) {
+            return Result::InvalidArgument;
+        }
+        const std::lock_guard lock{ mutex_ };
+        const auto it = std::find_if(modules_.begin(), modules_.end(), [a_module](const Module& m) { return m.handle == a_module; });
+        if (a_module == 0 || it == modules_.end()) {
+            return Result::InvalidModule;
+        }
+        const auto title = Clip(a_title, kMaxTextLength);
+        if (title.find_first_not_of(' ') == std::string::npos) {
+            it->sections.erase(std::string(a_tab));
+        } else {
+            it->sections[std::string(a_tab)] = title;
+        }
+        ++generation_;
+        return Result::Ok;
+    }
+
+    Result Registry::SetStatus(ModuleId a_module, std::string_view a_key, std::string_view a_text, std::string* a_moduleId)
+    {
+        const std::lock_guard lock{ mutex_ };
+        const auto it = std::find_if(modules_.begin(), modules_.end(), [a_module](const Module& m) { return m.handle == a_module; });
+        if (a_module == 0 || it == modules_.end()) {
+            return Result::InvalidModule;
+        }
+        const auto schema = nlohmann::json::parse(it->settings.empty() ? std::string_view("{}") : std::string_view(it->settings), nullptr, false);
+        const auto& settings = schema.is_object() && schema.contains("settings") && schema["settings"].is_array() ? schema["settings"] : nlohmann::json::array();
+        const bool found = std::any_of(settings.begin(), settings.end(), [&](const nlohmann::json& a_setting) {
+            return a_setting.is_object() && a_setting.value("type", std::string()) == "status" && a_setting.value("key", std::string()) == a_key;
+        });
+        if (!found) {
+            return Result::NotFound;
+        }
+        it->statuses[std::string(a_key)] = Clip(a_text, kMaxStatusLength);
+        if (a_moduleId) {
+            *a_moduleId = it->id;
+        }
         return Result::Ok;
     }
 

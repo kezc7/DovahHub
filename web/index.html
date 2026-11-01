@@ -250,7 +250,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i>DovahHub v0.94.0-beta<span></span></div>
+      <div class="hearth-topbar-version"><i></i>DovahHub v0.95.0<span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -705,6 +705,8 @@
                   </div>
                   <p class="hearth-detail-note" id="companion-dismiss-note" aria-live="polite"></p>
                 </div>
+                <!-- Other mods' blocks for this companion (DovahHub_API.h AddSection). -->
+                <div class="wf-module-sections" data-module-sections="companions" hidden></div>
               </div>
               <div class="hearth-companion-portrait-column">
                 <div class="hearth-companion-portrait-frame hearth-person-portrait" id="companion-portrait-frame">
@@ -1464,6 +1466,7 @@
               <div><dt>Different foes</dt><dd id="bestiary-fact-kinds">0</dd></div>
               <div><dt>Most hunted</dt><dd id="bestiary-fact-top">&mdash;</dd></div>
             </dl>
+            <div class="wf-module-sections" data-module-sections="bestiary" hidden></div>
           </aside>
         </div>
       </section>
@@ -1801,6 +1804,7 @@
             <div class="hearth-rule"></div>
             <div class="hearth-detail-kicker">Bounties</div>
             <div class="hearth-stats" id="character-bounties"></div>
+            <div class="wf-module-sections" data-module-sections="character" hidden></div>
           </aside>
         </div>
       </section>
@@ -4040,6 +4044,7 @@
           clearPersonOBody();
           hidePeoplePortrait();
           if (route === 'character') showCharacterModel();
+          if (route === 'character' && window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('character', { actor: 'player' });
           // Companions shows its companion live.
           if (route === 'companions') showCompanionPortrait(companionById(selectedCompanionId));
           // The Wardrobe tab's try-on view.
@@ -6036,6 +6041,7 @@
 
     function showCompanionDetails(companion) {
       if (window.dovahhubTogetherCompanion) window.dovahhubTogetherCompanion(companion);
+      if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('companions', companion && companion.refId > 0 ? { refId: companion.refId } : null);
       renderCompanionDismiss(companion);
       if (!companion) {
         companionDetailKicker.textContent = '—';
@@ -11437,6 +11443,7 @@
     }
 
     function showBestiaryDetails(entry) {
+      if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('bestiary', entry ? { name: entry.name, race: entry.race || '' } : null);
       setBestiaryFact('bestiary-detail-name', entry ? entry.name : '—');
       setBestiaryFact('bestiary-detail-kind', entry ? [entry.category, entry.race].filter(Boolean).join(' · ') : 'Select a foe from the list.');
       setBestiaryFact('bestiary-detail-kills', entry ? entry.kills.toLocaleString('en-US') + (entry.kills === 1 ? ' time' : ' times') : '—');

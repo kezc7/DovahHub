@@ -245,7 +245,8 @@ namespace DovahHub::Scrapbook
     void Moment(std::uint64_t eventId, const std::string& kind)
     {
         // The big moments only. A dragon is pictured a little later, once it has fallen.
-        const bool wanted = kind == "dragon" || kind == "quest-complete" || kind == "discovery" || kind == "level" || kind == "marriage";
+        // "module-photo": another mod's moment that asked for a picture (AddStoryEvent's photo).
+        const bool wanted = kind == "dragon" || kind == "quest-complete" || kind == "discovery" || kind == "level" || kind == "marriage" || kind == "module-photo";
         if (!wanted || !ready.load()) return;
         {
             const std::lock_guard lock{ mutex };

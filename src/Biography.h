@@ -17,6 +17,12 @@ namespace DovahHub::Biography
         std::function<Json()> totals;
     };
     void Configure(Helpers helpers, bool installed);
+    // Another mod's moment (DovahHub_API.h AddStoryEvent). Accept: any thread, the checks that can be made
+    // now; Ok means Tell will record it unless the story changes in between. Tell: game thread. a_date
+    // formats a past day count in the game's calendar.
+    enum class ModuleAnswer { Ok, Duplicate, Refused, NoSave };
+    ModuleAnswer Accept(const ModuleMoment& moment);
+    void Tell(ModuleMoment moment, const std::function<std::string(double)>& a_date);
     // Called on the game thread with each recorded event's id and kind.
     void OnRecorded(std::function<void(std::uint64_t, const std::string&)> callback);
     void SetReady(bool value);

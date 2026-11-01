@@ -30,6 +30,68 @@ namespace DovahHub::Biography
         if (kind == "marriage" || kind == "adoption" || kind == "home" || kind == "companion" || kind == "milestone") return Life;
         return 0;
     }
+    unsigned ModuleCategory(std::string_view kind) {
+        if (kind == "joined" || kind == "acquired" || kind == "lost" || kind == "note") return Life;
+        if (kind == "built" || kind == "achieved") return Progress;
+        if (kind == "found") return Exploration;
+        if (kind == "defeated") return Combat;
+        return 0;
+    }
+    std::optional<ModuleMoment> ReadModuleMoment(std::string_view module, std::string_view json, std::string* why) {
+        const auto fail = [&](const char* reason) { if (why) *why = reason; return std::optional<ModuleMoment>{}; };
+        if (json.size() > kMaxModuleEventBytes) return fail("over 4 KiB");
+        const auto data = Json::parse(json, nullptr, false);
+        if (!data.is_object()) return fail("not a JSON object");
+        const auto text = [&](const char* field, std::size_t max, std::string& out) {
+            if (!data.contains(field)) return true;
+            if (!data[field].is_string()) return false;
+            out = data[field].get<std::string>();
+            if (out.size() > max || out.find('\0') != std::string::npos) return false;
+            for (auto& c : out) if (static_cast<unsigned char>(c) < 0x20) c = ' ';
+            return true;
+        };
+        ModuleMoment m; m.module = std::string(module);
+        std::string key, subject, detail, line;
+        if (!text("key", 200, key) || key.find_first_not_of(' ') == std::string::npos) return fail("no key, or a key over 200 chars");
+        if (!text("kind", 32, m.kind) || !ModuleCategory(m.kind)) return fail("an unknown kind");
+        if (!text("subject", 120, subject) || !text("detail", 240, detail) || !text("text", 240, line)) return fail("subject, detail or text too long, or not text");
+        if (m.kind == "note" && line.find_first_not_of(' ') == std::string::npos) return fail("a note needs text");
+        if (m.kind != "note" && line.empty() && subject.find_first_not_of(' ') == std::string::npos) return fail("no subject and no text");
+        if (data.contains("value")) {
+            if (!data["value"].is_number() || data["value"].get<double>() < 0 || data["value"].get<double>() > 1000000) return fail("value outside 0..1000000");
+            m.event.value = static_cast<unsigned>(data["value"].get<double>());
+        }
+        if (data.contains("date")) {
+            if (!data["date"].is_number() || !std::isfinite(data["date"].get<double>()) || data["date"].get<double>() < 0 || data["date"].get<double>() > 1e8) return fail("date is not game days passed");
+            m.days = data["date"].get<double>();
+        }
+        if (data.contains("photo") && !data["photo"].is_boolean()) return fail("photo is not true or false");
+        m.photo = data.value("photo", false);
+        m.event.kind = "milestone";
+        m.event.key = "module:" + m.module + ":" + key;
+        m.event.subject = subject;
+        if (!line.empty()) {
+            m.event.detail = detail.empty() ? line : line + " " + detail;
+            m.event.source = "module:" + m.module + ":" + m.kind + ":line";
+        } else {
+            m.event.detail = detail;
+            m.event.source = "module:" + m.module + ":" + m.kind;
+        }
+        return m;
+    }
+    bool IsModuleEvent(const Event& e) { return e.kind == "milestone" && e.source.starts_with("module:"); }
+    std::string ModuleIdOf(const Event& e) {
+        if (!IsModuleEvent(e)) return {};
+        const auto end = e.source.find(':', 7);
+        return e.source.substr(7, end == std::string::npos ? std::string::npos : end - 7);
+    }
+    std::string ModuleKindOf(const Event& e) {
+        if (!IsModuleEvent(e)) return {};
+        const auto start = e.source.find(':', 7);
+        if (start == std::string::npos) return {};
+        const auto end = e.source.find(':', start + 1);
+        return e.source.substr(start + 1, end == std::string::npos ? std::string::npos : end - start - 1);
+    }
     QuestClass ClassifyQuest(const QuestEvidence& evidence) {
         // A journal entry or a quest type means the player sees it. Named Story Manager quests count
         // as radiant (the game has no radiant flag); unnamed ones and the export flag are background.

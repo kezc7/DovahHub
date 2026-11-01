@@ -43,6 +43,11 @@ const STUB = `
     __moduleTest.calls.push(call);
     setTimeout(function () {
       let reply;
+      if (call.module === 'extras') {
+        reply = call.request === 'action' ? { message: 'Rebuilt.' } : call.request === 'settings' ? { summon: { device: 'keyboard', code: 34, name: 'G' } } : { ok: true };
+        window.dovahhubModuleReply(call.token, reply);
+        return;
+      }
       if (call.module !== 'sample') reply = { error: 'no such module' };
       else if (call.request === 'ping') reply = { pong: true, module: 'sample', gameDays: 12.5 };
       else if (call.request === 'push') { reply = { queued: true }; setTimeout(function () { window.dovahhubModulePush('sample', { pushed: true, from: 'the test' }); }, 50); }
@@ -146,6 +151,60 @@ const CHECKS = `
   window.dovahhubPendingModuleRoute('module-sample');
   window.dovahhubSetModules(['sample'], [info]);
   check(await until(() => document.querySelector('.hearth-route-tab[data-route="module-sample"]').classList.contains('is-active')), 'a restored module tab opens once it is back');
+
+  // 0.95: button, status and binding settings; AddSection blocks; a module's title for Your Story.
+  window.__sectionAsks = [];
+  window.dovahhubModuleSections = function (raw) { __sectionAsks.push(JSON.parse(raw)); };
+  const extras = { id: 'extras', tab: '', pageDir: '', version: '0.1.0', registered: true, pageOnly: false,
+    sections: { companions: 'Pet' }, statuses: { forge: 'Starting' },
+    settings: { title: 'Extras', settings: [
+      { key: 'rebuild', label: 'Rebuild the list', type: 'button', text: 'Rebuild' },
+      { key: 'forge', label: 'Forges', type: 'status', value: '...' },
+      { key: 'summon', label: 'Call your pet', type: 'binding' }] } };
+  window.dovahhubSetModules(['sample', 'extras'], [info, extras]);
+  document.querySelector('.hearth-route-tab[data-route="settings"]').click();
+  const kickers = Array.from(document.querySelectorAll('#module-settings .hearth-detail-kicker'));
+  const extrasKicker = kickers.find((k) => k.textContent === 'Extras');
+  check(!!extrasKicker, 'a settings-only module gets its Settings section');
+  const rows = [];
+  for (let node = extrasKicker.nextElementSibling; node && node.classList.contains('hearth-setting-row'); node = node.nextElementSibling) rows.push(node);
+  check(rows.length === 3, 'button, status and binding rows');
+  const status = rows[1].querySelector('.wf-module-status');
+  check(status && status.textContent === 'Starting', 'a status shows the text the module last set');
+  window.dovahhubModuleStatus('extras', 'forge', '2 forges running');
+  check(status.textContent === '2 forges running', 'SetSettingStatus changes it on screen');
+  const before = __moduleTest.calls.length;
+  rows[0].querySelector('button').click();
+  check(await until(() => rows[0].querySelector('small').textContent === 'Rebuilt.'), 'a button sends "action" and shows the reply');
+  check(__moduleTest.calls.slice(before).some((c) => c.module === 'extras' && c.request === 'action' && c.payload.key === 'rebuild'), 'the action carries the key');
+  const bind = rows[2].querySelector('.wf-module-binding > button');
+  check(await until(() => bind.textContent === 'G'), 'a binding shows the one the module reports');
+  bind.click();
+  check(rows[2].querySelector('.wf-module-binding').classList.contains('is-capturing'), 'clicking it waits for a key');
+  document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH', key: 'H', shiftKey: true, bubbles: true }));
+  const sent = __moduleTest.calls.filter((c) => c.module === 'extras' && c.request === 'setting').pop();
+  check(sent && sent.payload.key === 'summon' && sent.payload.value.device === 'keyboard' && sent.payload.value.code === 0x23 && sent.payload.value.shift === true && sent.payload.value.name === 'Shift + H', 'Shift+H is sent as scan code 0x23 with Shift');
+  check(bind.textContent === 'Shift + H' && !rows[2].querySelector('.wf-module-binding').classList.contains('is-capturing'), 'the capture ends on the key');
+  bind.click();
+  document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+  check(bind.textContent === 'Shift + H', 'Escape cancels a capture and keeps the binding');
+  rows[2].querySelector('.wf-module-binding > button + button').click();
+  check(__moduleTest.calls.filter((c) => c.module === 'extras' && c.request === 'setting').pop().payload.value === null && bind.textContent === 'Not set', 'Clear sends null');
+
+  const companionBlocks = document.querySelector('[data-module-sections="companions"]');
+  window.dovahhubModuleSectionsFor('companions', { refId: 0x1A694 });
+  const ask = __sectionAsks.pop();
+  check(ask && ask.tab === 'companions' && ask.refId === 0x1A694 && ask.token, 'a companion shown asks native for the blocks');
+  window.dovahhubModuleSectionsReply('someone-else-s1', 'companions', [{ module: 'extras', title: 'Wrong', rows: [{ label: 'x', value: 'y' }] }]);
+  check(companionBlocks.hidden && !companionBlocks.children.length, 'another page’s reply is ignored');
+  window.dovahhubModuleSectionsReply(ask.token, 'companions', [{ module: 'extras', title: 'Pet', rows: [{ label: 'Fed', value: '2 hours ago' }, { label: 'Mood', value: '' }] }]);
+  check(!companionBlocks.hidden && companionBlocks.querySelector('.hearth-detail-kicker').textContent === 'Pet' &&
+    Array.from(companionBlocks.querySelectorAll('dt')).map((d) => d.textContent).join() === 'Fed,Mood' && companionBlocks.querySelectorAll('dd')[1].textContent === '—', 'the block is drawn under its title');
+  window.dovahhubModuleSectionsFor('bestiary', { name: 'Frost Troll', race: 'Troll' });
+  check(!__sectionAsks.length && document.querySelector('[data-module-sections="bestiary"]').hidden, 'a tab with no blocks asks nothing');
+  window.dovahhubModuleSectionsFor('companions', null);
+  check(companionBlocks.hidden && !companionBlocks.children.length, 'nobody shown clears the blocks');
+  check(window.dovahhubModuleTitle('extras') === 'Extras' && window.dovahhubModuleTitle('sample') === manifest.tab, 'Your Story labels a module moment with the module');
   return checks;
 `;
 

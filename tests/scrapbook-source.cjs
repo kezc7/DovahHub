@@ -11,7 +11,7 @@ assert(native.includes('depthPriority = 0;')&&native.includes('inputContext = Co
 // Copy on one frame, read on the next; encode off the game's threads.
 assert(native.includes('phase.compare_exchange_strong(armed, Copied)')&&!/Attempt[^]*staging->Release[^]*void Later/.test(native)&&native.includes('std::thread([frame = std::move(frame), taken]()'));
 // Your Story calls out after its lock is released.
-assert(bio.includes('if (id && recorded) recorded(id,kind);  // outside the lock'));
+assert(bio.includes('if (id && recorded) recorded(id,photo ? std::string("module-photo") : kind);  // outside the lock'));
 // Co-save and page wiring.
 for(const call of ['DovahHub::Scrapbook::Save(a_intfc)','DovahHub::Scrapbook::Load(a_intfc, version, length)','DovahHub::Scrapbook::Revert()','DovahHub::Scrapbook::Decorate(result)','DovahHub::Biography::OnRecorded('])assert(main.includes(call),call);
 assert(page.includes(String.raw`/^story-photos\/[0-9a-f]{16}-[0-9]+\.jpg$/`)&&!/innerHTML/.test(page));

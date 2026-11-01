@@ -175,6 +175,37 @@ int main() {
         Check(Title(done)=="The Golden Claw" && Title(start)=="The Golden Claw" && Title(begin).empty(),"quest titles stay natural");
         auto technical=start; technical.questClass="technical"; Check(Title(technical).empty(),"technical quests cannot title chapters");
     }
+    // Other mods' moments (AddStoryEvent): checked, saved as milestones an older build reads, told by kind.
+    {
+        std::string why;
+        auto horse=ReadModuleMoment("stable",R"({"key":"horse:Skyrim.esm|0x109C5","kind":"joined","subject":"Frost","detail":"from Riften's stables","date":12.5,"photo":true})",&why);
+        Check(horse && horse->kind=="joined" && horse->days==12.5 && horse->photo,"a horse joins");
+        Check(horse->event.kind=="milestone" && horse->event.key=="module:stable:horse:Skyrim.esm|0x109C5" && horse->event.source=="module:stable:joined","stored as a milestone");
+        Check(IsModuleEvent(horse->event) && ModuleIdOf(horse->event)=="stable" && ModuleKindOf(horse->event)=="joined","read back as the module's");
+        Check(Narrate(horse->event,"first","Ada")=="Frost joined me, from Riften's stables.","first person");
+        Check(Narrate(horse->event,"third","Ada")=="Frost joined Ada, from Riften's stables.","third person");
+        Check(Title(horse->event)=="Frost Joins the Road" && Rank(horse->event)==50,"title and rank");
+        auto forge=ReadModuleMoment("works",R"({"key":"forge:1","kind":"built","subject":"a Dwemer forge"})",&why);
+        Check(forge && Narrate(forge->event,"first","Ada")=="I built a Dwemer forge." && ModuleCategory("built")==Progress,"built, a progress moment");
+        auto line=ReadModuleMoment("pets",R"({"key":"pet:1","kind":"note","text":"Mittens slept on my bedroll.","subject":"Mittens"})",&why);
+        Check(line && line->event.source=="module:pets:note:line" && Narrate(line->event,"third","Ada")=="Mittens slept on my bedroll." && Title(line->event).empty(),"a module's own line, used as is");
+        Check(ModuleCategory("found")==Exploration && ModuleCategory("defeated")==Combat && ModuleCategory("lost")==Life && !ModuleCategory("level"),"categories");
+        Check(!ReadModuleMoment("pets",R"({"kind":"joined","subject":"Mittens"})",&why) && !why.empty(),"a key is required");
+        Check(!ReadModuleMoment("pets",R"({"key":"x","kind":"level","subject":"Mittens"})",&why),"DovahHub's own kinds are not a module's");
+        Check(!ReadModuleMoment("pets",R"({"key":"x","kind":"note","subject":"Mittens"})",&why),"a note needs text");
+        Check(!ReadModuleMoment("pets",R"({"key":"x","kind":"joined"})",&why),"no subject and no text");
+        Check(!ReadModuleMoment("pets",R"({"key":"x","kind":"joined","subject":"M","value":-1})",&why),"value range");
+        Check(!ReadModuleMoment("pets",R"({"key":"x","kind":"joined","subject":"M","date":"yesterday"})",&why),"date is game days");
+        Check(!ReadModuleMoment("pets",std::string(5000,' '),&why) && !ReadModuleMoment("pets","[1]",&why),"size and shape");
+        // Recorded and deduplicated by key; saved and read back; a book files it under its category.
+        Store moments; moments.options.enabled=true; Book book;
+        auto event=horse->event; event.days=12.5; event.date="Morndas"; Check(moments.Record(event),"recorded");
+        Check(!moments.Record(event),"the same key is told once");
+        Store again; Check(again.Decode(moments.Encode()) && again.events.size()==1 && IsModuleEvent(again.events[0]),"survives the save");
+        book.Sync(again,"Ada");
+        const auto& row=book.Entries()[0];
+        Check(row["kind"]=="module" && row["module"]=="stable" && row["moduleKind"]=="joined" && row["category"]==Life && book.Counts().value("module",0u)==1,"the page sees the module's kind");
+    }
     Check(NarrateTravel({"Riften","Shor's Stone","Fort Greenwall"},"the Rift","first","Ada")=="I explored the Rift, discovering Riften, Shor's Stone and Fort Greenwall.","three places");
     Check(NarrateTravel({"A","B","C","D","E"},"","third","Ada")=="Ada travelled on, discovering A, B, C and 2 more places.","more places, no common place");
     Check(NarrateTravel({"A","B","C","D"},"","chronicle","Ada")=="The road led on through A, B, C and 1 more place.","one more place");

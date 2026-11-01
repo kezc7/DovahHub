@@ -185,8 +185,40 @@ int main()
         assert(script == R"(window.dovahhubModulePush && window.dovahhubModulePush("stable",{"renamed":{"name":"Frost</script>"}});)");
     }
 
+    // AddSection: the three tabs only, a title at most 64 bytes, an empty title removes the block.
+    {
+        const auto module = registry.Find("stable")->handle;
+        const auto before = registry.Generation();
+        assert(registry.SetSection(module, "companions", "Horse") == Result::Ok);
+        assert(registry.SetSection(module, "bestiary", "Hunted from the saddle") == Result::Ok);
+        assert(registry.Generation() > before);
+        assert(registry.Get(module)->sections.size() == 2 && registry.Get(module)->sections.at("companions") == "Horse");
+        assert(registry.SetSection(module, "companions", "Mount") == Result::Ok && registry.Get(module)->sections.at("companions") == "Mount");
+        assert(registry.SetSection(module, "people", "Horse") == Result::InvalidArgument);
+        assert(registry.SetSection(module, "character", std::string(65, 'x')) == Result::InvalidArgument);
+        assert(registry.SetSection(4242, "character", "Horse") == Result::InvalidModule);
+        assert(registry.SetSection(module, "bestiary", "") == Result::Ok && !registry.Get(module)->sections.contains("bestiary"));
+    }
+
+    // SetSettingStatus: only a "status" setting's key; kept with the module; gone when the schema drops it.
+    {
+        const auto module = registry.Find("stable")->handle;
+        assert(registry.SetSettings(module, R"({"settings":[{"key":"names","type":"toggle"},{"key":"stabled","type":"status","value":"..."}]})") == Result::Ok);
+        const auto before = registry.Generation();
+        std::string id;
+        assert(registry.SetStatus(module, "stabled", "3 horses\nstabled", &id) == Result::Ok && id == "stable");
+        assert(registry.Get(module)->statuses.at("stabled") == "3 horses stabled");
+        assert(registry.Generation() == before);
+        assert(registry.SetStatus(module, "names", "on") == Result::NotFound);
+        assert(registry.SetStatus(module, "missing", "x") == Result::NotFound);
+        assert(registry.SetStatus(4242, "stabled", "x") == Result::InvalidModule);
+        assert(registry.SetStatus(module, "stabled", std::string(300, 'y')) == Result::Ok && registry.Get(module)->statuses.at("stabled").size() == DovahHub::Modules::kMaxStatusLength);
+        assert(registry.SetSettings(module, R"({"settings":[{"key":"names","type":"toggle"}]})") == Result::Ok);
+        assert(registry.Get(module)->statuses.empty());
+    }
+
     // Callbacks are only ever called by the caller, with copies.
     assert(g_requests == 0);
-    std::cout << "PASS module registry: register, duplicate, short descs, groups, settings, unregister, order\n";
+    std::cout << "PASS module registry: register, duplicate, short descs, groups, settings, sections, statuses, unregister, order\n";
     return 0;
 }

@@ -28,8 +28,27 @@ namespace DovahHub::Biography
             return out;
         }
     }
+    namespace {
+        // Another mod's moment: its own line, or a sentence for its kind with the detail after it.
+        std::string NarrateModule(const Event& e, const std::string& who, std::string_view perspective) {
+            if (e.source.ends_with(":line")) return e.detail;
+            const auto kind=ModuleKindOf(e);
+            const std::string me=perspective=="first" ? "me" : who;
+            std::string text;
+            if (kind=="joined") text=e.subject+" joined "+me;
+            else if (kind=="acquired") text=who+" came by "+e.subject;
+            else if (kind=="lost") text=who+" lost "+e.subject;
+            else if (kind=="built") text=who+" built "+e.subject;
+            else if (kind=="achieved") text=who+" achieved "+e.subject;
+            else if (kind=="found") text=who+" found "+e.subject;
+            else if (kind=="defeated") text=who+" defeated "+e.subject;
+            else return e.detail;
+            return text+(e.detail.empty() ? "" : ", "+e.detail)+".";
+        }
+    }
     std::string Narrate(const Event& e, std::string_view perspective, std::string_view name) {
         const std::string who=perspective=="first" ? "I" : name.empty() ? "The Dragonborn" : std::string(name);
+        if (IsModuleEvent(e)) return NarrateModule(e,who,perspective);
         const auto questClass=QuestClassFromName(e.questClass);
         if (e.kind.starts_with("quest-") && IsHiddenQuest(questClass)) return HiddenQuestText(e);
         std::string text;
@@ -65,6 +84,10 @@ namespace DovahHub::Biography
     }
     int Rank(const Event& e) {
         if (e.kind.starts_with("quest-") && IsHiddenQuest(QuestClassFromName(e.questClass))) return 0;
+        if (IsModuleEvent(e)) {
+            const auto kind=ModuleKindOf(e);
+            return kind=="joined" || kind=="lost" ? 50 : kind=="acquired" || kind=="achieved" || kind=="defeated" ? 40 : kind=="built" ? 30 : kind=="found" ? 12 : 25;
+        }
         if (e.kind=="dragon") return 90;
         if (e.kind=="marriage") return 85;
         if (e.kind=="adoption") return 80;
@@ -81,6 +104,15 @@ namespace DovahHub::Biography
     }
     std::string Title(const Event& e) {
         if (e.kind.starts_with("quest-") && IsHiddenQuest(QuestClassFromName(e.questClass))) return {};
+        if (IsModuleEvent(e)) {
+            const auto kind=ModuleKindOf(e);
+            if (e.subject.empty() || kind=="note") return {};
+            if (kind=="joined") return e.subject+" Joins the Road";
+            if (kind=="lost") return "Farewell, "+e.subject;
+            if (kind=="defeated") return "The Fall of "+e.subject;
+            if (kind=="found") return "Finding "+e.subject;
+            return e.subject;
+        }
         if (e.kind=="dragon") return e.subject.find("Dragon")!=std::string::npos ? "The Dragon "+(e.location.empty() ? std::string("in the Wilds") : "at "+e.location) : "The Fall of "+e.subject;
         if (e.kind=="marriage") return "Wed to "+e.subject;
         if (e.kind=="adoption") return e.subject+" Comes Home";
@@ -109,6 +141,8 @@ namespace DovahHub::Biography
             const bool backgroundQuest=e.kind.starts_with("quest-") && IsHiddenQuest(QuestClassFromName(e.questClass));
             auto row=EventJson(e);
             row["hidden"]=backgroundQuest;
+            // Another mod's moment shows as its own kind, filed under its kind's category.
+            if (IsModuleEvent(e)) { row["kind"]="module"; row["module"]=ModuleIdOf(e); row["moduleKind"]=ModuleKindOf(e); row["category"]=ModuleCategory(ModuleKindOf(e)); }
             row["text"]=Narrate(e,store.options.perspective,name);
             entries.push_back(std::move(row));
             if (backgroundQuest) { ++processed; continue; }
@@ -125,7 +159,8 @@ namespace DovahHub::Biography
                 if (auto title=Title(e); !title.empty()) { chapters.back()["rank"]=rank; chapters.back()["title"]=std::move(title); }
             }
             chapters.back()["entries"].push_back(e.id);
-            counts[e.kind]=counts.value(e.kind,0u)+1;
+            const std::string counted=IsModuleEvent(e) ? "module" : e.kind;
+            counts[counted]=counts.value(counted,0u)+1;
             const auto index=[&](Json& list,auto& lookup,const std::string& key,const std::string& name,const std::string& context) {
                 const auto found=lookup.find(key); std::size_t position=0;
                 if(found==lookup.end()) {

@@ -46,6 +46,12 @@ namespace DovahHub::ModuleHost
     // Listeners (any thread; the work is queued to the game thread or a worker).
     void OnModuleCall(const char* a_payload);   // {module, request, payload, token}
     void OnModuleFiles(const char* a_payload);  // {module}: its index.html, css and js
+    // {tab, token, refId (companions), name and race (bestiary)}: every module's AddSection block for
+    // that tab, asked of the modules on the game thread.
+    void OnModuleSections(const char* a_payload);
+
+    // A module with that id is registered (any thread).
+    bool HasModule(std::string_view a_id);
 
     // SKSE messaging to listeners of "DovahHub" (game thread).
     void Dispatch(std::uint32_t a_type, const std::string& a_json);
@@ -61,6 +67,9 @@ namespace DovahHub::Core
     const char* HostName();                                  // "Magelight", "PrismaUI", "None"; any thread
     std::string OpenKeyName();                               // "N"
     void OpenHub();                                          // as the hotkey does
+    bool CloseHub();                                         // as Escape does; false when it wasn't open
+    std::string ActorKey(std::uint32_t a_refId);             // the actor's FormKey, "" when not an actor
+    std::string GameDate(double a_days);                     // a day count, in the game's calendar
 
     DOVAHHUB_API::Result SaveOutfit(const char* a_actor, const char* a_name, std::uint32_t* a_outId);
     DOVAHHUB_API::Result EquipOutfit(const char* a_actor, std::uint32_t a_id);
