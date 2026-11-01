@@ -53,6 +53,8 @@
 //                                    // {"error":"unknown request"} for nullptr, {"error":"no such module"}
 //   mod.onPush(json => ...)          // what PushJson sent
 //   mod.onEvent(name => ...)         // "tabShown", "tabHidden"
+//   mod.confirm({text, yes, no, danger}).then(yes => ...)   // 0.95.1+: DovahHub's question box, works with a
+//                                    // controller (window.confirm doesn't); false for cancel or B
 //
 // Rows and buttons that should take the controller's highlight use the same .wf-* classes and plain
 // <button>s as DovahHub's own tabs; the panel is an ordinary tab for LB/RB and the D-pad. MODULE-STYLE.md,

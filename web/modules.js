@@ -41,7 +41,58 @@
         });
       },
       onPush: function (fn) { if (typeof fn === 'function') entry.pushHandlers.push(fn); },
-      onEvent: function (fn) { if (typeof fn === 'function') entry.eventHandlers.push(fn); }
+      onEvent: function (fn) { if (typeof fn === 'function') entry.eventHandlers.push(fn); },
+      confirm: confirmBox
+    });
+  }
+
+  // mod.confirm({text, yes, no, danger}): a Promise of true (yes) or false (no, B, or another confirm
+  // taking its place). DovahHub's own question box; the controller stays inside it and starts on the
+  // safe button, since window.confirm doesn't work with a pad.
+  let openConfirm = null;
+  function confirmBox(options) {
+    const settings = options && typeof options === 'object' ? options : { text: options };
+    if (openConfirm) openConfirm(false);
+    return new Promise(function (resolve) {
+      const before = document.querySelector('[data-meridian-focused]') || document.activeElement;
+      const overlay = document.createElement('div');
+      overlay.className = 'wf-game-question wf-module-confirm';
+      overlay.setAttribute('role', 'alertdialog');
+      overlay.setAttribute('aria-modal', 'true');
+      const box = document.createElement('div');
+      box.className = 'wf-game-question__box';
+      const text = document.createElement('p');
+      text.textContent = String(settings.text || 'Are you sure?');
+      const buttons = document.createElement('div');
+      buttons.className = 'wf-game-question__buttons';
+      const yes = document.createElement('button');
+      yes.type = 'button';
+      yes.className = 'hearth-proof-button' + (settings.danger ? ' hearth-proof-button--danger' : '');
+      yes.textContent = String(settings.yes || 'Yes');
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.className = 'hearth-proof-button';
+      no.textContent = String(settings.no || 'Cancel');
+      buttons.append(yes, no);
+      box.append(text, buttons);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+      let dispose = null;
+      const done = function (answer) {
+        if (openConfirm !== done) return;
+        openConfirm = null;
+        if (dispose) dispose();
+        overlay.remove();
+        if (before && typeof before.focus === 'function' && document.contains(before)) before.focus();
+        resolve(answer);
+      };
+      openConfirm = done;
+      yes.addEventListener('click', function () { done(true); });
+      no.addEventListener('click', function () { done(false); });
+      if (window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
+        dispose = window.MeridianInput.attachNavigation({ root: overlay, initialFocus: no, onBack: function () { done(false); return true; } });
+      }
+      no.focus();
     });
   }
 

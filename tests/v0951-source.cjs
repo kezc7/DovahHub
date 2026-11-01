@@ -32,3 +32,12 @@ assert(homes.includes('if (confidence != "confirmed" && visit == visits.end() &&
 
 assert(fs.existsSync('src/api/MODULE-STYLE.md') && fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8').includes('DovahDamage'));
 console.log('PASS 0.95.1: journal quests only, plain suite rows, backed family card, no unfound homes, module style guide');
+// mod.confirm, documented in the header and the guide.
+{
+  const modules = fs.readFileSync('web/modules.js', 'utf8');
+  const guide = fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8');
+  assert(modules.includes('confirm: confirmBox') && modules.includes('initialFocus: no, onBack: function () { done(false); return true; }'));
+  assert(fs.readFileSync('src/api/DovahHub_API.h', 'utf8').includes('mod.confirm({text, yes, no, danger})'));
+  for (const text of ['## Must not', '## Supported names', '## Sub-tabs inside a module', '## Bars', '## Confirming a destructive action', '## Controller', 'data-meridian-focused']) assert(guide.includes(text), text);
+  console.log('PASS mod.confirm and the module style guide sections');
+}

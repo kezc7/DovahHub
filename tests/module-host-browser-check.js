@@ -221,6 +221,21 @@ const CHECKS = `
   openKey.value = String(0x31); openKey.dispatchEvent(new Event('change'));
   await wait(150);
   check(openOwner.hidden && __keyAsks.pop() === 'N', 'DovahHub’s own entry is not a clash');
+  // mod.confirm: DovahHub's question box, starting on Cancel; Yes, Cancel, B, and a newer one replacing it.
+  const mod = window.dovahhubModule('extras');
+  let asked = mod.confirm({ text: 'Let Frost go?', yes: 'Let go', danger: true });
+  let box = document.querySelector('.wf-module-confirm');
+  check(box && box.querySelector('p').textContent === 'Let Frost go?' && box.querySelector('.hearth-proof-button--danger').textContent === 'Let go' && document.activeElement.textContent === 'Cancel', 'a confirm shows its question and starts on Cancel');
+  box.querySelector('.hearth-proof-button--danger').click();
+  check(await asked === true && !document.querySelector('.wf-module-confirm'), 'Yes answers true and closes it');
+  asked = mod.confirm('Release all?');
+  document.querySelector('.wf-module-confirm .hearth-proof-button:not(.hearth-proof-button--danger) + .hearth-proof-button').click();
+  check(await asked === false, 'Cancel answers false');
+  asked = mod.confirm('First?');
+  const second = mod.confirm('Second?');
+  check(await asked === false && document.querySelectorAll('.wf-module-confirm').length === 1, 'a newer confirm takes the place of an older one');
+  document.querySelector('.wf-module-confirm .hearth-proof-button').click();
+  check(await second === true, 'the newer one still answers');
   check(window.dovahhubModuleTitle('extras') === 'Extras' && window.dovahhubModuleTitle('sample') === manifest.tab, 'Your Story labels a module moment with the module');
   return checks;
 `;

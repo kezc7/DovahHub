@@ -1,59 +1,122 @@
 # Module page style
 
-How a module's tab page (DovahHub_API.h, `pageDir`) should look, so it sits in DovahHub like one of its own tabs and not like a page from somewhere else. DovahDamage's page is the worked example: `DovahDamage/Data/PrismaUI/views/DovahHub/modules/damage/` (`index.html`, `damage.css`, `damage.js`).
+How a module's tab page (DovahHub_API.h, `pageDir`) should look, so it sits in DovahHub like one of its own tabs and not like a page from somewhere else. DovahDamage's page is the worked example: `DovahDamage/Data/PrismaUI/views/DovahHub/modules/damage/` (`index.html`, `damage.css`, `damage.js`). Its one slip, rounded tile corners, is noted under "Must not".
 
 The page is put into DovahHub's own document, inside a tab panel; it is not a separate page. So DovahHub's fonts, colours, themes and controller support already apply. Your job is to use them, and not to override them.
 
 ## Rules
 
 1. **Scope everything under one root class of your own.** Give the outermost element in your `index.html` a class named after your mod (DovahDamage: `<div class="ddmg">`), and start every rule in your CSS with it (`.ddmg .ddmg__tile { … }`). Your styles then can't leak into DovahHub's other tabs, and theirs can't break yours.
-2. **No fonts, colours or backgrounds of your own.** Don't load fonts, don't set `font-family`, and don't use fixed colours (`#fff`, `rgb(…)`) or solid panel backgrounds. Use the variables below. They change with the player's theme (Skyrim and its red, pink, green and blue variants), and fixed values make the page look pasted in.
-3. **Don't style `html`, `body`, `button`, `input`, `select` or `h1`–`h6` globally.** Those rules land on all of DovahHub. Style your own classes only.
-4. **No `<iframe>`, no `@import`, no external URLs.** Everything comes from your `pageDir`. Scripts inside `index.html` don't run; put them in your `.js` files.
-5. **Use plain `<button>`s for anything clickable.** The controller's D-pad highlight finds buttons, links and form fields on its own, and A presses them. Don't build clickable `<div>`s.
-6. **Fill the panel; don't frame it.** Your page is already inside DovahHub's panel. No outer border, box shadow or background. Keep your own layout calm: `display: flex` or `grid` with `gap`, and a sensible `max-width` for text (DovahDamage: `64rem`).
+2. **Colours, lines and fonts come from DovahHub's variables** (below), never from fixed values. They change with the player's theme (Skyrim and its red, pink, green and blue variants).
+3. **Use DovahHub's classes** (below) for headings, notes, buttons, chips, drop-downs, tick boxes, fact lists and bars. Keep your own classes for your own layout (DovahDamage's `ddmg__tiles`, `ddmg__item`), styled with the variables.
+4. **Plain `<button>`s for anything clickable**, so the controller reaches it (see "Controller").
+5. **Fill the panel; don't frame it.** Your page is already inside DovahHub's panel. Lay out with `display: flex` or `grid` and `gap`, with a sensible `max-width` for text (DovahDamage: `64rem`).
 
-## Variables (CSS custom properties)
+## Must not
+
+- **Define variables with DovahHub's names.** Writing `--dim`, `--accent`, `--line`, `--ink` or any other name in the list below, even scoped under your root class, shadows the theme's value inside your page, so your page stops following the player's theme. If you need a value of your own, give it your own prefix (`--mymod-gap`).
+- **Set fonts.** Don't load fonts (`@font-face`) and don't set `font-family`. Use `var(--font-display)` for a heading if you must name one; the body font is inherited.
+- **Set backgrounds.** No solid or gradient fills on your page, panels or rows: the world and DovahHub's panel show behind. A selected row may use `var(--select)`.
+- **Round corners.** DovahHub is square-cornered throughout; no `border-radius` on boxes, tiles, buttons or chips. (DovahDamage's `.ddmg__tile` has `border-radius: .4rem`, its one thing to drop.)
+- **Frame the page:** no outer border or box shadow around your page.
+- **Use fixed colours** (`#fff`, `rgb(…)`, named colours) for text, lines or highlights.
+- **Style elements globally:** no rules on `html`, `body`, `button`, `input`, `select`, `h1`–`h6` or `*`. They land on all of DovahHub.
+- **Use `<iframe>`, `@import` or outside URLs.** Everything comes from your `pageDir`. Scripts inside `index.html` don't run; put them in your `.js` files.
+- **Use `window.confirm`, `alert` or `prompt`.** They don't work with a controller. Use `mod.confirm` (below).
+- **Give your own controls `role="tab"`** (see "Sub-tabs").
+
+## Supported names
+
+These are a supported part of the module API. Their names stay as they are; if one ever has to change, the old name keeps working for at least one release, and the change is in DovahHub's changelog. Anything else in DovahHub's CSS (other `hearth-*` and `wf-*` names) is internal and may change without notice.
+
+**Variables:**
 
 | Use | Variable |
 |---|---|
-| Main text | `var(--ink)` |
-| Secondary text | `var(--ink-soft)` |
-| Quiet text (notes, labels) | `var(--muted)` |
-| Quietest text (meta, hints) | `var(--dim)` |
-| Highlight colour | `var(--accent)`, brighter `var(--accent-bright)` |
-| Highlight with transparency | `rgba(var(--accent-rgb), .3)` (the theme swaps the RGB triplet) |
-| Lines and borders | `var(--line)`; soft `var(--line-soft)`; strong `var(--line-strong)` |
-| Selected row background | `var(--select)` |
-| Headings font | `var(--font-display)` |
-| Body font | `var(--font-body)`, already inherited; you rarely need to set it |
+| Main text | `--ink` |
+| Secondary text | `--ink-soft` |
+| Quiet text (notes, labels) | `--muted` |
+| Quietest text (meta, hints) | `--dim` |
+| Highlight colour | `--accent`, brighter `--accent-bright` |
+| Highlight with transparency | `--accent-rgb`, as `rgba(var(--accent-rgb), .3)` (the theme swaps the triplet) |
+| Lines and borders | `--line`; soft `--line-soft`; strong `--line-strong`; `--line-rgb` for `rgba(var(--line-rgb), .2)` |
+| Selected row background | `--select` |
+| Fonts | `--font-display` (headings), `--font-body` (inherited) |
 
-DovahDamage uses `--dim`, `--accent-rgb` and inherited text colour, and nothing else, and it fits every theme.
-
-## DovahHub classes you can use
-
-These are DovahHub's own and safe inside your page. They pick up the theme and the controller highlight.
+**Classes:**
 
 | Class | What it is |
 |---|---|
 | `hearth-detail-kicker` | Small capitals section heading ("ARMOUR", "STATUS") |
 | `hearth-detail-label` | The line under a big name |
-| `hearth-detail-note` | A quiet note or empty-state sentence |
-| `hearth-rule` | A thin divider line between sections |
+| `hearth-detail-note` | A quiet note or one-line empty state |
+| `hearth-empty-title`, `hearth-empty-note` | A larger empty state: a title and a sentence under it ("No horses yet", "Buy one at any stable.") |
+| `hearth-rule` | A thin divider between sections |
 | `hearth-facts` | A `<dl>` of label and value rows: `<dl class="hearth-facts"><div><dt>Killed</dt><dd>12</dd></div></dl>` |
+| `hearth-item-badge` | A small outlined tag after a name ("EQUIPPED", "NEW") |
 | `hearth-proof-button` | A normal button; add `hearth-proof-button--danger` for destructive ones |
-| `hearth-filter-chip` | A small chip button for page switches and filters; add `is-selected` to the current one (DovahDamage's Overview, Fights, Days chips) |
+| `hearth-filter-chip` | A small chip button for sub-pages and filters; add `is-selected` to the current one |
 | `hearth-select` | A drop-down (`<select>`) styled like DovahHub's own |
-| `wf-check` | A tick box: a `<button role="checkbox" aria-checked="true">` with this class |
-| `hearth-stats`, `hearth-stat`, `hearth-stat-bar` | Stat rows with a bar, as on Character |
+| `wf-check` | A tick box: `<button class="wf-check" role="checkbox" aria-checked="true">Label</button>` |
+| `hearth-level-progress` | One labelled bar (see "Bars") |
+| `hearth-stats`, `hearth-stat`, `hearth-stat-bar` | Rows of stats with a bar under each, as on Character |
 
-Keep your own classes for your own layout (DovahDamage's `ddmg__tiles`, `ddmg__item`), styled with the variables above.
+## Sub-tabs inside a module
+
+Use **plain chips**, as DovahDamage does: a row of `<button class="hearth-filter-chip">`, with `is-selected` on the current one, and your own code showing that sub-page. The D-pad reaches them and A switches.
+
+LB and RB belong to DovahHub's own tab row: they move between DovahHub's tabs, your module's tab among them. Don't give your chips `role="tab"`, or LB/RB would start stepping through your chips and DovahHub's tabs mixed together.
+
+## Bars
+
+For a single labelled bar (a horse's stamina, a forge's progress), use DovahHub's level bar. Set the fill's width yourself:
+
+```html
+<div class="hearth-level-progress">
+  <div class="hearth-level-progress__text"><span>Stamina</span><strong>72 / 100</strong></div>
+  <i class="hearth-stat-bar"><b style="width: 72%"></b></i>
+</div>
+```
+
+The fill takes the theme's highlight. For several bars in a list, repeat that block. If you need a different look, draw your own from the variables: a track of `rgba(var(--line-rgb), .2)`, a fill of `var(--accent)`, square ends, about 4px high.
+
+## Confirming a destructive action
+
+From DovahHub 0.95.1, `mod.confirm` shows DovahHub's own question box over the page and returns a Promise of `true` (yes) or `false` (cancel, the pad's B, or another confirm taking its place). The highlight starts on the safe button and stays inside the box until it closes.
+
+```js
+if (typeof mod.confirm === 'function') {
+  mod.confirm({ text: 'Let Frost go? She will return to the wild.', yes: 'Let go', no: 'Keep her', danger: true })
+    .then(function (yes) { if (yes) mod.call('release', { horse: id }); });
+}
+```
+
+`text` is required; `yes` defaults to "Yes" and `no` to "Cancel"; `danger: true` shows the yes button in the destructive style. On an older DovahHub `mod.confirm` is missing. Check for it and, if it isn't there, do the action only from a second press (a "Press again to let go" note) rather than at once.
+
+## Controller
+
+DovahHub drives the controller for your page; you don't need any input code.
+
+- **What takes the highlight:** anything matching `button, input, select, textarea, a[href], [tabindex], [data-meridian-focusable]` that is visible and not disabled. Plain `<button>`s are the simple answer. Use `data-meridian-focusable` only for a non-button you really must make reachable.
+- **Moving:** the D-pad and left stick move the highlight to the nearest control in that direction inside your panel. A presses it. On a text field or drop-down, A starts editing, and B stops editing.
+- **The highlighted control** gets the attribute `data-meridian-focused`. DovahHub's classes already show it. For your own controls, style it with your focus style:
+
+```css
+.mymod .mymod__row:focus-visible,
+.mymod .mymod__row[data-meridian-focused] { outline: none; box-shadow: 0 0 0 2px var(--accent); }
+```
+
+- **B** goes back (or closes DovahHub at the top level). You don't handle it yourself, except inside `mod.confirm`, where it answers "cancel" for you.
 
 ## A minimal page
 
 ```html
 <!-- index.html -->
 <div class="mymod">
+  <div class="mymod__pages">
+    <button type="button" class="hearth-filter-chip is-selected">Horses</button>
+    <button type="button" class="hearth-filter-chip">Stables</button>
+  </div>
   <div class="hearth-detail-kicker">Your horses</div>
   <div class="mymod__list"></div>
   <p class="hearth-detail-note" hidden>No horses yet.</p>
@@ -61,8 +124,9 @@ Keep your own classes for your own layout (DovahDamage's `ddmg__tiles`, `ddmg__i
 ```
 
 ```css
-/* mymod.css: everything under .mymod */
+/* mymod.css: everything under .mymod; only DovahHub's variables; square corners */
 .mymod { display: flex; flex-direction: column; gap: .8rem; max-width: 60rem; }
+.mymod .mymod__pages { display: flex; gap: .4rem; flex-wrap: wrap; }
 .mymod .mymod__list { display: flex; flex-direction: column; }
 .mymod .mymod__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .8rem; padding: .45rem .6rem;
   border-bottom: 1px solid rgba(var(--accent-rgb), .15); }
@@ -79,4 +143,6 @@ mod.onEvent(function (name) { if (name === 'tabShown') { /* refresh */ } });
 
 ## Checking it
 
-Open your tab with the Skyrim theme and one of its colour variants (Settings). Nothing in your page should keep its colour when the theme changes, except the game's own art. Then walk the page with a controller: every button should take the highlight and respond to A.
+- Open your tab with the Skyrim theme and one of its colour variants (Settings). Nothing in your page should keep its colour when the theme changes, except the game's own art.
+- Walk the page with a controller: every button should take the highlight and respond to A. LB and RB should leave your tab for DovahHub's next or previous tab.
+- Try a destructive action: the confirm box should open on the safe button, and B should cancel it.

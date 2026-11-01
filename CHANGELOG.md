@@ -6,7 +6,8 @@
 - **Settings, Dovah suite:** one row per mod with its version and one plain state: Connected, Installed or Not installed. A mod's link to DovahHub shows on its own row, not as a second "registered" row.
 - **Family:** the player's portrait card has the same dark backing as the other family cards, instead of the world showing through.
 - **Homes:** houses you only might own (a bed owned by a faction you're in) are listed only once you've been inside them. Houses you haven't found no longer appear.
-- **For module authors:** `src/api/MODULE-STYLE.md` lists the classes, variables and rules a module's tab page should use to look like part of DovahHub.
+- **For module authors:** `src/api/MODULE-STYLE.md` lists the classes, variables and rules a module's tab page should use to look like part of DovahHub, which names are supported, and how the controller reaches a module's controls.
+- **`mod.confirm`:** a module's page can ask "Are you sure?" in DovahHub's own question box, which works with a controller (B cancels). It returns a Promise of true or false.
 
 ## 0.95.0-beta
 
