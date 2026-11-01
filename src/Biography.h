@@ -15,6 +15,8 @@ namespace DovahHub::Biography
         // cover. Both run on the game thread.
         std::function<std::vector<LifeFact>()> life;
         std::function<Json()> totals;
+        // A FormKey back to its form, to look a recorded quest up again.
+        std::function<RE::TESForm*(std::string_view)> form;
     };
     void Configure(Helpers helpers, bool installed);
     // Another mod's moment (DovahHub_API.h AddStoryEvent). Accept: any thread, the checks that can be made

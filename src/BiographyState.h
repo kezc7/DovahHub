@@ -33,7 +33,7 @@ namespace DovahHub::Biography
     enum class QuestClass : std::uint8_t { Unknown, PlayerFacing, Radiant, Background, Technical };
     struct QuestEvidence {
         bool hasDisplayName = false;
-        bool journalVisible = false;
+        bool journalVisible = false;  // a journal entry or a displayed objective
         bool storyManager = false;
         bool excludedFromExport = false;
         int questType = 0;

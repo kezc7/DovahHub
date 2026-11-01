@@ -481,20 +481,21 @@ namespace DovahHub::ModuleHost
             const wchar_t* altDll;  // an older name, or nullptr
             const char* exportName;  // <Mod>_RequestApi when there's a header for it, else nullptr
             bool suite;  // a Dovah suite mod (else: a fix with no API, listed by DLL presence)
+            const char* moduleId;  // the id it registers with DovahHub, or nullptr
         };
         constexpr SuiteMod kSuite[] = {
-            { "DovahMenu", L"DovahMenu.dll", nullptr, "DovahMenu_RequestApi", true },
-            { "DovahWheel", L"DovahWheel.dll", nullptr, "DovahWheel_RequestApi", true },
-            { "Chronicle", L"Chronicle.dll", nullptr, "Chronicle_RequestApi", true },
-            { "MiniPets", L"MiniPets.dll", L"DragonbornXP.dll", "MiniPets_RequestApi", true },
-            { "DovahDamage", L"DovahDamage.dll", nullptr, "DovahDamage_RequestApi", true },
-            { "DovahStable", L"DovahStable.dll", nullptr, nullptr, true },
-            { "DovahWorks", L"DovahWorks.dll", nullptr, nullptr, true },
-            { "DFC", L"DovahFollowerControl.dll", nullptr, nullptr, true },
-            { "Combat Group Deadlock Fix", L"CombatGroupDeadlockFix.dll", nullptr, nullptr, false },
-            { "Interrupt Package Deadlock Fix", L"InterruptPackageDeadlockFix.dll", nullptr, nullptr, false },
-            { "FSMP", L"hdtSMP64.dll", nullptr, nullptr, false },
-            { "OverlayFix", L"OverlayFix.dll", nullptr, nullptr, false },
+            { "DovahMenu", L"DovahMenu.dll", nullptr, "DovahMenu_RequestApi", true, "dovahmenu" },
+            { "DovahWheel", L"DovahWheel.dll", nullptr, "DovahWheel_RequestApi", true, "wheel" },
+            { "Chronicle", L"Chronicle.dll", nullptr, "Chronicle_RequestApi", true, "chronicle" },
+            { "MiniPets", L"MiniPets.dll", L"DragonbornXP.dll", "MiniPets_RequestApi", true, "pets" },
+            { "DovahDamage", L"DovahDamage.dll", nullptr, "DovahDamage_RequestApi", true, "damage" },
+            { "DovahStable", L"DovahStable.dll", nullptr, nullptr, true, "stable" },
+            { "DovahWorks", L"DovahWorks.dll", nullptr, nullptr, true, "works" },
+            { "Dovah Follower Control", L"DovahFollowerControl.dll", nullptr, nullptr, true, "dfc" },
+            { "Combat Group Deadlock Fix", L"CombatGroupDeadlockFix.dll", nullptr, nullptr, false, nullptr },
+            { "Interrupt Package Deadlock Fix", L"InterruptPackageDeadlockFix.dll", nullptr, nullptr, false, nullptr },
+            { "FSMP", L"hdtSMP64.dll", nullptr, nullptr, false, nullptr },
+            { "OverlayFix", L"OverlayFix.dll", nullptr, nullptr, false, nullptr },
         };
 
         // Every suite table starts like this (see the headers' "one table per major version").
@@ -524,6 +525,8 @@ namespace DovahHub::ModuleHost
             return std::format("{}.{}.{}", (v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 4) & 0xFFF);
         }
 
+        // One row per mod: its name, version and one plain state. "Connected" when it registered
+        // with DovahHub; "Installed" when its DLL is loaded; "Not installed" otherwise.
         Json SuiteRow(const SuiteMod& a_mod)
         {
             const wchar_t* dll = a_mod.dll;
@@ -533,26 +536,26 @@ namespace DovahHub::ModuleHost
                 module = ::GetModuleHandleW(dll);
             }
             Json row{ { "name", a_mod.name }, { "dll", Narrow(dll) }, { "suite", a_mod.suite }, { "version", "" } };
-            if (!module) {
-                row["status"] = "not installed";
+            const auto registered = a_mod.moduleId ? Modules::Modules().Find(a_mod.moduleId) : std::nullopt;
+            if (!module && !registered) {
+                row["state"] = "absent";
+                row["status"] = "Not installed";
                 return row;
             }
-            row["version"] = PluginVersion(module);
-            if (!a_mod.exportName) {
-                row["status"] = "installed";
-                return row;
+            if (module) {
+                row["version"] = PluginVersion(module);
             }
+            // The version its own API reports is the one it knows itself by.
             using RequestFn = const void* (*)(std::uint32_t);
-            const auto request = reinterpret_cast<RequestFn>(::GetProcAddress(module, a_mod.exportName));
-            const auto* table = request ? static_cast<const TablePrefix*>(request(1)) : nullptr;
-            if (!table) {
-                row["status"] = "no API in this version";
-                return row;
-            }
-            row["status"] = "answered";
-            if (table->hostVersion) {
+            const auto request = module && a_mod.exportName ? reinterpret_cast<RequestFn>(::GetProcAddress(module, a_mod.exportName)) : nullptr;
+            if (const auto* table = request ? static_cast<const TablePrefix*>(request(1)) : nullptr; table && table->hostVersion) {
                 row["version"] = std::string(table->hostVersion, strnlen(table->hostVersion, 32));
             }
+            if (registered && !registered->version.empty()) {
+                row["version"] = registered->version;
+            }
+            row["state"] = registered ? "connected" : "installed";
+            row["status"] = registered ? "Connected" : "Installed";
             return row;
         }
     }
@@ -754,18 +757,15 @@ namespace DovahHub::ModuleHost
         for (const auto& mod : kSuite) {
             rows.push_back(SuiteRow(mod));
         }
-        // A suite mod's own tab goes on its row (its tab is named after it), not a second one.
+        // Any other mod that registered gets one row of its own, by its tab's name (or its id).
         for (const auto& module : Modules::Modules().List()) {
-            const auto same = std::find_if(rows.begin(), rows.end(), [&](const Json& a_row) {
-                return !module.tab.empty() && _stricmp(a_row.value("name", std::string()).c_str(), module.tab.c_str()) == 0;
+            const bool known = std::any_of(std::begin(kSuite), std::end(kSuite), [&](const SuiteMod& a_mod) {
+                return (a_mod.moduleId && module.id == a_mod.moduleId) || (!module.tab.empty() && _stricmp(a_mod.name, module.tab.c_str()) == 0);
             });
-            if (same != rows.end()) {
-                (*same)["status"] = (*same).value("status", std::string()) + ", tab added";
-                continue;
+            if (!known) {
+                rows.push_back({ { "name", module.tab.empty() ? module.id : module.tab }, { "dll", "" }, { "suite", true }, { "module", true },
+                                 { "version", module.version }, { "state", "connected" }, { "status", "Connected" } });
             }
-            rows.push_back({ { "name", module.tab.empty() ? module.id : module.tab + " (" + module.id + ")" }, { "dll", "" },
-                             { "suite", true }, { "module", true }, { "version", module.version },
-                             { "status", module.fromManifest ? "registered (page only)" : "registered" } });
         }
         return Dump(rows);
     }

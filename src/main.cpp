@@ -19169,7 +19169,7 @@ namespace
                     else if(entry.name=="Locations Discovered") totals["places"]=entry.value;
                 }
                 return totals;
-            }},ModuleOn(Module::Story));
+            },[](std::string_view key) { return FormFromKey(key); }},ModuleOn(Module::Story));
             DovahHub::Together::Configure({ FormKey,
                 []() {
                     const auto* calendar = RE::Calendar::GetSingleton();

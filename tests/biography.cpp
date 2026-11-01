@@ -10,17 +10,20 @@ Event Make(std::string kind="level",unsigned value=5) {
     e.locationId="Mod.esp|0x00000801"; e.location="A Mod Town"; e.region="A Mod Region";
     e.days=10; e.date="Morndas, 1st of Last Seed"; return e;
 }
-int main() {
+void Run() {
     Check(ClassifyQuest({true,true,false,false,0})==QuestClass::PlayerFacing,"journal quest is player-facing");
-    Check(ClassifyQuest({true,false,false,false,8})==QuestClass::PlayerFacing,"side quest type is player-facing");
-    Check(ClassifyQuest({true,false,true,false,0})==QuestClass::Radiant,"named radiant quest is retained");
-    Check(ClassifyQuest({false,false,true,false,0})==QuestClass::Background,"unnamed story-manager encounter is background");
+    Check(ClassifyQuest({true,false,false,false,8})==QuestClass::Background,"a quest type alone isn't the journal");
+    Check(ClassifyQuest({true,false,true,false,0})==QuestClass::Background,"a named Story Manager quest off the journal is background");
+    // A mod's hidden quest: named, typed misc or none, never in the journal ("MCM Quest Menu").
+    Check(IsHiddenQuest(ClassifyQuest({true,false,false,false,6})) && IsHiddenQuest(ClassifyQuest({true,false,false,false,0})),"a hidden mod quest stays out");
+    Check(ClassifyQuest({true,true,true,false,6})==QuestClass::PlayerFacing,"a misc quest in the journal counts");
+    Check(IsHiddenQuest(ClassifyQuest({false,false,true,false,0})),"an unnamed story-manager encounter is hidden");
     Check(ClassifyQuest({false,false,false,true,0})==QuestClass::Technical,"excluded technical quest is hidden");
     Check(ClassifyQuest({true,true,false,true,0})==QuestClass::PlayerFacing,"a journal entry outweighs the export flag");
-    Check(ClassifyQuest({true,false,false,false,0})==QuestClass::Unknown,"not enough to go on stays unknown");
+    Check(ClassifyQuest({true,false,false,false,0})==QuestClass::Background,"off the journal is background");
     Check(ClassifyQuest({true,true,false,false,8})==QuestClass::PlayerFacing,"child wording does not hide a real quest");
-    Check(ClassifyQuest({true,false,false,false,6})==QuestClass::PlayerFacing,"animal and bandit wording does not hide a real quest");
-    Check(ClassifyQuest({true,false,false,false,0})==QuestClass::Unknown,"alias wording alone does not hide a quest");
+    Check(ClassifyQuest({true,true,false,false,6})==QuestClass::PlayerFacing,"animal and bandit wording does not hide a real quest");
+    Check(ClassifyQuest({true,true,false,false,0})==QuestClass::PlayerFacing,"alias wording alone does not hide a quest");
     Check(NaturalQuestName("  The Golden Claw  ")=="The Golden Claw","quest names are trimmed");
     Check(NaturalQuestName("Quest Alias NPC")=="Quest Alias NPC","names are not guessed to be technical");
     {
@@ -210,4 +213,8 @@ int main() {
     Check(NarrateTravel({"A","B","C","D","E"},"","third","Ada")=="Ada travelled on, discovering A, B, C and 2 more places.","more places, no common place");
     Check(NarrateTravel({"A","B","C","D"},"","chronicle","Ada")=="The road led on through A, B, C and 1 more place.","one more place");
     std::cout<<"PASS biography: "<<checks<<" assertions (portable production store and narrative)\n";
+}
+int main() {
+    try { Run(); } catch (const std::exception& error) { std::cerr << "FAIL biography: " << error.what() << "\n"; return 1; }
+    return 0;
 }

@@ -250,7 +250,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i><b id="topbar-version">DovahHub v0.95.0-beta</b><span></span></div>
+      <div class="hearth-topbar-version"><i></i><b id="topbar-version">DovahHub v0.95.1</b><span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -6386,7 +6386,9 @@
         x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
         viewW: window.innerWidth, viewH: window.innerHeight,
         visible: shown,
-        backdrop: false,  // the person stands over the world, like the item
+        // The person stands over the world, like the item; on Family the player's card is backed like
+        // the other family cards.
+        backdrop: peopleSurfaceOwner === 'family',
         r: colour[0], g: colour[1], b: colour[2],  // a portrait being saved gets this behind the head
         shade: worldShadeAt(parts.frame)  // as dark as the page around the frame
       }));

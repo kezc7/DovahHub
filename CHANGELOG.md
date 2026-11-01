@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.95.1
+
+- **Your Story counts only quests you can see.** A quest is recorded only once it shows in the journal (a journal entry or a displayed objective). Mods' menu, tracker and alias quests ("MCM Quest Menu", "Quest Alias NPC Update" and the burst at a new game's start) stay out. A quest that starts before its first journal entry is told as begun when the entry appears. Quest lines already recorded for quests of no type or a misc type that the journal never showed are hidden the next time Your Story opens (kept, not deleted).
+- **Settings, Dovah suite:** one row per mod with its version and one plain state: Connected, Installed or Not installed. A mod's link to DovahHub shows on its own row, not as a second "registered" row.
+- **Family:** the player's portrait card has the same dark backing as the other family cards, instead of the world showing through.
+- **Homes:** houses you only might own (a bed owned by a faction you're in) are listed only once you've been inside them. Houses you haven't found no longer appear.
+- **For module authors:** `docs/MODULE-STYLE.md` lists the classes, variables and rules a module's tab page should use to look like part of DovahHub.
+
 ## 0.95.0-beta
 
 More for other mods through `DovahHub_API.h`. The new calls are added to the end of the table, so modules built for 0.92 to 0.94 keep working; a module checks `Has095(hub)` before using them.

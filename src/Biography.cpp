@@ -6,6 +6,7 @@
 #include <chrono>
 #include <filesystem>
 #include <map>
+#include <unordered_set>
 #include <mutex>
 
 namespace DovahHub::Biography
@@ -92,6 +93,20 @@ namespace DovahHub::Biography
                 try { action(); } catch (const std::exception& e) { logger::warn("DovahHub: story event rejected: {}",e.what()); }
             });
         }
+        // Whether the player can see the quest in the journal: a log entry, or an objective on screen.
+        bool JournalVisible(RE::TESQuest* quest) {
+            if (!quest) return false;
+            if (auto* player=RE::PlayerCharacter::GetSingleton()) for(auto* item:player->GetQuestLog()) if(item && item->owner==quest && item->hasLogEntry) return true;
+            for (const auto* objective:quest->objectives) {
+                if (!objective) continue;
+                const auto state=objective->state.get();
+                if (state!=RE::QUEST_OBJECTIVE_STATE::kDormant) return true;
+            }
+            return false;
+        }
+        // Quests that started before the player could see them: told as begun once they show in the
+        // journal (most quests set their first journal stage just after starting). Game thread.
+        std::unordered_set<RE::FormID> pendingStarts;
         void Quest(RE::FormID id,int started,bool failed,std::uint16_t stage=0) {
             auto* quest=RE::TESForm::LookupByID<RE::TESQuest>(id);
             if (!quest) return; // Named mod quests need not use vanilla quest-type conventions.
@@ -99,17 +114,24 @@ namespace DovahHub::Biography
             const auto display=helpers.questText ? Clip(helpers.questText(quest,raw)) : raw;
             if (NaturalQuestName(display).empty()) return;
             const auto editor=quest->GetFormEditorID() ? std::string_view(quest->GetFormEditorID()) : std::string_view{};
-            bool journalVisible=false;
+            const bool journalVisible=JournalVisible(quest);
             auto* player=RE::PlayerCharacter::GetSingleton();
             const char* stageText=nullptr;
             if (player) for(auto* item:player->GetQuestLog()) if(item && item->owner==quest && item->hasLogEntry) {
-                journalVisible=true;
                 if (item->owningStage && item->owningStage->data.index==stage) stageText=item->GetLogEntry(quest);
+            }
+            // Menus, trackers and alias updaters never show in the journal: they aren't the player's story.
+            if (!journalVisible) {
+                if (started==1 && pendingStarts.size()<512) pendingStarts.insert(id);
+                return;
             }
             const QuestEvidence evidence{!display.empty(),journalVisible,quest->startEventData!=nullptr,
                 quest->data.flags.any(RE::QuestFlag::kExcludeFromExport),static_cast<int>(quest->GetType())};
             Event event; event.subject=NaturalQuestName(display); event.source=Clip(editor,256); event.questClass=QuestClassName(ClassifyQuest(evidence));
             event.subjectId=Key(quest);
+            if (started!=1 && pendingStarts.erase(id)) {
+                Event begun=event; begun.kind="quest-start"; Record(std::move(begun));
+            }
             if (started==1) event.kind="quest-start";
             else if (quest->IsCompleted()) event.kind="quest-complete";
             else if (failed) event.kind="quest-fail";
@@ -252,6 +274,21 @@ namespace DovahHub::Biography
         SKSE::GetTaskInterface()->AddTask([](){ Reconcile(); });
     }
     std::uint64_t Epoch() { return epoch.load(); }
+    // Quest lines recorded before only the journal counted: a quest the journal never showed, of no
+    // type or a misc type, is hidden from now on (kept, so nothing is lost). Game thread.
+    void HideUnseenQuests() {
+        if (!helpers.form) return;
+        bool changed=false;
+        const std::lock_guard lock{mutex};
+        for (auto& e:store.events) {
+            if (!e.kind.starts_with("quest-") || e.subjectId.empty() || IsHiddenQuest(QuestClassFromName(e.questClass))) continue;
+            auto* quest=helpers.form(e.subjectId) ? helpers.form(e.subjectId)->As<RE::TESQuest>() : nullptr;
+            if (!quest) continue;
+            const auto type=static_cast<int>(quest->GetType());
+            if ((type==0 || type==6) && !JournalVisible(quest)) { e.questClass="background"; changed=true; }
+        }
+        if (changed) { ++store.generation; ++store.revision; }
+    }
     Json Snapshot(const Json& query) {
         const bool available=installed.load() && ready.load();
         Json character=available ? Character() : Json{{"name","Your character"}};
@@ -260,6 +297,7 @@ namespace DovahHub::Biography
         if(available) { BeginIfNeeded(); }
         }
         if(available) LifeCheck(true);  // opening the story notices what changed (outside the lock)
+        if(available) HideUnseenQuests();
         {
         const std::lock_guard lock{mutex};
         if(available) book.Sync(store,character.value("name",std::string("Your character")));
@@ -389,6 +427,7 @@ namespace DovahHub::Biography
     void Revert() {
         ready=false; enabled=false; ++epoch; ++token; queueDropped=0;
         {const std::lock_guard lock{mutex}; store.Clear(); book.Clear(); loadedRecord=false;}
+        pendingStarts.clear();
         SKSE::GetTaskInterface()->AddTask([](){ Reconcile(); });
     }
 }

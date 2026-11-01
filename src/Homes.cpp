@@ -277,6 +277,9 @@ namespace DovahHub::Homes
             const auto key = helpers.key(house);
             if (hidden.contains(key)) continue;
             const auto visit = visits.find(key);
+            // A possible home (a bed owned by a faction you're in) only once you've been inside: listing
+            // houses you haven't found gave them away.
+            if (confidence != "confirmed" && visit == visits.end() && house != here) continue;
             Json people = residents.count(house) ? residents[house] : Json::array();
             result["homes"].push_back({ { "key", key }, { "name", Name(house) }, { "hold", HoldOf(house) }, { "here", house == here },
                 { "confidence", confidence },

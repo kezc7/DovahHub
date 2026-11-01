@@ -93,13 +93,12 @@ namespace DovahHub::Biography
         return e.source.substr(start + 1, end == std::string::npos ? std::string::npos : end - start - 1);
     }
     QuestClass ClassifyQuest(const QuestEvidence& evidence) {
-        // A journal entry or a quest type means the player sees it. Named Story Manager quests count
-        // as radiant (the game has no radiant flag); unnamed ones and the export flag are background.
-        if (evidence.journalVisible || evidence.questType > 0) return QuestClass::PlayerFacing;
-        if (evidence.excludedFromExport) return QuestClass::Technical;
-        if (evidence.storyManager) return evidence.hasDisplayName ? QuestClass::Radiant : QuestClass::Background;
-        if (!evidence.hasDisplayName) return QuestClass::Technical;
-        return QuestClass::Unknown;
+        // Only what the player can see in the journal counts: a journal entry or a displayed objective.
+        // A quest type alone isn't enough (mods' menu, alias and tracker quests carry one), so anything
+        // else is background, or technical when it has no name or is excluded from export.
+        if (evidence.journalVisible) return QuestClass::PlayerFacing;
+        if (evidence.excludedFromExport || !evidence.hasDisplayName) return QuestClass::Technical;
+        return QuestClass::Background;
     }
     std::string QuestClassName(QuestClass classification) {
         switch (classification) {

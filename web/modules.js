@@ -599,7 +599,7 @@
       if (!row || typeof row.name !== 'string') return;
       const tr = document.createElement('tr');
       const status = String(row.status || '');
-      tr.className = status === 'not installed' ? 'is-absent' : status.indexOf('no API') === 0 ? 'is-warning' : 'is-present';
+      tr.className = row.state === 'absent' ? 'is-absent' : 'is-present';
       if (!row.suite) tr.classList.add('is-other');
       [row.name, row.version || '—', status].forEach(function (text, index) {
         const td = document.createElement(index === 0 ? 'th' : 'td');

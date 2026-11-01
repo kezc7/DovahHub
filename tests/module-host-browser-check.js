@@ -72,12 +72,12 @@ const CHECKS = `
                  registered: true, pageOnly: true, settings: manifest.settings };
   window.dovahhubSetModules(['sample'], [info]);
   window.dovahhubShowSuite([
-    { name: 'DovahMenu', dll: 'DovahMenu.dll', suite: true, version: '0.1.0', status: 'answered' },
-    { name: 'DovahStable', dll: 'DovahStable.dll', suite: true, version: '0.0.6', status: 'installed' },
-    { name: 'Chronicle', dll: 'Chronicle.dll', suite: true, version: '1.2.37', status: 'no API in this version' },
-    { name: 'DFC', dll: 'DovahFollowerControl.dll', suite: true, version: '', status: 'not installed' },
-    { name: 'FSMP', dll: 'hdtSMP64.dll', suite: false, version: '', status: 'installed' },
-    { name: 'Sample (sample)', dll: '', suite: true, module: true, version: '1.0.0', status: 'registered (page only)' }]);
+    { name: 'DovahMenu', dll: 'DovahMenu.dll', suite: true, version: '0.1.0', state: 'connected', status: 'Connected' },
+    { name: 'DovahStable', dll: 'DovahStable.dll', suite: true, version: '0.0.6', state: 'installed', status: 'Installed' },
+    { name: 'Chronicle', dll: 'Chronicle.dll', suite: true, version: '1.2.37', state: 'installed', status: 'Installed' },
+    { name: 'Dovah Follower Control', dll: 'DovahFollowerControl.dll', suite: true, version: '', state: 'absent', status: 'Not installed' },
+    { name: 'FSMP', dll: 'hdtSMP64.dll', suite: false, version: '', state: 'installed', status: 'Installed' },
+    { name: 'Sample', dll: '', suite: true, module: true, version: '1.0.0', state: 'connected', status: 'Connected' }]);
 
   const groups = Array.from(document.querySelectorAll('.wf-nav-group')).map((b) => b.dataset.group);
   check(groups.indexOf('integrations') === groups.indexOf('settings') - 1 && groups.indexOf('collections') === groups.indexOf('integrations') - 1, 'Integrations is between Collections and Settings');
@@ -128,7 +128,8 @@ const CHECKS = `
   check(await until(() => __moduleTest.calls.some((c) => c.request === 'setting' && c.payload.key === 'size' && c.payload.value === 80)), 'choosing a range step sends its number');
   const suite = Array.from(document.querySelectorAll('#suite-rows tr'));
   check(suite.length === 6 && suite[0].querySelector('th').textContent === 'DovahMenu' && suite[0].className.includes('is-present'), 'the Dovah suite table lists every row');
-  check(suite[2].className.includes('is-warning') && suite[3].className.includes('is-absent') && suite[4].className.includes('is-other'), 'suite rows are marked by status');
+  check(suite[2].className.includes('is-present') && suite[3].className.includes('is-absent') && suite[4].className.includes('is-other'), 'suite rows are marked by state');
+  check(suite.map((r) => r.querySelectorAll('td')[1].textContent).join() === 'Connected,Installed,Installed,Not installed,Installed,Connected', 'each row has one plain state');
 
   window.dovahhubShowTab('module-sample');
   check(tab.classList.contains('is-active'), 'OpenTab switches to the module tab');
