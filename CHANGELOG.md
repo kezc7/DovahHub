@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.95.0
+## 0.95.0-beta
 
 More for other mods through `DovahHub_API.h`. The new calls are added to the end of the table, so modules built for 0.92 to 0.94 keep working; a module checks `Has095(hub)` before using them.
 
