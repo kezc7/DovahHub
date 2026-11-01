@@ -11805,7 +11805,10 @@
       document.getElementById('museum-description').textContent = view.text;
       if (!museumLoaded) {
         museumCount.textContent = '';
-        museumList.appendChild(emptyState('Reading the museum\u2026', 'Legacy\u2019s lists are on their way.', true));
+        // After every retry, say so instead of waiting for ever.
+        museumList.appendChild(museumGaveUp
+          ? emptyState('The museum didn\u2019t arrive', 'Legacy\u2019s lists were read but didn\u2019t reach this page. Close DovahHub and open the Museum again; DovahHub.log says what was sent.', true)
+          : emptyState('Reading the museum\u2026', 'Legacy\u2019s lists are on their way.', true));
         showMuseumDetails(null);
         return;
       }
@@ -11860,13 +11863,21 @@
 
     // A first page that never arrives leaves nothing to ask after, so the whole send is asked for again.
     let museumFirstTimer = 0;
+    let museumGaveUp = false;
     function enterMuseumTab() {
+      museumGaveUp = false;
       if (typeof window.dovahhubGetMuseum === 'function') {
         window.dovahhubGetMuseum('');
         clearTimeout(museumFirstTimer);
         let tries = 0;
         const check = function () {
-          if (museumLoaded || museumIncoming || ++tries > 3) return;
+          if (museumLoaded || museumIncoming) return;
+          if (++tries > 3) {
+            museumGaveUp = true;
+            window.wfTrace('museum: nothing came after ' + (tries - 1) + ' tries; giving up');
+            renderMuseumList();
+            return;
+          }
           window.wfTrace('museum: nothing came, asking again');
           window.dovahhubGetMuseum('');
           museumFirstTimer = setTimeout(check, 1500);

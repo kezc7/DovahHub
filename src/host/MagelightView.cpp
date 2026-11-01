@@ -4,6 +4,7 @@
 #include "host/magelight/MagelightUI_API.h"
 
 #include <atomic>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -18,6 +19,7 @@ namespace Host::View
     namespace
     {
         namespace ML = MAGELIGHT_API;
+        constexpr std::size_t kBigScript = 60 * 1024;
 
         constexpr std::uint32_t kMinHost = ML::PackVersion(1, 5, 0);
 
@@ -230,6 +232,10 @@ namespace Host::View
             {
                 if (!IsValid(a_view) || !a_script) {
                     return false;
+                }
+                // Magelight 1.7 dropped scripts of about 64 KB without a word; say so when one is that big.
+                if (const auto length = std::strlen(a_script); length >= kBigScript) {
+                    logger::warn("DovahHub: a {} KB script went to the page; Magelight may drop one this big ({:.60})", length / 1024, a_script);
                 }
                 g_api->InvokeJS(a_view, a_script);
                 return true;

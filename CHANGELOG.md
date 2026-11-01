@@ -15,6 +15,9 @@ For players:
 - **Hide encounter counts:** a new OStim setting keeps counting encounters but doesn't show the numbers on Relationships, for screenshots. Off by default.
 - The version in the corner comes from DovahHub itself, so it's always the one installed.
 - Messages that named only PrismaUI now name Magelight UI too.
+- **Body mods' pieces stay out of sight:** armour that is part of a body (non-playable, nameless, with no model or slot of its own, or a worthless piece on the body-mod slot, such as TNG's cover and genitals) no longer shows in Loot, Best currently held, outfits or gear lists.
+- **3D views on Magelight UI:** DovahHub's game 3D is drawn under Magelight's pages, as it already was on PrismaUI. Drawn over them, it washed out the People portrait frame.
+- **Museum on Magelight UI 1.7:** the museum list is sent in smaller pages; Magelight 1.7 dropped the larger ones, so the Museum never loaded. If nothing arrives after its retries, the Museum now says so.
 
 ## 0.94.0-beta
 

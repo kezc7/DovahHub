@@ -6,6 +6,7 @@
 #include "MeridianUIAPI/NifViewDllLoader.h"
 #include "MeridianUIAPI/RenderLayerDllLoader.h"
 #include "host/HostView.h"
+#include "BodyArmor.h"
 #include "BodySkin.h"
 #include "CreaturePreview.h"
 #include "Dismiss.h"
@@ -577,6 +578,24 @@ namespace
         Book
     };
 
+    // A body's own armour (BodyArmor.h): never loot, gear or an outfit piece.
+    bool IsBodyArmor(const RE::TESObjectARMO* a_armor)
+    {
+        if (!a_armor) {
+            return true;
+        }
+        const char* name = a_armor->GetName();
+        DovahHub::BodyArmor::Record record;
+        record.nonPlayable = (a_armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0;
+        record.named = name && name[0] != '\0';
+        record.hasModel = !a_armor->armorAddons.empty();
+        record.slots = static_cast<std::uint32_t>(a_armor->GetSlotMask().underlying());
+        record.value = a_armor->value;
+        record.weight = a_armor->weight;
+        record.rating = static_cast<float>(a_armor->armorRating) / 100.0f;  // the record's own rating
+        return DovahHub::BodyArmor::IsBodyPart(record);
+    }
+
     ItemKind ClassifyItem(RE::TESBoundObject* object)
     {
         if (!object) {
@@ -600,7 +619,7 @@ namespace
             }
         }
         if (auto* armor = object->As<RE::TESObjectARMO>()) {
-            return (armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0 ? ItemKind::Other : ItemKind::Armor;
+            return IsBodyArmor(armor) ? ItemKind::Other : ItemKind::Armor;
         }
         if (object->GetFormType() == RE::FormType::Ammo) {
             return ItemKind::Ammo;
@@ -952,7 +971,9 @@ namespace
                            }) != a_name.end();
     }
 
-    constexpr std::size_t kMuseumPageItems = 400;
+    // A page's script stays under this: Magelight 1.7's page thread dropped the 400-item pages
+    // (about 66 KB) without a word, every time.
+    constexpr std::size_t kMuseumPageBytes = 24 * 1024;
     // The last museum send, page by page: the page asks for each next one (and again for one that
     // didn't arrive), since Magelight drops calls sent in the same frame. Game thread.
     std::vector<std::string> g_museumPages;
@@ -1026,19 +1047,29 @@ namespace
                             ",\"source\":" + EscapeJavaScriptString(source) +
                             ",\"state\":" + EscapeJavaScriptString(status) + "}");
         }
-        // In pages: Magelight drops one call of a few hundred KB without a word. The first page goes
-        // now; the page asks for the rest one at a time and keeps the list back until it has them all.
+        // In pages of at most kMuseumPageBytes: Magelight drops a big call without a word. The first
+        // page goes now; the page asks for the rest one at a time and keeps the list back until it has
+        // them all.
         ++g_museumSend;
         g_museumView = view;
         g_museumPages.clear();
-        const std::size_t pages = (std::max)(std::size_t{ 1 }, (items.size() + kMuseumPageItems - 1) / kMuseumPageItems);
+        std::vector<std::pair<std::size_t, std::size_t>> ranges;  // [first, last) of items
+        for (std::size_t first = 0, bytes = 0, i = 0; i <= items.size(); ++i) {
+            if (i == items.size() || (i > first && bytes + items[i].size() + 1 > kMuseumPageBytes - 160)) {
+                ranges.emplace_back(first, i);
+                first = i;
+                bytes = 0;
+            }
+            if (i < items.size()) {
+                bytes += items[i].size() + 1;
+            }
+        }
+        const std::size_t pages = ranges.size();
         for (std::size_t page = 0; page < pages; ++page) {
             std::string script = std::format("window.dovahhubSetMuseum && window.dovahhubSetMuseum({{\"available\":true,\"send\":{},\"page\":{},\"pages\":{},\"items\":[",
                                              g_museumSend, page, pages);
-            const auto first = page * kMuseumPageItems;
-            const auto last = (std::min)(items.size(), first + kMuseumPageItems);
-            for (auto i = first; i < last; ++i) {
-                script += i > first ? "," : "";
+            for (auto i = ranges[page].first; i < ranges[page].second; ++i) {
+                script += i > ranges[page].first ? "," : "";
                 script += items[i];
             }
             script += "]});";
@@ -1183,7 +1214,7 @@ namespace
             }
         }
         if (auto* armor = object->As<RE::TESObjectARMO>()) {
-            if ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0 || !(armor->GetArmorRating() > 0.0f)) {
+            if (IsBodyArmor(armor) || !(armor->GetArmorRating() > 0.0f)) {
                 return nullptr;
             }
             if (armor->IsShield()) {
@@ -4082,9 +4113,16 @@ namespace
     public:
         Item3DMenu()
         {
-            // Drawn after the HUD, widgets and minimap, just under PrismaUI's focus menu (13). At 0 a
-            // later menu painted over it.
-            depthPriority = 12;
+            // Drawn after the HUD, widgets and minimap, just under the UI host's focus menu, which is
+            // where the host draws its pages: PrismaUI's is 13, Magelight's 10. Over the page, the box's
+            // shading and backdrop washed out the portrait frame. At 0 a later menu painted over it.
+            const std::string_view host = g_viewApi ? g_viewApi->Name() : std::string_view();
+            depthPriority = host.starts_with("Magelight") ? 9 : 12;
+            auto* ui = RE::UI::GetSingleton();
+            if (const auto focus = ui && g_viewApi ? ui->GetMenu(g_viewApi->FocusMenuName()) : RE::GPtr<RE::IMenu>{}; focus && focus->depthPriority > 1) {
+                depthPriority = static_cast<std::int8_t>(focus->depthPriority - 1);
+            }
+            logger::info("DovahHub: game 3D menu at depth {} (under {}'s pages)", depthPriority, host);
             // UI3DSceneManager's render (52727) only draws while some open menu has kDisablePauseMenu
             // (UI counter at +0x168); the vanilla item menus carry it. kUsesBlurredBackground gives the
             // box the same soft blurred backdrop as the game's own item menus.
@@ -8960,6 +8998,10 @@ namespace
         if (!name || name[0] == '\0') {
             return;
         }
+        // Nor is a body's own armour a body mod puts in the inventory (a genital cover, a skin).
+        if (const auto* armor = object->As<RE::TESObjectARMO>(); armor && IsBodyArmor(armor)) {
+            return;
+        }
 
         LootEvent entry{};
         entry.baseId = object->GetFormID();
@@ -9196,7 +9238,7 @@ namespace
                 }
 
                 if (auto* armor = object->As<RE::TESObjectARMO>()) {
-                    if ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0) {
+                    if (IsBodyArmor(armor)) {
                         continue;
                     }
                     // Clothing and jewellery have no armour rating, so they never count as "best".
@@ -14229,7 +14271,7 @@ namespace
             return weapon->weaponData.flags.any(RE::TESObjectWEAP::Data::Flag::kNonPlayable);
         }
         if (const auto* armor = a_object->As<RE::TESObjectARMO>()) {
-            return (armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0;
+            return IsBodyArmor(armor);
         }
         return false;
     }
@@ -17919,7 +17961,7 @@ namespace
             if (g_armorIndex.empty()) {
                 if (auto* data = RE::TESDataHandler::GetSingleton()) {
                     for (auto* armor : data->GetFormArray<RE::TESObjectARMO>()) {
-                        if (!armor || (armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0 || armor->armorAddons.empty()) {
+                        if (!armor || IsBodyArmor(armor)) {
                             continue;
                         }
                         const char* name = armor->GetName();
@@ -19545,7 +19587,7 @@ namespace DovahHub::Core
         for (const auto& [object, entry] : worn) {
             const auto& data = entry.second;
             auto* armor = object ? object->As<RE::TESObjectARMO>() : nullptr;
-            if (!data || !data->IsWorn() || data->IsQuestObject() || !armor || (armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0) {
+            if (!data || !data->IsWorn() || data->IsQuestObject() || !armor || IsBodyArmor(armor)) {
                 continue;
             }
             if (items.size() >= 32) {
