@@ -11766,6 +11766,8 @@
     const MUSEUM_PAGE = 250;
     let museumItems = [];
     let museumLoaded = false;
+    let museumPartial = '';   // "3 of 22" while pages are still coming
+    let museumMissing = [];   // page numbers that never came
     let activeMuseumState = 'displayed';
     let museumSearchQuery = '';
     let selectedMuseumId = null;
@@ -11817,7 +11819,8 @@
       const visible = museumItems.filter(function (item) {
         return item.state === activeMuseumState && (!museumSearchQuery || item.name.toLowerCase().includes(museumSearchQuery));
       }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-      museumCount.textContent = visible.length + (visible.length === 1 ? ' ITEM' : ' ITEMS');
+      museumCount.textContent = visible.length + (visible.length === 1 ? ' ITEM' : ' ITEMS') +
+        (museumPartial ? ' · LOADING ' + museumPartial : museumMissing.length ? ' · ' + museumMissing.length + ' PAGE(S) DIDN’T ARRIVE' : '');
       if (!visible.some(function (i) { return i.id === selectedMuseumId; })) selectedMuseumId = visible.length ? visible[0].id : null;
       if (visible.length === 0) {
         museumList.appendChild(emptyState('Nothing here', museumSearchQuery ? 'Nothing matches the search.' : 'This list is empty.', true));
@@ -11927,20 +11930,45 @@
       incoming.timer = setTimeout(function () {
         if (museumIncoming !== incoming || incoming.got[page]) return;
         if (++incoming.tries > 5) {
-          window.wfTrace('museum page ' + (page + 1) + ' of ' + incoming.pages + ' never came');
+          window.wfTrace('museum page ' + (page + 1) + ' of ' + incoming.pages + ' never came; going on without it');
+          incoming.missing.push(page + 1);
+          incoming.got[page] = [];
+          incoming.received++;
+          incoming.tries = 0;
+          museumTakePages(incoming);
           return;
         }
         window.wfTrace('museum page ' + (page + 1) + ' of ' + incoming.pages + ' late, asking again');
         askMuseumPage(page);
       }, 1000);
     }
+    // What has come so far is shown at once; the next page is asked for until all are in (or given up).
+    function museumTakePages(incoming) {
+      let all = [];
+      for (let page = 0; page < incoming.pages; page++) if (incoming.got[page]) all = all.concat(incoming.got[page]);
+      museumItems = cleanMuseumItems(all);
+      museumLoaded = true;
+      museumPartial = incoming.received < incoming.pages ? incoming.received + ' of ' + incoming.pages : '';
+      museumMissing = incoming.missing.slice();
+      renderMuseumProgress();
+      renderMuseumList(true);
+      if (incoming.received < incoming.pages) {
+        let next = 0;
+        while (incoming.got[next]) next++;
+        askMuseumPage(next);
+        return;
+      }
+      clearTimeout(incoming.timer);
+      if (museumIncoming === incoming) museumIncoming = null;
+      window.wfTrace('museum received: ' + museumItems.length + ' item(s)' + (museumMissing.length ? ', page(s) ' + museumMissing.join(', ') + ' missing' : ''));
+    }
     window.dovahhubSetMuseum = function (payload) {
-      let items = payload && Array.isArray(payload.items) ? payload.items : [];
+      const items = payload && Array.isArray(payload.items) ? payload.items : [];
       const pages = payload && payload.pages > 1 ? payload.pages : 1;
       if (pages > 1) {
         if (!museumIncoming || museumIncoming.send !== payload.send) {
           if (museumIncoming) clearTimeout(museumIncoming.timer);
-          museumIncoming = { send: payload.send, pages: pages, got: {}, received: 0, timer: 0, tries: 0 };
+          museumIncoming = { send: payload.send, pages: pages, got: {}, received: 0, timer: 0, tries: 0, missing: [] };
         }
         const incoming = museumIncoming;
         if (!incoming.got[payload.page]) {
@@ -11949,23 +11977,14 @@
           incoming.tries = 0;
           window.wfTrace('museum page ' + (payload.page + 1) + ' of ' + pages + ': ' + items.length + ' item(s)');
         }
-        let all = [];
-        for (let page = 0; page < pages; page++) if (incoming.got[page]) all = all.concat(incoming.got[page]);
-        if (incoming.received < pages) {
-          museumItems = cleanMuseumItems(all);
-          renderMuseumProgress();
-          let next = 0;
-          while (incoming.got[next]) next++;
-          askMuseumPage(next);
-          return;
-        }
-        clearTimeout(incoming.timer);
-        items = all;
-        museumIncoming = null;
+        museumTakePages(incoming);
+        return;
       }
       if (payload && payload.available) window.wfTrace('museum received: ' + items.length + ' item(s)');
       museumItems = cleanMuseumItems(items);
       museumLoaded = true;
+      museumPartial = '';
+      museumMissing = [];
       renderMuseumProgress();
       renderMuseumList(true);
     };

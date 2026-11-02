@@ -7,6 +7,7 @@
 #include "MeridianUIAPI/RenderLayerDllLoader.h"
 #include "host/HostView.h"
 #include "BodyArmor.h"
+#include "JsEscape.h"
 #include "BodySkin.h"
 #include "CreaturePreview.h"
 #include "Dismiss.h"
@@ -138,52 +139,8 @@ namespace
     // Empty means the default: custom ranks above the game's ladder.
     std::vector<std::string> g_rankOrder;
 
-    std::string EscapeJavaScriptString(std::string_view value)
-    {
-        std::string escaped;
-        escaped.reserve(value.size() + 2);
-        escaped.push_back('"');
+    using DovahHub::JsEscape::EscapeJavaScriptString;
 
-        constexpr char hex[] = "0123456789abcdef";
-        for (const auto character : value) {
-            const auto byte = static_cast<unsigned char>(character);
-            switch (byte) {
-            case '"':
-                escaped += "\\\"";
-                break;
-            case '\\':
-                escaped += "\\\\";
-                break;
-            case '\b':
-                escaped += "\\b";
-                break;
-            case '\f':
-                escaped += "\\f";
-                break;
-            case '\n':
-                escaped += "\\n";
-                break;
-            case '\r':
-                escaped += "\\r";
-                break;
-            case '\t':
-                escaped += "\\t";
-                break;
-            default:
-                if (byte < 0x20) {
-                    escaped += "\\u00";
-                    escaped.push_back(hex[(byte >> 4) & 0x0F]);
-                    escaped.push_back(hex[byte & 0x0F]);
-                } else {
-                    escaped.push_back(character);
-                }
-                break;
-            }
-        }
-
-        escaped.push_back('"');
-        return escaped;
-    }
 
     // Where a field's value starts in a small, flat inbound JSON payload: just past the colon
     // after the key, or npos. Only a quoted name followed by a colon counts as a key, since a
@@ -1076,6 +1033,7 @@ namespace
             g_museumPages.push_back(std::move(script));
         }
         g_viewApi->ExecuteJavaScript(view, g_museumPages.front().c_str());
+        logger::info("DovahHub: museum page 1 of {} sent ({} bytes, send {})", pages, g_museumPages.front().size(), g_museumSend);
         logger::info("DovahHub: museum sent in {} page(s): {} displayed, {} carried, {} found elsewhere, {} needed ({} replicas and {} unnamed left out) in {} ms",
                      pages, counts[0], counts[1], counts[2], counts[3], replicas, unnamed,
                      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count());
@@ -1097,6 +1055,7 @@ namespace
                 return;
             }
             g_viewApi->ExecuteJavaScript(g_museumView, g_museumPages[page].c_str());
+            logger::info("DovahHub: museum page {} of {} sent ({} bytes, send {})", page + 1, g_museumPages.size(), g_museumPages[page].size(), send);
         });
     }
 
@@ -4116,11 +4075,15 @@ namespace
             // Drawn after the HUD, widgets and minimap, just under the UI host's focus menu, which is
             // where the host draws its pages: PrismaUI's is 13, Magelight's 10. Over the page, the box's
             // shading and backdrop washed out the portrait frame. At 0 a later menu painted over it.
+            // Magelight draws its pages in the game's UI pass through its overlay menu (depth 9 in 1.7.1),
+            // under its focus menu (10); a menu at the overlay's depth opened after it draws on top.
             const std::string_view host = g_viewApi ? g_viewApi->Name() : std::string_view();
-            depthPriority = host.starts_with("Magelight") ? 9 : 12;
+            depthPriority = host.starts_with("Magelight") ? 8 : 12;
             auto* ui = RE::UI::GetSingleton();
-            if (const auto focus = ui && g_viewApi ? ui->GetMenu(g_viewApi->FocusMenuName()) : RE::GPtr<RE::IMenu>{}; focus && focus->depthPriority > 1) {
-                depthPriority = static_cast<std::int8_t>(focus->depthPriority - 1);
+            for (const char* name : { g_viewApi ? g_viewApi->FocusMenuName() : "", "MagelightOverlay" }) {
+                if (const auto menu = ui && *name ? ui->GetMenu(name) : RE::GPtr<RE::IMenu>{}; menu && menu->depthPriority > 1) {
+                    depthPriority = (std::min)(depthPriority, static_cast<std::int8_t>(menu->depthPriority - 1));
+                }
             }
             logger::info("DovahHub: game 3D menu at depth {} (under {}'s pages)", depthPriority, host);
             // UI3DSceneManager's render (52727) only draws while some open menu has kDisablePauseMenu
@@ -7554,6 +7517,44 @@ namespace
                      a_formId, cachedCull, cachedInvisible);
     }
 
+    // Which hair the full body carries: the actor's hair head parts, then every hair-like shape in the
+    // live 3D and in the copy, hidden or not. The player's full body showed other hair than the head
+    // view does, and both come from the same live 3D.
+    void LogBodyHair(RE::Actor* a_actor, RE::NiAVObject* a_live, RE::NiAVObject* a_copy)
+    {
+        std::string parts;
+        if (auto* npc = a_actor ? a_actor->GetActorBase() : nullptr) {
+            for (std::uint8_t i = 0; npc->headParts && i < npc->numHeadParts; ++i) {
+                const auto* part = npc->headParts[i];
+                if (part && part->type == RE::BGSHeadPart::HeadPartType::kHair) {
+                    parts += std::format("{}{} [{}]", parts.empty() ? "" : ", ", part->GetFormEditorID() ? part->GetFormEditorID() : "?", FormKey(part));
+                }
+            }
+        }
+        const auto hairShapes = [](RE::NiAVObject* a_root) {
+            std::string out;
+            RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* a_geometry) {
+                std::string path;
+                for (RE::NiAVObject* at = a_geometry; at && path.size() < 200; at = at->parent) {
+                    path += std::string(at->name.c_str() ? at->name.c_str() : "") + "/";
+                }
+                auto lower = path;
+                std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                if (lower.find("hair") == std::string::npos && lower.find("wig") == std::string::npos) {
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                }
+                const auto* shader = a_geometry->GetGeometryRuntimeData().shaderProperty.get();
+                out += std::format("{}{} (hidden {}, alpha {:.2f})", out.empty() ? "" : "; ", a_geometry->name.c_str() ? a_geometry->name.c_str() : "?",
+                                   a_geometry->GetAppCulled(), shader ? shader->alpha : -1.0f);
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+            return out.empty() ? std::string("none") : out;
+        };
+        logger::info("DovahHub: person {:08X} hair head part(s): {}", a_actor ? a_actor->GetFormID() : 0, parts.empty() ? std::string("none") : parts);
+        logger::info("DovahHub: person {:08X} hair shapes live: {}", a_actor ? a_actor->GetFormID() : 0, hairShapes(a_live));
+        logger::info("DovahHub: person {:08X} hair shapes copy: {}", a_actor ? a_actor->GetFormID() : 0, hairShapes(a_copy));
+    }
+
     void LoadPersonBody(std::uint32_t a_formId)
     {
         RemovePerson(false);
@@ -7584,6 +7585,7 @@ namespace
             body = RE::NiPointer<RE::NiNode>(node);
             DovahHub::RebindBodySkin(live, node, a_formId);
             RepointBodyFades(live, node, a_formId);
+            LogBodyHair(actor, live, node);
             g_bodyCopies->emplace(key, body);
         }
         BeginPerson(std::move(body), true, a_formId);

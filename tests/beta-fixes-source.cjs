@@ -18,6 +18,6 @@ assert((main.match(/IsBodyArmor\(armor\)/g) || []).length >= 6);
 
 // The game-3D menu: one under the host's focus menu (where the host draws its pages).
 const menu = main.slice(main.indexOf('    class Item3DMenu final'), main.indexOf('static RE::IMenu* Create() { return new Item3DMenu(); }'));
-assert(menu.includes('ui->GetMenu(g_viewApi->FocusMenuName())') && menu.includes('focus->depthPriority - 1'));
-assert(menu.includes('host.starts_with("Magelight") ? 9 : 12'));
+assert(menu.includes('"MagelightOverlay"') && menu.includes('menu->depthPriority - 1') && menu.includes('g_viewApi->FocusMenuName()'));
+assert(menu.includes('host.starts_with("Magelight") ? 8 : 12'));
 console.log('PASS beta fixes: body armour filtered by its record, game 3D under the pages, museum in small pages');

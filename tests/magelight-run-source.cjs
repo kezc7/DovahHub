@@ -22,8 +22,12 @@ assert(museum.includes('g_viewApi->ExecuteJavaScript(view, g_museumPages.front()
 assert(museum.includes('\\"send\\":{},\\"page\\":{},\\"pages\\":{}'));
 assert(main.includes('{ "dovahhubMuseumPage", OnWebMuseumPage }') && main.includes('if (send != g_museumSend || page >= g_museumPages.size()'));
 const handler = page.slice(page.indexOf('    window.dovahhubSetMuseum = function'), page.indexOf('    // The tab shows only when'));
-assert(handler.includes('if (incoming.received < pages) {') && handler.includes('askMuseumPage(next);'));
-assert(handler.indexOf('askMuseumPage(next);') < handler.indexOf('museumLoaded = true;'));
+assert(page.includes('if (incoming.received < incoming.pages) {') && page.includes('askMuseumPage(next);') && page.includes('incoming.missing.push(page + 1);'));
+// Each page shows as it comes: the list is marked loaded before the next page is asked for.
+const take = page.slice(page.indexOf('    function museumTakePages('), page.indexOf('    window.dovahhubSetMuseum = function'));
+assert(take.indexOf('museumLoaded = true;') > 0 && take.indexOf('museumLoaded = true;') < take.indexOf('askMuseumPage(next);') && handler.includes('museumTakePages(incoming);'));
+// Every script is ASCII, and each museum page sent is logged.
+assert(main.includes('using DovahHub::JsEscape::EscapeJavaScriptString;') && main.includes('museum page {} of {} sent ({} bytes, send {})'));
 assert(handler.includes('renderMuseumProgress();') && handler.includes('if (!incoming.got[payload.page])'));
 assert(page.includes("window.wfTrace('museum page ' + (page + 1) + ' of ' + incoming.pages + ' late, asking again');"));
 assert(page.includes("window.dovahhubMuseumPage(JSON.stringify({ send: incoming.send, page: page }));"));
