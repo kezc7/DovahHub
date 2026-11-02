@@ -41,3 +41,15 @@ console.log('PASS 0.95.1: journal quests only, plain suite rows, backed family c
   for (const text of ['## Must not', '## Supported names', '## Sub-tabs inside a module', '## Bars', '## Confirming a destructive action', '## Controller', 'data-meridian-focused']) assert(guide.includes(text), text);
   console.log('PASS mod.confirm and the module style guide sections');
 }
+// DHUB-11 Exclude on the view row; DHUB-12 module settings behind a cog; DHUB-13 the open chord isn't a press.
+{
+  const page = fs.readFileSync('web/index.html', 'utf8');
+  const sw = page.slice(page.indexOf('<div class="hearth-companion-filters wf-talk-switch"'), page.indexOf('<section class="wf-talk" id="person-talk"'));
+  assert(sw.includes('id="person-choices"') && (page.match(/id="person-choices"/g) || []).length === 1);
+  assert(fs.readFileSync('web/talk.css', 'utf8').includes('.wf-talk-switch > .wf-person-choices { margin-left: auto; }'));
+  const modules = fs.readFileSync('web/modules.js', 'utf8');
+  assert(modules.includes('class="hearth-proof-button wf-module-cog"') && modules.includes('fillSettings(entry, entry.settingsBox);') && modules.includes('if (hasSettings(entry) && !entry.settingsBox) askSettingValues(entry);'));
+  const controller = fs.readFileSync('web/controller.js', 'utf8');
+  assert(controller.includes('if (!held || now < settleUntil) { held = current; return; }') && controller.includes('settleUntil = (global.performance'));
+  console.log('PASS DHUB-11, 12, 13: Exclude on the view row, settings behind a cog, the open chord settles');
+}

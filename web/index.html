@@ -781,6 +781,8 @@
                 <div class="hearth-companion-filters wf-talk-switch" role="group" aria-label="Person view">
                   <button type="button" class="hearth-filter-chip is-selected" data-person-view="profile" aria-pressed="true">Profile</button>
                   <button type="button" class="hearth-filter-chip" data-person-view="talk" aria-pressed="false">What they told you</button>
+                  <!-- People keeps Include/Exclude, on this row at its right end, away from the two views. -->
+                  <div class="wf-person-choices" id="person-choices"></div>
                 </div>
                 <section class="wf-talk" id="person-talk" aria-label="What they told you" hidden>
                   <p class="wf-talk-summary" id="talk-summary"></p>
@@ -814,8 +816,6 @@
                   <div><dt>Protected</dt><dd id="person-fact-protected">&mdash;</dd></div>
                   <div><dt>Status</dt><dd id="person-fact-status">&mdash;</dd></div>
                 </dl>
-                <!-- People keeps Include/Exclude; rank editing lives on Relationships. -->
-                <div class="wf-person-choices" id="person-choices"></div>
                 <!-- Under the facts, beside the portrait, as on Companions. -->
                 <div class="hearth-companion-gear hearth-companion-gear--inline">
                   <div class="hearth-detail-kicker">Related People</div>

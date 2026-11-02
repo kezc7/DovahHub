@@ -61,6 +61,10 @@ These are a supported part of the module API. Their names stay as they are; if o
 | `hearth-level-progress` | One labelled bar (see "Bars") |
 | `hearth-stats`, `hearth-stat`, `hearth-stat-bar` | Rows of stats with a bar under each, as on Character |
 
+## Your settings
+
+From DovahHub 0.95.1, a module that has a tab and calls AddSettings gets a **Settings** button (a cog) at the top right of its tab. It shows your settings in place of your page, and **Back** shows your page again. Your page hears `tabHidden` and `tabShown` as the settings open and close. A module with no tab (settings only) keeps its section on DovahHub's Settings tab. You don't need to do anything for this: it's the same AddSettings schema and the same `settings`, `setting`, `action` and `SetSettingStatus` calls. Leave the top right of your page clear for the button: it sits on its own line, above your page.
+
 ## Sub-tabs inside a module
 
 Use **plain chips**, as DovahDamage does: a row of `<button class="hearth-filter-chip">`, with `is-selected` on the current one, and your own code showing that sub-page. The D-pad reaches them and A switches.

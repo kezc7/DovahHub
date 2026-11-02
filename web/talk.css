@@ -1,5 +1,8 @@
 /* What they told you: the People tab's lines view. */
-.wf-talk-switch { margin: .4rem 0 1rem; }
+.wf-talk-switch { margin: .4rem 0 1rem; align-items: center; }
+/* Exclude sits at the row's far end, away from Profile and What they told you. */
+.wf-talk-switch > .wf-person-choices { margin-left: auto; }
+.wf-talk-switch .wf-person-choices__row { margin: 0; }
 .hearth-companion-copy.is-talk > :not(.hearth-quest-kicker):not(h2):not(.hearth-ornament):not(.wf-talk-switch):not(.wf-talk) { display: none; }
 .wf-talk { display: flex; flex-direction: column; min-height: 0; }
 .wf-talk[hidden] { display: none; }

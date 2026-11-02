@@ -113,9 +113,18 @@ const CHECKS = `
   document.querySelector('.hearth-route-tab[data-route="settings"]').click();
   check(panel.hidden, 'leaving hides the panel');
   check(panel.querySelector('#sample-events').textContent.includes('tabHidden'), 'the module hears tabHidden');
-  const section = document.getElementById('module-settings');
-  check(section.querySelector('.hearth-detail-kicker').textContent === 'Sample module' && section.querySelectorAll('.hearth-setting-row').length === 4, 'Settings has the module section with its four settings');
-  check(await until(() => section.querySelector('input.wf-module-text').value === 'From the module'), 'Settings shows the values the module sent');
+  // A module with a tab keeps its settings on its own tab, behind the cog; the Settings tab stays short.
+  check(!Array.from(document.querySelectorAll('#module-settings .hearth-detail-kicker')).some((k) => k.textContent === 'Sample module'), 'Settings no longer lists a module that has its own tab');
+  tab.click();
+  const cog = panel.querySelector('.wf-module-cog');
+  const section = panel.querySelector('.wf-module-settings');
+  const page = panel.querySelector('.wf-module-body');
+  check(cog && !cog.hidden && section.hidden && !page.hidden, 'the module tab has a cog and shows its page');
+  cog.click();
+  check(!section.hidden && page.hidden && cog.getAttribute('aria-pressed') === 'true' && cog.textContent.includes('Back'), 'the cog shows its settings in place of its page');
+  check(panel.querySelector('#sample-events').textContent.includes('tabHidden'), 'the page hears tabHidden while its settings show');
+  check(section.querySelector('.hearth-detail-kicker').textContent === 'Sample module' && section.querySelectorAll('.hearth-setting-row').length === 4, 'its settings are the module section with its four settings');
+  check(await until(() => section.querySelector('input.wf-module-text').value === 'From the module'), 'the settings show the values the module sent');
   const [size, style] = section.querySelectorAll('select.hearth-select');
   const toggle = section.querySelector('.wf-check');
   check(size.options[size.selectedIndex].textContent === '150 %' && style.options[style.selectedIndex].textContent === 'Gilded', 'range and choice drop-downs show the module values');
@@ -126,6 +135,9 @@ const CHECKS = `
   check(await until(() => __moduleTest.calls.some((c) => c.request === 'setting' && c.payload.key === 'clock' && c.payload.value === true)), 'changing a toggle sends {key, value}');
   size.selectedIndex = 3; size.dispatchEvent(new Event('change', { bubbles: true }));
   check(await until(() => __moduleTest.calls.some((c) => c.request === 'setting' && c.payload.key === 'size' && c.payload.value === 80)), 'choosing a range step sends its number');
+  cog.click();
+  check(section.hidden && !page.hidden && cog.textContent.includes('Settings'), 'Back shows its page again');
+  document.querySelector('.hearth-route-tab[data-route="settings"]').click();
   const suite = Array.from(document.querySelectorAll('#suite-rows tr'));
   check(suite.length === 6 && suite[0].querySelector('th').textContent === 'DovahMenu' && suite[0].className.includes('is-present'), 'the Dovah suite table lists every row');
   check(suite[2].className.includes('is-present') && suite[3].className.includes('is-absent') && suite[4].className.includes('is-other'), 'suite rows are marked by state');
@@ -236,6 +248,28 @@ const CHECKS = `
   check(await asked === false && document.querySelectorAll('.wf-module-confirm').length === 1, 'a newer confirm takes the place of an older one');
   document.querySelector('.wf-module-confirm .hearth-proof-button').click();
   check(await second === true, 'the newer one still answers');
+  // Reopening with the controller chord (RB + A): the pad's first reading after the open can be from
+  // before the close, so the chord must not read as a fresh RB ("next tab") or A.
+  {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    const pad = { connected: true, buttons: buttons, axes: [0, 0, 0, 0], id: 'test pad', index: 0 };
+    navigator.getGamepads = function () { return [pad]; };
+    const hold = function (index, on) { buttons[index] = { pressed: on, value: on ? 1 : 0 }; };
+    const stable = document.querySelector('[data-route="module-sample"]');
+    stable.click();
+    window.dovahhubClosed();
+    await wait(100);
+    window.dovahhubOpening('');
+    await wait(50);
+    hold(5, true); hold(0, true);  // RB and A, a moment after the open
+    await wait(500);
+    check(document.querySelector('.hearth-route-tab.is-active') === stable, 'the open chord does not move to the next tab');
+    hold(5, false); hold(0, false);
+    await wait(100);
+    hold(5, true); await wait(100); hold(5, false); await wait(150);
+    check(document.querySelector('.hearth-route-tab.is-active') !== stable, 'a real RB press afterwards still moves to the next tab');
+    window.dovahhubClosed();
+  }
   check(window.dovahhubModuleTitle('extras') === 'Extras' && window.dovahhubModuleTitle('sample') === manifest.tab, 'Your Story labels a module moment with the module');
   return checks;
 `;

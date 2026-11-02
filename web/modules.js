@@ -193,11 +193,18 @@
     panel.dataset.routePanel = route;
     panel.setAttribute('aria-label', info.tab);
     panel.hidden = true;
-    panel.innerHTML = '<div class="hearth-workspace hearth-workspace--module"><section class="hearth-panel wf-module-panel"><div class="wf-module-body"><p class="hearth-detail-note">Loading…</p></div></section></div>';
+    // A module with settings gets a cog at the panel's top right: its settings show in place of its page.
+    panel.innerHTML = '<div class="hearth-workspace hearth-workspace--module"><section class="hearth-panel wf-module-panel">' +
+      '<button type="button" class="hearth-proof-button wf-module-cog" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#nav-settings"/></svg><span>Settings</span></button>' +
+      '<div class="wf-module-body"><p class="hearth-detail-note">Loading…</p></div>' +
+      '<div class="wf-module-settings" hidden></div></section></div>';
     document.querySelector('.hearth-routes-content').appendChild(panel);
     entry.tab = tab;
     entry.panel = panel;
     entry.body = panel.querySelector('.wf-module-body');
+    entry.settingsBox = panel.querySelector('.wf-module-settings');
+    entry.cog = panel.querySelector('.wf-module-cog');
+    entry.cog.addEventListener('click', function () { showModuleSettings(entry, entry.settingsBox.hidden); });
     if (typeof window.dovahhubModuleFiles === 'function') window.dovahhubModuleFiles(JSON.stringify({ module: entry.id }));
     else entry.body.innerHTML = '<p class="hearth-detail-note">This tab’s page is loaded in the game.</p>';
   }
@@ -547,26 +554,68 @@
     return { el: wrap, set: function (value) { current = value && typeof value === 'object' ? value : null; if (!stop) show(); } };
   }
 
+  function hasSettings(entry) {
+    const schema = entry.info.settings;
+    return !!(schema && Array.isArray(schema.settings) && schema.settings.length);
+  }
+
+  // A module's settings, in its own tab (behind the cog) when it has one, else on the Settings tab.
+  function fillSettings(entry, host) {
+    const schema = entry.info.settings;
+    const kicker = document.createElement('div');
+    kicker.className = 'hearth-detail-kicker';
+    kicker.textContent = String(schema.title || entry.info.tab || entry.id);
+    host.appendChild(kicker);
+    schema.settings.forEach(function (setting) {
+      if (setting && typeof setting.key === 'string' && setting.key) host.appendChild(settingRow(entry, setting));
+    });
+  }
+
+  function askSettingValues(entry) {
+    entry.api.call('settings', {}).then(function (values) {
+      if (!values || typeof values !== 'object' || values.error) return;
+      Object.keys(values).forEach(function (key) {
+        if (entry.controls[key]) entry.controls[key].set(values[key]);
+      });
+    });
+  }
+
+  // The cog: the module's settings in place of its page, and back. The module hears tabHidden and
+  // tabShown as if its page left and came back.
+  function showModuleSettings(entry, on) {
+    if (!entry.settingsBox || !hasSettings(entry)) on = false;
+    if (!entry.settingsBox || entry.settingsBox.hidden === !on) return;
+    entry.settingsBox.hidden = !on;
+    entry.body.hidden = on;
+    entry.cog.setAttribute('aria-pressed', on ? 'true' : 'false');
+    entry.cog.querySelector('span').textContent = on ? 'Back' : 'Settings';
+    entry.eventHandlers.forEach(function (fn) { safe(fn, entry.id + ' ' + (on ? 'tabHidden' : 'tabShown') + ' handler', on ? 'tabHidden' : 'tabShown'); });
+    if (on) askSettingValues(entry);
+  }
+
   // Rebuilt only when a module or its schema changes: every settings send passes the list again,
   // and a rebuild would show the schema's values over the ones the module sent.
   let renderedSettings = '';
   function renderSettings() {
     if (!settingsHost) return;
-    const key = JSON.stringify(Array.from(modules.values()).map(function (entry) { return [entry.id, entry.info.settings || null]; }));
+    const key = JSON.stringify(Array.from(modules.values()).map(function (entry) { return [entry.id, !!entry.settingsBox, entry.info.settings || null]; }));
     if (key === renderedSettings) return;
     renderedSettings = key;
     settingsHost.replaceChildren();
     modules.forEach(function (entry) {
-      const schema = entry.info.settings;
       entry.controls = {};
-      if (!schema || !Array.isArray(schema.settings) || !schema.settings.length) return;
-      const kicker = document.createElement('div');
-      kicker.className = 'hearth-detail-kicker';
-      kicker.textContent = String(schema.title || entry.info.tab || entry.id);
-      settingsHost.appendChild(kicker);
-      schema.settings.forEach(function (setting) {
-        if (setting && typeof setting.key === 'string' && setting.key) settingsHost.appendChild(settingRow(entry, setting));
-      });
+      const own = !!entry.settingsBox;
+      if (own) {
+        entry.settingsBox.replaceChildren();
+        entry.cog.hidden = !hasSettings(entry);
+        if (!hasSettings(entry)) showModuleSettings(entry, false);
+      }
+      if (!hasSettings(entry)) return;
+      if (own) {
+        fillSettings(entry, entry.settingsBox);
+        return;
+      }
+      fillSettings(entry, settingsHost);
       const rule = document.createElement('div');
       rule.className = 'hearth-rule';
       settingsHost.appendChild(rule);
@@ -574,16 +623,10 @@
     if (typeof activeRoute === 'function' && activeRoute() === 'settings') window.dovahhubModuleSettingsEnter();
   }
 
-  // Opening Settings asks each module for its current values.
+  // Opening Settings asks the modules shown there (those with no tab of their own) for their values.
   window.dovahhubModuleSettingsEnter = function () {
     modules.forEach(function (entry) {
-      if (!entry.info.settings) return;
-      entry.api.call('settings', {}).then(function (values) {
-        if (!values || typeof values !== 'object' || values.error) return;
-        Object.keys(values).forEach(function (key) {
-          if (entry.controls[key]) entry.controls[key].set(values[key]);
-        });
-      });
+      if (hasSettings(entry) && !entry.settingsBox) askSettingValues(entry);
     });
   };
 

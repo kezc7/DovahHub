@@ -1558,6 +1558,12 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 /* Modules other mods register (modules.js): one panel holding the module's own page. */
 .hearth-workspace.hearth-workspace--module { grid-template-columns: minmax(0, 1fr); }
 .wf-module-panel { overflow: auto; min-height: 0; }
+/* A module's settings sit behind a cog on its own line at the panel's top right (modules.js), so it
+   never covers the module's own controls. */
+.wf-module-cog { display: flex; align-items: center; gap: .4rem; width: max-content; margin: .9rem 1.2rem -.4rem auto; padding: .4rem .7rem; font-size: .8rem; }
+.wf-module-cog[hidden] { display: none; }
+.wf-module-cog svg { width: 1rem; height: 1rem; fill: currentColor; }
+.wf-module-settings { padding: 1.4rem 1.8rem; }
 .wf-module-body { padding: 1.4rem 1.8rem; }
 .wf-module-text { width: 16rem; height: 2.5rem; padding: 0 .9rem; border: 1px solid rgba(190, 172, 132, .42); background: rgba(0, 0, 0, .38); color: var(--ink); font: .95rem var(--font-body); }
 .wf-module-text:focus { outline: 1px solid var(--line-strong); }

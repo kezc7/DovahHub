@@ -316,9 +316,17 @@
     lastTime = 0;
     requestAnimationFrame(poll);
   }
+  // For a moment after opening, whatever is held is taken as held, not pressed: the pad's first
+  // reading can be from before the close, so the open chord (RB + A) read as a fresh RB, and the
+  // tab moved one to the right.
+  var SETTLE_MS = 300;
+  var settleUntil = 0;
   global.dovahhubInputPaused = function (on) {
     paused = !!on;
-    if (!paused) startPolling();
+    if (!paused) {
+      settleUntil = (global.performance ? global.performance.now() : Date.now()) + SETTLE_MS;
+      startPolling();
+    }
   };
 
   function poll(now) {
@@ -347,7 +355,7 @@
         current[name] = !!(b && b.pressed);
       }
     });
-    if (!held) { held = current; return; }  // what's held at open or refocus doesn't fire
+    if (!held || now < settleUntil) { held = current; return; }  // what's held at open or refocus doesn't fire
     BUTTONS.forEach(function (name) {
       if (current[name] && !held[name]) press(name, name.indexOf('Trigger') > 0 ? buttons[BUTTONS.indexOf(name)].value : 1);
       else if (!current[name] && held[name]) release(name);
