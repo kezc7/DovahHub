@@ -56,6 +56,8 @@
   // taking its place). DovahHub's own question box; the controller stays inside it and starts on the
   // safe button, since window.confirm doesn't work with a pad.
   let openConfirm = null;
+  // DovahHub's own pages use it too: window.confirm shows nothing in the game's web view.
+  window.dovahhubConfirm = function (options) { return confirmBox(options); };
   function confirmBox(options) {
     const settings = options && typeof options === 'object' ? options : { text: options };
     if (openConfirm) openConfirm(false);

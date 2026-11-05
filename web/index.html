@@ -2052,6 +2052,7 @@
               <!-- Settings of modules other mods registered (modules.js). -->
               <div id="module-settings"></div>
               <button type="button" class="hearth-proof-button" id="import-legacy-choices"><span data-i18n="s_c3365bedc272">Import older wardrobe and rank choices</span></button>
+              <p class="hearth-detail-note" id="import-legacy-result" aria-live="polite"></p>
               <p class="hearth-detail-note"><span data-i18n="s_75940d0dcd46">For an existing character only. Imports shared choices from older versions into this save. New characters start empty.</span></p>
 
               <div class="hearth-detail-kicker"><span data-i18n="s_3af2279f9e30">Diagnostics</span></div>
@@ -12951,9 +12952,14 @@
     // ordinary tab is remembered instead.
     let lastBrowseRoute = 'inventory';
 
-    window.dovahhubLegacyChoicesResult = function (message) { DovahHubI18n.setText(document.getElementById('import-legacy-choices'), String(message)); };
+    window.dovahhubLegacyChoicesResult = function (message) { DovahHubI18n.setText(document.getElementById('import-legacy-result'), String(message)); };
+    // DovahHub's own question box: window.confirm shows nothing in the game's web view.
     document.getElementById('import-legacy-choices').addEventListener('click', function () {
-      if (typeof window.dovahhubImportLegacyChoices === 'function' && confirm('Import older shared wardrobe and relationship choices into this save?')) window.dovahhubImportLegacyChoices('');
+      if (typeof window.dovahhubImportLegacyChoices !== 'function') return;
+      const asked = window.dovahhubConfirm
+        ? window.dovahhubConfirm({ text: 'Add older shared wardrobe and relationship choices to this save? Choices this save already has are kept.', yes: 'Import' })
+        : Promise.resolve(window.confirm('Add older shared wardrobe and relationship choices to this save?'));
+      asked.then(function (yes) { if (yes) window.dovahhubImportLegacyChoices(''); });
     });
     function currentViewState() {
       const text = function (value) { return value === null || value === undefined ? '' : String(value); };

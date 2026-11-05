@@ -16,5 +16,36 @@ int main() {
  }
  assert(!Decode(*bytes,2,loaded)); assert(!Decode(bytes->substr(0,bytes->size()-1),1,loaded));
  assert(!Encode({"{}",std::string(MaxBytes,'x')}));
- std::cout<<"PASS character choices: save isolation, restoration, invalid/truncated/future/oversized records\n";
+
+ // Importing older shared choices into a save that already has some: merged, the save's own win.
+ {
+   const State save{R"({"nextId":3,"outfits":[{"id":1,"name":"Town","items":[{"key":"Skyrim.esm|0x1","name":"Hat"}]},{"id":2,"name":"Mine","items":[]}],)"
+                    R"("assignments":{"Lydia":2},"situations":{"Lydia":{"town":1}},"hair":{"Lydia":"#111111"}})",
+                    "#rank\tWives\t0\nLydia\tWives\t0\n"};
+   const State legacy{R"({"nextId":4,"outfits":[{"id":1,"name":"Town","items":[{"key":"Skyrim.esm|0x1","name":"Hat"}]},{"id":3,"name":"Old","items":[{"key":"Skyrim.esm|0x2","name":"Robe"}]}],)"
+                      R"("assignments":{"Lydia":1,"Serana":3},"situations":{"Lydia":{"home":3},"Serana":{"town":3,"bed":-1}},"wigs":{"Serana":{"key":"W|0x5","name":"Wig"}},"hair":{"Lydia":"#ffffff","Serana":"#222222"}})",
+                      "#rank\tWives\t0\n#rank\tGuild\t0\nLydia\tFriend\t0\nSerana\tGuild\t1\n"};
+   const auto merged = MergeLegacy(save, legacy);
+   const auto w = nlohmann::json::parse(merged.state.wardrobe);
+   // The same Town outfit isn't added twice; Old gets a new id after the save's.
+   assert(w["outfits"].size() == 3 && w["outfits"][2]["name"] == "Old" && w["outfits"][2]["id"] == 3 && w["nextId"] == 4);
+   assert(w["assignments"]["Lydia"] == 2 && w["assignments"]["Serana"] == 3);                  // save's Lydia kept
+   assert(w["situations"]["Lydia"] == nlohmann::json({{"town", 1}}));                          // save's situations kept whole
+   assert(w["situations"]["Serana"] == nlohmann::json({{"town", 3}, {"bed", -1}}));             // added, ids mapped
+   assert(w["wigs"]["Serana"]["key"] == "W|0x5" && w["hair"]["Lydia"] == "#111111" && w["hair"]["Serana"] == "#222222");
+   assert(merged.state.ranks == "#rank\tWives\t0\nLydia\tWives\t0\n#rank\tGuild\t0\nSerana\tGuild\t1\n"); // Lydia keeps Wives
+   assert(merged.outfits == 1 && merged.people == 1 && merged.ranks == 1);
+   assert(Encode(merged.state));
+   // A second import adds nothing.
+   const auto again = MergeLegacy(merged.state, legacy);
+   assert(again.state.wardrobe == merged.state.wardrobe && again.state.ranks == merged.state.ranks && again.outfits == 0 && again.people == 0 && again.ranks == 0);
+   // An empty save takes the older choices whole (ids may move up from 1).
+   const auto fresh = MergeLegacy(State{}, legacy);
+   const auto f = nlohmann::json::parse(fresh.state.wardrobe);
+   assert(f["outfits"].size() == 2 && f["assignments"]["Serana"] == f["outfits"][1]["id"] && fresh.people == 2);
+   // Broken older choices change nothing.
+   const auto broken = MergeLegacy(save, State{"not json", ""});
+   assert(broken.state.wardrobe == nlohmann::json::parse(save.wardrobe).dump() && broken.state.ranks == save.ranks && broken.outfits == 0);
+ }
+ std::cout<<"PASS character choices: save isolation, restoration, invalid/truncated/future/oversized records, legacy merge\n";
 }

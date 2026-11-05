@@ -17851,10 +17851,6 @@ namespace
         const auto generation = g_characterGeneration.load();
         SKSE::GetTaskInterface()->AddTask([generation] {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
-            if (g_saveWardrobe != "{}" || !g_saveRanks.empty()) {
-                g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubLegacyChoicesResult(\"Import requires an empty wardrobe and no saved rank choices.\");");
-                return;
-            }
             const auto read = [](const std::filesystem::path& path) {
                 std::ifstream file(path, std::ios::binary);
                 std::string text;
@@ -17865,9 +17861,12 @@ namespace
             const auto wardrobe = read(WardrobePath());
             const auto parsed = nlohmann::json::parse(wardrobe, nullptr, false);
             const auto ranks = read(GetPortraitDirectory() / "ranks.txt");
-            const auto imported = DovahHub::CharacterChoices::Encode({parsed.is_object() ? parsed.dump() : "{}", ranks});
+            // Merged into what the save already has; the save's own choices win (CharacterChoices.h).
+            const auto merged = DovahHub::CharacterChoices::MergeLegacy({ g_saveWardrobe, g_saveRanks }, { parsed.is_object() ? parsed.dump() : "{}", ranks });
+            const auto imported = DovahHub::CharacterChoices::Encode(merged.state);
             DovahHub::CharacterChoices::State choices;
             if (!imported || !DovahHub::CharacterChoices::Decode(*imported, 1, choices)) {
+                logger::warn("DovahHub: older choices not imported: the merged choices are invalid or over {} bytes", DovahHub::CharacterChoices::MaxBytes);
                 g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubLegacyChoicesResult(\"Older choices are invalid or too large; nothing imported.\");");
                 return;
             }
@@ -17875,7 +17874,13 @@ namespace
             g_saveRanks = std::move(choices.ranks);
             LoadPersonPrefs();
             WardrobeOnGameLoad();
-            g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubLegacyChoicesResult(\"Older choices imported. Save the game to keep them here.\");");
+            logger::info("DovahHub: older choices merged into this save: {} outfit(s), {} person(s), {} custom rank(s) added; the save's own choices kept",
+                         merged.outfits, merged.people, merged.ranks);
+            const auto message = merged.outfits + merged.people + merged.ranks == 0
+                ? std::string("Nothing new to import: this save already has those choices.")
+                : std::format("Added {} outfit(s), choices for {} person(s) and {} custom rank(s). This save's own choices were kept. Save the game to keep them.",
+                              merged.outfits, merged.people, merged.ranks);
+            g_viewApi->ExecuteJavaScript(g_view, ("window.dovahhubLegacyChoicesResult(" + EscapeJavaScriptString(message) + ");").c_str());
         });
     }
 
