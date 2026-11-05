@@ -96,10 +96,26 @@ namespace
     std::atomic<std::uint64_t> g_characterGeneration{ 1 };
 
     void ClearCharacterFileState();
+    // This character's choices, kept in the co-save. Written by game-thread work (rank and wardrobe
+    // saves from the page's tasks and the module API, which refuses other threads, and the legacy
+    // import) and by the co-save load and revert callbacks; read by those and the save callback.
+    // SKSE runs the co-save callbacks on the thread the game saves or loads on, which need not be
+    // the game thread, so every access takes g_saveChoicesMutex.
+    std::mutex g_saveChoicesMutex;
     std::string g_saveWardrobe = "{}";
     std::string g_saveRanks;
     // The last choices record that encoded (read from this save or written by the last save).
     std::string g_lastGoodChoices;
+    DovahHub::CharacterChoices::State SaveChoices()
+    {
+        const std::lock_guard lock{ g_saveChoicesMutex };
+        return { g_saveWardrobe, g_saveRanks };
+    }
+    void SetSaveWardrobe(std::string a_wardrobe)
+    {
+        const std::lock_guard lock{ g_saveChoicesMutex };
+        g_saveWardrobe = std::move(a_wardrobe);
+    }
     constexpr std::uint32_t kChoicesRecord = 'CHCS';
     constexpr std::size_t kMaxChoicesBytes = 4 * 1024 * 1024;
 
@@ -3592,7 +3608,7 @@ namespace
         g_personPrefs.clear();
         g_customRanks.clear();
         g_rankOrder.clear();
-        std::istringstream file(g_saveRanks);
+        std::istringstream file(SaveChoices().ranks);
         std::string line;
         std::vector<std::pair<std::string, PersonPrefs>> people;
         while (std::getline(file, line)) {
@@ -3640,6 +3656,7 @@ namespace
         for (const auto& [id, prefs] : g_personPrefs) {
             file << id << '\t' << prefs.rank << '\t' << (prefs.excluded ? '1' : '0') << '\n';
         }
+        const std::lock_guard lock{ g_saveChoicesMutex };
         g_saveRanks = file.str();
     }
 
@@ -11396,7 +11413,12 @@ namespace
 
     void OnCosaveSave(SKSE::SerializationInterface* a_intfc)
     {
-        const auto choices = DovahHub::CharacterChoices::RecordToWrite({ g_saveWardrobe, g_saveRanks }, g_lastGoodChoices);
+        const auto choices = [] {
+            const std::lock_guard lock{ g_saveChoicesMutex };
+            return DovahHub::CharacterChoices::RecordToWrite({ g_saveWardrobe, g_saveRanks }, g_lastGoodChoices);
+        }();
+        logger::info("DovahHub: character choices saved under the choices lock ({} bytes, on the game thread: {})",
+                     choices ? choices->bytes.size() : 0, DovahHub::ModuleHost::OnGameThread() ? "yes" : "no");
         if (!choices) {
             logger::error("DovahHub: character choices could not be encoded and this save has no earlier choices; none written");
         } else {
@@ -11432,6 +11454,7 @@ namespace
                 if (a_intfc->ReadRecordData(text.data(), length) != length) continue;
                 DovahHub::CharacterChoices::State choices;
                 if (DovahHub::CharacterChoices::Decode(text, version, choices)) {
+                    const std::lock_guard lock{ g_saveChoicesMutex };
                     g_saveWardrobe = std::move(choices.wardrobe);
                     g_saveRanks = std::move(choices.ranks);
                     g_lastGoodChoices = std::move(text);
@@ -11467,9 +11490,12 @@ namespace
     void OnCosaveRevert(SKSE::SerializationInterface*)
     {
         ++g_characterGeneration;
-        g_saveWardrobe = "{}";
-        g_saveRanks.clear();
-        g_lastGoodChoices.clear();
+        {
+            const std::lock_guard lock{ g_saveChoicesMutex };
+            g_saveWardrobe = "{}";
+            g_saveRanks.clear();
+            g_lastGoodChoices.clear();
+        }
         ++g_obodyPresetRequest;
         g_saveReady = false;
         ++g_storyUiRequest;
@@ -17032,7 +17058,7 @@ namespace
         try {
         g_wardrobeLoaded = true;
         g_wardrobe = {};
-        const std::string& text = g_saveWardrobe;
+        const std::string text = SaveChoices().wardrobe;
         const auto root = nlohmann::json::parse(text, nullptr, false, true);
         if (!root.is_object()) {
             logger::warn("DovahHub: wardrobe.json could not be read; starting empty");
@@ -17105,7 +17131,7 @@ namespace
             } catch (const nlohmann::json::exception& error) {
             g_wardrobe = {};
             g_wardrobeLoaded = true;
-            g_saveWardrobe = "{}";
+            SetSaveWardrobe("{}");
             RebuildWardrobeAssigned();
             logger::warn("DovahHub: malformed saved wardrobe ignored: {}", error.what());
         }
@@ -17146,7 +17172,7 @@ namespace
         for (const auto& [person, colour] : g_wardrobe.hair) {
             root["hair"][person] = colour;
         }
-        g_saveWardrobe = root.dump();
+        SetSaveWardrobe(root.dump());
         RebuildWardrobeAssigned();
     }
 
@@ -17872,7 +17898,7 @@ namespace
             const auto parsed = nlohmann::json::parse(wardrobe, nullptr, false);
             const auto ranks = read(GetPortraitDirectory() / "ranks.txt");
             // Merged into what the save already has; the save's own choices win (CharacterChoices.h).
-            const auto merged = DovahHub::CharacterChoices::MergeLegacy({ g_saveWardrobe, g_saveRanks }, { parsed.is_object() ? parsed.dump() : "{}", ranks });
+            const auto merged = DovahHub::CharacterChoices::MergeLegacy(SaveChoices(), { parsed.is_object() ? parsed.dump() : "{}", ranks });
             const auto imported = DovahHub::CharacterChoices::Encode(merged.state);
             DovahHub::CharacterChoices::State choices;
             if (!imported || !DovahHub::CharacterChoices::Decode(*imported, 1, choices)) {
@@ -17880,8 +17906,11 @@ namespace
                 g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubLegacyChoicesResult(\"Older choices are invalid or too large; nothing imported.\");");
                 return;
             }
-            g_saveWardrobe = std::move(choices.wardrobe);
-            g_saveRanks = std::move(choices.ranks);
+            {
+                const std::lock_guard lock{ g_saveChoicesMutex };
+                g_saveWardrobe = std::move(choices.wardrobe);
+                g_saveRanks = std::move(choices.ranks);
+            }
             LoadPersonPrefs();
             WardrobeOnGameLoad();
             logger::info("DovahHub: older choices merged into this save: {} outfit(s), {} person(s), {} custom rank(s) added; the save's own choices kept",

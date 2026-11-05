@@ -8,7 +8,7 @@ const modules = fs.readFileSync('web/modules.js', 'utf8');
 const homes = fs.readFileSync('web/homes.js', 'utf8');
 const importer = main.slice(main.indexOf('    void OnWebImportLegacyChoices('), main.indexOf('    std::string ArmorTypeName('));
 assert(!importer.includes('Import requires an empty wardrobe'), 'no refusal once a choice exists');
-assert(importer.includes('DovahHub::CharacterChoices::MergeLegacy({ g_saveWardrobe, g_saveRanks }'));
+assert(importer.includes('DovahHub::CharacterChoices::MergeLegacy(SaveChoices(), {'));
 assert(importer.includes('older choices merged into this save: {} outfit(s), {} person(s), {} custom rank(s) added'));
 assert(modules.includes('window.dovahhubConfirm = function (options) { return confirmBox(options); };'));
 // window.confirm only as the fallback where DovahHub's box isn't there.
