@@ -98,6 +98,8 @@ namespace
     void ClearCharacterFileState();
     std::string g_saveWardrobe = "{}";
     std::string g_saveRanks;
+    // The last choices record that encoded (read from this save or written by the last save).
+    std::string g_lastGoodChoices;
     constexpr std::uint32_t kChoicesRecord = 'CHCS';
     constexpr std::size_t kMaxChoicesBytes = 4 * 1024 * 1024;
 
@@ -11394,11 +11396,17 @@ namespace
 
     void OnCosaveSave(SKSE::SerializationInterface* a_intfc)
     {
-        const auto choices = DovahHub::CharacterChoices::Encode({g_saveWardrobe, g_saveRanks});
-        if (choices && a_intfc->OpenRecord(kChoicesRecord, 1)) {
-            if (!a_intfc->WriteRecordData(choices->data(), static_cast<std::uint32_t>(choices->size())))
-                logger::error("DovahHub: character choices could not be saved");
-        } else logger::error("DovahHub: character choices could not be encoded");
+        const auto choices = DovahHub::CharacterChoices::RecordToWrite({ g_saveWardrobe, g_saveRanks }, g_lastGoodChoices);
+        if (!choices) {
+            logger::error("DovahHub: character choices could not be encoded and this save has no earlier choices; none written");
+        } else {
+            if (!choices->fresh)
+                logger::error("DovahHub: character choices could not be encoded; the last good choices were written again");
+            if (!a_intfc->OpenRecord(kChoicesRecord, 1))
+                logger::error("DovahHub: character choices record could not be opened in the co-save");
+            else if (!a_intfc->WriteRecordData(choices->bytes.data(), static_cast<std::uint32_t>(choices->bytes.size())))
+                logger::error("DovahHub: character choices could not be written to the co-save");
+        }
         SaveBestiary(a_intfc);
         SaveJourney(a_intfc);
         SaveEncounters(a_intfc);
@@ -11426,6 +11434,7 @@ namespace
                 if (DovahHub::CharacterChoices::Decode(text, version, choices)) {
                     g_saveWardrobe = std::move(choices.wardrobe);
                     g_saveRanks = std::move(choices.ranks);
+                    g_lastGoodChoices = std::move(text);
                 } else logger::warn("DovahHub: invalid character choices record ignored");
             } else if (type == kBestiaryRecord) {
                 LoadBestiary(a_intfc, version);
@@ -11460,6 +11469,7 @@ namespace
         ++g_characterGeneration;
         g_saveWardrobe = "{}";
         g_saveRanks.clear();
+        g_lastGoodChoices.clear();
         ++g_obodyPresetRequest;
         g_saveReady = false;
         ++g_storyUiRequest;

@@ -47,5 +47,22 @@ int main() {
    const auto broken = MergeLegacy(save, State{"not json", ""});
    assert(broken.state.wardrobe == nlohmann::json::parse(save.wardrobe).dump() && broken.state.ranks == save.ranks && broken.outfits == 0);
  }
- std::cout<<"PASS character choices: save isolation, restoration, invalid/truncated/future/oversized records, legacy merge\n";
+ // Choices that can't be encoded write the last good record again instead of dropping it.
+ {
+   std::string lastGood;
+   const auto first = RecordToWrite(a, lastGood);
+   assert(first && first->fresh && lastGood == *bytes && first->bytes == *bytes);
+   for (const State& broken : {State{"not json", ""}, State{"[]", ""}, State{"{}", std::string(MaxBytes, 'x')}, State{"{}", std::string("a\0b", 3)}}) {
+     const auto again = RecordToWrite(broken, lastGood);
+     assert(again && !again->fresh && again->bytes == *bytes && lastGood == *bytes);
+     State back; assert(Decode(again->bytes, 1, back) && back.ranks == a.ranks);
+   }
+   // A good save after a bad one writes the new choices and becomes the last good.
+   const auto later = RecordToWrite(newGame, lastGood);
+   assert(later && later->fresh && lastGood == *empty);
+   // Nothing good yet (a new game whose first choices are broken): nothing is written.
+   std::string none;
+   assert(!RecordToWrite(State{"not json", ""}, none) && none.empty());
+ }
+ std::cout<<"PASS character choices: save isolation, restoration, invalid/truncated/future/oversized records, legacy merge, last good record kept\n";
 }

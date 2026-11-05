@@ -127,4 +127,12 @@ inline std::optional<std::string> Encode(const State& state) {
     if (!Decode(text, 1, checked)) return std::nullopt;
     return text;
 }
+// What a co-save writes: the current choices, or, when they can't be encoded, the last record that
+// could be (read from this save or written by the last save), so one bad edit never drops them all.
+struct Record { std::string bytes; bool fresh = false; };
+inline std::optional<Record> RecordToWrite(const State& state, std::string& lastGood) {
+    if (auto text = Encode(state)) { lastGood = *text; return Record{std::move(*text), true}; }
+    if (lastGood.empty()) return std::nullopt;
+    return Record{lastGood, false};
+}
 }
