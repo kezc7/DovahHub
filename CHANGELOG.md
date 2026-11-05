@@ -1,3 +1,7 @@
+# 0.95.11-beta
+- Translations other than English are machine translations, and Settings now says so under Language in every language; corrections welcome.
+- The Chinese, Japanese and Korean fonts ship as subsets of the characters each language shows (1.1 MB in all instead of 48 MB). Game, mod and player names outside them use the system's fonts.
+
 # 0.95.10-beta
 - Homes: a room the player owns in a DLC or Creation Club cell (Severin Manor, Bloodchill Manor and the like) counts as acquired, as base-game homes do. Mod homes still need a purchase or "This is my home".
 - "This is my home" and the older-choices import ask in DovahHub's own question box; the game's web view never showed the browser's.
