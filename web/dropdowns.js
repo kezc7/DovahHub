@@ -72,13 +72,13 @@
     menu = document.createElement('div');
     menu.className = 'wf-select-menu';
     menu.setAttribute('role', 'listbox');
-    if (select.getAttribute('aria-label')) menu.setAttribute('aria-label', select.getAttribute('aria-label'));
+    if (select.getAttribute('aria-label')) DovahHubI18n.setAttribute(menu, 'aria-label', select.getAttribute('aria-label'));
     options().forEach(function (option, index) {
       const row = document.createElement('div');
       row.className = 'wf-select-option' + (option.disabled ? ' is-disabled' : '') + (index === select.selectedIndex ? ' is-selected' : '');
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', index === select.selectedIndex ? 'true' : 'false');
-      row.textContent = option.textContent;
+      DovahHubI18n.setText(row, option.textContent);
       row.hidden = option.hidden;
       row.addEventListener('mousemove', function () { if (active !== index && !option.disabled) highlight(index); });
       row.addEventListener('mousedown', function (event) { event.preventDefault(); });

@@ -16,6 +16,12 @@
   const pending = new Map();
   const modules = new Map();
   let activeModuleRoute = '';
+  let rememberedIntegration = '';
+  window.dovahhubRememberIntegration = function (route) {
+    rememberedIntegration = String(route || '');
+    const tab = document.querySelector('.hearth-route-tab[data-route="' + CSS.escape(rememberedIntegration) + '"]');
+    if (tab && typeof navLastTab !== 'undefined') navLastTab.integrations = tab;
+  };
   let pendingRoute = '';
 
   function warn(text) {
@@ -62,17 +68,17 @@
       const box = document.createElement('div');
       box.className = 'wf-game-question__box';
       const text = document.createElement('p');
-      text.textContent = String(settings.text || 'Are you sure?');
+      DovahHubI18n.setText(text, (settings.text || DovahHubI18n.ui('Are you sure?')));
       const buttons = document.createElement('div');
       buttons.className = 'wf-game-question__buttons';
       const yes = document.createElement('button');
       yes.type = 'button';
       yes.className = 'hearth-proof-button' + (settings.danger ? ' hearth-proof-button--danger' : '');
-      yes.textContent = String(settings.yes || 'Yes');
+      DovahHubI18n.setText(yes, (settings.yes || DovahHubI18n.ui('Yes')));
       const no = document.createElement('button');
       no.type = 'button';
       no.className = 'hearth-proof-button';
-      no.textContent = String(settings.no || 'Cancel');
+      DovahHubI18n.setText(no, (settings.no || DovahHubI18n.ui('Cancel')));
       buttons.append(yes, no);
       box.append(text, buttons);
       overlay.appendChild(box);
@@ -133,7 +139,7 @@
     const next = route && route.indexOf(PREFIX) === 0 ? route : '';
     if (next && next !== activeModuleRoute) fire(next, 'tabShown');
     activeModuleRoute = next;
-    if (route !== pendingRoute) pendingRoute = '';
+    if (route === pendingRoute) pendingRoute = '';
   };
 
   // Native's OpenTab: a core route or "module-<id>". A module tab still loading opens when it's in.
@@ -143,10 +149,12 @@
       if (String(route).indexOf(PREFIX) === 0) pendingRoute = String(route);
       return;
     }
+    pendingRoute = '';
     if (!tab.classList.contains('is-active')) tab.click();
     if (typeof applyNavGroup === 'function') applyNavGroup();
   };
   window.dovahhubPendingModuleRoute = function (route) { pendingRoute = String(route || ''); };
+  window.dovahhubCancelPendingModuleRoute = function () { pendingRoute = ''; };
 
   // The page shows on open and hides on close; module pages see that as their tab shown or hidden.
   const opening = window.dovahhubOpening;
@@ -172,8 +180,8 @@
     tab.dataset.module = entry.id;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', 'false');
-    tab.innerHTML = '<svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-mods"/></svg><span></span>';
-    tab.querySelector('span').textContent = info.tab;
+    DovahHubI18n.setHTML(tab, "<svg class=\"hearth-route-tab__icon\" aria-hidden=\"true\"><use href=\"#nav-mods\"/></svg><span></span>");
+    DovahHubI18n.setText(tab.querySelector('span'), info.tab);
     // In title order, so the tabs don't move with the order the plugins happen to load in; before
     // Settings' tabs.
     const routes = document.querySelector('.hearth-routes');
@@ -191,27 +199,25 @@
     const panel = document.createElement('section');
     panel.className = 'hearth-route';
     panel.dataset.routePanel = route;
-    panel.setAttribute('aria-label', info.tab);
+    DovahHubI18n.setAttribute(panel, 'aria-label', info.tab);
     panel.hidden = true;
     // A module with settings gets a cog at the panel's top right: its settings show in place of its page.
-    panel.innerHTML = '<div class="hearth-workspace hearth-workspace--module"><section class="hearth-panel wf-module-panel">' +
-      '<button type="button" class="hearth-proof-button wf-module-cog" aria-pressed="false" hidden><svg aria-hidden="true"><use href="#nav-settings"/></svg><span>Settings</span></button>' +
-      '<div class="wf-module-body"><p class="hearth-detail-note">Loading…</p></div>' +
-      '<div class="wf-module-settings" hidden></div></section></div>';
+    DovahHubI18n.setHTML(panel, ((("<div class=\"hearth-workspace hearth-workspace--module\"><section class=\"hearth-panel wf-module-panel\">" + "<button type=\"button\" class=\"hearth-proof-button wf-module-cog\" aria-pressed=\"false\" hidden><svg aria-hidden=\"true\"><use href=\"#nav-settings\"/></svg><span><span data-i18n=\"s_c7f73bb54d92\">Settings</span></span></button>") + "<div class=\"wf-module-body\"><p class=\"hearth-detail-note\"><span data-i18n=\"s_33ce417454bf\">Loading…</span></p></div>") + "<div class=\"wf-module-settings\" hidden></div></section></div>"));
     document.querySelector('.hearth-routes-content').appendChild(panel);
     entry.tab = tab;
+    if (rememberedIntegration === route && typeof navLastTab !== 'undefined') navLastTab.integrations = tab;
     entry.panel = panel;
     entry.body = panel.querySelector('.wf-module-body');
     entry.settingsBox = panel.querySelector('.wf-module-settings');
     entry.cog = panel.querySelector('.wf-module-cog');
     entry.cog.addEventListener('click', function () { showModuleSettings(entry, entry.settingsBox.hidden); });
     if (typeof window.dovahhubModuleFiles === 'function') window.dovahhubModuleFiles(JSON.stringify({ module: entry.id }));
-    else entry.body.innerHTML = '<p class="hearth-detail-note">This tab’s page is loaded in the game.</p>';
+    else DovahHubI18n.setHTML(entry.body, "<p class=\"hearth-detail-note\"><span data-i18n=\"s_54797def7026\">This tab’s page is loaded in the game.</span></p>");
   }
 
   function removeEntry(entry) {
     if (entry.tab) {
-      if (entry.tab.classList.contains('is-active')) document.querySelector('.hearth-route-tab[data-route="people"]').click();
+      if (entry.tab.classList.contains('is-active')) routeTabClicked(document.querySelector('.hearth-route-tab[data-route="people"]'), true);
       entry.tab.remove();
       if (typeof navTabs !== 'undefined') {
         const at = navTabs.indexOf(entry.tab);
@@ -237,12 +243,11 @@
     if (!entry || entry.loaded || !entry.body) return;
     entry.loaded = true;
     if (!files || files.error) warn(entry.id + ': ' + (files && files.error ? files.error : 'no files'));
-    entry.body.innerHTML = files && files.html ? pageBody(files.html) :
-      '<p class="hearth-detail-note">This tab’s page wasn’t found (' + (entry.info.pageDir || '') + 'index.html).</p>';
+    DovahHubI18n.setHTML(entry.body, (files && files.html ? pageBody(files.html) : (("<p class=\"hearth-detail-note\"><span data-i18n=\"s_f2f69b332f9b\">This tab’s page wasn’t found (</span>" + entry.info.pageDir || '') + "index.html).</p>")));
     (files && Array.isArray(files.css) ? files.css : []).forEach(function (file) {
       const style = document.createElement('style');
       style.dataset.moduleFiles = entry.id;
-      style.textContent = String(file.text || '');
+      DovahHubI18n.setText(style, String(file.text || ''));
       document.head.appendChild(style);
     });
     (files && Array.isArray(files.js) ? files.js : []).forEach(function (file) {
@@ -286,11 +291,11 @@
     const label = document.createElement('div');
     label.className = 'hearth-setting-label';
     const name = document.createElement('b');
-    name.textContent = String(setting.label || setting.key);
+    DovahHubI18n.setText(name, String(setting.label || setting.key));
     label.appendChild(name);
     if (setting.note) {
       const note = document.createElement('small');
-      note.textContent = String(setting.note);
+      DovahHubI18n.setText(note, String(setting.note));
       label.appendChild(note);
     }
     row.appendChild(label);
@@ -307,15 +312,15 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'hearth-proof-button';
-      button.textContent = String(setting.text || setting.label || 'Run');
+      DovahHubI18n.setText(button, String(setting.text || setting.label || 'Run'));
       const note = document.createElement('small');
       note.setAttribute('aria-live', 'polite');
       button.addEventListener('click', function () {
         button.disabled = true;
-        note.textContent = '';
+        DovahHubI18n.setText(note, '');
         entry.api.call('action', { key: key }).then(function (reply) {
           button.disabled = false;
-          note.textContent = reply && typeof reply === 'object' ? String(reply.message || reply.error || '') : '';
+          DovahHubI18n.setText(note, (reply && typeof reply === 'object' ? String(reply.message || reply.error || '') : ''));
         });
       });
       wrap.append(button, note);
@@ -324,7 +329,7 @@
       const text = document.createElement('span');
       text.className = 'wf-module-status';
       text.setAttribute('aria-live', 'polite');
-      control = { el: text, set: function (value) { text.textContent = value === undefined || value === null ? '' : String(value); } };
+      control = { el: text, set: function (value) { DovahHubI18n.setText(text, (value === undefined || value === null ? '' : String(value))); } };
     } else if (setting.type === 'binding') {
       control = bindingControl(name.textContent, setting, send);
     } else if (setting.type === 'toggle') {
@@ -332,7 +337,7 @@
       button.type = 'button';
       button.className = 'wf-check wf-check--solo';
       button.setAttribute('role', 'checkbox');
-      button.setAttribute('aria-label', name.textContent);
+      DovahHubI18n.setAttribute(button, 'aria-label', name.textContent);
       button.addEventListener('click', function () {
         const on = button.getAttribute('aria-checked') !== 'true';
         button.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -344,11 +349,11 @@
       // DovahHub's own settings.
       const select = document.createElement('select');
       select.className = 'hearth-select';
-      select.setAttribute('aria-label', name.textContent);
+      DovahHubI18n.setAttribute(select, 'aria-label', name.textContent);
       const options = [];
       if (setting.type === 'choice') {
         (Array.isArray(setting.options) ? setting.options : []).forEach(function (option) {
-          options.push(typeof option === 'object' && option ? { value: option.value, label: option.label || String(option.value) } : { value: option, label: String(option) });
+          options.push(typeof option === 'object' && option ? { value: option.value, label: (option.label || String(option.value)) } : { value: option, label: String(option) });
         });
       } else {
         const min = Number(setting.min), max = Number(setting.max), step = Number(setting.step) > 0 ? Number(setting.step) : 1;
@@ -362,7 +367,7 @@
       options.forEach(function (option, index) {
         const element = document.createElement('option');
         element.value = String(index);
-        element.textContent = option.label;
+        DovahHubI18n.setText(element, option.label);
         select.appendChild(element);
       });
       select.addEventListener('change', function () {
@@ -382,7 +387,7 @@
       input.type = 'text';
       input.className = 'wf-module-text';
       input.maxLength = Number(setting.max) > 0 ? Number(setting.max) : 120;
-      input.setAttribute('aria-label', name.textContent);
+      DovahHubI18n.setAttribute(input, 'aria-label', name.textContent);
       input.addEventListener('change', function () { send(input.value); });
       control = { el: input, set: function (value) { input.value = value === undefined || value === null ? '' : String(value); } };
     }
@@ -466,18 +471,18 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'hearth-proof-button';
-    button.setAttribute('aria-label', label);
+    DovahHubI18n.setAttribute(button, 'aria-label', label);
     const clear = document.createElement('button');
     clear.type = 'button';
     clear.className = 'hearth-proof-button';
-    clear.textContent = 'Clear';
+    DovahHubI18n.setText(clear, DovahHubI18n.message("s_719ea396ad92"));
     const owner = document.createElement('small');
     owner.className = 'wf-key-owner';
     owner.hidden = true;
     wrap.append(button, clear, owner);
     let current = null;
     let stop = null;
-    const show = function () { button.textContent = bindingName(current); clear.hidden = !current; };
+    const show = function () { DovahHubI18n.setText(button, bindingName(current)); clear.hidden = !current; };
     const finish = function (value) {
       if (stop) stop();
       stop = null;
@@ -489,7 +494,7 @@
         if (value && value.device === 'keyboard') {
           window.dovahhubAskKeyOwner(chordText(value)).then(function (reply) {
             if (current !== value || !reply.owner) return;
-            owner.textContent = 'Also opens ' + reply.owner + ' (DovahMenu).';
+            DovahHubI18n.setText(owner, DovahHubI18n.message("s_48096fb32f7c", [reply.owner]));
             owner.hidden = false;
           });
         }
@@ -501,7 +506,7 @@
     const capture = function () {
       if (stop) return;
       wrap.classList.add('is-capturing');
-      button.textContent = allow === 'gamepad' ? 'Press a button\u2026' : allow === 'keyboard' ? 'Press a key\u2026' : 'Press a key or button\u2026';
+      DovahHubI18n.setText(button, (allow === 'gamepad' ? DovahHubI18n.message("s_ade59116d219") : (allow === 'keyboard' ? DovahHubI18n.message("s_9026d7b5829f") : DovahHubI18n.message("s_e35fe4eb6815"))));
       let lone = '';
       const onKey = function (event) {
         event.preventDefault();
@@ -564,7 +569,7 @@
     const schema = entry.info.settings;
     const kicker = document.createElement('div');
     kicker.className = 'hearth-detail-kicker';
-    kicker.textContent = String(schema.title || entry.info.tab || entry.id);
+    DovahHubI18n.setText(kicker, String(schema.title || entry.info.tab || entry.id));
     host.appendChild(kicker);
     schema.settings.forEach(function (setting) {
       if (setting && typeof setting.key === 'string' && setting.key) host.appendChild(settingRow(entry, setting));
@@ -588,7 +593,7 @@
     entry.settingsBox.hidden = !on;
     entry.body.hidden = on;
     entry.cog.setAttribute('aria-pressed', on ? 'true' : 'false');
-    entry.cog.querySelector('span').textContent = on ? 'Back' : 'Settings';
+    DovahHubI18n.setText(entry.cog.querySelector('span'), (on ? DovahHubI18n.message("s_b52b36b7269f") : DovahHubI18n.message("s_c7f73bb54d92")));
     entry.eventHandlers.forEach(function (fn) { safe(fn, entry.id + ' ' + (on ? 'tabHidden' : 'tabShown') + ' handler', on ? 'tabHidden' : 'tabShown'); });
     if (on) askSettingValues(entry);
   }
@@ -666,16 +671,16 @@
       rule.className = 'hearth-rule';
       const kicker = document.createElement('div');
       kicker.className = 'hearth-detail-kicker';
-      kicker.textContent = String(block.title || '');
+      DovahHubI18n.setText(kicker, String(block.title || ''));
       const facts = document.createElement('dl');
       facts.className = 'hearth-facts';
       facts.dataset.module = String(block.module || '');
       block.rows.forEach(function (row) {
         const item = document.createElement('div');
         const term = document.createElement('dt');
-        term.textContent = String(row.label || '');
+        DovahHubI18n.setText(term, String(row.label || ''));
         const value = document.createElement('dd');
-        value.textContent = row.value === undefined || row.value === null || row.value === '' ? '\u2014' : String(row.value);
+        DovahHubI18n.setText(value, (row.value === undefined || row.value === null || row.value === '' ? '\u2014' : String(row.value)));
         item.append(term, value);
         facts.appendChild(item);
       });
@@ -698,8 +703,8 @@
       [row.name, row.version || '—', status].forEach(function (text, index) {
         const td = document.createElement(index === 0 ? 'th' : 'td');
         if (index === 0) td.scope = 'row';
-        td.textContent = String(text);
-        if (index === 0 && row.dll) td.title = row.dll;
+        DovahHubI18n.setText(td, String(text));
+        if (index === 0 && row.dll) DovahHubI18n.setAttribute(td, "title", row.dll);
         tr.appendChild(td);
       });
       suiteRows.appendChild(tr);

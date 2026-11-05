@@ -5,7 +5,7 @@
   const $ = function (id) { return document.getElementById(id); };
   const copy = document.querySelector('#person-detail-panel .hearth-companion-copy');
   const section = $('person-talk');
-  const LABELS = { conversation: 'To you', quest: 'Quest', rumour: 'Rumour', greeting: 'Greeting', chatter: 'Chatter', overheard: 'Overheard' };
+  const LABELS = { conversation: DovahHubI18n.message("s_9a847ba82bbf"), quest: DovahHubI18n.message("s_1defd1949b9d"), rumour: DovahHubI18n.message("s_30beea2b05a2"), greeting: DovahHubI18n.message("s_9c983d4eabe9"), chatter: DovahHubI18n.message("s_ff11f0da0a4c"), overheard: DovahHubI18n.message("s_68c175e115c1") };
   let view = 'profile';
   let current = null;
   let data = null;
@@ -15,7 +15,7 @@
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
+    if (text !== undefined) DovahHubI18n.setText(n, text);
     return n;
   }
 
@@ -37,26 +37,26 @@
   }
 
   function note(text) {
-    $('talk-summary').textContent = '';
+    DovahHubI18n.setText($('talk-summary'), '');
     $('talk-first').replaceChildren();
     $('talk-lines').replaceChildren(el('p', 'hearth-detail-note', text));
   }
 
   function render() {
-    if (!current) { note('Choose someone to read what they told you.'); return; }
-    if (!data || data.key !== current.id) { note('Remembering…'); return; }
-    if (!data.available) { note('Load a save to read what people told you.'); return; }
+    if (!current) { note(DovahHubI18n.message("s_d4614f5eab1f")); return; }
+    if (!data || data.key !== current.id) { note(DovahHubI18n.message("s_e1e71cdc87d3")); return; }
+    if (!data.available) { note(DovahHubI18n.message("s_45ec2c8d2441")); return; }
     const p = data.person;
-    if (!p || !p.total) { note('Nothing remembered from ' + current.name + ' yet. Lines are kept from the game’s subtitles as people speak, so subtitles need to be on in Skyrim’s settings.'); return; }
+    if (!p || !p.total) { note(DovahHubI18n.message("s_d4b665b13bec", [current.name])); return; }
 
     const kinds = p.kinds || {};
     const parts = Object.keys(LABELS).filter(function (k) { return kinds[k]; }).map(function (k) { return kinds[k] + ' ' + LABELS[k].toLowerCase(); });
-    $('talk-summary').textContent = p.total + (p.total === 1 ? ' line' : ' lines') + ' remembered' + (parts.length ? ' · ' + parts.join(' · ') : '');
+    DovahHubI18n.setText($('talk-summary'), DovahHubI18n.message("s_2ca1d21d7f6b", [p.total + (p.total === 1 ? ' line' : ' lines'), parts.length ? ' · ' + parts.join(' · ') : '']));
 
     const first = $('talk-first');
     first.replaceChildren();
     if (p.first) {
-      first.append(el('div', 'hearth-detail-kicker', 'First words'));
+      first.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_71781cc83c79")));
       const quote = el('blockquote', 'wf-talk-line wf-talk-line--first');
       quote.append(el('q', '', p.first.text), el('div', 'wf-talk-meta', [p.first.date, p.first.place].filter(Boolean).join(' · ')));
       first.appendChild(quote);
@@ -69,7 +69,7 @@
       if (filter !== 'all' && line.kind !== filter) return false;
       return !needle || line.text.toLocaleLowerCase().includes(needle);
     });
-    if (!shown.length) list.appendChild(el('p', 'hearth-detail-note', 'Nothing matches.'));
+    if (!shown.length) list.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_9f85767365ab")));
     shown.forEach(function (line) {
       const quote = el('blockquote', 'wf-talk-line wf-talk-line--' + line.kind);
       quote.appendChild(el('q', '', line.text));

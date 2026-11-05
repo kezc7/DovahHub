@@ -1,0 +1,9 @@
+@font-face { font-family: "DovahHub Chinese"; src: url("fonts/NotoSansCJKsc-Regular.otf") format("opentype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "DovahHub Japanese"; src: url("fonts/NotoSansCJKjp-Regular.otf") format("opentype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "DovahHub Korean"; src: url("fonts/NotoSansCJKkr-Regular.otf") format("opentype"); font-weight: 100 900; font-display: swap; }
+:root:lang(zh-CN) { --font-body: "DovahHub Chinese", sans-serif; --font-carve: "DovahHub Chinese", sans-serif; --font-display: "DovahHub Chinese", sans-serif; }
+:root:lang(ja) { --font-body: "DovahHub Japanese", sans-serif; --font-carve: "DovahHub Japanese", sans-serif; --font-display: "DovahHub Japanese", sans-serif; }
+:root:lang(ko) { --font-body: "DovahHub Korean", sans-serif; --font-carve: "DovahHub Korean", sans-serif; --font-display: "DovahHub Korean", sans-serif; }
+:root:lang(zh-CN) .hearth-shell, :root:lang(ja) .hearth-shell, :root:lang(ko) .hearth-shell { letter-spacing: normal; line-height: 1.45; }
+:root:lang(zh-CN) .hearth-route-tab, :root:lang(ja) .hearth-route-tab, :root:lang(ko) .hearth-route-tab { letter-spacing: .02em; }
+.hearth-setting-label, .hearth-route-tab > span { min-width: 0; overflow-wrap: anywhere; }

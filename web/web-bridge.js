@@ -24,7 +24,7 @@
       document.body.appendChild(banner);
     }
     clearTimeout(bannerTimer);
-    banner.textContent = text;
+    DovahHubI18n.setText(banner, DovahHubI18n.ui(text));
     banner.hidden = !text;
     if (text && forMs) bannerTimer = setTimeout(function () { banner.hidden = true; }, forMs);
   }

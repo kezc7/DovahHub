@@ -13,7 +13,7 @@
   let saving = false;
   let pictureTimer = 0;
 
-  function say(text) { status.textContent = text || ''; }
+  function say(text) { DovahHubI18n.setText(status, ((text || ''))); }
   function text(id) { const node = $(id); const value = node ? node.textContent.trim() : ''; return value === '—' ? '' : value; }
   function accent() { return getComputedStyle(document.documentElement).getPropertyValue('--accent-bright').trim() || '#ffffff'; }
   function loadImage(src) {
@@ -51,7 +51,7 @@
   }
 
   async function draw() {
-    try { await document.fonts.load('500 64px "Barlow Condensed"'); } catch (error) { /* the fallback face will do */ }
+    try { await document.fonts.load('500 64px ' + getComputedStyle(document.documentElement).getPropertyValue('--font-body').trim()); } catch (error) { /* the fallback face will do */ }
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     ctx.fillStyle = '#08080a';
@@ -77,7 +77,7 @@
     ctx.strokeRect(0.5, 0.5, WIDTH - 1, HEIGHT - 1);
 
     const left = picture ? 520 : 90;
-    const font = function (weight, size) { return weight + ' ' + size + 'px "Barlow Condensed", "Arial Narrow", sans-serif'; };
+    const font = function (weight, size) { return weight + ' ' + size + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--font-body').trim(); };
     const spaced = function (value, x, y, spacing) {
       // Letter-spaced capitals, as the menus set them.
       let at = x;
@@ -87,7 +87,7 @@
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = accent();
     ctx.font = font(600, 17);
-    spaced('DRAGONBORN', left, 92, 5);
+    spaced(String(DovahHubI18n.ui('DRAGONBORN')), left, 92, 5);
 
     const name = text('character-name') || 'Dragonborn';
     ctx.fillStyle = '#ffffff';
@@ -95,8 +95,9 @@
     spaced(name.toUpperCase(), left, 160, name.length > 14 ? 8 : 12);
 
     const sub = text('character-sub');
-    const stone = text('character-stone');
-    const subline = (hideLevel ? sub.replace(/^Level\s+\d+\s*·\s*/, '') : sub) + (stone && stone !== 'None' ? ' · ' + stone : '');
+    const stone = $('character-stone').dataset.cardStone === undefined ? text('character-stone') : $('character-stone').dataset.cardStone;
+    const race = $('character-sub').dataset.cardRace;
+    const subline = (hideLevel ? race === undefined ? sub.replace(/^Level\s+\d+\s*·\s*/, '') : race : sub) + (stone && stone !== 'None' ? ' · ' + stone : '');
     ctx.fillStyle = 'rgba(244,241,234,.76)';
     ctx.font = font(400, 24);
     ctx.fillText(subline, left, 200);
@@ -121,10 +122,10 @@
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
       ctx.font = font(400, 50);
-      ctx.fillText(pair[1].toLocaleString('en-US'), x, 312);
+      ctx.fillText(pair[1].toLocaleString(DovahHubI18n.getLanguage()), x, 312);
       ctx.fillStyle = 'rgba(244,241,234,.5)';
       ctx.font = font(600, 14);
-      ctx.fillText(pair[0].toUpperCase(), x, 340);
+      ctx.fillText(String(DovahHubI18n.ui(pair[0])).toUpperCase(), x, 340);
       if (i) { ctx.fillStyle = 'rgba(244,241,234,.14)'; ctx.fillRect(left + column * i, 270, 1, 76); }
       ctx.textAlign = 'left';
     });
@@ -134,7 +135,7 @@
     if (party.length) {
       ctx.fillStyle = 'rgba(244,241,234,.5)';
       ctx.font = font(600, 15);
-      const labelWidth = spaced('TRAVELS WITH', left, 418, 4);
+      const labelWidth = spaced(String(DovahHubI18n.ui('TRAVELS WITH')), left, 418, 4);
       const faces = await Promise.all(party.map(function (c) { return c.portrait ? loadImage(c.portrait) : Promise.resolve(null); }));
       faces.forEach(function (face, i) {
         const cx = left + labelWidth + 44 + i * 62, cy = 412, r = 25;
@@ -164,7 +165,7 @@
     ctx.fillStyle = 'rgba(244,241,234,.45)';
     ctx.font = font(600, 14);
     spaced('◇ DOVAHHUB', left, HEIGHT - 44, 4);
-    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const today = new Date().toLocaleDateString(DovahHubI18n.getLanguage(), { day: 'numeric', month: 'short', year: 'numeric' });
     ctx.textAlign = 'right';
     ctx.fillText(today.toUpperCase(), WIDTH - 56, HEIGHT - 44);
     ctx.textAlign = 'left';
@@ -173,15 +174,15 @@
   function open() {
     modal.hidden = false;
     picture = null;
-    say('Taking your picture…');
+    say(DovahHubI18n.message("s_907753320b3a"));
     if (typeof window.dovahhubGetStats === 'function') window.dovahhubGetStats('');
     draw();
     clearTimeout(pictureTimer);
     if (typeof window.dovahhubCardPicture === 'function') {
       window.dovahhubCardPicture('{}');
-      pictureTimer = setTimeout(function () { say('The picture is taking a while: the card is shown without it for now.'); }, 8000);
+      pictureTimer = setTimeout(function () { say(DovahHubI18n.message("s_827acfa1e054")); }, 8000);
     } else {
-      say('The picture is taken in Skyrim. This preview has none.');
+      say(DovahHubI18n.message("s_74e60926cf8e"));
     }
     $('card-save').focus();
   }
@@ -195,7 +196,7 @@
 
   function save() {
     if (saving) return;
-    if (typeof window.dovahhubSaveCard !== 'function') { say('Saving works in Skyrim.'); return; }
+    if (typeof window.dovahhubSaveCard !== 'function') { say(DovahHubI18n.message("s_bec2e3e295c7")); return; }
     let format = 'png', data = '';
     try {
       const url = canvas.toDataURL('image/png');
@@ -206,10 +207,10 @@
       try {
         data = toBase64(canvas.getContext('2d').getImageData(0, 0, WIDTH, HEIGHT).data);
         format = 'rgba';
-      } catch (error) { say('This card could not be read back to save it.'); return; }
+      } catch (error) { say(DovahHubI18n.message("s_990335a90c3c")); return; }
     }
     saving = true;
-    say('Saving…');
+    say(DovahHubI18n.message("s_56a2285c5b11"));
     const id = String(Date.now());
     const size = 256 * 1024;
     const total = Math.ceil(data.length / size);
@@ -223,16 +224,16 @@
   window.dovahhubCardPictureSaved = function (reply) {
     clearTimeout(pictureTimer);
     if (reply && typeof reply.picture === 'string') {
-      loadImage(reply.picture + '?t=' + Date.now()).then(function (image) { picture = image; draw(); say(image ? '' : 'The picture could not be loaded.'); });
+      loadImage(reply.picture + '?t=' + Date.now()).then(function (image) { picture = image; draw(); say(image ? '' : DovahHubI18n.message("s_7a48c3e20ad6")); });
     } else {
       picture = null;
       draw();
-      say(reply && reply.reason === 'nomodel' ? 'Your 3D model isn’t showing, so the card has no picture. Open Character with your model visible, then make the card.' : 'The picture could not be taken.');
+      say(reply && reply.reason === 'nomodel' ? DovahHubI18n.message("s_0f9ee0f41a0a") : DovahHubI18n.message("s_e747016a4798"));
     }
   };
   window.dovahhubCardSaved = function (reply) {
     saving = false;
-    say(reply && reply.ok ? 'Saved: ' + reply.text : (reply && reply.text) || 'The card could not be saved.');
+    say(reply && reply.ok ? DovahHubI18n.message("s_7810f2d3f6a2", [reply.text]) : (reply && reply.text || DovahHubI18n.message("s_fd4371bdde3b")));
   };
 
   $('character-card-open').addEventListener('click', open);
@@ -241,8 +242,9 @@
   $('card-hide-level').addEventListener('click', function () {
     hideLevel = !hideLevel;
     $('card-hide-level').setAttribute('aria-pressed', hideLevel ? 'true' : 'false');
-    $('card-hide-level').textContent = hideLevel ? 'Show level' : 'Hide level';
+    DovahHubI18n.setText($('card-hide-level'), (hideLevel ? DovahHubI18n.message("s_2ead4fe5f581") : DovahHubI18n.message("s_ae3d78c554a9")));
     draw();
   });
   window.dovahhubCardClosed = close;
+  window.addEventListener('dovahhubLanguageChanged', function () { if (!modal.hidden) draw(); });
 }());

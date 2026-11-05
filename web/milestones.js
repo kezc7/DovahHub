@@ -37,7 +37,7 @@
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
+    if (text !== undefined) DovahHubI18n.setText(n, text);
     return n;
   }
   function icon(id, cls) {
@@ -77,7 +77,7 @@
     head.appendChild(icon(groupOf[m.group].icon, 'wf-mile-icon'));
     const name = el('div');
     name.append(el('b', '', m.title + (m.reached ? ' ' + NUMERALS[m.reached - 1] : '')),
-      el('small', 'wf-mile-tier', done ? 'Every tier' : m.reached ? 'Tier ' + m.reached + ' of ' + m.tiers.length : 'Not yet'));
+      el('small', 'wf-mile-tier', done ? DovahHubI18n.message("s_39a923fe1214") : m.reached ? DovahHubI18n.message("s_6056eb7b919a", [m.reached, m.tiers.length]) : DovahHubI18n.message("s_8de95fd5b412")));
     head.appendChild(name);
     box.appendChild(head);
     box.appendChild(el('p', '', m.text));
@@ -87,7 +87,7 @@
     bar.appendChild(fill);
     box.appendChild(bar);
     const nums = el('div', 'wf-mile-num');
-    nums.append(el('span', '', count(m.value)), el('span', '', done ? 'Complete' : 'Next ' + NUMERALS[m.reached] + ' at ' + count(m.next)));
+    nums.append(el('span', '', count(m.value)), el('span', '', done ? DovahHubI18n.message("s_1f5a1abf2f08") : DovahHubI18n.message("s_ab46923ed35c", [NUMERALS[m.reached], count(m.next)])));
     box.appendChild(nums);
     return box;
   }
@@ -99,9 +99,9 @@
     rail.replaceChildren();
     grid.replaceChildren();
     if (!stats || !available) {
-      $('milestones-title').textContent = 'Milestones';
-      $('milestones-sub').textContent = '';
-      note.textContent = stats ? reason || 'Skyrim’s counters are not available yet.' : 'Open Milestones in Skyrim to load this character’s counters.';
+      DovahHubI18n.setText($('milestones-title'), DovahHubI18n.message("s_e7bdefe8f85d"));
+      DovahHubI18n.setText($('milestones-sub'), '');
+      DovahHubI18n.setText(note, (stats ? (reason || DovahHubI18n.message("s_e1fc51c0c5b7")) : DovahHubI18n.message("s_317c08677b8d")));
       note.hidden = false;
       return;
     }
@@ -127,17 +127,13 @@
 
     const shown = group === 'All' ? result.list : result.list.filter(function (m) { return m.group === group; });
     const t = tally(shown);
-    $('milestones-title').textContent = t.got + ' of ' + t.of;
+    DovahHubI18n.setText($('milestones-title'), DovahHubI18n.message("s_7388d66750e0", [t.got, t.of]));
     const open = shown.filter(function (m) { return m.next !== null; });
     const closest = open.sort(function (a, b) { return b.progress - a.progress; })[0];
-    $('milestones-sub').textContent = closest
-      ? 'Next up: ' + closest.title + ' ' + NUMERALS[closest.reached] + ' · ' + count(closest.next - closest.value) + ' to go'
-      : 'Every tier here is done.';
+    DovahHubI18n.setText($('milestones-sub'), (closest ? DovahHubI18n.message("s_96c8eb33bb40", [closest.title, NUMERALS[closest.reached], count(closest.next - closest.value)]) : DovahHubI18n.message("s_45f968c97688")));
     shown.slice().sort(function (a, b) { return (b.reached ? 1 : 0) - (a.reached ? 1 : 0); })
       .forEach(function (m) { grid.appendChild(card(m)); });
-    note.textContent = result.missing
-      ? result.missing + (result.missing === 1 ? ' milestone is' : ' milestones are') + ' left out: this game doesn’t keep ' + (result.missing === 1 ? 'its counter' : 'their counters') + '.'
-      : '';
+    DovahHubI18n.setText(note, (result.missing ? DovahHubI18n.message("s_8e2586f3c09e", [result.missing + (result.missing === 1 ? ' milestone is' : ' milestones are'), result.missing === 1 ? DovahHubI18n.message("s_cc604445fc3f") : DovahHubI18n.message("s_688fcd370a5b")]) : ''));
     note.hidden = !result.missing;
   }
 

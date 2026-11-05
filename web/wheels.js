@@ -17,7 +17,7 @@
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
+    if (text !== undefined) DovahHubI18n.setText(n, text);
     return n;
   }
   function button(label, handler, disabled, cls) {
@@ -68,9 +68,9 @@
     body.replaceChildren();
     side.replaceChildren();
     if (!state || !state.available) {
-      $('wheels-title').textContent = 'Wheels';
-      $('wheels-sub').textContent = '';
-      body.appendChild(el('p', 'hearth-detail-note', state && state.why ? state.why : 'Reading your wheels…'));
+      DovahHubI18n.setText($('wheels-title'), DovahHubI18n.message("s_45e561a630c5"));
+      DovahHubI18n.setText($('wheels-sub'), '');
+      body.appendChild(el('p', 'hearth-detail-note', state && state.why ? state.why : DovahHubI18n.message("s_d8310c882ab2")));
       return;
     }
     const wheels = state.wheels;
@@ -84,7 +84,7 @@
       row.dataset.meridianId = 'wheel-' + wheel.index;
       row.setAttribute('aria-pressed', wheel.index === chosen ? 'true' : 'false');
       const label = el('span');
-      label.append(el('b', '', wheel.name || 'Wheel ' + (wheel.index + 1)), el('small', '', [
+      label.append(el('b', '', (wheel.name || DovahHubI18n.message("s_dd04ce93fd45", [wheel.index + 1]))), el('small', '', [
         wheel.entries.length + ' slot' + (wheel.entries.length === 1 ? '' : 's'),
         wheel.index === state.active ? 'Current' : '',
         wheel.managed ? 'Kept by ' + (wheel.owner || 'another mod') : ''
@@ -96,15 +96,15 @@
 
     const wheel = wheels[chosen];
     if (!wheel) {
-      $('wheels-title').textContent = 'No wheels yet';
-      $('wheels-sub').textContent = '';
+      DovahHubI18n.setText($('wheels-title'), DovahHubI18n.message("s_3fdcb668f421"));
+      DovahHubI18n.setText($('wheels-sub'), '');
       return;
     }
     const editable = !wheel.managed && !state.busy && !pending;
-    $('wheels-title').textContent = wheel.name || 'Wheel ' + (wheel.index + 1);
-    $('wheels-sub').textContent = [state.host, wheel.layout ? (wheel.layout === 'circle' ? 'Drawn as a circle' : 'Drawn as a square') : '',
-      wheel.managed ? 'Kept by ' + (wheel.owner || 'another mod') + ', so it can’t be changed here' : ''].filter(Boolean).join(' · ');
-    if (state.busy) body.appendChild(el('p', 'hearth-detail-note', 'Close the wheel first: it is open or being edited.'));
+    DovahHubI18n.setText($('wheels-title'), ((wheel.name || DovahHubI18n.message("s_dd04ce93fd45", [wheel.index + 1]))));
+    DovahHubI18n.setText($('wheels-sub'), [state.host, wheel.layout ? (wheel.layout === 'circle' ? 'Drawn as a circle' : 'Drawn as a square') : '',
+      wheel.managed ? 'Kept by ' + (wheel.owner || 'another mod') + ', so it can’t be changed here' : ''].filter(Boolean).join(' · '));
+    if (state.busy) body.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_9e23ea543395")));
     if (message) body.appendChild(el('p', 'hearth-item-action-status ' + (messageOk ? 'is-ok' : 'is-warning'), message));
 
     if (dovahWheel() && !wheel.managed) {
@@ -113,14 +113,14 @@
       name.type = 'text';
       name.maxLength = 48;
       name.value = wheel.name || '';
-      name.setAttribute('aria-label', 'Wheel name');
-      const rename = button('Rename', function () {
+      DovahHubI18n.setAttribute(name, 'aria-label', DovahHubI18n.message("s_5335cb8a7c18"));
+      const rename = button(DovahHubI18n.message("s_d3f4cb898fbe"), function () {
         const value = name.value.trim();
         if (value && value !== wheel.name) edit({ op: 'rename', wheel: wheel.index, name: value });
       }, !editable);
       name.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); rename.click(); } });
       const layout = el('select', 'hearth-select wf-wheels-layout');
-      layout.setAttribute('aria-label', 'Layout');
+      DovahHubI18n.setAttribute(layout, 'aria-label', DovahHubI18n.message("s_972ad8d8a503"));
       [['square', 'Square'], ['circle', 'Circle']].forEach(function (pair) {
         const option = el('option', '', pair[1]);
         option.value = pair[0];
@@ -140,14 +140,14 @@
       card.type = 'button';
       card.dataset.meridianId = 'wheel-slot-' + index;
       card.append(el('small', '', String(index + 1) + (entry.action ? ' · action' : '')), el('span', '', slotLabel(entry)));
-      card.setAttribute('aria-label', 'Slot ' + (index + 1) + ': ' + slotLabel(entry));
+      DovahHubI18n.setAttribute(card, 'aria-label', DovahHubI18n.message("s_4721f2da8fd0", [index + 1, slotLabel(entry)]));
       card.addEventListener('click', function () { slot = index; render(); });
       grid.appendChild(card);
     });
     body.appendChild(grid);
     const actions = el('div', 'wf-wardrobe-buttons');
-    actions.appendChild(button('Add a slot', function () { slot = wheel.entries.length; edit({ op: 'addSlot', wheel: wheel.index }); }, !editable));
-    if (dovahWheel()) actions.appendChild(button('Try the wheel', function () { edit({ op: 'try' }); }, state.busy || pending));
+    actions.appendChild(button(DovahHubI18n.message("s_5795a0c724a4"), function () { slot = wheel.entries.length; edit({ op: 'addSlot', wheel: wheel.index }); }, !editable));
+    if (dovahWheel()) actions.appendChild(button(DovahHubI18n.message("s_398344397666"), function () { edit({ op: 'try' }); }, state.busy || pending));
     body.appendChild(actions);
 
     renderSlot(side, wheel, editable);
@@ -155,28 +155,28 @@
 
   function renderSlot(side, wheel, editable) {
     const entry = wheel.entries[slot];
-    side.appendChild(el('div', 'hearth-detail-kicker', entry ? 'Slot ' + (slot + 1) : 'Pick a slot'));
+    side.appendChild(el('div', 'hearth-detail-kicker', entry ? DovahHubI18n.message("s_156e5b6d2222", [slot + 1]) : DovahHubI18n.message("s_766556d1b985")));
     if (!entry) {
-      side.appendChild(el('p', 'hearth-detail-note', wheel.entries.length ? 'Pick a slot to fill it or change it.' : 'This wheel has no slots yet.'));
+      side.appendChild(el('p', 'hearth-detail-note', wheel.entries.length ? DovahHubI18n.message("s_906ccd09ed41") : DovahHubI18n.message("s_bf6321fef9d5")));
       return;
     }
     side.appendChild(el('h2', '', slotLabel(entry)));
     if (entry.action && !entry.action.registered) {
-      side.appendChild(el('p', 'hearth-detail-note', 'The mod that offers this action isn’t loaded, so the slot draws empty until it is.'));
+      side.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_68fa32d58483")));
     }
     const buttons = el('div', 'wf-wardrobe-buttons');
     const full = entry.items.length > 0 || !!entry.action;
-    if (full) buttons.appendChild(button('Clear', function () { edit({ op: 'clear', wheel: wheel.index, entry: slot }); }, !editable));
-    else buttons.appendChild(button('Remove slot', function () { edit({ op: 'removeSlot', wheel: wheel.index, entry: slot }); slot = -1; }, !editable));
+    if (full) buttons.appendChild(button(DovahHubI18n.message("s_719ea396ad92"), function () { edit({ op: 'clear', wheel: wheel.index, entry: slot }); }, !editable));
+    else buttons.appendChild(button(DovahHubI18n.message("s_74927ba90db3"), function () { edit({ op: 'removeSlot', wheel: wheel.index, entry: slot }); slot = -1; }, !editable));
     side.appendChild(buttons);
     if (wheel.managed) return;
 
-    side.appendChild(el('div', 'hearth-detail-kicker', 'Put an item here'));
+    side.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_595ae04a343f")));
     const find = el('input', 'wf-wheels-search');
     find.type = 'search';
-    find.placeholder = 'Search what you carry…';
+    DovahHubI18n.setAttribute(find, "placeholder", DovahHubI18n.message("s_d25c9140ca0b"));
     find.value = search;
-    find.setAttribute('aria-label', 'Search what you carry');
+    DovahHubI18n.setAttribute(find, 'aria-label', DovahHubI18n.message("s_6a56c9f337fc"));
     side.appendChild(find);
     const results = el('div', 'wf-wheels-items');
     side.appendChild(results);
@@ -189,27 +189,27 @@
         row.appendChild(el('small', '', item.category));
         results.appendChild(row);
       });
-      if (!matches.length) results.appendChild(el('p', 'hearth-detail-note', carried().length ? 'Nothing you carry matches.' : 'Open the Inventory tab once to list what you carry.'));
-      else if (matches.length > 40) results.appendChild(el('p', 'hearth-detail-note', (matches.length - 40) + ' more: search to narrow it down.'));
+      if (!matches.length) results.appendChild(el('p', 'hearth-detail-note', carried().length ? DovahHubI18n.message("s_86a27630594c") : DovahHubI18n.message("s_4e5985717825")));
+      else if (matches.length > 40) results.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_c5119230185f", [matches.length - 40])));
     };
     find.addEventListener('input', function () { search = find.value; fill(); });
     fill();
 
     if (!dovahWheel()) return;
-    side.appendChild(el('div', 'hearth-detail-kicker', 'Put an action here'));
+    side.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_9645fbae7a6a")));
     const offered = Array.isArray(state.actions) ? state.actions : [];
     if (!offered.length) {
-      side.appendChild(el('p', 'hearth-detail-note', 'No mod offers an action yet. (Before DovahWheel 0.1.6 only actions already on a wheel are listed here.)'));
+      side.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_7dd684166eef")));
       return;
     }
     const actionList = el('div', 'wf-wheels-items');
     offered.forEach(function (action) {
       const current = entry.action && entry.action.id === action.id;
-      const row = button(current ? action.name + ' (here)' : action.name, function () {
+      const row = button(current ? DovahHubI18n.message("s_48f744195980", [action.name]) : action.name, function () {
         edit({ op: 'action', wheel: wheel.index, entry: slot, action: action.id });
       }, !editable || current, 'wf-wheels-item');
       if (action.mod) row.appendChild(el('small', '', action.mod));
-      if (action.description) row.title = action.description;
+      if (action.description) DovahHubI18n.setAttribute(row, "title", action.description);
       actionList.appendChild(row);
     });
     side.appendChild(actionList);

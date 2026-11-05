@@ -4,7 +4,7 @@
   const byId = function (id) { return document.getElementById('story-' + id); };
   const route = document.querySelector('[data-route-panel="story"]');
   const content = byId('content');
-  const labels = { overview: 'Overview', chapters: 'Chapters', timeline: 'Timeline', people: 'People', places: 'Places' };
+  const labels = { overview: DovahHubI18n.message("s_0efc2e6be4c2"), chapters: DovahHubI18n.message("s_034e27330489"), timeline: DovahHubI18n.message("s_018514a3d58a"), people: DovahHubI18n.message("s_b37554f695b1"), places: DovahHubI18n.message("s_0cd3597453ab") };
   const kinds = { begin: 'The record begins', 'quest-start': 'Quest begun', 'quest-complete': 'Quest completed', 'quest-fail': 'Quest reported failed',
     'quest-stop': 'Quest stopped', 'quest-stage': 'Journal progress', level: 'Level milestone', skill: 'Skill milestone', discovery: 'Discovery', soul: 'Dragon souls', dragon: 'Dragon killed', 'named-death': 'Named death',
     marriage: 'Marriage', adoption: 'Family', home: 'Home', companion: 'Companion', milestone: 'Milestone', travel: 'Travels' };
@@ -13,9 +13,9 @@
   function active() { return !route.hidden && moduleOn('story'); }
   function el(tag, className, text) {
     const node = document.createElement(tag); if (className) node.className = className;
-    if (text !== undefined) node.textContent = String(text); return node;
+    if (text !== undefined) DovahHubI18n.setText(node, text); return node;
   }
-  function say(text) { byId('status').textContent = text || ''; }
+  function say(text) { DovahHubI18n.setText(byId('status'), ((text || ''))); }
   function controls() {
     const available = !!state && state.available;
     byId('refresh').disabled = pending;
@@ -31,12 +31,12 @@
   function request(action) {
     if (!active() || pending) return;
     const method = action ? 'dovahhubStoryAction' : 'dovahhubGetStory';
-    if (typeof window[method] !== 'function') { pending = false; say('Your Story is available in Skyrim.'); controls(); return; }
-    generation++; pending = true; controls(); say(action ? 'Applying your request…' : 'Turning the pages…');
+    if (typeof window[method] !== 'function') { pending = false; say(DovahHubI18n.message("s_0ca542a8fb92")); controls(); return; }
+    generation++; pending = true; controls(); say(action ? DovahHubI18n.message("s_0317cb24ba8f") : DovahHubI18n.message("s_f06f0325c959"));
     window[method](JSON.stringify(Object.assign({ generation: generation, epoch: epoch, view: view, page: page, chapter: chapter,
       entity: entity, search: search, category: category }, action || {})));
   }
-  function fact(list, name, value) { const row = el('div'); row.append(el('dt', '', name), el('dd', '', value || '—')); list.appendChild(row); }
+  function fact(list, name, value) { const row = el('div'); row.append(el('dt', '', name), el('dd', '', (value || '—'))); list.appendChild(row); }
   function entry(row) {
     const item = el('article', 'wf-story-entry'); item.tabIndex = 0; item.dataset.meridianId = 'story-event-' + row.id;
     // Scrapbook picture for this moment, if there is one.
@@ -46,7 +46,7 @@
       const picture = document.createElement('img');
       picture.src = row.photo; picture.alt = ''; picture.decoding = 'async';
       picture.addEventListener('error', function () { figure.remove(); item.classList.remove('has-photo'); });
-      const remove = button('Remove picture', function (event) { event.stopPropagation(); request({ op: 'remove-photo', id: row.id }); });
+      const remove = button(DovahHubI18n.message("s_2ebb22b3bc95"), function (event) { event.stopPropagation(); request({ op: 'remove-photo', id: row.id }); });
       remove.classList.add('wf-story-photo-remove');
       figure.append(picture, remove);
       item.appendChild(figure);
@@ -55,7 +55,7 @@
     // Another mod's moment is labelled with that mod's tab.
     const kind = row.kind === 'module' ? ((window.dovahhubModuleTitle && window.dovahhubModuleTitle(row.module)) || 'Another mod') : kinds[row.kind];
     item.appendChild(el('small', '', [when, kind || 'Observed event', row.location].filter(Boolean).join(' · ')));
-    item.appendChild(el('p', '', row.text || row.subject || 'Recorded event'));
+    item.appendChild(el('p', '', (row.text || row.subject || DovahHubI18n.message("s_c66fcdaa1e54"))));
     // A line someone in the quest said to the player.
     if (row.quote && typeof row.quote.text === 'string' && row.quote.text) {
       const quote = el('blockquote', 'wf-story-quote');
@@ -72,8 +72,8 @@
     const focus = document.activeElement && document.activeElement.dataset.meridianId;
     content.replaceChildren();
     const available = !!state && state.available;
-    byId('title').textContent = view === 'overview' ? 'Your Story' : labels[view];
-    byId('kicker').textContent = available ? (state.options.enabled ? 'A life in the making' : 'Recording paused · your history is kept') : 'A living biography';
+    DovahHubI18n.setText(byId('title'), (view === 'overview' ? DovahHubI18n.message("s_b10528f5a3ba") : labels[view]));
+    DovahHubI18n.setText(byId('kicker'), (available ? (state.options.enabled ? DovahHubI18n.message("s_ee7caa479bc0") : DovahHubI18n.message("s_ef29e0e29579")) : DovahHubI18n.message("s_b45c74b5eec5")));
     byId('search-form').hidden = !['timeline', 'people', 'places'].includes(view);
     byId('category').hidden = view !== 'timeline';
     byId('chapter-tools').hidden = view !== 'chapters';
@@ -81,36 +81,36 @@
     document.querySelectorAll('[data-story-view]').forEach(function (node) {
       const selected = node.dataset.storyView === view; node.classList.toggle('is-selected', selected); node.setAttribute('aria-pressed', String(selected));
     });
-    if (!available) content.appendChild(el('p', '', 'Load a save in Skyrim to read this character’s story.'));
+    if (!available) content.appendChild(el('p', '', DovahHubI18n.message("s_39e4a2745383")));
     else if (view === 'overview') { cover();
     } else if (view === 'chapters' || view === 'timeline') {
       if (view === 'chapters') {
         byId('chapter').replaceChildren();
-        state.chapterList.forEach(function (row) { const option = el('option', '', 'Chapter ' + row.id + ' — ' + row.title); option.value = row.id; byId('chapter').appendChild(option); });
+        state.chapterList.forEach(function (row) { const option = el('option', '', DovahHubI18n.message("s_b3d105a5b52e", [row.id, row.title])); option.value = row.id; byId('chapter').appendChild(option); });
         byId('chapter').value = String(chapter);
         const selected = state.chapterList.find(function (row) { return row.id === chapter; });
         if (selected) content.appendChild(el('h3', '', selected.title));
       }
-      if (!state.rows.length) content.appendChild(el('p', '', state.totalEvents ? 'No records match this view.' : 'Your book is waiting for its first recorded event.'));
+      if (!state.rows.length) content.appendChild(el('p', '', state.totalEvents ? DovahHubI18n.message("s_119b2132c05d") : DovahHubI18n.message("s_fc90f4a876be")));
       state.rows.forEach(function (row) { content.appendChild(entry(row)); });
     } else {
-      content.appendChild(el('p', '', view === 'people' ? 'Characters with supported recorded events. Proximity and ordinary dialogue do not establish a relationship.' : 'Discoveries and locations where events were recorded. Names without marker identities are kept separate.'));
-      if (!state.rows.length) content.appendChild(el('p', '', 'No supported records in this view yet.'));
+      content.appendChild(el('p', '', view === 'people' ? DovahHubI18n.message("s_c8b58314c17f") : DovahHubI18n.message("s_d6b386dab6e7")));
+      if (!state.rows.length) content.appendChild(el('p', '', DovahHubI18n.message("s_9ef11f57f1ce")));
       state.rows.forEach(function (row) {
-        const item = button(row.name + ' · ' + row.count + ' recorded event' + (row.count === 1 ? '' : 's'), function () { entity = row.key; request(); });
+        const item = button(DovahHubI18n.message("s_5ffd8ab22340", [row.name, row.count, row.count === 1 ? '' : DovahHubI18n.message("s_a0f1490a20d0")]), function () { entity = row.key; request(); });
         item.classList.add('wf-story-entry'); item.classList.toggle('is-selected', row.key === entity); item.setAttribute('aria-pressed', String(row.key === entity));
         item.dataset.meridianId = 'story-entity-' + row.key;
         content.appendChild(item);
         if (row.key === entity) {
-          const facts = el('dl', 'hearth-facts'); fact(facts, 'Evidence', row.context);
-          if (view === 'people') { fact(facts, 'Recorded race', row.race); fact(facts, 'Recorded faction', row.affiliation); fact(facts, 'Relationship', 'Not recorded'); }
-          else fact(facts, 'Region metadata', row.region);
-          if (state.options.dates) fact(facts, 'First recorded event', row.firstDate);
+          const facts = el('dl', 'hearth-facts'); fact(facts, DovahHubI18n.message("s_7ea014de7bfb"), row.context);
+          if (view === 'people') { fact(facts, DovahHubI18n.message("s_78ad0808cfb2"), row.race); fact(facts, DovahHubI18n.message("s_b36e8224809a"), row.affiliation); fact(facts, DovahHubI18n.message("s_9b4a86cba424"), DovahHubI18n.message("s_305cc3649e63")); }
+          else fact(facts, DovahHubI18n.message("s_cc79c95cc45f"), row.region);
+          if (state.options.dates) fact(facts, DovahHubI18n.message("s_d22f6f5cf263"), row.firstDate);
           content.appendChild(facts); state.related.forEach(function (event) { content.appendChild(entry(event)); });
         }
       });
     }
-    if (state) { byId('page').textContent = 'Page ' + (page + 1) + ' of ' + state.pages; }
+    if (state) { DovahHubI18n.setText(byId('page'), DovahHubI18n.message("s_c10e74900e3b", [page + 1, state.pages])); }
     controls();
     if (focus) {
       const replacement = Array.from(content.querySelectorAll('[data-meridian-id]')).find(function (node) { return node.dataset.meridianId === focus; });
@@ -138,7 +138,7 @@
     face.className = 'wf-story-cover-face'; face.alt = ''; face.src = 'portraits/card-player.png';
     face.addEventListener('error', function () { face.remove(); });
     const names = el('div');
-    names.append(el('div', 'hearth-detail-kicker', 'The story of'), el('h3', 'wf-story-cover-name', c.name || 'Your character'));
+    names.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_888994356d2f")), el('h3', 'wf-story-cover-name', (c.name || DovahHubI18n.message("s_ba1c4c9750b8"))));
     head.append(face, names);
     text.appendChild(head);
     text.appendChild(el('p', 'wf-story-cover-line', [c.race, c.level ? 'Level ' + c.level : '', c.day ? 'Day ' + c.day : ''].filter(Boolean).join(' · ')));
@@ -148,19 +148,19 @@
     if (tally.length) text.appendChild(el('p', 'wf-story-cover-tally', tally.join(' · ')));
     const chapters = state.chapterList;
     if (!state.totalEvents) {
-      text.appendChild(el('p', '', state.options.enabled ? 'Your story begins with your next adventure. Earlier adventures will not be reconstructed or invented.' : 'Recording is off. Earlier adventures will not be reconstructed or invented.'));
-      if (!state.options.enabled) text.appendChild(button('Begin recording', function () { const options = readOptions(); options.enabled = true; request({ op: 'options', options: options }); }));
+      text.appendChild(el('p', '', state.options.enabled ? DovahHubI18n.message("s_b074fda163b6") : DovahHubI18n.message("s_12bdf80d0198")));
+      if (!state.options.enabled) text.appendChild(button(DovahHubI18n.message("s_93cd2212e019"), function () { const options = readOptions(); options.enabled = true; request({ op: 'options', options: options }); }));
     } else if (chapters.length) {
       const now = chapters[chapters.length - 1];
       const box = el('div', 'wf-story-now');
-      box.append(el('div', 'hearth-detail-kicker', 'Now · Chapter ' + now.id), el('b', '', now.title), el('small', '', now.count + ' moment' + (now.count === 1 ? '' : 's')));
+      box.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_0c6258805ca1", [now.id])), el('b', '', now.title), el('small', '', DovahHubI18n.message("s_9ebf2a1564ed", [now.count, now.count === 1 ? '' : DovahHubI18n.message("s_a0f1490a20d0")])));
       text.appendChild(box);
-      text.appendChild(button('Continue reading', function () { view = 'chapters'; chapter = 0; page = 0; request(); }));
+      text.appendChild(button(DovahHubI18n.message("s_4f4840a82399"), function () { view = 'chapters'; chapter = 0; page = 0; request(); }));
     }
     sheet.append(art, text);
     content.appendChild(sheet);
     if (chapters.length > 1) {
-      content.appendChild(el('h3', '', 'Contents'));
+      content.appendChild(el('h3', '', DovahHubI18n.message("s_f5cbdf6bfb51")));
       const list = el('ol', 'wf-story-contents');
       chapters.slice(-12).forEach(function (row) {
         const item = el('li');
@@ -171,13 +171,13 @@
         list.appendChild(item);
       });
       content.appendChild(list);
-      if (chapters.length > 12) content.appendChild(el('small', '', 'The latest 12 of ' + chapters.length + ' chapters. Chapters has them all.'));
+      if (chapters.length > 12) content.appendChild(el('small', '', DovahHubI18n.message("s_9935dbeb83da", [chapters.length])));
     }
-    if (state.latest.length) { content.appendChild(el('h3', '', 'Latest records')); state.latest.forEach(function (row) { content.appendChild(entry(row)); }); }
+    if (state.latest.length) { content.appendChild(el('h3', '', DovahHubI18n.message("s_b697f51f31d0"))); state.latest.forEach(function (row) { content.appendChild(entry(row)); }); }
     if (Array.isArray(c.factions) && c.factions.length) {
-      content.appendChild(el('h3', '', 'Current named affiliations'));
+      content.appendChild(el('h3', '', DovahHubI18n.message("s_b449064b8cbe")));
       content.appendChild(el('p', '', c.factions.join(' · ')));
-      content.appendChild(el('small', '', 'Current memberships only; joining dates and leadership are not inferred.' + (c.factionsLimited ? ' Showing the first 64 named affiliations.' : '')));
+      content.appendChild(el('small', '', DovahHubI18n.message("s_f22bfb11d143", [c.factionsLimited ? DovahHubI18n.message("s_7ae5be731152") : ''])));
     }
   }
   // The remaining options; the rest keep their defaults.
@@ -197,7 +197,7 @@
     byId('dates').checked = options.dates === true;
     byId('photos').checked = state.photos !== false;
     render();
-    say(data.message || (data.dropped || data.queueDropped ? 'Some events were not retained because a recording limit was reached. Export your record before a long continuation.' : 'Only events observed while recording is enabled appear here.'));
+    say(data.message || (data.dropped || data.queueDropped ? DovahHubI18n.message("s_f70a1600fb4f") : DovahHubI18n.message("s_5238d46faef1")));
   };
   window.dovahhubStoryEnter = function () { if (active()) request(); };
   window.dovahhubStoryResume = function () { if (active()) request(); };
