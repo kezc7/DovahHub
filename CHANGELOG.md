@@ -1,3 +1,47 @@
+# 0.95.9-beta
+- Extends interface translations to dynamic wardrobe results, controller help, model errors, browser connection notices and confirmation actions. Keeps game, module and user text intact.
+- Fixes translated display fallbacks so supplied quest journal text and native status explanations take precedence.
+- Language switches preserve unsaved outfit edits, selections and badges. Detached translation bindings are released after rendering. Module-owned translation markers are preserved.
+- Character cards follow the selected font and language; hiding the level works independently of the translated level label. Settings file paths remain literal.
+- Translation and layout checks cover 1080p and ultrawide displays; in-game and language review remain required.
+
+# 0.95.8-beta
+- Settings adds a saved interface-language choice: English, French, German, Italian, Spanish, Polish, Turkish, Simplified Chinese, Japanese and Korean. Language changes apply immediately.
+- Bundles interface translations and Chinese, Japanese and Korean fonts. Game records, module content and user-created names keep their own text.
+- Initial translations require language review and in-game layout checks.
+
+# 0.95.7-beta
+- Automatic outfits recognise rooms inside a player-house parent location, with Home taking precedence over Town.
+- Bed outfits keep retrying a temporarily busy inventory while the sleep menu is open. Waiting with T and unrelated paused menus do not count as bed.
+- Returning to a previous situation after a failed or cancelled change rechecks the equipment instead of trusting the earlier completed outfit.
+- Your outfits shows whether automatic changes are off, the detected situation and the last reported blocker. Configuration and saved assignments are logged.
+
+# 0.95.6-beta
+- People shows one portrait per character: a saved or chosen picture when available, otherwise a head preview (or creature model). Removes the portrait carousel and alternate full-body view from People. A missing saved image falls back to the head preview.
+
+# 0.95.5-beta
+- Selecting another tab or heading cancels a remembered integration that is still loading, so it cannot take focus when it arrives. Automatic fallback while modules register keeps the pending selection.
+- Full-body and loaded-head previews reuse a skeleton only when the save, outfit and live appearance match. Head-part, hair-colour and scene changes get a separate retained copy; old skeleton copies remain alive. Custom-hair rendering and Family/Character/Wardrobe switching still need in-game confirmation.
+- Updates the Homes regression check for the current acquisition policy.
+- Hair diagnostics include the selected model path and hair-shader geometry even when its name contains neither hair nor wig.
+
+# 0.95.4-beta
+- Homes no longer promotes default mod-cell player ownership or visits to acquisition. Vanilla purchased homes and bought Hearthfire plots remain automatic.
+- While inside a mod home, choose This is my home to confirm it for this save. Confirmations persist alongside visits and hidden homes; older data loads without promoting earlier guesses.
+- Keeps the 0.95.3 preview crash rollback.
+
+# 0.95.3-beta
+- Reverts 0.95.2's player body-cache eviction. Switching Family to Character could destroy a retained skeleton copy and crash in flattened-bone storage cleanup. The previous retention policy is restored.
+- Keeps save-specific choices, Museum request changes, home filtering and integration-tab memory from 0.95.2. The custom-hair reports remain unresolved pending a safe appearance refresh.
+- Build and regression checks are separate from the required in-game Family/Character/Wardrobe switching retest.
+
+# 0.95.2-beta
+- NPC wardrobe choices, wigs, hair colours and relationship rank overrides now live in each save's SKSE co-save. New games and older saves without that record start empty. Settings offers a confirmed import of older shared choices; existing files are preserved.
+- Integrations remembers its last selected tab, including while module tabs load.
+- PlayerFaction-owned homes require a visit before appearing; bought Hearthfire plots retain their purchase evidence.
+- Museum requests leave the incoming native JavaScript call before requesting the next page, and retry even when the bridge is not ready. Callback receipt is logged. Magelight runtime confirmation remains pending.
+- Player body previews rebuild from current live 3D instead of reusing a cached outfit-only copy. This targets stale custom hair; the in-game hair reports still require retesting.
+
 # Changelog
 
 ## 0.95.1

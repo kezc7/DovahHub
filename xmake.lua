@@ -2,7 +2,7 @@ set_xmakever('3.0.1')
 includes('lib/commonlibsse-ng')
 
 set_project('DovahHub')
-set_version('0.95.1')
+set_version('0.95.9-beta')
 set_license('GPL-3.0-or-later')
 
 set_languages('c++23')
@@ -74,3 +74,39 @@ target('DovahHubPrismaProbe')
     add_files('tools/DovahHubPrismaProbe/src/**.cpp')
     add_includedirs('tools/DovahHubPrismaProbe/src')
     set_pcxxheader('tools/DovahHubPrismaProbe/src/pch.h')
+
+-- Save-isolation regression, independent of the game runtime.
+target('dhub-choice-tests')
+    set_kind('binary')
+    add_files('tests/character-choices.cpp')
+    add_includedirs('src')
+    add_undefines('NDEBUG')
+
+target('dhub-homes-tests')
+    set_kind('binary')
+    add_files('tests/homes-state.cpp', 'src/HomesState.cpp')
+    add_includedirs('src')
+
+target('dhub-preview-tests')
+    set_kind('binary')
+    add_files('tests/preview-appearance.cpp')
+    add_includedirs('src')
+
+target('dhub-wardrobe-tests')
+    set_default(false)
+    set_kind('binary')
+    add_files('tests/player-outfit-state.cpp', 'src/PlayerOutfitState.cpp')
+    add_includedirs('src')
+    add_defines('DOVAHHUB_PLAYER_OUTFIT_TEST')
+    add_undefines('NDEBUG')
+
+target('dhub-wardrobe-context-tests')
+    set_default(false)
+    set_kind('binary')
+    add_files('tests/player-auto-context.cpp')
+
+target('dhub-wardrobe-sleep-tests')
+    set_default(false)
+    set_kind('binary')
+    add_files('tests/wardrobe-sleep.cpp')
+    add_undefines('NDEBUG')
