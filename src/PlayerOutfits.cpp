@@ -222,6 +222,12 @@ namespace DovahHub::PlayerOutfits
         auto* player=Player(busy);
         if(!player || player->AsActorState()->IsWeaponDrawn()) return;  // try again next tick
         const auto id=AutoPreset(snapshot,situation);
+        static int loggedSituation=-1;
+        static std::uint64_t loggedSettings=UINT64_MAX;
+        if(loggedSituation!=situation || loggedSettings!=settings) {
+            logger::info("DovahHub: player automatic outfits: situation {}, preset {}, enabled true",situation,id);
+            loggedSituation=situation;loggedSettings=settings;
+        }
         const bool situational=situation>0 && id && id!=snapshot.automatic.slots[0];
         automaticProgress.Request(situation,settings);
         std::vector<Piece> wanted;std::string name;
@@ -298,6 +304,8 @@ namespace DovahHub::PlayerOutfits
             out["presets"].push_back(std::move(row));
         }
         out["auto"]={{"enabled",state.automatic.enabled},{"slots",state.automatic.slots},{"remembered",state.automatic.remembered.size()},{"wearing",state.automatic.wearing}};
+        out["auto"]["message"]=automaticFailureBlocked ? "Last attempt: "+automaticFailure :
+            rawPlayer && rawPlayer->AsActorState()->IsWeaponDrawn() ? "Sheathe your weapon before changing outfits." : "";
         return out;
     }
     void Change(std::string_view payload,BusyCheck busy,Notify notify)
@@ -336,6 +344,8 @@ namespace DovahHub::PlayerOutfits
                         next.slots[i]=wanted;
                     }
                     state.automatic=std::move(next);
+                    logger::info("DovahHub: player automatic outfits configured: enabled {}, Everyday {}, Town {}, Home {}, Bed {}",
+                        state.automatic.enabled,state.automatic.slots[0],state.automatic.slots[1],state.automatic.slots[2],state.automatic.slots[3]);
                 }
                 InvalidateAutomaticSettings();
                 notify(true,request.at("enabled").get<bool>() ? "Automatic outfits are on: they change when you close DovahHub and as you move about." : "Automatic outfits are off.");
@@ -383,6 +393,8 @@ namespace DovahHub::PlayerOutfits
         for(auto& x:loaded.automatic.remembered)fix(x);
         {
             const std::lock_guard lock{mutex};state=std::move(loaded);
+            logger::info("DovahHub: player outfits loaded: {} preset(s), automatic {}, Everyday {}, Town {}, Home {}, Bed {}",
+                state.presets.size(),state.automatic.enabled,state.automatic.slots[0],state.automatic.slots[1],state.automatic.slots[2],state.automatic.slots[3]);
         }
         epoch.fetch_add(1);
         working=false;

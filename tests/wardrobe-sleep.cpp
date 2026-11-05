@@ -1,3 +1,4 @@
+#undef NDEBUG
 #include <array>
 #include <cassert>
 #include <iostream>
@@ -7,7 +8,7 @@
 namespace RE {
 enum class SIT_SLEEP_STATE {kNormal=0,kWantToSit=1,kWaitingForSitAnim=2,kIsSitting=3,kWantToStand=4,kWantToSleep=5,kWaitingForSleepAnim=6,kIsSleeping=7,kWantToWake=8};
 struct Keyword{int id;};
-struct Location {std::vector<int> tags;bool HasKeyword(Keyword* k){for(int id:tags)if(id==k->id)return true;return false;}};
+struct Location {std::vector<int> tags;Location* parentLoc=nullptr;bool HasKeyword(Keyword* k){for(int id:tags)if(id==k->id)return true;return false;}};
 struct ActorState {SIT_SLEEP_STATE state=SIT_SLEEP_STATE::kNormal;SIT_SLEEP_STATE GetSitSleepState(){return state;}};
 struct Actor {ActorState state;Location* location=nullptr;ActorState* AsActorState(){return &state;}Location* GetCurrentLocation(){return location;}};
 }
@@ -39,6 +40,10 @@ int main(){
     actor.location=&tavern;assert(WardrobeSituationOf(&actor)==kWardrobeTown);
     actor.location=&wilds;assert(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
     actor.location=nullptr;assert(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
+    RE::Location bedroom{{3},&home},district{{},&city},cycle{{}};
+    actor.location=&bedroom;assert(WardrobeSituationOf(&actor)==kWardrobeHome);
+    actor.location=&district;assert(WardrobeSituationOf(&actor)==kWardrobeTown);
+    cycle.parentLoc=&cycle;actor.location=&cycle;assert(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
     actor.state.state=RE::SIT_SLEEP_STATE::kIsSleeping;assert(WardrobeSituationOf(&actor)==kWardrobeSleep);
     g_wardrobe.situations["Lydia"][3]=0;assert(WardrobeResolve("Lydia",kWardrobeSleep)==6);
     g_wardrobe.situations["Lydia"][3]=99;assert(WardrobeResolve("Lydia",kWardrobeSleep)==6);
