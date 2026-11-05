@@ -1,0 +1,13 @@
+const fs=require('fs'),assert=require('assert/strict');
+const source=fs.readFileSync('src/main.cpp','utf8');
+const body=source.slice(source.indexOf('    void LoadPersonBody('),source.indexOf('    // Keep the copied skeleton'));
+assert(body.includes('g_bodyCopies->find(key)'));
+assert(body.includes('body = it->second;'));
+assert(body.includes('g_bodyCopies->emplace(key, body)'));
+assert(!/erase|clear\(|reset\(/.test(body),'tab switching must not evict retained skeleton copies');
+assert(body.indexOf('g_bodyCopies->find(key)')<body.indexOf('live->Clone()'));
+assert(body.includes('const auto key = PreviewAppearanceFor(actor, live);'));
+const head=source.slice(source.indexOf('    RE::NiPointer<RE::NiNode> LoadLivePersonHead('),source.indexOf('    bool PlayerOutfitInventoryBusy();'));
+assert(head.includes('const auto key = PreviewAppearanceFor(a_actor, live);'));
+assert(!/g_(?:bodyCopies|liveHeadCopies)->(?:erase|clear)/.test(source),'retained preview skeletons must never be evicted');
+console.log('PASS player body cache: appearance-aware body/head reuse, retained skeleton copies across tab and save changes');
