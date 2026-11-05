@@ -26,6 +26,10 @@ Optional modules add Inventory, Magic, Map, Quests, Skills and crafting-station 
 drops a marker file into `PrismaUI/views/DovahHub/modules/`; without it the game's own menu is
 used.
 
+The interface is in English, French, German, Italian, Spanish, Polish, Turkish, Simplified Chinese,
+Japanese and Korean (Settings > Language). Translations other than English are machine translations;
+corrections welcome.
+
 Keyboard, mouse and controller all work. It opens with N by default (change it in Settings).
 
 Web access (off by default, in Settings) opens the same menu in a browser on your PC or phone
@@ -71,5 +75,5 @@ only if you change the art.
 
 GPL-3.0-or-later with the same Modding Exception as CommonLibSSE-NG; see `LICENSE` and
 `EXCEPTIONS.md`. Third-party code keeps its own licence: CommonLibSSE-NG (`lib/`), nlohmann/json,
-miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), and Barlow Condensed under the SIL Open Font License
+miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), and Barlow Condensed and Noto Sans CJK (subset) under the SIL Open Font License
 (`web/fonts/`).

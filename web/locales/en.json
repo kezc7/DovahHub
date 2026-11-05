@@ -1623,5 +1623,6 @@
   "s_90c417de27f0": "Cannot remove protected or quest equipment: {0}",
   "s_90834579d784": "The game does not allow using {0} in a preset.",
   "s_8598222918d3": "Select",
-  "s_8051c09f7c6d": "Level {0}"
+  "s_8051c09f7c6d": "Level {0}",
+  "s_d37eceb525ea": "Translations other than English are machine translations; corrections welcome."
 }
