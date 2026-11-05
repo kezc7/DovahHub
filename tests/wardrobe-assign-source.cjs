@@ -4,7 +4,7 @@ const html=fs.readFileSync('web/index.html','utf8');
 const companions=html.slice(html.indexOf('data-route-panel="companions"'),html.indexOf('data-route-panel="companions"')+60000).split('data-route-panel="wardrobe"')[0];
 const wardrobe=html.slice(html.indexOf('data-route-panel="wardrobe"'),html.indexOf('data-route-panel="relationships"'));
 // Companions keeps only what they wear now, and the way to the Wardrobe.
-assert(companions.includes('id="companion-wardrobe-wearing"')&&companions.includes('>Change in Wardrobe</button>'));
+assert(companions.includes('id="companion-wardrobe-wearing"')&&companions.includes('>Change in Wardrobe</span></button>'));
 assert(!companions.includes('id="companion-wardrobe-slots"')&&!companions.includes('id="wardrobe-editor"'));
 // The Wardrobe tab has both, in its middle column.
 const middle=wardrobe.slice(wardrobe.indexOf('wf-wardrobe-tab__edit'),wardrobe.indexOf('wf-wardrobe-tab__try'));

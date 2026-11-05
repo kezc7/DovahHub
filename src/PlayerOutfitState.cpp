@@ -32,7 +32,7 @@ namespace DovahHub::PlayerOutfits
     void AutomaticProgress::ResetAttempts(){attempts=0;}
     bool AutomaticProgress::Needs(int situation,std::uint64_t settings) const
     {
-        return appliedSituation!=situation || appliedSettings!=settings;
+        return status!=AutomaticStatus::Succeeded || appliedSituation!=situation || appliedSettings!=settings;
     }
     bool AutomaticProgress::CanRetry(std::uint32_t limit) const{return attempts<limit;}
     Json PieceJson(const Piece& p)

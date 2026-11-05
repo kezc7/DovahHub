@@ -1,3 +1,4 @@
+#undef NDEBUG
 #include "PlayerOutfitState.h"
 #include <cassert>
 #include <iostream>
@@ -138,5 +139,13 @@ int main()
         auto inventoryChanged=MakePlan({armor},{boots},true);
         assert(!inventoryChanged.error.empty());
         std::cout<<"PASS repeated and rapid situation updates, plus inventory changes between steps, do not reuse stale success\n";
+        progress.Request(2,21);progress.BeginAttempt();progress.Succeed();
+        assert(!progress.Needs(2,21)); // a manual change after success stays untouched
+        progress.Request(3,21);progress.BeginAttempt();progress.Fail();
+        assert(progress.Needs(2,21)); // a partial Bed failure can have removed Home pieces
+        progress.Request(2,21);progress.BeginAttempt();progress.Succeed();
+        progress.Request(3,21);progress.BeginAttempt();progress.Cancel();
+        assert(progress.Needs(2,21));
+        std::cout<<"PASS returning Home after a failed or cancelled Bed change rechecks equipment\n";
     }
 }
