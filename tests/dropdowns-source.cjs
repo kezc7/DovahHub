@@ -5,7 +5,7 @@ const js=fs.readFileSync('web/dropdowns.js','utf8'),css=fs.readFileSync('web/dro
 assert(js.includes("document.addEventListener('mousedown'")&&js.includes('event.preventDefault();')&&js.includes("new Event('change', { bubbles: true })"));
 // Escape closes the list before DovahHub's own Escape (window capture runs first).
 assert(js.includes("window.addEventListener('keydown'")&&js.includes('event.stopImmediatePropagation();')&&js.includes("event.key === 'Escape'"));
-assert(!/innerHTML|insertAdjacentHTML/.test(js)&&js.includes('row.textContent = option.textContent;'));
+assert(!/innerHTML|insertAdjacentHTML/.test(js)&&js.includes('DovahHubI18n.setText(row, option.textContent);'));
 assert(css.includes('.wf-select-menu')&&css.includes('.wf-select-option.is-selected::before'));
 assert(html.includes('<script src="dropdowns.js"></script>')&&html.includes('href="dropdowns.css"')&&pack.includes('dropdowns.js')&&pack.includes('dropdowns.css'));
 // Player outfits: saving needs only you loaded and the inventory free; equipping waits for combat.

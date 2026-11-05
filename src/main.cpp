@@ -9,6 +9,7 @@
 #include "BodyArmor.h"
 #include "JsEscape.h"
 #include "BodySkin.h"
+#include "PreviewAppearance.h"
 #include "CreaturePreview.h"
 #include "Dismiss.h"
 #include "Family.h"
@@ -18,6 +19,7 @@
 #include "Scrapbook.h"
 #include "Talk.h"
 #include "Homes.h"
+#include "CharacterChoices.h"
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
 #include "OStimInterface.h"
@@ -94,6 +96,10 @@ namespace
     std::atomic<std::uint64_t> g_characterGeneration{ 1 };
 
     void ClearCharacterFileState();
+    std::string g_saveWardrobe = "{}";
+    std::string g_saveRanks;
+    constexpr std::uint32_t kChoicesRecord = 'CHCS';
+    constexpr std::size_t kMaxChoicesBytes = 4 * 1024 * 1024;
 
     // Native item-preview rendering. Both extensions are optional; without them the page shows
     // its own placeholder.
@@ -1047,6 +1053,7 @@ namespace
     // Page: {send, page}: the next page of that send, or one that didn't arrive.
     void OnWebMuseumPage(const char* a_payload)
     {
+        logger::info("DovahHub: museum page request received: {}", a_payload ? a_payload : "");
         const auto send = static_cast<std::uint32_t>(ExtractJsonNumberField(a_payload, "send").value_or(0.0));
         const auto page = static_cast<std::size_t>((std::max)(0.0, ExtractJsonNumberField(a_payload, "page").value_or(0.0)));
         SKSE::GetTaskInterface()->AddTask([send, page]() {
@@ -3583,10 +3590,10 @@ namespace
         g_personPrefs.clear();
         g_customRanks.clear();
         g_rankOrder.clear();
-        std::ifstream file(GetPortraitDirectory() / "ranks.txt");
+        std::istringstream file(g_saveRanks);
         std::string line;
         std::vector<std::pair<std::string, PersonPrefs>> people;
-        while (file.is_open() && std::getline(file, line)) {
+        while (std::getline(file, line)) {
             if (!line.empty() && line.back() == '\r') {
                 line.pop_back();
             }
@@ -3624,22 +3631,14 @@ namespace
 
     void SavePersonPrefs()
     {
-        const auto dir = GetPortraitDirectory();
-        std::error_code ec;
-        std::filesystem::create_directories(dir, ec);
-        std::ofstream file(dir / "ranks.txt", std::ios::trunc);
-        if (!file.is_open()) {
-            logger::error("DovahHub: ranks save failed");
-            return;
-        }
+        std::ostringstream file;
         for (const auto& name : g_rankOrder.empty() ? g_customRanks : g_rankOrder) {
             file << "#rank\t" << name << "\t0\n";
         }
         for (const auto& [id, prefs] : g_personPrefs) {
             file << id << '\t' << prefs.rank << '\t' << (prefs.excluded ? '1' : '0') << '\n';
         }
-        file.close();
-        BackUpPortraitFile("ranks.txt");
+        g_saveRanks = file.str();
     }
 
     // Page: {id, rank} (rank "" goes back to the game's own) and/or
@@ -6983,10 +6982,10 @@ namespace
     std::atomic<float> g_personZoom{ 1.0f };
     constexpr std::uint32_t kPersonCarrierForm = 0x0000000F;  // Gold001, hidden: it opens the scene
 
-    // Body copies are never freed (freeing one crashed in the game's allocator). One per person and
-    // outfit, kept for the session and reused.
-    std::map<std::pair<std::uint32_t, std::uint64_t>, RE::NiPointer<RE::NiNode>>* g_bodyCopies =
-        new std::map<std::pair<std::uint32_t, std::uint64_t>, RE::NiPointer<RE::NiNode>>();
+    // Body copies are never freed (freeing one crashed in the game's allocator).
+    // Reuse only while the save, outfit and live appearance still match.
+    std::map<DovahHub::PreviewAppearance, RE::NiPointer<RE::NiNode>>* g_bodyCopies =
+        new std::map<DovahHub::PreviewAppearance, RE::NiPointer<RE::NiNode>>();
     // Keep file-built skeleton copies for the session too.
     std::map<std::uint32_t, RE::NiPointer<RE::NiNode>>* g_creatureCopies =
         new std::map<std::uint32_t, RE::NiPointer<RE::NiNode>>();
@@ -6997,8 +6996,8 @@ namespace
     };
     // Like body copies, retained for the session, including rejected copies.
     std::atomic<std::uint64_t> g_liveHeadEpoch{ 0 };
-    std::map<std::tuple<std::uint64_t, std::uint32_t, std::uint64_t>, LiveHeadCopy>* g_liveHeadCopies =
-        new std::map<std::tuple<std::uint64_t, std::uint32_t, std::uint64_t>, LiveHeadCopy>();
+    std::map<DovahHub::PreviewAppearance, LiveHeadCopy>* g_liveHeadCopies =
+        new std::map<DovahHub::PreviewAppearance, LiveHeadCopy>();
 
     bool PersonShown()
     {
@@ -7461,6 +7460,32 @@ namespace
         return signature;
     }
 
+    DovahHub::PreviewAppearance PreviewAppearanceFor(RE::Actor* actor, RE::NiAVObject* live)
+    {
+        DovahHub::PreviewAppearance key;
+        key.save = g_liveHeadEpoch.load();
+        key.actor = actor->GetFormID();
+        key.outfit = OutfitSignature(actor);
+        key.root = reinterpret_cast<std::uintptr_t>(live);
+        key.face = reinterpret_cast<std::uintptr_t>(actor->GetFaceNodeSkinned());
+        if (auto* npc = actor->GetActorBase()) {
+            for (std::uint8_t i = 0; npc->headParts && i < npc->numHeadParts; ++i)
+                key.headParts.push_back(npc->headParts[i] ? npc->headParts[i]->GetFormID() : 0);
+            if (npc->headRelatedData && npc->headRelatedData->hairColor) {
+                const auto& colour = npc->headRelatedData->hairColor->color;
+                key.hairColour = (colour.red << 16) | (colour.green << 8) | colour.blue;
+            }
+        }
+        RE::BSVisit::TraverseScenegraphGeometries(live, [&](RE::BSGeometry* geometry) {
+            key.meshes.push_back(reinterpret_cast<std::uintptr_t>(geometry));
+            key.meshes.push_back(reinterpret_cast<std::uintptr_t>(geometry->GetGeometryRuntimeData().shaderProperty.get()));
+            const auto* shader = geometry->lightingShaderProp_cast();
+            key.meshes.push_back(reinterpret_cast<std::uintptr_t>(shader ? shader->material : nullptr));
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        return key;
+    }
+
 
     // Each material (BSShaderProperty) points at the fade node that fades it. A copy's materials
     // can still point at the live actor's, which the world sets to 0 while paused, so those parts
@@ -7527,7 +7552,8 @@ namespace
             for (std::uint8_t i = 0; npc->headParts && i < npc->numHeadParts; ++i) {
                 const auto* part = npc->headParts[i];
                 if (part && part->type == RE::BGSHeadPart::HeadPartType::kHair) {
-                    parts += std::format("{}{} [{}]", parts.empty() ? "" : ", ", part->GetFormEditorID() ? part->GetFormEditorID() : "?", FormKey(part));
+                    parts += std::format("{}{} [{}] model {}", parts.empty() ? "" : ", ", part->GetFormEditorID() ? part->GetFormEditorID() : "?", FormKey(part),
+                                         part->GetModel() ? part->GetModel() : "?");
                 }
             }
         }
@@ -7540,12 +7566,14 @@ namespace
                 }
                 auto lower = path;
                 std::ranges::transform(lower, lower.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-                if (lower.find("hair") == std::string::npos && lower.find("wig") == std::string::npos) {
+                const auto* lighting = a_geometry->lightingShaderProp_cast();
+                const bool hairMaterial = lighting && lighting->material && lighting->material->GetFeature() == RE::BSShaderMaterial::Feature::kHairTint;
+                if (!hairMaterial && lower.find("hair") == std::string::npos && lower.find("wig") == std::string::npos) {
                     return RE::BSVisit::BSVisitControl::kContinue;
                 }
                 const auto* shader = a_geometry->GetGeometryRuntimeData().shaderProperty.get();
-                out += std::format("{}{} (hidden {}, alpha {:.2f})", out.empty() ? "" : "; ", a_geometry->name.c_str() ? a_geometry->name.c_str() : "?",
-                                   a_geometry->GetAppCulled(), shader ? shader->alpha : -1.0f);
+                out += std::format("{}{} (hair material {}, hidden {}, alpha {:.2f})", out.empty() ? "" : "; ", a_geometry->name.c_str() ? a_geometry->name.c_str() : "?",
+                                   hairMaterial, a_geometry->GetAppCulled(), shader ? shader->alpha : -1.0f);
                 return RE::BSVisit::BSVisitControl::kContinue;
             });
             return out.empty() ? std::string("none") : out;
@@ -7568,10 +7596,13 @@ namespace
             g_personStatus.store(static_cast<int>(PersonStatus::Failed));
             return;
         }
-        const auto key = std::make_pair(a_formId, OutfitSignature(actor));
+        const auto key = PreviewAppearanceFor(actor, live);
+        // Reuse retained skeleton copies. Evicting one here can free flattened-bone
+        // storage still shared by engine clones while switching preview surfaces.
         RE::NiPointer<RE::NiNode> body;
         if (const auto it = g_bodyCopies->find(key); it != g_bodyCopies->end()) {
             body = it->second;
+            logger::info("DovahHub: person {:08X}: reusing full-body copy for save epoch {} and matching live appearance", a_formId, key.save);
         } else {
             // Logged first, so a crash in the copy names the person.
             logger::info("DovahHub: person {:08X}: copying the live 3D for the full body", a_formId);
@@ -7712,14 +7743,14 @@ namespace
         // The player's RaceMenu face has no exported FaceGeom. The same
         // private-copy checks apply to its real third-person face subtree.
         if (!a_actor) return {};
-        const auto key = std::make_tuple(g_liveHeadEpoch.load(), a_actor->GetFormID(), OutfitSignature(a_actor));
-        if (const auto it = g_liveHeadCopies->find(key); it != g_liveHeadCopies->end()) {
-            return it->second.usable ? it->second.node : RE::NiPointer<RE::NiNode>{};
-        }
         auto* liveObject = a_actor->Is3DLoaded() ? a_actor->Get3D(false) : nullptr;
         auto* live = liveObject ? liveObject->AsNode() : nullptr;
         auto* face = live ? a_actor->GetFaceNodeSkinned() : nullptr;
         if (!live || !face) return {};
+        const auto key = PreviewAppearanceFor(a_actor, live);
+        if (const auto it = g_liveHeadCopies->find(key); it != g_liveHeadCopies->end()) {
+            return it->second.usable ? it->second.node : RE::NiPointer<RE::NiNode>{};
+        }
         logger::info("DovahHub: person {:08X}: copying the real loaded head (missing FaceGeom)", a_actor->GetFormID());
         auto* clone = live->Clone();
         auto* node = clone ? clone->AsNode() : nullptr;
@@ -8700,7 +8731,7 @@ namespace
     {
         std::ifstream file(GetSettingsPath());
         std::string line;
-        while (file.is_open() && std::getline(file, line)) {
+        while (std::getline(file, line)) {
             line.erase(std::remove_if(line.begin(), line.end(), [](unsigned char c) { return std::isspace(c); }), line.end());
             std::transform(line.begin(), line.end(), line.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
             if (line == "locktracer=true" || line == "locktracer=1") {
@@ -11363,6 +11394,11 @@ namespace
 
     void OnCosaveSave(SKSE::SerializationInterface* a_intfc)
     {
+        const auto choices = DovahHub::CharacterChoices::Encode({g_saveWardrobe, g_saveRanks});
+        if (choices && a_intfc->OpenRecord(kChoicesRecord, 1)) {
+            if (!a_intfc->WriteRecordData(choices->data(), static_cast<std::uint32_t>(choices->size())))
+                logger::error("DovahHub: character choices could not be saved");
+        } else logger::error("DovahHub: character choices could not be encoded");
         SaveBestiary(a_intfc);
         SaveJourney(a_intfc);
         SaveEncounters(a_intfc);
@@ -11382,7 +11418,16 @@ namespace
         std::uint32_t version = 0;
         std::uint32_t length = 0;
         while (a_intfc->GetNextRecordInfo(type, version, length)) {
-            if (type == kBestiaryRecord) {
+            if (type == kChoicesRecord) {
+                if (version != 1 || length > kMaxChoicesBytes) continue;
+                std::string text(length, '\0');
+                if (a_intfc->ReadRecordData(text.data(), length) != length) continue;
+                DovahHub::CharacterChoices::State choices;
+                if (DovahHub::CharacterChoices::Decode(text, version, choices)) {
+                    g_saveWardrobe = std::move(choices.wardrobe);
+                    g_saveRanks = std::move(choices.ranks);
+                } else logger::warn("DovahHub: invalid character choices record ignored");
+            } else if (type == kBestiaryRecord) {
                 LoadBestiary(a_intfc, version);
             } else if (type == kJourneyRecord) {
                 LoadJourney(a_intfc, version);
@@ -11413,6 +11458,8 @@ namespace
     void OnCosaveRevert(SKSE::SerializationInterface*)
     {
         ++g_characterGeneration;
+        g_saveWardrobe = "{}";
+        g_saveRanks.clear();
         ++g_obodyPresetRequest;
         g_saveReady = false;
         ++g_storyUiRequest;
@@ -11459,7 +11506,7 @@ namespace
     };
 
     constexpr ViewStateKey kViewStateKeys[] = {
-        { "route", "LastTab" }, { "inventory", "LastInventory" }, { "magic", "LastMagic" },
+        { "route", "LastTab" }, { "integration", "LastIntegration" }, { "inventory", "LastInventory" }, { "magic", "LastMagic" },
         { "map", "LastMap" }, { "quests", "LastQuest" }, { "people", "LastPerson" },
         { "companions", "LastCompanion" }, { "alchemy", "LastAlchemy" }, { "alchemyMode", "LastAlchemyMode" },
         { "bestiary", "LastBestiary" }, { "library", "LastLibrary" }
@@ -12942,6 +12989,7 @@ namespace
         InputControl openButton = InputControl::South;
         std::uint32_t openScanCode = kDefaultOpenScanCode;
         std::string theme = "skyrim";
+        std::string language = "en";
         std::string relationshipsLayout = "spotlight";
         // Take over the crafting menu at "make things" stations. Off by default.
         bool craftingTakeover = false;
@@ -12977,6 +13025,12 @@ namespace
     bool IsKnownTheme(std::string_view theme)
     {
         return theme == "skyrim" || theme == "skyrim-red" || theme == "skyrim-pink" || theme == "skyrim-green" || theme == "skyrim-blue";
+    }
+
+    bool IsKnownLanguage(std::string_view language)
+    {
+        constexpr std::string_view languages[]{"en", "fr", "de", "it", "es", "pl", "tr", "zh-CN", "ja", "ko"};
+        return std::ranges::find(languages, language) != std::end(languages);
     }
 
     // Older theme names: plain colours keep their colour, everything else becomes the Skyrim look.
@@ -13252,6 +13306,9 @@ namespace
                     } else {
                         logger::warn("DovahHub: DovahHub.ini CountEncounters is not true or false; using true");
                     }
+                } else if (key == "Language") {
+                    if (IsKnownLanguage(value)) loaded.language = value;
+                    else logger::warn("DovahHub: unknown interface language {}; using English", value);
                 } else if (key == "Theme") {
                     loaded.theme = CurrentThemeName(value);
                     if (loaded.theme != value) {
@@ -13327,6 +13384,8 @@ namespace
              << "[Appearance]\n"
              << "; skyrim (the game's own menu look), or with a coloured highlight: skyrim-red, skyrim-pink, skyrim-green, skyrim-blue\n"
              << "Theme=" << g_settings.theme << '\n'
+             << "; interface: en, fr, de, it, es, pl, tr, zh-CN, ja, ko\n"
+             << "Language=" << g_settings.language << '\n'
              << "; the Relationships tab: spotlight, gallery or circle\n"
              << "RelationshipsLayout=" << g_settings.relationshipsLayout << '\n'
              << "[Crafting]\n"
@@ -13444,6 +13503,8 @@ namespace
         script += EscapeJavaScriptString(g_shortcutStatus);
         script += ",\"theme\":";
         script += EscapeJavaScriptString(g_settings.theme);
+        script += ",\"language\":";
+        script += EscapeJavaScriptString(g_settings.language);
         script += ",\"relationshipsLayout\":";
         script += EscapeJavaScriptString(g_settings.relationshipsLayout);
         script += ",\"craftingTakeover\":";
@@ -13583,6 +13644,21 @@ namespace
             const bool saved = SaveSettings();
             logger::info("DovahHub: theme set to {}{}", theme, saved ? "" : " (save failed)");
             RefreshSettings(g_view, saved ? "themeSaved" : "saveFailed");
+        });
+    }
+
+    void OnWebSetLanguage(const char* a_payload)
+    {
+        const auto language = ExtractJsonStringField(a_payload, "language");
+        SKSE::GetTaskInterface()->AddTask([language]() {
+            if (!IsKnownLanguage(language)) {
+                RefreshSettings(g_view, "invalid");
+                return;
+            }
+            g_settings.language = language;
+            const bool saved = SaveSettings();
+            logger::info("DovahHub: interface language {}{}", language, saved ? "" : " (save failed)");
+            RefreshSettings(g_view, saved ? "languageSaved" : "saveFailed");
         });
     }
 
@@ -16943,13 +17019,10 @@ namespace
 
     void LoadWardrobe()
     {
+        try {
         g_wardrobeLoaded = true;
         g_wardrobe = {};
-        std::ifstream file(WardrobePath());
-        if (!file.is_open()) {
-            return;
-        }
-        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        const std::string& text = g_saveWardrobe;
         const auto root = nlohmann::json::parse(text, nullptr, false, true);
         if (!root.is_object()) {
             logger::warn("DovahHub: wardrobe.json could not be read; starting empty");
@@ -17019,6 +17092,13 @@ namespace
         }
         RebuildWardrobeAssigned();
         logger::info("DovahHub: wardrobe loaded ({} outfit(s), {} assignment(s))", g_wardrobe.outfits.size(), g_wardrobe.assignments.size());
+            } catch (const nlohmann::json::exception& error) {
+            g_wardrobe = {};
+            g_wardrobeLoaded = true;
+            g_saveWardrobe = "{}";
+            RebuildWardrobeAssigned();
+            logger::warn("DovahHub: malformed saved wardrobe ignored: {}", error.what());
+        }
     }
 
     void SaveWardrobe()
@@ -17056,17 +17136,7 @@ namespace
         for (const auto& [person, colour] : g_wardrobe.hair) {
             root["hair"][person] = colour;
         }
-        std::error_code ec;
-        std::filesystem::create_directories(GetPortraitDirectory(), ec);
-        {
-            std::ofstream file(WardrobePath(), std::ios::trunc);
-            if (!file.is_open()) {
-                logger::error("DovahHub: wardrobe save failed");
-                return;
-            }
-            file << root.dump(1);
-        }
-        BackUpPortraitFile("wardrobe.json");
+        g_saveWardrobe = root.dump();
         RebuildWardrobeAssigned();
     }
 
@@ -17435,19 +17505,15 @@ namespace
         if (a_actor->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping) {
             return kWardrobeSleep;
         }
+        bool town = false;
+        // A bedroom can be a dwelling inside a player-house location. Home wins
+        // over Town anywhere in the bounded parent chain.
         auto* location = a_actor->GetCurrentLocation();
-        if (!location) {
-            return kWardrobeAdventuring;
+        for (int depth = 0; location && depth < 8; ++depth, location = location->parentLoc) {
+            if (g_kwPlayerHouse && location->HasKeyword(g_kwPlayerHouse)) return kWardrobeHome;
+            for (auto* keyword : g_kwTownish) town |= location->HasKeyword(keyword);
         }
-        if (g_kwPlayerHouse && location->HasKeyword(g_kwPlayerHouse)) {
-            return kWardrobeHome;
-        }
-        for (auto* keyword : g_kwTownish) {
-            if (location->HasKeyword(keyword)) {
-                return kWardrobeTown;
-            }
-        }
-        return kWardrobeAdventuring;
+        return town ? kWardrobeTown : kWardrobeAdventuring;
     }
 
     // The outfit for that situation: its own slot, else their usual, else
@@ -17651,9 +17717,15 @@ namespace
     {
         auto* ui = RE::UI::GetSingleton();
         auto* player = RE::PlayerCharacter::GetSingleton();
-        if (!ui || !player || !player->Is3DLoaded() || g_isOpen || g_closePending) return;
-        if (!sleepMenu && ui->GameIsPaused()) return;
-        DovahHub::PlayerOutfits::Tick(sleepMenu ? static_cast<int>(kWardrobeSleep) : WardrobeSituationOf(player), PlayerOutfitInventoryBusy, PlayerAutoOutfitAnnounce);
+        if (!g_saveReady.load() || !ui || !player || !player->Is3DLoaded() || g_isOpen || g_closePending) return;
+        const auto sleepState = player->AsActorState()->GetSitSleepState();
+        const bool bedMenu = (sleepMenu || ui->IsMenuOpen(RE::SleepWaitMenu::MENU_NAME)) &&
+            (sleepState == RE::SIT_SLEEP_STATE::kIsSleeping || sleepState == RE::SIT_SLEEP_STATE::kWantToSleep ||
+             sleepState == RE::SIT_SLEEP_STATE::kWaitingForSleepAnim);
+        // Keep retrying a busy inventory while the bed menu is paused. Waiting
+        // with T and other paused menus never count as going to bed.
+        if (!bedMenu && ui->GameIsPaused()) return;
+        DovahHub::PlayerOutfits::Tick(bedMenu ? static_cast<int>(kWardrobeSleep) : WardrobeSituationOf(player), PlayerOutfitInventoryBusy, PlayerAutoOutfitAnnounce);
     }
 
     void StartWardrobePoll()
@@ -17772,6 +17844,39 @@ namespace
             const std::lock_guard lock{ g_wardrobeAssignedMutex };
             g_wardrobeAssigned.clear();
         }
+    }
+
+    void OnWebImportLegacyChoices(const char*)
+    {
+        const auto generation = g_characterGeneration.load();
+        SKSE::GetTaskInterface()->AddTask([generation] {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
+            if (g_saveWardrobe != "{}" || !g_saveRanks.empty()) {
+                g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubLegacyChoicesResult(\"Import requires an empty wardrobe and no saved rank choices.\");");
+                return;
+            }
+            const auto read = [](const std::filesystem::path& path) {
+                std::ifstream file(path, std::ios::binary);
+                std::string text;
+                char c;
+                while (text.size() <= kMaxChoicesBytes && file.get(c)) text += c;
+                return text.size() <= kMaxChoicesBytes ? text : std::string{};
+            };
+            const auto wardrobe = read(WardrobePath());
+            const auto parsed = nlohmann::json::parse(wardrobe, nullptr, false);
+            const auto ranks = read(GetPortraitDirectory() / "ranks.txt");
+            const auto imported = DovahHub::CharacterChoices::Encode({parsed.is_object() ? parsed.dump() : "{}", ranks});
+            DovahHub::CharacterChoices::State choices;
+            if (!imported || !DovahHub::CharacterChoices::Decode(*imported, 1, choices)) {
+                g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubLegacyChoicesResult(\"Older choices are invalid or too large; nothing imported.\");");
+                return;
+            }
+            g_saveWardrobe = std::move(choices.wardrobe);
+            g_saveRanks = std::move(choices.ranks);
+            LoadPersonPrefs();
+            WardrobeOnGameLoad();
+            g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubLegacyChoicesResult(\"Older choices imported. Save the game to keep them here.\");");
+        });
     }
 
     std::string ArmorTypeName(RE::TESObjectARMO* a_armor)
@@ -18859,6 +18964,7 @@ namespace
         }
 
         const std::pair<const char*, Host::View::ListenerCallback> pageListeners[] = {
+            { "dovahhubImportLegacyChoices", OnWebImportLegacyChoices },
             { "dovahhubSetNote", OnWebSetNote },
             { "dovahhubSetPersonPrefs", OnWebSetPersonPrefs },
             { "dovahhubSetCustomRanks", OnWebSetCustomRanks },
@@ -18895,6 +19001,7 @@ namespace
             { "dovahhubGetOBodyPreset", OnWebGetOBodyPreset },
             { "dovahhubSaveSettings", OnWebSaveSettings },
             { "dovahhubSetTheme", OnWebSetTheme },
+            { "dovahhubSetLanguage", OnWebSetLanguage },
             { "dovahhubSetRelationshipsLayout", OnWebSetRelationshipsLayout },
             { "dovahhubSetCraftingTakeover", OnWebSetCraftingTakeover },
             { "dovahhubSetAlchemyProbe", OnWebSetAlchemyProbe },

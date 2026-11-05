@@ -26,6 +26,6 @@ assert(/case SKSE::MessagingInterface::kPostLoadGame:\s*(?:\/\/[^\n]*\n\s*)*g_sa
 assert(/case SKSE::MessagingInterface::kNewGame:\s*g_saveReady = true/.test(native));
 assert(native.includes('{ "dovahhubGetOBodyPreset", OnWebGetOBodyPreset }'));
 assert(native.includes('obodyAvailable ? "true" : "false"'));
-assert(web.includes('personOBodyPreset.textContent = reply.status'));
+assert(web.includes('DovahHubI18n.setText(personOBodyPreset, (reply.status'));
 assert(web.includes('reply.generation !== obodyGeneration || reply.id !== person.id || reply.refId !== person.refId'));
 console.log('PASS OBody optional bound getter only; exact identity, finite request, game-task callback, close/load cancellation and text-safe display');

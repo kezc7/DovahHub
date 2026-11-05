@@ -32,5 +32,5 @@ assert(talk.includes('chat->Subscribe(&desc, &chronicle)') && talk.includes('rea
 assert(main.includes('if (const auto* dovahWheel = DOVAHWHEEL_API::RequestApi())') && main.includes('const bool failed = statusCode ? result != 0 : result < 0;'));
 // The page loads modules.js, and it ships.
 assert(page.includes('<script src="modules.js"></script>') && pack.includes("modules.js"));
-assert(page.includes('function routeTabClicked(tab)') && page.includes('function navGroupClicked(button)'));
+assert(page.includes('function routeTabClicked(tab, preservePendingModule)') && page.includes('function navGroupClicked(button)'));
 console.log('PASS module host: export, relay, events, gating, load order, outfit messages, Chronicle and DovahWheel paths, packaging');

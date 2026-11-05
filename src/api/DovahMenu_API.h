@@ -108,7 +108,7 @@ namespace DOVAHMENU_API
         Result (*Open)();   // open the hub as its hotkey would
         Result (*Close)();
 
-        // ---- appended in 0.2.2: gate on hostVersionNumber >= 202 ------------------------------------
+        // ---- appended in 0.2.3: gate on hostVersionNumber >= 203 ------------------------------------
         // Suite key awareness, so two mods never claim the same key. Game thread.
         //
         // Who opens with this key ("F3", "N", "Shift+N", "Ctrl+Alt+M", or a scancode number): "DovahMenu"

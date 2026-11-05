@@ -7,7 +7,7 @@ assert(page.includes("portraitStudioStart.addEventListener('click', function () 
 assert(page.includes('const queue = automatic ? newPeople : portraitStudioCandidates();'));
 // Remake all asks twice, clears every saved head (served folder and backup) and only then starts the studio.
 const web = fs.readFileSync('src/WebAccess.cpp', 'utf8');
-assert(page.includes('id="portrait-studio-remake"') && page.includes("portraitStudioRemake.textContent = 'Remake all: sure?'"));
+assert(page.includes('id="portrait-studio-remake"') && page.includes('DovahHubI18n.setText(portraitStudioRemake, DovahHubI18n.message("s_44b44e161857"))'));
 assert(page.includes("window.dovahhubClearAutoPortraits('{}')") && page.includes('window.dovahhubAutoPortraitsCleared = function'));
 assert(native.includes('{ "dovahhubClearAutoPortraits", OnWebClearAutoPortraits }') && native.includes('GetPortraitDirectory(), GetPortraitStore()'));
 assert(web.includes('"dovahhubClearAutoPortraits"'));

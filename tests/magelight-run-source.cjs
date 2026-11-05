@@ -15,7 +15,7 @@ const family = fs.readFileSync('src/Family.cpp', 'utf8');
 const museum = main.slice(main.indexOf('    void SendMuseum('), main.indexOf('    void OnWebGetMuseum('));
 assert(main.includes('constexpr std::size_t kMuseumPageBytes = 24 * 1024;') && main.includes('bytes + items[i].size() + 1 > kMuseumPageBytes - 160'));
 assert(fs.readFileSync('src/host/MagelightView.cpp', 'utf8').includes('length >= kBigScript'));
-assert(page.includes("museumGaveUp = true;") && page.includes("The museum didn\\u2019t arrive"));
+assert(page.includes("museumGaveUp = true;") && page.includes('s_f1f4f60ac4ac'));
 assert(museum.includes('g_museumPages.push_back(std::move(script));'));
 assert((museum.match(/ExecuteJavaScript\(/g) || []).length === 2, 'the unavailable answer and the first page only');
 assert(museum.includes('g_viewApi->ExecuteJavaScript(view, g_museumPages.front().c_str());'));

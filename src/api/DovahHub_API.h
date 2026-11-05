@@ -218,7 +218,7 @@ namespace DOVAHHUB_API
         //
         // Actor keys are FormKeys of the actor's base or reference ("Skyrim.esm|0x13BAB" for Lydia;
         // "player" for the player). Unique NPCs only: a generic NPC's outfit is shared by every copy.
-        // Outfit ids are DovahHub's wardrobe.json ids (shared by every save) for NPCs, and the player's own
+        // Outfit ids are DovahHub's save-specific NPC outfit ids for NPCs, and the player's own
         // outfit ids (kept per save, in DovahHub's co-save record) for "player".
 
         // Save what the actor is wearing now (armour, jewellery, no quest pieces) as a named outfit in

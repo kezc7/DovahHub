@@ -27,8 +27,9 @@ assert(modules.includes("tr.className = row.state === 'absent' ? 'is-absent' : '
 // Family's player card asks for the backdrop; other person views keep the world behind them.
 assert(page.includes("backdrop: peopleSurfaceOwner === 'family',"));
 
-// Homes: a possible home only once visited (or while standing in it).
-assert(homes.includes('if (confidence != "confirmed" && visit == visits.end() && house != here) continue;'));
+// Homes require acquisition evidence; visits and default mod-cell ownership are not proof.
+assert(homes.includes('Storage::ConfirmedOwnership(vanilla, owner == base || (faction && faction == playerFaction), boughtPlot, registered)'));
+assert(homes.includes('confirmed.contains(key)') && !homes.includes('owned[house] = "possible"'));
 
 assert(fs.existsSync('src/api/MODULE-STYLE.md') && fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8').includes('DovahDamage'));
 console.log('PASS 0.95.1: journal quests only, plain suite rows, backed family card, no unfound homes, module style guide');
@@ -48,7 +49,7 @@ console.log('PASS 0.95.1: journal quests only, plain suite rows, backed family c
   assert(sw.includes('id="person-choices"') && (page.match(/id="person-choices"/g) || []).length === 1);
   assert(fs.readFileSync('web/talk.css', 'utf8').includes('.wf-talk-switch > .wf-person-choices { margin-left: auto; }'));
   const modules = fs.readFileSync('web/modules.js', 'utf8');
-  assert(modules.includes('class="hearth-proof-button wf-module-cog"') && modules.includes('fillSettings(entry, entry.settingsBox);') && modules.includes('if (hasSettings(entry) && !entry.settingsBox) askSettingValues(entry);'));
+  assert(modules.includes('hearth-proof-button wf-module-cog') && modules.includes('fillSettings(entry, entry.settingsBox);') && modules.includes('if (hasSettings(entry) && !entry.settingsBox) askSettingValues(entry);'));
   const controller = fs.readFileSync('web/controller.js', 'utf8');
   assert(controller.includes('if (!held || now < settleUntil) { held = current; return; }') && controller.includes('settleUntil = (global.performance'));
   console.log('PASS DHUB-11, 12, 13: Exclude on the view row, settings behind a cog, the open chord settles');

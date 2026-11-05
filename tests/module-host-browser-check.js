@@ -271,6 +271,31 @@ const CHECKS = `
     window.dovahhubClosed();
   }
   check(window.dovahhubModuleTitle('extras') === 'Extras' && window.dovahhubModuleTitle('sample') === manifest.tab, 'Your Story labels a module moment with the module');
+  // Late registration must not override a newer explicit navigation choice.
+  window.dovahhubPendingModuleRoute('module-late');
+  document.querySelector('.hearth-route-tab[data-route="settings"]').click();
+  window.dovahhubSetModules(['sample', 'extras', 'late'], [info, extras, extra('late', 'Late')]);
+  await wait(100);
+  check(document.querySelector('.hearth-route-tab.is-active').dataset.route === 'settings', 'a core-tab click cancels a delayed restored module');
+  window.dovahhubPendingModuleRoute('module-later');
+  document.querySelector('.wf-nav-group[data-group="settings"]').click();
+  window.dovahhubSetModules(['sample', 'extras', 'late', 'later'], [info, extras, extra('late', 'Late'), extra('later', 'Later')]);
+  await wait(100);
+  check(document.querySelector('.hearth-route-tab.is-active').dataset.route === 'settings', 'clicking the current group cancels a delayed restored module');
+  window.dovahhubPendingModuleRoute('module-final');
+  window.dovahhubSetModules(['sample', 'extras', 'late', 'later', 'final'], [info, extras, extra('late', 'Late'), extra('later', 'Later'), extra('final', 'Final')]);
+  check(await until(() => document.querySelector('.hearth-route-tab.is-active').dataset.route === 'module-final'), 'restoration still opens a late module without intervening navigation');
+  window.dovahhubPendingModuleRoute('module-afterfallback');
+  window.dovahhubSetModules(['sample', 'extras'], [info, extras]);
+  check(document.querySelector('.hearth-route-tab.is-active').dataset.route === 'people', 'removing the active module uses the automatic fallback');
+  window.dovahhubSetModules(['sample', 'extras', 'afterfallback'], [info, extras, extra('afterfallback', 'After fallback')]);
+  check(await until(() => document.querySelector('.hearth-route-tab.is-active').dataset.route === 'module-afterfallback'), 'automatic fallback preserves a pending restored module');
+  window.dovahhubShowTab('settings');
+  window.dovahhubPendingModuleRoute('module-afteropen');
+  window.dovahhubShowTab('settings');
+  window.dovahhubSetModules(['sample', 'extras', 'afteropen'], [info, extras, extra('afteropen', 'After open')]);
+  await wait(100);
+  check(document.querySelector('.hearth-route-tab.is-active').dataset.route === 'settings', 'OpenTab on the current core tab cancels a pending restored module');
   return checks;
 `;
 
@@ -302,21 +327,24 @@ async function main() {
       if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception ? r.result.exceptionDetails.exception.description : JSON.stringify(r.result.exceptionDetails));
       return r.result.result && r.result.result.value;
     };
-    await send('Emulation.setDeviceMetricsOverride', { width: 2560, height: 1440, deviceScaleFactor: 1, mobile: false });
+    await send('Emulation.setDeviceMetricsOverride', { width: Number(process.env.DHUB_TEST_WIDTH) || 2560, height: Number(process.env.DHUB_TEST_HEIGHT) || 1440, deviceScaleFactor: 1, mobile: false });
     await send('Runtime.enable');
     await send('Page.enable');
     await send('Page.navigate', { url: 'http://localhost:' + PORT + '/index.html' });
     await sleep(2500);
     await run(STUB);
-    const checks = await run(CHECKS);
+    if (process.env.DHUB_TEST_LANGUAGE) await run('DovahHubI18n.setLanguage(' + JSON.stringify(process.env.DHUB_TEST_LANGUAGE) + ', false);');
+    const checkFile = process.argv[2] === '--check' ? process.argv[3] : '';
+    const shotPath = checkFile ? process.argv[4] : process.argv[2];
+    const checks = await run(checkFile ? 'return await (' + require(path.resolve(checkFile)).toString() + ')();' : CHECKS);
     checks.forEach((name) => console.log('ok   ' + name));
-    if (process.argv[2]) {
-      await run(`document.querySelector('.hearth-route-tab[data-route="module-sample"]').click(); document.querySelector('#sample-ping').click(); await new Promise((r) => setTimeout(r, 300));`);
+    if (shotPath) {
+      if (!checkFile) await run(`document.querySelector('.hearth-route-tab[data-route="module-sample"]').click(); document.querySelector('#sample-ping').click(); await new Promise((r) => setTimeout(r, 300));`);
       const shot = await send('Page.captureScreenshot', { format: 'png' });
-      fs.writeFileSync(process.argv[2], Buffer.from(shot.result.data, 'base64'));
+      fs.writeFileSync(shotPath, Buffer.from(shot.result.data, 'base64'));
     }
     if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
-    console.log('PASS module host page: ' + checks.length + ' checks (simulated native)');
+    console.log('PASS ' + (checkFile ? path.basename(checkFile) : 'module host page') + ': ' + checks.length + ' checks (simulated native)');
     ws.close();
     done(0);
   } catch (error) {

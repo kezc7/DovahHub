@@ -7,8 +7,7 @@ async page => {
   check(await page.locator('#person-related').isVisible(),'Related People remains');
   await page.locator('#person-set-portrait').click();
   check(await page.evaluate(()=>peopleCleanupCalls.portraits[0].id)==='Test.esp:123','Set Portrait still calls native for exact selected person');
-  await page.locator('#person-portrait-next').click();
-  check(await page.locator('#person-portrait-counter').textContent()==='2 / 2 · Full body','full-body carousel works without removed helper element');
+  check(await page.locator('#person-carousel,#person-portrait-prev,#person-portrait-next').count()===0,'People offers one portrait without a carousel');
   await page.locator('#person-choices').getByRole('button',{name:'Exclude',exact:true}).click();
   await people.getByRole('button',{name:/Hidden/}).click();
   await page.locator('#person-choices').getByRole('button',{name:'Include',exact:true}).click();

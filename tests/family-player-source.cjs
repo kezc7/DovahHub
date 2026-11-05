@@ -7,7 +7,7 @@ const live=main.slice(main.indexOf('    RE::NiPointer<RE::NiNode> LoadLivePerson
 assert(!live.includes('IsPlayerRef()'));
 assert(live.includes('Get3D(false)') && live.includes('GetFaceNodeSkinned()'));
 assert(live.includes('FaceSkinIsPrivate(live, node, copiedFace) && KeepOnlyFaceGeometry'));
-assert(live.includes('g_liveHeadEpoch.load()'));
+assert(live.includes('PreviewAppearanceFor(a_actor, live)') && main.includes('key.save = g_liveHeadEpoch.load();'));
 const key=main.slice(main.indexOf('    std::optional<FaceGenKey> FaceGenKeyFor('),main.indexOf('    std::string FaceGeomPath('));
 assert(key.includes('a_actor->IsPlayerRef()')); // player is never an exported NPC or shared portrait PNG
 const head=main.slice(main.indexOf('    void LoadPersonHead('),main.indexOf('    void UpdatePerson('));

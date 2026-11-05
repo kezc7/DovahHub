@@ -9,7 +9,7 @@ for (const contract of ['pending.fetch_add(1)>=256', 'epoch.load()!=boundary', '
   'ids.size()>32', '(display.size()+63)/64', 'entries.size()>5']) assert(native.includes(contract), contract);
 for (const forbidden of ['ForAllActors', 'GetFormArray', 'EquipObject', 'SetRelationship', 'std::thread', 'sleep_for', 'finishedCallback']) assert(!native.includes(forbidden), forbidden);
 for (const forbidden of ['localStorage', 'setInterval', 'setTimeout', 'MutationObserver', 'innerHTML', 'fetch(']) assert(!web.includes(forbidden), forbidden);
-for (const contract of ['data.generation !== generation', 'epoch !== data.epoch', 'textContent = String(text)', 'dovahhubStoryClosed', 'pending']) assert(web.includes(contract), contract);
+for (const contract of ['data.generation !== generation', 'epoch !== data.epoch', 'DovahHubI18n.setText(node, text)', 'dovahhubStoryClosed', 'pending']) assert(web.includes(contract), contract);
 for (const contract of ['Biography::Save(a_intfc)', 'Biography::Load(a_intfc, version, length)', 'Biography::Revert()',
   'boundary!=DovahHub::Biography::Epoch()', '!ModuleOn(Module::Story)', 'g_storyUiRequest',
   'message->data != nullptr && message->dataLen == sizeof(bool)', 'a_event->menuName==RE::MainMenu::MENU_NAME']) assert(main.includes(contract), contract);

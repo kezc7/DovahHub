@@ -40,7 +40,7 @@ console.log('PASS web access: the pad is ignored while the browser is not the ac
   assert(server.includes('using Frame = std::shared_ptr<const std::string>;') && server.includes('kMaxClients'));
   assert(server.includes('thread_local bool browsersOnly') && main.includes('DovahHub::Web::BrowsersOnly(!g_isOpen);'));
   assert(bridge.includes('source.readyState !== EventSource.CLOSED') && bridge.includes("'That only works in the game.'"));
-  assert(page.includes("'Portraits are made in the game.'") && page.includes('function markPortraitsFailed'));
+  assert(page.includes('s_af72945b0b63') && page.includes('function markPortraitsFailed'));
   assert(main.includes('kMaxPortraitTries') && main.includes('file << HexFormId(id) << " !'));
   console.log('PASS web access review fixes: exit-safe thread, cached addresses, shared frames, browser-only refresh, reconnect, no studio in a browser, portrait retries');
 }

@@ -826,9 +826,9 @@ namespace DovahHub::ModuleHost
         const auto chord = request["chord"].get<std::string>().substr(0, 40);
         const auto token = request["token"].get<std::string>().substr(0, 64);
         SKSE::GetTaskInterface()->AddTask([chord, token]() {
-            // DovahMenu 0.2.2 added FindKeyOwner at the end of its table.
+            // DovahMenu 0.2.3 added FindKeyOwner at the end of its table.
             const auto* menu = g_menu.api ? g_menu.api : DOVAHMENU_API::RequestApi();
-            const bool available = menu && menu->hostVersionNumber >= 202 && menu->FindKeyOwner;
+            const bool available = menu && menu->hostVersionNumber >= 203 && menu->FindKeyOwner;
             const char* owner = available ? menu->FindKeyOwner(chord.c_str()) : nullptr;
             const Json reply{ { "available", available }, { "owner", owner ? std::string(owner, strnlen(owner, 128)) : std::string() } };
             Core::RunScript("window.dovahhubKeyOwnerReply && window.dovahhubKeyOwnerReply(" + Dump(token) + "," + Dump(reply) + ");");

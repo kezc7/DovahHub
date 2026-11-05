@@ -15,7 +15,7 @@ assert(load.includes('!liveHead && key ? RepairMissingFaceTint'));
 assert(load.includes('g_person.liveHead = liveHead'));
 assert(main.includes('const int moved = g_person.liveHead ? 0 : FixRestPose'));
 assert(main.includes('++g_liveHeadEpoch;'));
-assert(main.includes('std::make_tuple(g_liveHeadEpoch.load(), a_actor->GetFormID(), OutfitSignature(a_actor))'));
+assert(main.includes('PreviewAppearanceFor(a_actor, live)') && main.includes('key.save = g_liveHeadEpoch.load();'));
 const fallback=main.slice(main.indexOf('    RE::NiPointer<RE::NiNode> LoadLivePersonHead('),main.indexOf('    void LoadPersonHead('));
 assert(fallback.indexOf('retained.node =')<fallback.indexOf('PrivateFaceInCopy('));
 assert(fallback.includes('FaceSkinIsPrivate(live, node, copiedFace) && KeepOnlyFaceGeometry'));
