@@ -17,7 +17,7 @@ namespace SKSE { class SerializationInterface; }
 namespace DovahHub::Homes
 {
     inline constexpr std::uint32_t kRecord = 0x484F4D45;  // HOME
-    inline constexpr std::uint32_t kVersion = 2;
+    inline constexpr std::uint32_t kVersion = 3;
 
     struct Helpers
     {

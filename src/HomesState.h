@@ -17,6 +17,12 @@ namespace DovahHub::Homes::Storage
     inline constexpr std::size_t kMaxHoldLength = 256;
     inline constexpr std::size_t kMaxDateLength = 128;
 
+    // A visit, bed or default player ownership in a mod is not an acquisition signal.
+    inline bool ConfirmedOwnership(bool vanillaCell, bool playerOwnsRoom, bool boughtPlot, bool manuallyConfirmed)
+    {
+        return boughtPlot || manuallyConfirmed || (vanillaCell && playerOwnsRoom);
+    }
+
     struct Visit
     {
         double days = 0;
@@ -33,6 +39,7 @@ namespace DovahHub::Homes::Storage
     {
         std::map<std::string, Visit> visits;
         std::map<std::string, HiddenHome> hidden;
+        std::map<std::string, HiddenHome> confirmed;
     };
 
     // Decode only touches output when the whole record is valid.

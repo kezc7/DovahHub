@@ -78,8 +78,13 @@ namespace DovahHub::Homes::Storage
 
         bool ValidState(const State& state, std::uint32_t version)
         {
-            if (version != 1 && version != 2) return false;
+            if (version != 1 && version != 2 && version != 3) return false;
             if (version == 1 && !state.hidden.empty()) return false;
+            if (version < 3 && !state.confirmed.empty()) return false;
+            if (state.confirmed.size() > kMaxHiddenHomes) return false;
+            for (const auto& [key, home] : state.confirmed) {
+                if (!ValidIdentityKey(key) || home.name.size() > kMaxNameLength || home.hold.size() > kMaxHoldLength) return false;
+            }
             if (state.visits.size() > kMaxVisits || state.hidden.size() > kMaxHiddenHomes) return false;
             for (const auto& [key, visit] : state.visits) {
                 if (!ValidIdentityKey(key) || !std::isfinite(visit.days) || visit.days < 0 || visit.date.size() > kMaxDateLength) return false;
@@ -93,7 +98,7 @@ namespace DovahHub::Homes::Storage
 
     bool Decode(std::string_view text, std::uint32_t version, State& output)
     {
-        if (version != 1 && version != 2 || text.size() > kMaxCoSaveBytes) return false;
+        if (version != 1 && version != 2 && version != 3 || text.size() > kMaxCoSaveBytes) return false;
 
         Json data;
         if (!ParseJson(text, data) || !data.is_object() || !ValidVersion(data, version)) return false;
@@ -124,6 +129,14 @@ namespace DovahHub::Homes::Storage
             }
         }
 
+        if (data.contains("confirmed")) {
+            if (version < 3 || !data["confirmed"].is_object() || data["confirmed"].size() > kMaxHiddenHomes) return false;
+            for (const auto& [key, home] : data["confirmed"].items()) {
+                if (!ValidIdentityKey(key) || !home.is_object() || !home.contains("name") || !home.contains("hold") ||
+                    !ValidText(home["name"], kMaxNameLength) || !ValidText(home["hold"], kMaxHoldLength)) return false;
+                parsed.confirmed.emplace(key, HiddenHome{home["name"].get<std::string>(), home["hold"].get<std::string>()});
+            }
+        }
         if (!ValidState(parsed, version)) return false;
         output = std::move(parsed);
         return true;
@@ -139,6 +152,11 @@ namespace DovahHub::Homes::Storage
             nlohmann::json hidden = nlohmann::json::object();
             for (const auto& [key, home] : state.hidden) hidden[key] = { { "name", home.name }, { "hold", home.hold } };
             record["hidden"] = std::move(hidden);
+        }
+        if (version >= 3) {
+            record["confirmed"] = nlohmann::json::object();
+            for (const auto& [key, home] : state.confirmed)
+                record["confirmed"][key] = {{"name", home.name}, {"hold", home.hold}};
         }
         const auto text = record.dump();
         if (text.size() > kMaxCoSaveBytes) return false;

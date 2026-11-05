@@ -20,6 +20,7 @@ namespace DovahHub::Homes
         std::atomic<std::uint64_t> epoch{ 1 };
         std::map<std::string, Storage::Visit> visits;  // home location key -> your last visit
         std::map<std::string, Storage::HiddenHome> hidden; // homes the player chose to hide
+        std::map<std::string, Storage::HiddenHome> confirmed;
         bool loadedRecord = false;
         std::vector<RE::FormID> actorIds;     // every actor reference, found once per game start
 
@@ -153,22 +154,6 @@ namespace DovahHub::Homes
             return false;
         }
 
-        bool HasSleepFurniture(const RE::TESObjectCELL* cell)
-        {
-            if (!cell) return false;
-            bool found = false;
-            cell->ForEachReference([&found](RE::TESObjectREFR* reference) {
-                const auto* base = reference ? reference->GetBaseObject() : nullptr;
-                const auto* furniture = base ? base->As<RE::TESFurniture>() : nullptr;
-                if (furniture && furniture->furnFlags.any(RE::TESFurniture::ActiveMarker::kCanSleep)) {
-                    found = true;
-                    return RE::BSContainer::ForEachResult::kStop;
-                }
-                return RE::BSContainer::ForEachResult::kContinue;
-            });
-            return found;
-        }
-
         RE::TESFaction* PlayerFaction()
         {
             if (auto* defaults = RE::BGSDefaultObjectManager::GetSingleton()) {
@@ -177,17 +162,16 @@ namespace DovahHub::Homes
             return nullptr;
         }
 
-        // A home is yours when a room belongs to you, PlayerFaction or a Hearthfire plot you bought.
-        // A room owned by one of your factions is only a possible home, and only with a bed in it,
-        // so guild halls don't turn up.
-        std::map<const RE::BGSLocation*, std::string> OwnedHouses(RE::TESDataHandler* data, RE::PlayerCharacter* player,
+        // Acquired vanilla houses, bought Hearthfire plots and explicit mod-home confirmations.
+        // Default room ownership in a mod and visits never establish acquisition.
+        std::map<const RE::BGSLocation*, std::string> OwnedHouses(RE::TESDataHandler* data, RE::PlayerCharacter*,
                                                                    const RE::TESNPC* base, bool log = false)
         {
             std::map<const RE::BGSLocation*, std::string> owned;
             std::set<const RE::BGSLocation*> houses;
             const auto plots = HearthfirePlots();
             const auto* playerFaction = PlayerFaction();
-            unsigned byYou = 0, byPlayerFaction = 0, byMemberFaction = 0, byPlot = 0;
+            unsigned byYou = 0, byPlot = 0;
             for (auto* cell : data->interiorCells) {
                 if (!cell || !cell->IsInteriorCell()) continue;
                 const auto* house = HouseOf(cell->GetLocation());
@@ -195,24 +179,26 @@ namespace DovahHub::Homes
                 houses.insert(house);
                 auto* owner = cell->GetOwner();
                 auto* faction = owner ? owner->As<RE::TESFaction>() : nullptr;
-                if (owner && owner == base) {
-                    owned[house] = "confirmed";
-                    ++byYou;
-                } else if (faction && faction == playerFaction) {
-                    owned[house] = "confirmed";
-                    ++byPlayerFaction;
-                // The plot and the house straight inside it, not every house location under it.
-                } else if (Within(house, plots, 2)) {
-                    owned[house] = "confirmed";
-                    ++byPlot;
-                } else if (faction && faction != playerFaction && player->IsInFaction(faction) && HasSleepFurniture(cell)) {
-                    if (!owned.contains(house)) owned[house] = "possible";
-                    ++byMemberFaction;
+                const auto key = helpers.key ? helpers.key(house) : std::string{};
+                bool registered = false;
+                {
+                    const std::lock_guard lock{ mutex };
+                    registered = confirmed.contains(key);
                 }
+                const auto* origin = cell->GetFile(0);
+                const bool vanilla = origin && std::string_view(origin->fileName) == "Skyrim.esm";
+                // Vanilla houses change ownership on purchase. Mod houses frequently ship
+                // with player ownership already assigned; that alone is not acquisition.
+                const bool boughtPlot = Within(house, plots, 2);
+                if (Storage::ConfirmedOwnership(vanilla, owner == base || (faction && faction == playerFaction), boughtPlot, registered)) {
+                    owned[house] = "confirmed";
+                    if (boughtPlot) ++byPlot; else ++byYou;
+                }
+
             }
             if (log) {
-                logger::info("DovahHub: homes: {} player-house location(s), {} matches (player rooms {}, PlayerFaction rooms {}, member-faction beds {}, Hearthfire plots {} of {} bought)",
-                    houses.size(), owned.size(), byYou, byPlayerFaction, byMemberFaction, byPlot, plots.size());
+                logger::info("DovahHub: homes: {} player-house locations, {} owned ({} vanilla or confirmed, {} Hearthfire homes from {} bought plots)",
+                    houses.size(), owned.size(), byYou, byPlot, plots.size());
             }
             return owned;
         }
@@ -272,14 +258,14 @@ namespace DovahHub::Homes
         }
 
         const auto* here = HouseOf(player->GetCurrentLocation());
+        if (here && !owned.contains(here)) {
+            result["currentCandidate"] = {{"key", helpers.key(here)}, {"name", Name(here)}};
+        }
         const std::lock_guard lock{ mutex };
         for (const auto& [house, confidence] : owned) {
             const auto key = helpers.key(house);
             if (hidden.contains(key)) continue;
             const auto visit = visits.find(key);
-            // A possible home (a bed owned by a faction you're in) only once you've been inside: listing
-            // houses you haven't found gave them away.
-            if (confidence != "confirmed" && visit == visits.end() && house != here) continue;
             Json people = residents.count(house) ? residents[house] : Json::array();
             result["homes"].push_back({ { "key", key }, { "name", Name(house) }, { "hold", HoldOf(house) }, { "here", house == here },
                 { "confidence", confidence },
@@ -298,11 +284,20 @@ namespace DovahHub::Homes
             if (!data.is_object() || data.value("epoch", 0ull) != epoch.load()) return "The loaded save changed. Refresh Homes before editing.";
             const auto action = data.value("action", std::string{});
             const auto key = data.value("key", std::string{});
-            if (key.empty() || key.size() > 160 || (action != "hide" && action != "restore")) return "That home action is not available.";
+            if (key.empty() || key.size() > 160 || (action != "hide" && action != "restore" && action != "confirm")) return "That home action is not available.";
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* handler = RE::TESDataHandler::GetSingleton();
             auto* base = player ? player->GetActorBase() : nullptr;
             if (!ready.load() || !player || !handler || !base || !helpers.key) return "Load a save before editing Homes.";
+            if (action == "confirm") {
+                const auto* here = HouseOf(player->GetCurrentLocation());
+                if (!here || helpers.key(here) != key) return "Visit that home before confirming it.";
+                std::lock_guard lock{ mutex };
+                if (!confirmed.contains(key) && confirmed.size() >= Storage::kMaxHiddenHomes) return "Home confirmation limit reached.";
+                confirmed[key] = {Name(here), HoldOf(here)};
+                hidden.erase(key);
+                return {};
+            }
             const auto owned = OwnedHouses(handler, player, base);
             const auto found = std::ranges::find_if(owned, [&](const auto& entry) { return helpers.key(entry.first) == key; });
             std::lock_guard lock{ mutex };
@@ -326,6 +321,7 @@ namespace DovahHub::Homes
             const std::lock_guard lock{ mutex };
             state.visits = visits;
             state.hidden = hidden;
+            state.confirmed = confirmed;
         }
         std::string text;
         if (!Storage::Encode(state, kVersion, text) || !intfc->OpenRecord(kRecord, kVersion) ||
@@ -336,7 +332,7 @@ namespace DovahHub::Homes
 
     void Load(SKSE::SerializationInterface* intfc, std::uint32_t version, std::uint32_t length)
     {
-        if ((version != 1 && version != kVersion) || length > Storage::kMaxCoSaveBytes) return;
+        if ((version != 1 && version != 2 && version != kVersion) || length > Storage::kMaxCoSaveBytes) return;
         std::string text(length, '\0');
         if (intfc->ReadRecordData(text.data(), length) != length) return;
         Storage::State parsed;
@@ -348,6 +344,7 @@ namespace DovahHub::Homes
         if (loadedRecord) return;
         visits = std::move(parsed.visits);
         hidden = std::move(parsed.hidden);
+        confirmed = std::move(parsed.confirmed);
         loadedRecord = true;
     }
 
@@ -359,6 +356,7 @@ namespace DovahHub::Homes
         const std::lock_guard lock{ mutex };
         visits.clear();
         hidden.clear();
+        confirmed.clear();
         loadedRecord = false;
     }
 }

@@ -3,7 +3,7 @@
   'use strict';
   const $ = function (id) { return document.getElementById(id); };
   const route = document.querySelector('[data-route-panel="homes"]');
-  const ROLES = { spouse: 'Spouse', child: 'Child', following: 'Following you', here: 'Here now' };
+  const ROLES = { spouse: DovahHubI18n.message("s_04aee080b498"), child: DovahHubI18n.message("s_6842c74c4d51"), following: DovahHubI18n.message("s_60e96b1bacd4"), here: DovahHubI18n.message("s_3a4595488ab8") };
   let data = null;
   let selected = '';
   let message = '';
@@ -11,7 +11,7 @@
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (text !== undefined) n.textContent = text;
+    if (text !== undefined) DovahHubI18n.setText(n, text);
     return n;
   }
   function portraitOf(id) {
@@ -36,12 +36,12 @@
     list.replaceChildren();
     body.replaceChildren();
     $('homes-side').replaceChildren();
-    if (!data) { body.appendChild(el('p', 'hearth-detail-note', 'Open Homes in Skyrim to see your houses.')); $('homes-title').textContent = 'Homes'; return; }
-    if (!data.available) { body.appendChild(el('p', 'hearth-detail-note', 'Load a save to see your houses.')); $('homes-title').textContent = 'Homes'; return; }
+    if (!data) { body.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_bb105126658f"))); DovahHubI18n.setText($('homes-title'), DovahHubI18n.message("s_7488f1dc095a")); return; }
+    if (!data.available) { body.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_4cd87356ccfd"))); DovahHubI18n.setText($('homes-title'), DovahHubI18n.message("s_7488f1dc095a")); return; }
     const homes = Array.isArray(data.homes) ? data.homes : [];
     if (!homes.length) {
-      $('homes-title').textContent = 'No home yet';
-      body.appendChild(el('p', 'hearth-detail-note', 'Houses you buy or build show here, with who is in them now.'));
+      DovahHubI18n.setText($('homes-title'), DovahHubI18n.message("s_62c8261f57d7"));
+      body.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_8b9239af981d")));
     } else {
       if (!homes.some(function (h) { return h.key === selected; })) selected = (homes.find(function (h) { return h.here; }) || homes[0]).key;
       homes.forEach(function (home) {
@@ -58,14 +58,14 @@
     }
 
     const home = homes.find(function (h) { return h.key === selected; });
-    $('homes-title').textContent = home ? home.name : 'Homes';
-    $('homes-sub').textContent = home ? [home.hold, home.here ? 'You are here now' : home.lastVisit ? 'Last here ' + home.lastVisit.date : ''].filter(Boolean).join(' · ') : '';
+    DovahHubI18n.setText($('homes-title'), (home ? home.name : DovahHubI18n.message("s_7488f1dc095a")));
+    DovahHubI18n.setText($('homes-sub'), (home ? [home.hold, home.here ? 'You are here now' : home.lastVisit ? 'Last here ' + home.lastVisit.date : ''].filter(Boolean).join(' · ') : ''));
 
     if (home) {
-      body.appendChild(el('div', 'hearth-detail-kicker', 'Here now'));
+      body.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_3a4595488ab8")));
     }
     if (home && !home.people.length) {
-      body.appendChild(el('p', 'hearth-detail-note', 'None of the people you know are here at the moment.'));
+      body.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_07f3e6e90481")));
     } else if (home) {
       const grid = el('div', 'wf-homes-people');
       home.people.forEach(function (person) {
@@ -75,13 +75,13 @@
         if (picture) {
           const img = document.createElement('img');
           img.src = picture; img.alt = '';
-          img.addEventListener('error', function () { img.remove(); face.textContent = (person.name || '?').charAt(0); });
+          img.addEventListener('error', function () { img.remove(); DovahHubI18n.setText(face, (person.name || '?').charAt(0)); });
           face.appendChild(img);
         } else {
-          face.textContent = (person.name || '?').charAt(0);
+          DovahHubI18n.setText(face, (person.name || '?').charAt(0));
         }
         const text = el('div');
-        text.append(el('b', '', person.name), el('small', '', ROLES[person.role] || 'Here now'));
+        text.append(el('b', '', person.name), el('small', '', (ROLES[person.role] || DovahHubI18n.message("s_3a4595488ab8"))));
         card.append(face, text);
         grid.appendChild(card);
       });
@@ -90,33 +90,38 @@
 
     const side = $('homes-side');
     const hidden = Array.isArray(data.hidden) ? data.hidden : [];
-    side.appendChild(el('div', 'hearth-detail-kicker', 'Manage homes'));
+    side.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_1ab680e0ebc3")));
+    if (data.currentCandidate) {
+      const candidate = data.currentCandidate;
+      side.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_2b08777648e8", [candidate.name])));
+      side.appendChild(button(DovahHubI18n.message("s_9e0a342f39a7"), function () {
+        if (confirm('Add ' + candidate.name + ' to your owned homes for this save?')) action('confirm', candidate.key);
+      }, false));
+    }
     if (message) side.appendChild(el('p', 'hearth-detail-note', message));
     if (home) {
-      side.appendChild(el('p', 'hearth-detail-note', home.confidence === 'possible'
-        ? 'Ownership could not be confirmed from the game records. Keep it if this is your home, or hide it here. Hidden homes stay recorded and will not return during rediscovery.'
-        : 'Not a home? Hide it here. Hidden homes stay recorded and will not return during rediscovery.'));
-      const hide = button('Hide from Homes', function () { action('hide', home.key); }, false);
+      side.appendChild(el('p', 'hearth-detail-note', home.confidence === 'possible' ? DovahHubI18n.message("s_709513601e85") : DovahHubI18n.message("s_ec513e22dfea")));
+      const hide = button(DovahHubI18n.message("s_ab1b0fa252ae"), function () { action('hide', home.key); }, false);
       side.appendChild(hide);
     }
     if (hidden.length) {
-      side.appendChild(el('div', 'hearth-detail-kicker', 'Hidden homes'));
+      side.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_f5797032e35f")));
       hidden.forEach(function (entry) {
         const row = el('div', 'wf-homes-hidden');
-        row.append(el('span', '', [entry.name || 'Hidden home', entry.hold].filter(Boolean).join(' · ')), button('Restore', function () { action('restore', entry.key); }, false));
+        row.append(el('span', '', [entry.name || 'Hidden home', entry.hold].filter(Boolean).join(' · ')), button(DovahHubI18n.message("s_3cbe6d6b9a8d"), function () { action('restore', entry.key); }, false));
         side.appendChild(row);
       });
     }
     if (!home) return;
-    side.appendChild(el('div', 'hearth-detail-kicker', 'This home'));
+    side.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_2765c87cda1b")));
     const facts = el('dl', 'hearth-facts');
-    const fact = function (name, value) { const row = el('div'); row.append(el('dt', '', name), el('dd', '', value || '—')); facts.appendChild(row); };
-    fact('Hold', home.hold);
-    fact('You', home.here ? 'Here now' : home.lastVisit ? 'Last here ' + home.lastVisit.date : 'Not visited since DovahHub began counting');
-    fact('Spouse', home.people.filter(function (p) { return p.role === 'spouse'; }).map(function (p) { return p.name; }).join(', ') || 'Not here now');
-    fact('Children', home.people.filter(function (p) { return p.role === 'child'; }).map(function (p) { return p.name; }).join(', ') || 'Not here now');
+    const fact = function (name, value) { const row = el('div'); row.append(el('dt', '', name), el('dd', '', (value || '—'))); facts.appendChild(row); };
+    fact(DovahHubI18n.message("s_3bd32832287a"), home.hold);
+    fact(DovahHubI18n.message("s_905cb326c779"), home.here ? DovahHubI18n.message("s_3a4595488ab8") : home.lastVisit ? DovahHubI18n.message("s_f18a0f7a97cc", [home.lastVisit.date]) : DovahHubI18n.message("s_2800a842cf74"));
+    fact(DovahHubI18n.message("s_04aee080b498"), (home.people.filter(function (p) { return p.role === 'spouse'; }).map(function (p) { return p.name; }).join(', ') || DovahHubI18n.message("s_f3bbc195b205")));
+    fact(DovahHubI18n.message("s_dcf75191c585"), (home.people.filter(function (p) { return p.role === 'child'; }).map(function (p) { return p.name; }).join(', ') || DovahHubI18n.message("s_f3bbc195b205")));
     side.appendChild(facts);
-    side.appendChild(el('p', 'hearth-detail-note', 'Who is here is who is in the house right now, among the people you know. Family’s spouse and children are named as such.'));
+    side.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_fb103edfd45c")));
   }
 
   function button(label, handler, disabled) {

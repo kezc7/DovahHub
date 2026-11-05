@@ -1,4 +1,5 @@
 #include "HomesState.h"
+#undef NDEBUG
 #include <cassert>
 #include <cstdio>
 #include <iostream>
@@ -98,4 +99,24 @@ int main()
     custom.hidden[kCustom] = { "A custom player's home", "Haafingar" };
     assert(Encode(custom, 2, encoded) && Decode(encoded, 2, custom) && custom.hidden.at(kCustom).name == "A custom player's home");
     std::cout << "PASS custom-home identity and names remain distinct from relationship roles\n";
+    State owned;
+    owned.confirmed[kCustom] = {"My home", "The Rift"};
+    assert(Encode(owned, 3, encoded));
+    State reloaded;
+    assert(Decode(encoded, 3, reloaded));
+    assert(reloaded.confirmed.at(kCustom).name == "My home");
+    assert(!Encode(owned, 2, encoded));
+    assert(Decode(R"({"v":2,"visits":{}})", 2, reloaded) && reloaded.confirmed.empty());
+    assert(Decode(R"({"v":1,"visits":{}})", 1, reloaded) && reloaded.confirmed.empty());
+    assert(!Decode(R"({"v":3,"visits":{},"confirmed":{"bad":{}}})", 3, reloaded));
+    assert(!Decode(R"({"v":4,"visits":{}})", 4, reloaded));
+    std::cout << "PASS confirmed homes persist per save; older records never promote visits to ownership\n";
+    using DovahHub::Homes::Storage::ConfirmedOwnership;
+    assert(ConfirmedOwnership(true, true, false, false)); // bought Breezehome
+    assert(!ConfirmedOwnership(true, false, false, false)); // unbought vanilla home
+    assert(!ConfirmedOwnership(false, true, false, false)); // mod assigns owner before purchase
+    assert(!ConfirmedOwnership(false, false, false, false)); // visits and beds give no proof
+    assert(ConfirmedOwnership(false, false, true, false)); // bought Hearthfire plot
+    assert(ConfirmedOwnership(false, false, false, true)); // player-confirmed mod home
+    std::cout << "PASS actual ownership policy: no default mod ownership, visits or beds promoted\n";
 }

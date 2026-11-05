@@ -9,7 +9,7 @@ assert(native.includes('owner == base')&&native.includes('data->interiorCells'))
 assert(native.includes('RE::DEFAULT_OBJECT::kPlayerFaction')&&native.includes('"BYOHHouseBuildingScript"')&&native.includes('"houseOwned"')&&native.includes('"HouseLocations"'));
 assert(native.includes('Within(house, plots, 2)'),'Hearthfire registration is limited to the plot and its immediate house child');
 // A non-player faction is not enough on its own; custom homes need a bed as corroboration.
-assert(native.includes('faction != playerFaction')&&native.includes('player->IsInFaction(faction)')&&native.includes('HasSleepFurniture')&&native.includes('"possible"'));
+assert(native.includes('Storage::ConfirmedOwnership(') && native.includes('confirmed.contains(key)') && !native.includes('HasSleepFurniture'));
 assert(native.includes('entry.second == "confirmed"'),'possible homes are not used as story facts');
 // Only people you know: Family's roles, followers, or talked to you; capped per home.
 assert(native.includes('helpers.known(actor)')&&native.includes('IsPlayerTeammate()')&&native.includes('list.size() >= 24'));
@@ -18,7 +18,7 @@ assert(native.includes('"refId", actor->GetFormID()')&&native.includes('"name", 
 // Visits come from the game thread under a save epoch; the form map is read under its lock.
 assert(native.includes('boundary != epoch.load()')&&native.includes('SKSE::GetTaskInterface()->AddTask')&&native.includes('RE::BSReadLockGuard guard{ mapLock }'));
 assert(native.includes('visits.size() < 64')&&native.includes('Storage::kMaxCoSaveBytes'));
-assert(header.includes('kVersion = 2')&&native.includes('hidden')&&header.includes('std::string Change'));
+assert(header.includes('kVersion = 3')&&native.includes('hidden')&&header.includes('std::string Change'));
 assert(native.includes('Storage::Decode')&&native.includes('existing state was preserved')&&!/visits\.clear\(\).*hidden\.clear\(\)/s.test(native.slice(native.indexOf('void Load('),native.indexOf('void Revert('))));
 const storage=fs.readFileSync('src/HomesState.cpp','utf8'),storageHeader=fs.readFileSync('src/HomesState.h','utf8');
 assert(storage.includes('duplicateKey')&&storage.includes('output = std::move(parsed)')&&storage.includes('text.size() > kMaxCoSaveBytes'));
@@ -27,7 +27,7 @@ assert(native.includes('GetDisplayFullName')&&native.includes('Unknown NPC'));
 // Read-only.
 assert(!/->(?:SetActorValue|ModActorValue|AddObjectToContainer|RemoveItem|EvaluatePackage|SetOwner|MoveTo)\(/.test(native));
 for(const call of ['DovahHub::Homes::Save(a_intfc)','DovahHub::Homes::Load(a_intfc, version, length)','DovahHub::Homes::Revert()','DovahHub::Homes::SetReady(true)','DovahHub::Homes::Configure(','DovahHub::Family::Snapshot()'])assert(main.includes(call),call);
-assert(main.includes('"dovahhubGetHomes"')&&main.includes('"dovahhubHomesAction"')&&main.includes('window.dovahhubSetHomes')&&page.includes('dovahhubHomesAction')&&page.includes('Hidden homes')&&page.includes('Ownership to check')&&!/innerHTML|insertAdjacentHTML/.test(page));
+assert(main.includes('"dovahhubGetHomes"')&&main.includes('"dovahhubHomesAction"')&&main.includes('window.dovahhubSetHomes')&&page.includes('dovahhubHomesAction')&&page.includes('s_f5797032e35f')&&page.includes('Ownership to check')&&!/innerHTML|insertAdjacentHTML/.test(page));
 assert(page.includes("el('b', '', person.name)")&&page.includes('ROLES[person.role]'),'resident name is rendered separately from relationship role');
 assert(html.includes('data-route="homes"')&&html.includes('data-route-panel="homes"')&&html.includes('<script src="homes.js"></script>')&&pack.includes('homes.js')&&pack.includes('homes.css'));
 console.log('PASS homes source: owned player houses, hold, people you know only, game-thread epoch, form map under its lock, bounded co-save, read-only, page wiring, packaged');
