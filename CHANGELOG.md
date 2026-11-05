@@ -1,3 +1,13 @@
+# 0.95.10-beta
+- Homes: a room the player owns in a DLC or Creation Club cell (Severin Manor, Bloodchill Manor and the like) counts as acquired, as base-game homes do. Mod homes still need a purchase or "This is my home".
+- "This is my home" and the older-choices import ask in DovahHub's own question box; the game's web view never showed the browser's.
+- Importing older shared choices merges them into a save that already has some: the save's own outfits, situations, wigs, hair colours and ranks win, identical outfits are not added twice, and a second import adds nothing. Settings says what was added.
+- A save whose choices can't be encoded writes the last good choices again instead of none. Encode, open and write failures log their own lines.
+- The per-save choices are read and written under one lock; the save logs whether it ran on the game thread.
+- Full-body and loaded-head previews are kept by the look itself (outfit, race, body, face, hair, meshes and textures), not scene addresses, so the same look after a reload or another load reuses its copy. At most 8 copies per person a session; copies are still never freed.
+- Only English and the chosen language's strings load (one script per language, about 70 to 150 KB, instead of 975 KB for all ten).
+- Tests: the museum give-up message is checked as shown; homes and preview checks run with assertions on.
+
 # 0.95.9-beta
 - Extends interface translations to dynamic wardrobe results, controller help, model errors, browser connection notices and confirmation actions. Keeps game, module and user text intact.
 - Fixes translated display fallbacks so supplied quest journal text and native status explanations take precedence.
