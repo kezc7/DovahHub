@@ -95,7 +95,10 @@
       const candidate = data.currentCandidate;
       side.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_2b08777648e8", [candidate.name])));
       side.appendChild(button(DovahHubI18n.message("s_9e0a342f39a7"), function () {
-        if (confirm('Add ' + candidate.name + ' to your owned homes for this save?')) action('confirm', candidate.key);
+        // DovahHub's own question box: window.confirm shows nothing in the game's web view.
+        const text = 'Add ' + candidate.name + ' to your owned homes for this save?';
+        (window.dovahhubConfirm ? window.dovahhubConfirm({ text: text, yes: 'Add' }) : Promise.resolve(window.confirm(text)))
+          .then(function (yes) { if (yes) action('confirm', candidate.key); });
       }, false));
     }
     if (message) side.appendChild(el('p', 'hearth-detail-note', message));
