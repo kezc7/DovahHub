@@ -28,7 +28,7 @@ assert(modules.includes("tr.className = row.state === 'absent' ? 'is-absent' : '
 assert(page.includes("backdrop: peopleSurfaceOwner === 'family',"));
 
 // Homes require acquisition evidence; visits and default mod-cell ownership are not proof.
-assert(homes.includes('Storage::ConfirmedOwnership(vanilla, owner == base || (faction && faction == playerFaction), boughtPlot, registered)'));
+assert(homes.includes('Storage::IsOfficialPlugin(origin->fileName)') && homes.includes('Storage::ConfirmedOwnership(official, owner == base || (faction && faction == playerFaction), boughtPlot, registered)'));
 assert(homes.includes('confirmed.contains(key)') && !homes.includes('owned[house] = "possible"'));
 
 assert(fs.existsSync('src/api/MODULE-STYLE.md') && fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8').includes('DovahDamage'));

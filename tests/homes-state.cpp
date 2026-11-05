@@ -118,5 +118,18 @@ int main()
     assert(!ConfirmedOwnership(false, false, false, false)); // visits and beds give no proof
     assert(ConfirmedOwnership(false, false, true, false)); // bought Hearthfire plot
     assert(ConfirmedOwnership(false, false, false, true)); // player-confirmed mod home
+    // Base game, DLC and Creation Club cells are official: a room the player owns there is acquired.
+    using DovahHub::Homes::Storage::IsOfficialPlugin;
+    for (const char* official : { "Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm",
+                                  "ccEEJSSE005-cave.esm", "ccEEJSSE004-hall.esl", "ccbgssse031-advcyrus.esm", "CCQDRSSE001-SURVIVALMODE.ESL" }) {
+        assert(IsOfficialPlugin(official));
+    }
+    assert(ConfirmedOwnership(IsOfficialPlugin("Dragonborn.esm"), true, false, false)); // bought Severin Manor
+    assert(ConfirmedOwnership(IsOfficialPlugin("ccEEJSSE005-cave.esm"), true, false, false)); // bought Bloodchill Manor
+    // Mods stay out, including names that only start like a Creation Club file.
+    for (const char* mod : { "Elysium Estate.esp", "ccGallowsHall.esp", "cc_house.esm", "ccabcsse01.esp", "ccabSSE001-x.esl", "Skyrim.esm.bak", "" }) {
+        assert(!IsOfficialPlugin(mod));
+    }
+    assert(!ConfirmedOwnership(IsOfficialPlugin("Elysium Estate.esp"), true, false, false)); // mod home owned by default
     std::cout << "PASS actual ownership policy: no default mod ownership, visits or beds promoted\n";
 }

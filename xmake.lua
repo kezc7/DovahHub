@@ -86,11 +86,13 @@ target('dhub-homes-tests')
     set_kind('binary')
     add_files('tests/homes-state.cpp', 'src/HomesState.cpp')
     add_includedirs('src')
+    add_undefines('NDEBUG')
 
 target('dhub-preview-tests')
     set_kind('binary')
     add_files('tests/preview-appearance.cpp')
     add_includedirs('src')
+    add_undefines('NDEBUG')
 
 target('dhub-wardrobe-tests')
     set_default(false)

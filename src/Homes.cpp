@@ -162,7 +162,8 @@ namespace DovahHub::Homes
             return nullptr;
         }
 
-        // Acquired vanilla houses, bought Hearthfire plots and explicit mod-home confirmations.
+        // Acquired official houses (base game, DLC, Creation Club), bought Hearthfire plots and explicit
+        // mod-home confirmations.
         // Default room ownership in a mod and visits never establish acquisition.
         std::map<const RE::BGSLocation*, std::string> OwnedHouses(RE::TESDataHandler* data, RE::PlayerCharacter*,
                                                                    const RE::TESNPC* base, bool log = false)
@@ -186,18 +187,19 @@ namespace DovahHub::Homes
                     registered = confirmed.contains(key);
                 }
                 const auto* origin = cell->GetFile(0);
-                const bool vanilla = origin && std::string_view(origin->fileName) == "Skyrim.esm";
-                // Vanilla houses change ownership on purchase. Mod houses frequently ship
+                // The base game, DLC and Creation Club (Severin Manor, Bloodchill Manor), not only Skyrim.esm.
+                const bool official = origin && Storage::IsOfficialPlugin(origin->fileName);
+                // Official houses change ownership on purchase. Mod houses frequently ship
                 // with player ownership already assigned; that alone is not acquisition.
                 const bool boughtPlot = Within(house, plots, 2);
-                if (Storage::ConfirmedOwnership(vanilla, owner == base || (faction && faction == playerFaction), boughtPlot, registered)) {
+                if (Storage::ConfirmedOwnership(official, owner == base || (faction && faction == playerFaction), boughtPlot, registered)) {
                     owned[house] = "confirmed";
                     if (boughtPlot) ++byPlot; else ++byYou;
                 }
 
             }
             if (log) {
-                logger::info("DovahHub: homes: {} player-house locations, {} owned ({} vanilla or confirmed, {} Hearthfire homes from {} bought plots)",
+                logger::info("DovahHub: homes: {} player-house locations, {} owned ({} official (base game, DLC, Creation Club) or confirmed, {} Hearthfire homes from {} bought plots)",
                     houses.size(), owned.size(), byYou, byPlot, plots.size());
             }
             return owned;
