@@ -7001,10 +7001,18 @@ namespace
     std::atomic<float> g_personZoom{ 1.0f };
     constexpr std::uint32_t kPersonCarrierForm = 0x0000000F;  // Gold001, hidden: it opens the scene
 
-    // Body copies are never freed (freeing one crashed in the game's allocator).
-    // Reuse only while the save, outfit and live appearance still match.
-    std::map<DovahHub::PreviewAppearance, RE::NiPointer<RE::NiNode>>* g_bodyCopies =
-        new std::map<DovahHub::PreviewAppearance, RE::NiPointer<RE::NiNode>>();
+    // Body copies are never freed (freeing one crashed in the game's allocator). A copy is
+    // reused for the same look (PreviewAppearance.h) only when it shares nothing with the live
+    // actor it was made from; one that does is made again and the old one is kept aside.
+    struct BodyCopy
+    {
+        RE::NiPointer<RE::NiNode> node;
+        bool reusable = false;
+    };
+    std::map<DovahHub::PreviewAppearance, BodyCopy>* g_bodyCopies =
+        new std::map<DovahHub::PreviewAppearance, BodyCopy>();
+    std::vector<RE::NiPointer<RE::NiNode>>* g_setAsideCopies = new std::vector<RE::NiPointer<RE::NiNode>>();
+    DovahHub::PreviewCopyBudget g_previewCopies;  // game thread
     // Keep file-built skeleton copies for the session too.
     std::map<std::uint32_t, RE::NiPointer<RE::NiNode>>* g_creatureCopies =
         new std::map<std::uint32_t, RE::NiPointer<RE::NiNode>>();
@@ -7014,7 +7022,6 @@ namespace
         bool usable = false;
     };
     // Like body copies, retained for the session, including rejected copies.
-    std::atomic<std::uint64_t> g_liveHeadEpoch{ 0 };
     std::map<DovahHub::PreviewAppearance, LiveHeadCopy>* g_liveHeadCopies =
         new std::map<DovahHub::PreviewAppearance, LiveHeadCopy>();
 
@@ -7482,24 +7489,33 @@ namespace
     DovahHub::PreviewAppearance PreviewAppearanceFor(RE::Actor* actor, RE::NiAVObject* live)
     {
         DovahHub::PreviewAppearance key;
-        key.save = g_liveHeadEpoch.load();
         key.actor = actor->GetFormID();
         key.outfit = OutfitSignature(actor);
-        key.root = reinterpret_cast<std::uintptr_t>(live);
-        key.face = reinterpret_cast<std::uintptr_t>(actor->GetFaceNodeSkinned());
+        key.race = actor->GetRace() ? actor->GetRace()->GetFormID() : 0;
         if (auto* npc = actor->GetActorBase()) {
+            key.female = npc->IsFemale();
+            key.weight = static_cast<std::int32_t>(npc->weight * 100.0f);
+            key.height = static_cast<std::int32_t>(npc->height * 1000.0f);
+            key.skinTone = (npc->bodyTintColor.red << 16) | (npc->bodyTintColor.green << 8) | npc->bodyTintColor.blue;
             for (std::uint8_t i = 0; npc->headParts && i < npc->numHeadParts; ++i)
                 key.headParts.push_back(npc->headParts[i] ? npc->headParts[i]->GetFormID() : 0);
             if (npc->headRelatedData && npc->headRelatedData->hairColor) {
                 const auto& colour = npc->headRelatedData->hairColor->color;
                 key.hairColour = (colour.red << 16) | (colour.green << 8) | colour.blue;
             }
+            if (npc->faceData) {
+                for (const float morph : npc->faceData->morphs) key.face.push_back(static_cast<std::int32_t>(morph * 1000.0f));
+                for (const std::int32_t part : npc->faceData->parts) key.face.push_back(part);
+            }
         }
+        key.models = DovahHub::kAppearanceHashSeed;
         RE::BSVisit::TraverseScenegraphGeometries(live, [&](RE::BSGeometry* geometry) {
-            key.meshes.push_back(reinterpret_cast<std::uintptr_t>(geometry));
-            key.meshes.push_back(reinterpret_cast<std::uintptr_t>(geometry->GetGeometryRuntimeData().shaderProperty.get()));
-            const auto* shader = geometry->lightingShaderProp_cast();
-            key.meshes.push_back(reinterpret_cast<std::uintptr_t>(shader ? shader->material : nullptr));
+            const char* name = geometry->name.c_str();
+            key.models = DovahHub::HashAppearanceText(key.models, name ? name : "");
+            auto* shader = geometry->lightingShaderProp_cast();
+            auto* material = shader ? static_cast<RE::BSLightingShaderMaterialBase*>(shader->material) : nullptr;
+            const char* diffuse = material && material->textureSet ? material->textureSet->GetTexturePath(RE::BSTextureSet::Texture::kDiffuse) : nullptr;
+            key.models = DovahHub::HashAppearanceText(key.models, diffuse ? diffuse : "");
             return RE::BSVisit::BSVisitControl::kContinue;
         });
         return key;
@@ -7619,9 +7635,16 @@ namespace
         // Reuse retained skeleton copies. Evicting one here can free flattened-bone
         // storage still shared by engine clones while switching preview surfaces.
         RE::NiPointer<RE::NiNode> body;
-        if (const auto it = g_bodyCopies->find(key); it != g_bodyCopies->end()) {
-            body = it->second;
-            logger::info("DovahHub: person {:08X}: reusing full-body copy for save epoch {} and matching live appearance", a_formId, key.save);
+        const auto it = g_bodyCopies->find(key);
+        if (it != g_bodyCopies->end() && it->second.reusable) {
+            body = it->second.node;
+            logger::info("DovahHub: person {:08X}: reusing the full-body copy for the same look ({} of {} copies made for this person)",
+                         a_formId, g_previewCopies.Made(a_formId), DovahHub::kPreviewCopiesPerPerson);
+        } else if (g_previewCopies.Full(a_formId)) {
+            logger::warn("DovahHub: person {:08X}: {} preview copies already made this session (the most kept per person); no new full body",
+                         a_formId, DovahHub::kPreviewCopiesPerPerson);
+            g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+            return;
         } else {
             // Logged first, so a crash in the copy names the person.
             logger::info("DovahHub: person {:08X}: copying the live 3D for the full body", a_formId);
@@ -7633,10 +7656,18 @@ namespace
                 return;
             }
             body = RE::NiPointer<RE::NiNode>(node);
-            DovahHub::RebindBodySkin(live, node, a_formId);
+            g_previewCopies.Add(a_formId);
+            const bool reusable = DovahHub::RebindBodySkin(live, node, a_formId) == 0;
             RepointBodyFades(live, node, a_formId);
             LogBodyHair(actor, live, node);
-            g_bodyCopies->emplace(key, body);
+            if (it != g_bodyCopies->end()) {
+                g_setAsideCopies->push_back(std::move(it->second.node));  // kept, never freed
+                it->second = { body, reusable };
+            } else {
+                g_bodyCopies->emplace(key, BodyCopy{ body, reusable });
+            }
+            logger::info("DovahHub: person {:08X}: new full-body copy {} of {} for this person; {}", a_formId, g_previewCopies.Made(a_formId),
+                         DovahHub::kPreviewCopiesPerPerson, reusable ? "reused for the same look" : "shares the live actor's skin, so made again next time");
         }
         BeginPerson(std::move(body), true, a_formId);
     }
@@ -7768,8 +7799,16 @@ namespace
         if (!live || !face) return {};
         const auto key = PreviewAppearanceFor(a_actor, live);
         if (const auto it = g_liveHeadCopies->find(key); it != g_liveHeadCopies->end()) {
+            logger::info("DovahHub: person {:08X}: reusing the loaded-head copy for the same look ({})", a_actor->GetFormID(),
+                         it->second.usable ? "ready" : "rejected before");
             return it->second.usable ? it->second.node : RE::NiPointer<RE::NiNode>{};
         }
+        if (g_previewCopies.Full(a_actor->GetFormID())) {
+            logger::warn("DovahHub: person {:08X}: {} preview copies already made this session (the most kept per person); no new head",
+                         a_actor->GetFormID(), DovahHub::kPreviewCopiesPerPerson);
+            return {};
+        }
+        g_previewCopies.Add(a_actor->GetFormID());
         logger::info("DovahHub: person {:08X}: copying the real loaded head (missing FaceGeom)", a_actor->GetFormID());
         auto* clone = live->Clone();
         auto* node = clone ? clone->AsNode() : nullptr;
@@ -7781,9 +7820,9 @@ namespace
             logger::warn("DovahHub: person {:08X}: missing-head copy is shared or has no matching face; skipped", a_actor->GetFormID());
             return {};
         }
-        DovahHub::RebindBodySkin(live, node, a_actor->GetFormID());
+        const bool sharesSkin = DovahHub::RebindBodySkin(live, node, a_actor->GetFormID()) != 0;
         RepointBodyFades(live, node, a_actor->GetFormID());
-        retained.usable = FaceSkinIsPrivate(live, node, copiedFace) && KeepOnlyFaceGeometry(node, copiedFace);
+        retained.usable = !sharesSkin && FaceSkinIsPrivate(live, node, copiedFace) && KeepOnlyFaceGeometry(node, copiedFace);
         logger::info("DovahHub: person {:08X}: private loaded head {}", a_actor->GetFormID(), retained.usable ? "ready" : "rejected (skin links or empty face)");
         return retained.usable ? retained.node : RE::NiPointer<RE::NiNode>{};
     }
@@ -11505,7 +11544,6 @@ namespace
         DovahHub::Talk::Revert();
         DovahHub::Homes::Revert();
         g_libraryBookReturn.Cancel();
-        ++g_liveHeadEpoch;  // retained heads must never cross a save boundary
         DovahHub::Family::Revert();
         DovahHub::PlayerOutfits::Revert();
         {

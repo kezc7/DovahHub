@@ -7,7 +7,8 @@ const live=main.slice(main.indexOf('    RE::NiPointer<RE::NiNode> LoadLivePerson
 assert(!live.includes('IsPlayerRef()'));
 assert(live.includes('Get3D(false)') && live.includes('GetFaceNodeSkinned()'));
 assert(live.includes('FaceSkinIsPrivate(live, node, copiedFace) && KeepOnlyFaceGeometry'));
-assert(live.includes('PreviewAppearanceFor(a_actor, live)') && main.includes('key.save = g_liveHeadEpoch.load();'));
+// The key is the look itself (face sliders included), so another save's player only matches the same look.
+assert(live.includes('PreviewAppearanceFor(a_actor, live)') && !main.includes('g_liveHeadEpoch') && main.includes('key.face.push_back(static_cast<std::int32_t>(morph * 1000.0f))'));
 const key=main.slice(main.indexOf('    std::optional<FaceGenKey> FaceGenKeyFor('),main.indexOf('    std::string FaceGeomPath('));
 assert(key.includes('a_actor->IsPlayerRef()')); // player is never an exported NPC or shared portrait PNG
 const head=main.slice(main.indexOf('    void LoadPersonHead('),main.indexOf('    void UpdatePerson('));
@@ -21,4 +22,4 @@ assert(show.includes('epoch +') && show.includes('peopleGeneration += 1'));
 assert(!show.includes('SavePersonPortrait'));
 assert(html.includes("if (route !== 'family' && peopleSurfaceOwner === 'family') stopLivePortrait()"));
 assert(html.includes("familyTreePanel.addEventListener('scroll', syncFamilyPlayerRect"));
-console.log('PASS Family player reference, live third-person head/private-copy guard, save epoch, shared-surface lifecycle and no shared portrait file');
+console.log('PASS Family player reference, live third-person head/private-copy guard, look-keyed copies, shared-surface lifecycle and no shared portrait file');

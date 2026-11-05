@@ -11,7 +11,7 @@ namespace DovahHub
     // transforms from the live actor (including flattened bones with no
     // ordinary scene node). Remap only links that still name the source.
     // Shared skin instances/arrays are never written through.
-    void RebindBodySkin(RE::NiAVObject* a_live, RE::NiNode* a_copy, std::uint32_t a_formId)
+    int RebindBodySkin(RE::NiAVObject* a_live, RE::NiNode* a_copy, std::uint32_t a_formId)
     {
         std::unordered_map<RE::NiAVObject*, RE::NiAVObject*> nodes;
         std::unordered_map<const RE::NiTransform*, const RE::NiTransform*> transforms;
@@ -106,5 +106,6 @@ namespace DovahHub
         });
         logger::info("DovahHub: person {:08X} body skin: {} bone, {} transform, {} root and {} flattened-node link(s) rebound; "
                      "{} shared skin/array(s) left untouched", a_formId, boneLinks, transformLinks, roots, treeLinks, shared);
+        return shared;
     }
 }
