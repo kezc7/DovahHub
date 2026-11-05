@@ -5,3 +5,5 @@ output/
 .playwright-cli/
 *.user
 *.suo
+# Full Noto Sans CJK sources for tools/subset_cjk.py (48 MB) live outside git.
+tools/fonts/

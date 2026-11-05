@@ -1,4 +1,4 @@
-"""Builds DovahHub's Chinese, Japanese and Korean fonts: Noto Sans CJK cut down to the characters
+r"""Builds DovahHub's Chinese, Japanese and Korean fonts: Noto Sans CJK cut down to the characters
 the page shows in that language.
 
 python tools/subset_cjk.py [--source <folder>] [--check]
@@ -11,8 +11,9 @@ page falls back to the system's fonts for anything outside the subset. Run this 
 catalogue changes; tests/cjk-fonts.cjs fails until the fonts cover it.
 
 The sources are Noto Sans CJK 2.004 Regular (OTF) from https://github.com/notofonts/noto-cjk under
-the SIL Open Font License 1.1 (no Reserved Font Name), kept in tools/fonts/noto-cjk/ and never
-shipped; their SHA-256 are checked below. --check only reports what each subset would hold and
+the SIL Open Font License 1.1 (no Reserved Font Name). They are 48 MB, so they stay out of git:
+the suite keeps one copy in <font sources>\NotoSansCJK-2.004 (DOVAH_CJK_FONTS or --source
+for another folder); their SHA-256 are checked below. --check only reports what each subset would hold and
 whether the shipped files cover it. Development only: needs fontTools 4.55.3
 (`python -m fontTools.subset`).
 """
@@ -21,7 +22,7 @@ import argparse, glob, hashlib, json, os, re, sys, unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, 'web')
 FONTS = os.path.join(WEB, 'fonts')
-SOURCES = os.path.join(ROOT, 'tools', 'fonts', 'noto-cjk')
+SOURCES = os.environ.get('DOVAH_CJK_FONTS', r'<font sources>\NotoSansCJK-2.004')
 # variant: (source file, catalogue language, SHA-256 of the source)
 VARIANTS = {
     'sc': ('NotoSansCJKsc-Regular.otf', 'zh-CN', '2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b'),

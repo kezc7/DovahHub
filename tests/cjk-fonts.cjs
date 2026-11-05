@@ -66,11 +66,11 @@ for (const [code, [family, file]] of Object.entries(fonts)) {
   for (const c of '0123456789%:.,()-/') assert(font.has(c.codePointAt(0)), `${file} has digits and punctuation`);
   total += chars.size;
 }
-// The full fonts are sources for the tool only, never shipped; the licence ships beside the subsets.
-for (const variant of ['sc', 'jp', 'kr']) {
-  assert(!fs.existsSync(`web/fonts/NotoSansCJK${variant}-Regular.otf`), 'the full font is not shipped');
-  assert(fs.existsSync(`tools/fonts/noto-cjk/NotoSansCJK${variant}-Regular.otf`), 'the source is kept for rebuilding');
-}
+// The full fonts are the tool's sources only, outside git (48 MB); the licence ships beside the subsets.
+for (const variant of ['sc', 'jp', 'kr']) assert(!fs.existsSync(`web/fonts/NotoSansCJK${variant}-Regular.otf`), 'the full font is not shipped');
+const tracked = require('node:child_process').execFileSync('git', ['ls-files', '--', '*.otf'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+assert(tracked.length === 3 && tracked.every(file => /-subset\.otf$/.test(file)), 'only the subsets are in git: ' + tracked.join(', '));
+assert(fs.readFileSync('.gitignore', 'utf8').split(/\r?\n/).includes('tools/fonts/'), 'tools/fonts is ignored');
 assert(fs.readFileSync('web/fonts/OFL-NotoSansCJK.txt', 'utf8').includes('SIL OPEN FONT LICENSE'), 'the OFL text ships beside the fonts');
 const tool = fs.readFileSync('tools/subset_cjk.py', 'utf8');
 assert(tool.includes("'2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b'") && tool.includes('SHA-256'), 'the tool checks its sources');
