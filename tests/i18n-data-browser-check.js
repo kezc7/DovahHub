@@ -20,7 +20,7 @@ module.exports = async function () {
   document.querySelector('[data-route="wardrobe"]').click();
   document.getElementById('wardrobe-mode-player').click();
   for (const [code] of api.languages) {
-    api.setLanguage(code, false);
+    await api.setLanguage(code, false);
     const expected = translated('Detected: {0}. ', [translated('Home')]) + translated('Last attempt: {0}', [translated('Not carried or changed: {0}', ['Home'])]);
     check(document.getElementById('player-outfit-auto-status').textContent === expected, code + ': nested wardrobe result changes live and preserves item name');
     const selected = document.querySelector('#player-outfit-auto-slots select[data-slot="2"]');
@@ -30,7 +30,7 @@ module.exports = async function () {
   check(calls.length === 0, 'language changes never equip, capture or reassign outfits');
   document.getElementById('player-outfit-new').click();
   const name = document.getElementById('player-outfit-name'); name.value = 'Settings'; name.dispatchEvent(new Event('input'));
-  api.setLanguage('de', false);
+  await api.setLanguage('de', false);
   const draftText = document.querySelector('#player-outfit-inventory label span').textContent;
   check(draftText === 'Home' + translated(' · worn'), 'inventory suffix translates while the item name remains opaque');
   check(name.value === 'Settings', 'switching language keeps an unsaved draft name');
@@ -42,7 +42,7 @@ module.exports = async function () {
   const dialog = document.querySelector('.wf-module-confirm');
   check(dialog.querySelector('p').textContent === 'Home', 'module-authored confirmation text is preserved');
   check(dialog.querySelectorAll('button')[0].textContent === translated('Yes') && dialog.querySelectorAll('button')[1].textContent === translated('Cancel'), 'default confirmation actions use the interface language');
-  api.setLanguage('ja', false);
+  await api.setLanguage('ja', false);
   check(dialog.querySelectorAll('button')[1].textContent === translated('Cancel'), 'an open confirmation updates without replacing its controls');
   dialog.querySelectorAll('button')[1].click(); check(await answer === false, 'translated Cancel still cancels');
   const foreign = document.createElement('p'); foreign.dataset.i18n = 'another-module-key'; foreign.textContent = 'Other module'; document.body.appendChild(foreign);
@@ -57,7 +57,7 @@ module.exports = async function () {
   document.querySelector('[data-route="story"]').click();
   window.dovahhubSetStory({available:true,epoch:1,generation:storyRequest.generation,character:{name:'Home'},options:{},message:'A native story explanation',dropped:1});
   check(document.getElementById('story-status').textContent === 'A native story explanation', 'native story explanation wins over the dropped-events fallback');
-  api.setLanguage('en', false);
+  await api.setLanguage('en', false);
   document.querySelector('[data-route="settings"]').click();
   return checks;
 };

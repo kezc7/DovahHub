@@ -9,6 +9,25 @@
   const catalog = window.DovahHubTranslations || { source: {}, locales: {} };
   let language = 'en';
   try { const saved = localStorage.getItem('dovahhub.language'); if (known(saved)) language = saved; } catch (error) { /* no storage */ }
+  // Only English (translations/en.js, loaded before this file) and the chosen language load. The
+  // language remembered here loads now, while the page is still being read, so it is there before
+  // the page's own scripts; one chosen later loads first and shows once its script arrives.
+  const scriptFor = code => 'translations/' + code + '.js';
+  const loading = new Map();
+  function loadLanguage(code) {
+    if (code === 'en' || catalog.locales[code]) return Promise.resolve(true);
+    if (!loading.has(code)) {
+      loading.set(code, new Promise(resolve => {
+        const script = document.createElement('script');
+        script.src = scriptFor(code);
+        script.onload = () => resolve(!!catalog.locales[code]);
+        script.onerror = () => { loading.delete(code); resolve(false); };
+        document.head.appendChild(script);
+      }));
+    }
+    return loading.get(code);
+  }
+  if (language !== 'en' && document.readyState === 'loading') document.write('<script src="' + scriptFor(language) + '"><\/script>');
   const bindings = new Map();
   const attributeBindings = new Map();
   let cleanupQueued = false;
@@ -122,8 +141,27 @@
       });
     }
   }
+  let pending = Promise.resolve();
+  let request = 0;
+  // Applies at once when the language is already loaded; otherwise once its script arrives (the
+  // latest choice wins, and a script that can't load leaves English). ready() waits for it.
   function setLanguage(code, save) {
-    language = known(code) ? code : 'en';
+    const wanted = known(code) ? code : 'en';
+    const mine = ++request;
+    if (wanted === 'en' || catalog.locales[wanted]) {
+      applyLanguage(wanted, save);
+      pending = Promise.resolve();
+      return pending;
+    }
+    pending = loadLanguage(wanted).then(loaded => {
+      if (mine !== request) return;
+      if (!loaded) console.warn('DovahHub: ' + scriptFor(wanted) + ' could not be loaded; showing English');
+      applyLanguage(loaded ? wanted : 'en', save && loaded);
+    });
+    return pending;
+  }
+  function applyLanguage(code, save) {
+    language = code;
     document.documentElement.lang = language;
     document.documentElement.dataset.language = language;
     try { localStorage.setItem('dovahhub.language', language); } catch (error) { /* no storage */ }
@@ -147,7 +185,7 @@
     window.dispatchEvent(new CustomEvent('dovahhubLanguageChanged', { detail: { language: language } }));
   }
   window.DovahHubI18n = { message: message, ui: ui, phrase: phrase, join: join, result: result, setText: setText, textNode: textNode, setHTML: setHTML, setAttribute: setAttribute,
-    setLanguage: setLanguage, languages: languages, getLanguage: () => language, applyStatic: applyStatic };
+    setLanguage: setLanguage, ready: () => pending, languages: languages, getLanguage: () => language, applyStatic: applyStatic };
   document.documentElement.lang = language;
   document.documentElement.dataset.language = language;
   document.addEventListener('DOMContentLoaded', function () {

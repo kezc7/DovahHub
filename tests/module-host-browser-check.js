@@ -333,7 +333,7 @@ async function main() {
     await send('Page.navigate', { url: 'http://localhost:' + PORT + '/index.html' });
     await sleep(2500);
     await run(STUB);
-    if (process.env.DHUB_TEST_LANGUAGE) await run('DovahHubI18n.setLanguage(' + JSON.stringify(process.env.DHUB_TEST_LANGUAGE) + ', false);');
+    if (process.env.DHUB_TEST_LANGUAGE) await run('await DovahHubI18n.setLanguage(' + JSON.stringify(process.env.DHUB_TEST_LANGUAGE) + ', false);');
     const checkFile = process.argv[2] === '--check' ? process.argv[3] : '';
     const shotPath = checkFile ? process.argv[4] : process.argv[2];
     const checks = await run(checkFile ? 'return await (' + require(path.resolve(checkFile)).toString() + ')();' : CHECKS);

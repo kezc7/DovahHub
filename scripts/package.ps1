@@ -18,9 +18,17 @@ Copy-Item -LiteralPath $dll -Destination (Join-Path $outputRoot 'SKSE\Plugins\Do
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\EXCEPTIONS.md') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-EXCEPTIONS.md') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\index.html') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\index.html') -Force
-foreach ($asset in @('i18n.js', 'i18n.css', 'translations.js')) {
+foreach ($asset in @('i18n.js', 'i18n.css')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\' + $asset)) -Destination (Join-Path $outputRoot ('PrismaUI\views\DovahHub\' + $asset)) -Force
 }
+# One catalogue script per language; the page loads English and the chosen one. The locales/*.json
+# sources they are built from (scripts/build-translations.cjs) are not shipped.
+$translations = Join-Path $outputRoot 'PrismaUI\views\DovahHub\translations'
+if (Test-Path -LiteralPath $translations) { Remove-Item -LiteralPath $translations -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $translations | Out-Null
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\translations\*.js') -Destination $translations -Force
+$legacyCatalog = Join-Path $outputRoot 'PrismaUI\views\DovahHub\translations.js'
+if (Test-Path -LiteralPath $legacyCatalog) { Remove-Item -LiteralPath $legacyCatalog -Force }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\hearth-shell.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\hearth-shell.css') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\nordic.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\nordic.css') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\themes.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\themes.css') -Force
