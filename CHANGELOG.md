@@ -1,3 +1,7 @@
+# 0.95.12-beta
+- Sixteen machine-translated texts in Italian, Japanese, Korean, Polish and Turkish no longer show stray text copied from other entries or hidden zero-width spaces; "Following you" reads correctly in Italian and Polish.
+- The full Chinese, Japanese and Korean fonts used to build the subsets are no longer kept in the source history.
+
 # 0.95.11-beta
 - Translations other than English are machine translations, and Settings now says so under Language in every language; corrections welcome.
 - The Chinese, Japanese and Korean fonts ship as subsets of the characters each language shows (1.1 MB in all instead of 48 MB). Game, mod and player names outside them use the system's fonts.
