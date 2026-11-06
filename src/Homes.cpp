@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Homes.h"
+#include "Biography.h"
 #include <atomic>
 #include <mutex>
 #include <set>
@@ -22,6 +23,7 @@ namespace DovahHub::Homes
         std::map<std::string, Storage::HiddenHome> hidden; // homes the player chose to hide
         std::map<std::string, Storage::HiddenHome> confirmed;
         bool loadedRecord = false;
+        std::map<std::string, std::string> verdicts;  // home location key -> the last reason logged for it
         std::vector<RE::FormID> actorIds;     // every actor reference, found once per game start
 
         std::string Name(const RE::TESForm* form)
@@ -59,6 +61,8 @@ namespace DovahHub::Homes
             return {};
         }
 
+        void RememberHere(RE::PlayerCharacter* a_player);  // below, with the ownership rules
+
         class Sink final : public RE::BSTEventSink<RE::TESActorLocationChangeEvent>
         {
         public:
@@ -73,8 +77,11 @@ namespace DovahHub::Homes
                         if (!house || !helpers.key) return;
                         double days = 0;
                         if (const auto* calendar = RE::Calendar::GetSingleton()) days = calendar->GetDaysPassed();
-                        const std::lock_guard lock{ mutex };
-                        if (visits.size() < 64 || visits.count(helpers.key(house))) visits[helpers.key(house)] = { days, helpers.date ? helpers.date() : std::string{} };
+                        {
+                            const std::lock_guard lock{ mutex };
+                            if (visits.size() < 64 || visits.count(helpers.key(house))) visits[helpers.key(house)] = { days, helpers.date ? helpers.date() : std::string{} };
+                        }
+                        RememberHere(RE::PlayerCharacter::GetSingleton());
                     });
                 }
                 return RE::BSEventNotifyControl::kContinue;
@@ -162,47 +169,115 @@ namespace DovahHub::Homes
             return nullptr;
         }
 
-        // Acquired official houses (base game, DLC, Creation Club), bought Hearthfire plots and explicit
-        // mod-home confirmations.
-        // Default room ownership in a mod and visits never establish acquisition.
-        std::map<const RE::BGSLocation*, std::string> OwnedHouses(RE::TESDataHandler* data, RE::PlayerCharacter*,
+        // The names of the keys the player carries, lower case.
+        std::vector<std::string> CarriedKeys(RE::PlayerCharacter* a_player)
+        {
+            std::vector<std::string> keys;
+            if (!a_player) return keys;
+            for (const auto& [object, entry] : a_player->GetInventory([](RE::TESBoundObject& a_object) { return a_object.Is(RE::FormType::KeyMaster); })) {
+                if (object && entry.first > 0) keys.push_back(Storage::Lower(Name(object)));
+            }
+            return keys;
+        }
+
+        // The names of quests the player finished that the journal shows, lower case: a mod home acquired
+        // through its own quest ("Myrwatch") shares its name.
+        std::set<std::string> FinishedQuests(RE::TESDataHandler* a_data)
+        {
+            std::set<std::string> names;
+            for (auto* quest : a_data->GetFormArray<RE::TESQuest>()) {
+                if (quest && quest->IsCompleted() && Biography::JournalVisible(quest)) {
+                    if (const auto name = Name(quest); !name.empty()) names.insert(Storage::Lower(name));
+                }
+            }
+            return names;
+        }
+
+        // Acquired official houses (base game, DLC, Creation Club), bought Hearthfire plots, homes whose key
+        // the player holds or whose own quest is done, and explicit mod-home confirmations. Default room
+        // ownership in a mod and visits never establish acquisition. A purchase changes the room's owner in
+        // the save, and the game applies that to a room only once it's loaded, so a room seen as the
+        // player's while loaded is remembered (with the confirmations) for when it isn't.
+        std::map<const RE::BGSLocation*, std::string> OwnedHouses(RE::TESDataHandler* data, RE::PlayerCharacter* player,
                                                                    const RE::TESNPC* base, bool log = false)
         {
-            std::map<const RE::BGSLocation*, std::string> owned;
-            std::set<const RE::BGSLocation*> houses;
+            struct Rooms
+            {
+                bool official = false, yours = false, yoursLoaded = false;
+                std::string owner;  // another owner of its rooms, for the log
+            };
+            std::map<const RE::BGSLocation*, Rooms> houses;
             const auto plots = HearthfirePlots();
             const auto* playerFaction = PlayerFaction();
-            unsigned byYou = 0, byPlot = 0;
             for (auto* cell : data->interiorCells) {
                 if (!cell || !cell->IsInteriorCell()) continue;
                 const auto* house = HouseOf(cell->GetLocation());
                 if (!house) continue;
-                houses.insert(house);
-                auto* owner = cell->GetOwner();
-                auto* faction = owner ? owner->As<RE::TESFaction>() : nullptr;
-                const auto key = helpers.key ? helpers.key(house) : std::string{};
-                bool registered = false;
-                {
-                    const std::lock_guard lock{ mutex };
-                    registered = confirmed.contains(key);
-                }
+                auto& rooms = houses[house];
                 const auto* origin = cell->GetFile(0);
                 // The base game, DLC and Creation Club (Severin Manor, Bloodchill Manor), not only Skyrim.esm.
-                const bool official = origin && Storage::IsOfficialPlugin(origin->fileName);
-                // Official houses change ownership on purchase. Mod houses frequently ship
-                // with player ownership already assigned; that alone is not acquisition.
-                const bool boughtPlot = Within(house, plots, 2);
-                if (Storage::ConfirmedOwnership(official, owner == base || (faction && faction == playerFaction), boughtPlot, registered)) {
-                    owned[house] = "confirmed";
-                    if (boughtPlot) ++byPlot; else ++byYou;
+                rooms.official = rooms.official || (origin && Storage::IsOfficialPlugin(origin->fileName));
+                auto* owner = cell->GetOwner();
+                auto* faction = owner ? owner->As<RE::TESFaction>() : nullptr;
+                if (owner == base || (faction && faction == playerFaction)) {
+                    rooms.yours = true;
+                    rooms.yoursLoaded = rooms.yoursLoaded || cell->IsAttached();
+                } else if (owner && rooms.owner.empty() && helpers.key) {
+                    rooms.owner = helpers.key(owner);
                 }
-
+            }
+            const auto keys = CarriedKeys(player);
+            const auto quests = FinishedQuests(data);
+            std::map<const RE::BGSLocation*, std::string> owned;
+            unsigned counted = 0;
+            for (const auto& [house, rooms] : houses) {
+                const auto key = helpers.key ? helpers.key(house) : std::string{};
+                const auto name = Name(house);
+                Storage::Evidence evidence;
+                evidence.official = rooms.official;
+                evidence.playerOwnsRoom = rooms.yours;
+                evidence.boughtPlot = Within(house, plots, 2);
+                evidence.holdsKey = std::ranges::any_of(keys, [&](const std::string& k) { return Storage::KeyFor(k, name); });
+                evidence.questDone = quests.contains(Storage::Lower(name));
+                std::string verdict;
+                {
+                    const std::lock_guard lock{ mutex };
+                    // An official room seen as the player's while loaded: kept for when it isn't loaded.
+                    if (rooms.official && rooms.yoursLoaded && !key.empty() && !confirmed.contains(key) && confirmed.size() < Storage::kMaxHiddenHomes) {
+                        confirmed[key] = { name, HoldOf(house) };
+                        logger::info("DovahHub: homes: {} remembered as yours (its rooms were yours while loaded)", name);
+                    }
+                    evidence.confirmed = confirmed.contains(key);
+                    const auto reason = Storage::OwnershipReason(evidence);
+                    if (!reason.empty()) {
+                        owned[house] = "confirmed";
+                        ++counted;
+                    }
+                    verdict = reason.empty()
+                        ? std::format("doesn't count: rooms owned by {}, no key, no finished quest of that name", rooms.yours ? (rooms.official ? "you" : "you by default (a mod home)") : rooms.owner.empty() ? "no one" : rooms.owner)
+                        : std::format("counts: {}", reason);
+                    // One line per home, each time its verdict changes.
+                    if (!key.empty() && verdicts[key] != verdict) {
+                        verdicts[key] = verdict;
+                        logger::info("DovahHub: homes: {} ({}, {}) {}", name.empty() ? key : name, rooms.official ? "official" : "mod", key, verdict);
+                    }
+                }
             }
             if (log) {
-                logger::info("DovahHub: homes: {} player-house locations, {} owned ({} official (base game, DLC, Creation Club) or confirmed, {} Hearthfire homes from {} bought plots)",
-                    houses.size(), owned.size(), byYou, byPlot, plots.size());
+                logger::info("DovahHub: homes: {} player-house locations, {} owned ({} Hearthfire plots bought, {} keys carried)",
+                    houses.size(), counted, plots.size(), keys.size());
             }
             return owned;
+        }
+
+        // On entering a home: once its room is loaded, an official home that is the player's is remembered.
+        void RememberHere(RE::PlayerCharacter* a_player)
+        {
+            auto* cell = a_player ? a_player->GetParentCell() : nullptr;
+            auto* data = RE::TESDataHandler::GetSingleton();
+            const auto* base = a_player ? a_player->GetActorBase() : nullptr;
+            if (!cell || !cell->IsInteriorCell() || !HouseOf(cell->GetLocation()) || !data || !base) return;
+            OwnedHouses(data, a_player, base);
         }
     }
 

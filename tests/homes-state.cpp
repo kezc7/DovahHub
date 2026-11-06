@@ -132,4 +132,24 @@ int main()
     }
     assert(!ConfirmedOwnership(IsOfficialPlugin("Elysium Estate.esp"), true, false, false)); // mod home owned by default
     std::cout << "PASS actual ownership policy: no default mod ownership, visits or beds promoted\n";
+    // DHUB-59: a home's key or its own finished quest shows it was acquired, in a mod home too; default
+    // ownership still doesn't. The reason is what the log says.
+    using DovahHub::Homes::Storage::Evidence;
+    using DovahHub::Homes::Storage::KeyFor;
+    using DovahHub::Homes::Storage::OwnershipReason;
+    Evidence breezehome; breezehome.official = true; breezehome.holdsKey = true;  // bought; its room not loaded yet
+    assert(OwnershipReason(breezehome) == "you hold its key");
+    breezehome.playerOwnsRoom = true;
+    assert(OwnershipReason(breezehome) == "its rooms are yours");
+    Evidence myrwatch; myrwatch.playerOwnsRoom = true;  // a mod home the player owns from the start
+    assert(OwnershipReason(myrwatch).empty());
+    myrwatch.questDone = true;
+    assert(OwnershipReason(myrwatch) == "its quest is done");
+    myrwatch.questDone = false; myrwatch.holdsKey = true;
+    assert(OwnershipReason(myrwatch) == "you hold its key");
+    Evidence unbought; unbought.official = true;
+    assert(OwnershipReason(unbought).empty());
+    assert(KeyFor("Breezehome Key", "Breezehome") && KeyFor("key to myrwatch", "Myrwatch") && KeyFor("Proudspire Manor Key", "Proudspire Manor"));
+    assert(!KeyFor("Honeyside Key", "Breezehome") && !KeyFor("Inn Key", "Inn") && !KeyFor("Breezehome Key", ""));
+    std::cout << "PASS acquisition evidence: keys and a home's own quest count, default mod ownership still doesn't\n";
 }

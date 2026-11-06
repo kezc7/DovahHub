@@ -47,10 +47,53 @@ namespace DovahHub::Homes::Storage
         return master && name.starts_with("cc") && letters(2, 3) && name.compare(5, 3, "sse") == 0 && digits(8, 3);
     }
 
-    // A visit, bed or default player ownership in a mod is not an acquisition signal.
+    // What shows the player owns a home. A room the player owns counts only in an official home: mods often
+    // ship a home already the player's. Holding the home's key or having finished its own quest comes with
+    // acquiring it, in a mod home too. A visit or a bed proves nothing.
+    struct Evidence
+    {
+        bool official = false;
+        bool playerOwnsRoom = false;
+        bool boughtPlot = false;
+        bool confirmed = false;
+        bool holdsKey = false;
+        bool questDone = false;
+    };
+
+    // Why the home counts as the player's, or empty when nothing shows it.
+    inline std::string_view OwnershipReason(const Evidence& a_e)
+    {
+        if (a_e.boughtPlot) return "a bought Hearthfire plot";
+        if (a_e.official && a_e.playerOwnsRoom) return "its rooms are yours";
+        if (a_e.holdsKey) return "you hold its key";
+        if (a_e.questDone) return "its quest is done";
+        if (a_e.confirmed) return "you confirmed it";
+        return {};
+    }
+
     inline bool ConfirmedOwnership(bool officialCell, bool playerOwnsRoom, bool boughtPlot, bool manuallyConfirmed)
     {
-        return boughtPlot || manuallyConfirmed || (officialCell && playerOwnsRoom);
+        Evidence e;
+        e.official = officialCell;
+        e.playerOwnsRoom = playerOwnsRoom;
+        e.boughtPlot = boughtPlot;
+        e.confirmed = manuallyConfirmed;
+        return !OwnershipReason(e).empty();
+    }
+
+    inline std::string Lower(std::string_view a_text)
+    {
+        std::string out(a_text);
+        for (auto& c : out) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+        return out;
+    }
+
+    // A key is the home's when its name holds the home's name ("Breezehome Key", "Key to Myrwatch"); a name
+    // of under four letters matches too much to count.
+    inline bool KeyFor(std::string_view a_key, std::string_view a_home)
+    {
+        if (a_home.size() < 4) return false;
+        return Lower(a_key).find(Lower(a_home)) != std::string::npos;
     }
 
     struct Visit

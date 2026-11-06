@@ -9,7 +9,7 @@ assert(native.includes('owner == base')&&native.includes('data->interiorCells'))
 assert(native.includes('RE::DEFAULT_OBJECT::kPlayerFaction')&&native.includes('"BYOHHouseBuildingScript"')&&native.includes('"houseOwned"')&&native.includes('"HouseLocations"'));
 assert(native.includes('Within(house, plots, 2)'),'Hearthfire registration is limited to the plot and its immediate house child');
 // A non-player faction is not enough on its own; custom homes need a bed as corroboration.
-assert(native.includes('Storage::ConfirmedOwnership(') && native.includes('confirmed.contains(key)') && !native.includes('HasSleepFurniture'));
+assert(native.includes('Storage::OwnershipReason(evidence)') && native.includes('evidence.confirmed = confirmed.contains(key);') && !native.includes('HasSleepFurniture'));
 assert(native.includes('entry.second == "confirmed"'),'possible homes are not used as story facts');
 // Only people you know: Family's roles, followers, or talked to you; capped per home.
 assert(native.includes('helpers.known(actor)')&&native.includes('IsPlayerTeammate()')&&native.includes('list.size() >= 24'));
@@ -30,4 +30,10 @@ for(const call of ['DovahHub::Homes::Save(a_intfc)','DovahHub::Homes::Load(a_int
 assert(main.includes('"dovahhubGetHomes"')&&main.includes('"dovahhubHomesAction"')&&main.includes('window.dovahhubSetHomes')&&page.includes('dovahhubHomesAction')&&page.includes('s_f5797032e35f')&&page.includes('Ownership to check')&&!/innerHTML|insertAdjacentHTML/.test(page));
 assert(page.includes("el('b', '', person.name)")&&page.includes('ROLES[person.role]'),'resident name is rendered separately from relationship role');
 assert(html.includes('data-route="homes"')&&html.includes('data-route-panel="homes"')&&html.includes('<script src="homes.js"></script>')&&pack.includes('homes.js')&&pack.includes('homes.css'));
+// DHUB-59: a purchase shows only once the room loads, so the key, the home's own finished quest (the journal's
+// rule) and a room seen as the player's while loaded also count; one log line per home when its verdict changes.
+assert(native.includes('a_object.Is(RE::FormType::KeyMaster)') && native.includes('quest->IsCompleted() && Biography::JournalVisible(quest)'));
+assert(native.includes('if (rooms.official && rooms.yoursLoaded && !key.empty() && !confirmed.contains(key)'), 'only an official room, seen loaded, is remembered');
+assert(native.includes('if (!key.empty() && verdicts[key] != verdict)') && native.includes('logger::info("DovahHub: homes: {} ({}, {}) {}"'));
+assert(/visits\[helpers\.key\(house\)\] = [\s\S]{0,200}RememberHere\(RE::PlayerCharacter::GetSingleton\(\)\);/.test(native), 'checked again on entering a home');
 console.log('PASS homes source: owned player houses, hold, people you know only, game-thread epoch, form map under its lock, bounded co-save, read-only, page wiring, packaged');

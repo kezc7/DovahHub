@@ -426,6 +426,18 @@
     "TogetherState.h": [
       "You gave them ",
       "Finished “"
+    ],
+    "Homes.cpp": [
+      "doesn't count: rooms owned by {0}, no key, no finished quest of that name",
+      "you by default (a mod home)",
+      "no one"
+    ],
+    "HomesState.h": [
+      "a bought Hearthfire plot",
+      "its rooms are yours",
+      "you hold its key",
+      "its quest is done",
+      "you confirmed it"
     ]
   },
   "_why": {
@@ -433,7 +445,7 @@
     "loanwords": "Words a language keeps from English in its own Skyrim or gaming usage (per language, '*' for all).",
     "identical": "Catalogue keys whose translation is rightly the English text in that language (names, titles).",
     "source": "Page literals that are lookups or ids, never shown as they are (each file's list).",
-    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names, the web pairing page (served before the page and its catalogue load) and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too.",
+    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names, the web pairing page (served before the page and its catalogue load) and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too. Homes ownership reasons are DovahHub.log text.",
     "shownByLookup": "Ids the page shows through DovahHubI18n.ui / P(variable): each must be in the catalogue."
   },
   "shownByLookup": {
