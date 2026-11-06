@@ -1,3 +1,7 @@
+# 0.95.15-beta
+- Companions > Together keeps the companion's 3D model on screen, as Profile does; a long history scrolls in its own column.
+- Together counts only real quests, by the same rule as Your Story (shown in the journal): the game's scripted scenes ("Riften Scripted Scene ...") are no longer moments or counted. Ones recorded before are removed when the save loads, and DovahHub.log lists them.
+
 # 0.95.14-beta
 - People > Interactions says "In your party" for anyone following you, own-AI followers included; "Recruitable" shows only for people who could join and haven't.
 - People > What they told you: the line filters wrap inside the column instead of running under the portrait, so "Overheard" (and the longer German labels) show in full.
