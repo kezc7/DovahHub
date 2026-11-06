@@ -191,13 +191,27 @@ const CHECKS = `
   check(!shown.some((node, i) => i > 0 && node.classList.contains('hearth-rule') && shown[i - 1].classList.contains('hearth-rule')), 'no two dividers in a row on Settings');
   const extrasTab = document.querySelector('.hearth-route-tab[data-route="module-extras"]');
   check(extrasTab && extrasTab.dataset.group === 'integrations' && extrasTab.textContent.trim() === 'Extras', 'a settings-only module gets its own Integrations tab');
+  // DovahWheel ("wheel"): its Settings button sits on DovahHub's own Wheels tab; no second tab.
+  const wheel = { id: 'wheel', tab: '', pageDir: '', version: '0.6.0', registered: true, pageOnly: false,
+    settings: { title: 'DovahWheel', settings: [{ key: 'size', label: 'Wheel size', type: 'status', value: 'Large' }] } };
+  window.dovahhubSetModules(['sample', 'extras', 'wheel'], [info, extras, wheel]);
+  const wheelsPanel = document.querySelector('[data-route-panel="wheels"]');
+  const wheelCog = wheelsPanel.querySelector('.wf-module-hosted .wf-module-cog');
+  check(!document.querySelector('.hearth-route-tab[data-route="module-wheel"]') && wheelCog && !wheelCog.hidden, 'DovahWheel gets the Settings button on the Wheels tab, not a tab of its own');
+  wheelCog.click();
+  check(wheelsPanel.querySelector('.hearth-workspace--wheels').hidden && /Wheel size/.test(wheelsPanel.querySelector('.wf-module-settings').textContent) && !wheelsPanel.querySelector('.wf-module-settings').hidden,
+    "the button shows DovahWheel's settings in place of the wheels");
+  wheelCog.click();
+  check(!wheelsPanel.querySelector('.hearth-workspace--wheels').hidden && wheelsPanel.querySelector('.wf-module-settings').closest('.hearth-workspace').hidden, 'and back to the wheels');
+  window.dovahhubSetModules(['sample', 'extras'], [info, extras]);
+  check(!wheelsPanel.querySelector('.wf-module-hosted'), 'the button goes when DovahWheel does');
   extrasTab.click();
   const extrasPanel = document.querySelector('[data-route-panel="module-extras"]');
   const extrasCog = extrasPanel.querySelector('.wf-module-cog');
-  check(!extrasCog.hidden && extrasPanel.querySelector('.wf-module-settings').hidden && /Settings button, top right/.test(extrasPanel.querySelector('.wf-module-body').textContent), 'its page shows the Settings button and says where its settings are');
-  extrasCog.click();
+  // Nothing but settings: they are the page straight away, with no lone button.
+  check(extrasCog.hidden && extrasPanel.querySelector('.wf-module-body').hidden && !extrasPanel.querySelector('.wf-module-settings').hidden, 'a settings-only tab shows its settings straight away');
   const extrasKicker = Array.from(extrasPanel.querySelectorAll('.wf-module-settings .hearth-detail-kicker')).find((k) => k.textContent === 'Extras');
-  check(!!extrasKicker && !extrasPanel.querySelector('.wf-module-settings').hidden, 'the Settings button opens its settings');
+  check(!!extrasKicker, 'its settings are there under its title');
   const rows = [];
   for (let node = extrasKicker.nextElementSibling; node && node.classList.contains('hearth-setting-row'); node = node.nextElementSibling) rows.push(node);
   check(rows.length === 3, 'button, status and binding rows');

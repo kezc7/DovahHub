@@ -171,8 +171,10 @@
   };
 
   // ---- tabs and panels ----
-  // Every module with a page or with settings has its own Integrations tab: a settings-only module
-  // (DovahMenu, DovahWheel) gets one named after its settings, whose page is only the cog.
+  // Every module with a page or with settings has its own Integrations tab. A settings-only module
+  // (DovahMenu) gets one named after its settings that shows them straight away; one whose page is
+  // DovahHub's own tab (DovahWheel's wheels) gets the Settings button on that tab instead.
+  const HOSTED = { wheel: 'wheels' };
   function tabTitle(entry) {
     if (entry.info.tab) return String(entry.info.tab);
     return hasSettings(entry) ? String(entry.info.settings.title || entry.id) : '';
@@ -223,13 +225,51 @@
     entry.cog.addEventListener('click', function () { showModuleSettings(entry, entry.settingsBox.hidden); });
     entry.settingsOnly = !info.tab;
     if (entry.settingsOnly) {
+      // Nothing but settings: they are the page, with no button to reach them.
       entry.loaded = true;
-      DovahHubI18n.setHTML(entry.body, "<p class=\"hearth-detail-note\"><span data-i18n=\"s_07969eb8e6b9\">Its settings open with the Settings button, top right.</span></p>");
+      entry.body.hidden = true;
+      entry.settingsBox.hidden = false;
+      tab.addEventListener('click', function () { askSettingValues(entry); });
     } else if (typeof window.dovahhubModuleFiles === 'function') window.dovahhubModuleFiles(JSON.stringify({ module: entry.id }));
     else DovahHubI18n.setHTML(entry.body, "<p class=\"hearth-detail-note\"><span data-i18n=\"s_54797def7026\">This tab’s page is loaded in the game.</span></p>");
   }
 
+  // The Settings button and settings on a tab of DovahHub's own: its page is the button's "back".
+  function attachToTab(entry, route) {
+    const panel = document.querySelector('[data-route-panel="' + route + '"]');
+    const body = panel && panel.querySelector('.hearth-workspace');
+    const tab = document.querySelector('.hearth-route-tab[data-route="' + route + '"]');
+    if (!panel || !body || !tab) return false;
+    const holder = document.createElement('div');
+    holder.className = 'wf-module-hosted';
+    DovahHubI18n.setHTML(holder, "<button type=\"button\" class=\"hearth-proof-button wf-module-cog\" aria-pressed=\"false\" hidden><svg aria-hidden=\"true\"><use href=\"#nav-settings\"/></svg><span><span data-i18n=\"s_c7f73bb54d92\">Settings</span></span></button>");
+    const settings = document.createElement('div');
+    settings.className = 'hearth-workspace hearth-workspace--module';
+    DovahHubI18n.setHTML(settings, "<section class=\"hearth-panel wf-module-panel\"><div class=\"wf-module-settings\" hidden></div></section>");
+    panel.insertBefore(holder, body);
+    panel.appendChild(settings);
+    entry.hosted = { holder: holder, settings: settings };
+    entry.tab = tab;
+    entry.body = body;
+    entry.settingsBox = settings.querySelector('.wf-module-settings');
+    entry.cog = holder.querySelector('.wf-module-cog');
+    entry.loaded = true;
+    // The settings panel shows only while the button is on.
+    const sync = function () { settings.hidden = entry.settingsBox.hidden; };
+    sync();
+    entry.cog.addEventListener('click', function () { showModuleSettings(entry, entry.settingsBox.hidden); sync(); });
+    return true;
+  }
+
   function removeTab(entry) {
+    if (entry.hosted) {
+      showModuleSettings(entry, false);
+      entry.hosted.holder.remove();
+      entry.hosted.settings.remove();
+      entry.hosted = null;
+      entry.tab = entry.panel = entry.body = entry.settingsBox = entry.cog = null;
+      return;
+    }
     if (entry.tab) {
       if (entry.tab.classList.contains('is-active')) routeTabClicked(document.querySelector('.hearth-route-tab[data-route="people"]'), true);
       entry.tab.remove();
@@ -293,8 +333,9 @@
         modules.set(info.id, entry);
       }
       entry.info = info;
-      if (tabTitle(entry) && !entry.tab) buildTab(entry);
-      else if (!tabTitle(entry) && entry.tab && entry.settingsOnly) removeTab(entry);
+      const host = !info.tab && HOSTED[info.id];
+      if (tabTitle(entry) && !entry.tab && !(host && hasSettings(entry) && attachToTab(entry, host))) buildTab(entry);
+      else if (!tabTitle(entry) && entry.tab && (entry.settingsOnly || entry.hosted)) removeTab(entry);
     });
     modules.forEach(function (entry, id) { if (!seen.has(id)) removeEntry(entry); });
     renderSettings();
@@ -628,7 +669,7 @@
       entry.controls = {};
       if (!entry.settingsBox) return;
       entry.settingsBox.replaceChildren();
-      entry.cog.hidden = !hasSettings(entry);
+      entry.cog.hidden = !hasSettings(entry) || !!entry.settingsOnly;
       if (!hasSettings(entry)) {
         showModuleSettings(entry, false);
         return;

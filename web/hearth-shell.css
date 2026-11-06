@@ -1568,6 +1568,9 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
    never covers the module's own controls. */
 .wf-module-cog { display: flex; align-items: center; gap: .4rem; width: max-content; margin: .9rem 1.2rem -.4rem auto; padding: .4rem .7rem; font-size: .8rem; }
 .wf-module-cog[hidden] { display: none; }
+/* A module's Settings button on a tab of DovahHub's own (DovahWheel's on Wheels), above the page. */
+.wf-module-hosted { display: flex; justify-content: flex-end; }
+.wf-module-hosted .wf-module-cog { margin: 0 1.2rem .4rem auto; }
 .wf-module-cog svg { width: 1rem; height: 1rem; fill: currentColor; }
 .wf-module-settings { padding: 1.4rem 1.8rem; }
 .wf-module-body { padding: 1.4rem 1.8rem; }
