@@ -181,10 +181,23 @@ const CHECKS = `
       { key: 'forge', label: 'Forges', type: 'status', value: '...' },
       { key: 'summon', label: 'Call your pet', type: 'binding' }] } };
   window.dovahhubSetModules(['sample', 'extras'], [info, extras]);
+  // DHUB-12: a settings-only module gets an Integrations tab named after its settings, whose page
+  // is the cog; DovahHub's own Settings page lists no module.
   document.querySelector('.hearth-route-tab[data-route="settings"]').click();
-  const kickers = Array.from(document.querySelectorAll('#module-settings .hearth-detail-kicker'));
-  const extrasKicker = kickers.find((k) => k.textContent === 'Extras');
-  check(!!extrasKicker, 'a settings-only module gets its Settings section');
+  const settingsPage = document.querySelector('[data-route-panel="settings"]');
+  check(!document.getElementById('module-settings') && !Array.from(settingsPage.querySelectorAll('.hearth-detail-kicker')).some((k) => k.textContent === 'Extras'), 'DovahHub Settings lists no module settings');
+  // No empty stack of dividers where sections hide (no crafting or containers module here).
+  const shown = Array.from(settingsPage.querySelector('.hearth-settings-body').children).filter((node) => node.offsetParent !== null || node.getClientRects().length);
+  check(!shown.some((node, i) => i > 0 && node.classList.contains('hearth-rule') && shown[i - 1].classList.contains('hearth-rule')), 'no two dividers in a row on Settings');
+  const extrasTab = document.querySelector('.hearth-route-tab[data-route="module-extras"]');
+  check(extrasTab && extrasTab.dataset.group === 'integrations' && extrasTab.textContent.trim() === 'Extras', 'a settings-only module gets its own Integrations tab');
+  extrasTab.click();
+  const extrasPanel = document.querySelector('[data-route-panel="module-extras"]');
+  const extrasCog = extrasPanel.querySelector('.wf-module-cog');
+  check(!extrasCog.hidden && extrasPanel.querySelector('.wf-module-settings').hidden && /Settings button, top right/.test(extrasPanel.querySelector('.wf-module-body').textContent), 'its page shows the Settings button and says where its settings are');
+  extrasCog.click();
+  const extrasKicker = Array.from(extrasPanel.querySelectorAll('.wf-module-settings .hearth-detail-kicker')).find((k) => k.textContent === 'Extras');
+  check(!!extrasKicker && !extrasPanel.querySelector('.wf-module-settings').hidden, 'the Settings button opens its settings');
   const rows = [];
   for (let node = extrasKicker.nextElementSibling; node && node.classList.contains('hearth-setting-row'); node = node.nextElementSibling) rows.push(node);
   check(rows.length === 3, 'button, status and binding rows');

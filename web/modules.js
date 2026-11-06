@@ -171,8 +171,16 @@
   };
 
   // ---- tabs and panels ----
+  // Every module with a page or with settings has its own Integrations tab: a settings-only module
+  // (DovahMenu, DovahWheel) gets one named after its settings, whose page is only the cog.
+  function tabTitle(entry) {
+    if (entry.info.tab) return String(entry.info.tab);
+    return hasSettings(entry) ? String(entry.info.settings.title || entry.id) : '';
+  }
+
   function buildTab(entry) {
     const info = entry.info;
+    const title = tabTitle(entry);
     const route = PREFIX + entry.id;
     const tab = document.createElement('button');
     tab.type = 'button';
@@ -183,13 +191,13 @@
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', 'false');
     DovahHubI18n.setHTML(tab, "<svg class=\"hearth-route-tab__icon\" aria-hidden=\"true\"><use href=\"#nav-mods\"/></svg><span></span>");
-    DovahHubI18n.setText(tab.querySelector('span'), info.tab);
+    DovahHubI18n.setText(tab.querySelector('span'), title);
     // In title order, so the tabs don't move with the order the plugins happen to load in; before
     // Settings' tabs.
     const routes = document.querySelector('.hearth-routes');
-    const title = String(info.tab).toLowerCase();
+    const order = title.toLowerCase();
     const next = Array.from(routes.querySelectorAll('.hearth-route-tab[data-group="' + GROUP + '"]')).find(function (other) {
-      return other.textContent.toLowerCase() > title;
+      return other.textContent.toLowerCase() > order;
     });
     routes.insertBefore(tab, next || routes.querySelector('.hearth-route-tab[data-group="settings"]'));
     tab.addEventListener('click', function () { routeTabClicked(tab); });
@@ -201,7 +209,7 @@
     const panel = document.createElement('section');
     panel.className = 'hearth-route';
     panel.dataset.routePanel = route;
-    DovahHubI18n.setAttribute(panel, 'aria-label', info.tab);
+    DovahHubI18n.setAttribute(panel, 'aria-label', title);
     panel.hidden = true;
     // A module with settings gets a cog at the panel's top right: its settings show in place of its page.
     DovahHubI18n.setHTML(panel, ((("<div class=\"hearth-workspace hearth-workspace--module\"><section class=\"hearth-panel wf-module-panel\">" + "<button type=\"button\" class=\"hearth-proof-button wf-module-cog\" aria-pressed=\"false\" hidden><svg aria-hidden=\"true\"><use href=\"#nav-settings\"/></svg><span><span data-i18n=\"s_c7f73bb54d92\">Settings</span></span></button>") + "<div class=\"wf-module-body\"><p class=\"hearth-detail-note\"><span data-i18n=\"s_33ce417454bf\">Loading…</span></p></div>") + "<div class=\"wf-module-settings\" hidden></div></section></div>"));
@@ -213,11 +221,15 @@
     entry.settingsBox = panel.querySelector('.wf-module-settings');
     entry.cog = panel.querySelector('.wf-module-cog');
     entry.cog.addEventListener('click', function () { showModuleSettings(entry, entry.settingsBox.hidden); });
-    if (typeof window.dovahhubModuleFiles === 'function') window.dovahhubModuleFiles(JSON.stringify({ module: entry.id }));
+    entry.settingsOnly = !info.tab;
+    if (entry.settingsOnly) {
+      entry.loaded = true;
+      DovahHubI18n.setHTML(entry.body, "<p class=\"hearth-detail-note\"><span data-i18n=\"s_07969eb8e6b9\">Its settings open with the Settings button, top right.</span></p>");
+    } else if (typeof window.dovahhubModuleFiles === 'function') window.dovahhubModuleFiles(JSON.stringify({ module: entry.id }));
     else DovahHubI18n.setHTML(entry.body, "<p class=\"hearth-detail-note\"><span data-i18n=\"s_54797def7026\">This tab’s page is loaded in the game.</span></p>");
   }
 
-  function removeEntry(entry) {
+  function removeTab(entry) {
     if (entry.tab) {
       if (entry.tab.classList.contains('is-active')) routeTabClicked(document.querySelector('.hearth-route-tab[data-route="people"]'), true);
       entry.tab.remove();
@@ -227,6 +239,11 @@
       }
     }
     if (entry.panel) entry.panel.remove();
+    entry.tab = entry.panel = entry.body = entry.settingsBox = entry.cog = null;
+  }
+
+  function removeEntry(entry) {
+    removeTab(entry);
     document.querySelectorAll('[data-module-files="' + CSS.escape(entry.id) + '"]').forEach(function (node) { node.remove(); });
     modules.delete(entry.id);
   }
@@ -276,7 +293,8 @@
         modules.set(info.id, entry);
       }
       entry.info = info;
-      if (info.tab && !entry.tab) buildTab(entry);
+      if (tabTitle(entry) && !entry.tab) buildTab(entry);
+      else if (!tabTitle(entry) && entry.tab && entry.settingsOnly) removeTab(entry);
     });
     modules.forEach(function (entry, id) { if (!seen.has(id)) removeEntry(entry); });
     renderSettings();
@@ -284,8 +302,7 @@
     if (pendingRoute) window.dovahhubShowTab(pendingRoute);
   };
 
-  // ---- module settings on the Settings tab ----
-  const settingsHost = document.getElementById('module-settings');
+  // ---- module settings, on the module's own tab behind the cog ----
 
   function settingRow(entry, setting) {
     const row = document.createElement('div');
@@ -566,7 +583,7 @@
     return !!(schema && Array.isArray(schema.settings) && schema.settings.length);
   }
 
-  // A module's settings, in its own tab (behind the cog) when it has one, else on the Settings tab.
+  // A module's settings, in its own tab behind the cog.
   function fillSettings(entry, host) {
     const schema = entry.info.settings;
     const kicker = document.createElement('div');
@@ -604,38 +621,22 @@
   // and a rebuild would show the schema's values over the ones the module sent.
   let renderedSettings = '';
   function renderSettings() {
-    if (!settingsHost) return;
     const key = JSON.stringify(Array.from(modules.values()).map(function (entry) { return [entry.id, !!entry.settingsBox, entry.info.settings || null]; }));
     if (key === renderedSettings) return;
     renderedSettings = key;
-    settingsHost.replaceChildren();
     modules.forEach(function (entry) {
       entry.controls = {};
-      const own = !!entry.settingsBox;
-      if (own) {
-        entry.settingsBox.replaceChildren();
-        entry.cog.hidden = !hasSettings(entry);
-        if (!hasSettings(entry)) showModuleSettings(entry, false);
-      }
-      if (!hasSettings(entry)) return;
-      if (own) {
-        fillSettings(entry, entry.settingsBox);
+      if (!entry.settingsBox) return;
+      entry.settingsBox.replaceChildren();
+      entry.cog.hidden = !hasSettings(entry);
+      if (!hasSettings(entry)) {
+        showModuleSettings(entry, false);
         return;
       }
-      fillSettings(entry, settingsHost);
-      const rule = document.createElement('div');
-      rule.className = 'hearth-rule';
-      settingsHost.appendChild(rule);
+      fillSettings(entry, entry.settingsBox);
+      if (!entry.settingsBox.hidden) askSettingValues(entry);
     });
-    if (typeof activeRoute === 'function' && activeRoute() === 'settings') window.dovahhubModuleSettingsEnter();
   }
-
-  // Opening Settings asks the modules shown there (those with no tab of their own) for their values.
-  window.dovahhubModuleSettingsEnter = function () {
-    modules.forEach(function (entry) {
-      if (hasSettings(entry) && !entry.settingsBox) askSettingValues(entry);
-    });
-  };
 
   window.dovahhubModuleStatus = function (id, key, text) {
     const entry = modules.get(String(id));

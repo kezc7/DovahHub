@@ -49,7 +49,7 @@ console.log('PASS 0.95.1: journal quests only, plain suite rows, backed family c
   assert(sw.includes('id="person-choices"') && (page.match(/id="person-choices"/g) || []).length === 1);
   assert(fs.readFileSync('web/talk.css', 'utf8').includes('.wf-talk-switch > .wf-person-choices { margin-left: auto; }'));
   const modules = fs.readFileSync('web/modules.js', 'utf8');
-  assert(modules.includes('hearth-proof-button wf-module-cog') && modules.includes('fillSettings(entry, entry.settingsBox);') && modules.includes('if (hasSettings(entry) && !entry.settingsBox) askSettingValues(entry);'));
+  assert(modules.includes('hearth-proof-button wf-module-cog') && modules.includes('fillSettings(entry, entry.settingsBox);') && !modules.includes("getElementById('module-settings')") && modules.includes('if (!entry.settingsBox.hidden) askSettingValues(entry);'));
   const controller = fs.readFileSync('web/controller.js', 'utf8');
   assert(controller.includes('if (!held || now < settleUntil) { held = current; return; }') && controller.includes('settleUntil = (global.performance'));
   console.log('PASS DHUB-11, 12, 13: Exclude on the view row, settings behind a cog, the open chord settles');

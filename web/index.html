@@ -2009,7 +2009,7 @@
                 </div>
               </div>
 
-              <div class="hearth-rule"></div>
+              <div class="hearth-rule" data-module="crafting containers"></div>
 
               <!-- Under PrismaUI the game draws every preview, so there's no renderer to choose. -->
               <div class="hearth-detail-kicker" hidden><span data-i18n="s_4cc5cbc025df">Item preview</span></div>
@@ -2020,8 +2020,6 @@
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-native-item3d" role="checkbox" aria-checked="false" aria-label="Item preview game renderer" data-i18n-aria-label="s_676a9f2b0461"></button>
               </div>
-
-              <div class="hearth-rule"></div>
 
               <!-- Other mods we work with. -->
               <div class="hearth-detail-kicker"><span data-i18n="s_a7881cac6e64">Integrations</span></div>
@@ -2049,8 +2047,6 @@
 
               <div class="hearth-rule"></div>
 
-              <!-- Settings of modules other mods registered (modules.js). -->
-              <div id="module-settings"></div>
               <button type="button" class="hearth-proof-button" id="import-legacy-choices"><span data-i18n="s_c3365bedc272">Import older wardrobe and rank choices</span></button>
               <p class="hearth-detail-note" id="import-legacy-result" aria-live="polite"></p>
               <p class="hearth-detail-note"><span data-i18n="s_75940d0dcd46">For an existing character only. Imports shared choices from older versions into this save. New characters start empty.</span></p>
@@ -4074,7 +4070,6 @@
         // Module tabs hear they're shown or hidden; Settings asks modules for their values. Native
         // learns the tab at once, for the modules' DLLs.
         if (window.dovahhubModulesRouteChanged) window.dovahhubModulesRouteChanged(route);
-        if (route === 'settings' && window.dovahhubModuleSettingsEnter) window.dovahhubModuleSettingsEnter();
         sendViewState();
     }
 
