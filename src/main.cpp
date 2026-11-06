@@ -19346,7 +19346,8 @@ namespace
             { "dovahhubModuleCall", DovahHub::ModuleHost::OnModuleCall },
             { "dovahhubModuleFiles", DovahHub::ModuleHost::OnModuleFiles },
             { "dovahhubModuleSections", DovahHub::ModuleHost::OnModuleSections },
-            { "dovahhubKeyOwner", DovahHub::ModuleHost::OnKeyOwner }
+            { "dovahhubKeyOwner", DovahHub::ModuleHost::OnKeyOwner },
+            { "dovahhubMenuText", DovahHub::ModuleHost::OnMenuText }
         };
         for (const auto& [name, callback] : pageListeners) {
             const bool registered = g_viewApi->RegisterListener(g_view, name, callback);

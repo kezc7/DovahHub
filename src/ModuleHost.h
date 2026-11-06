@@ -53,6 +53,9 @@ namespace DovahHub::ModuleHost
     // {chord, token}: which mod DovahMenu says opens with that key ("F3", "Shift+N"), answered to
     // window.dovahhubKeyOwnerReply(token, {available, owner}). available is false without DovahMenu 0.2.2.
     void OnKeyOwner(const char* a_payload);
+    // {language, description, tabDescription, tabs: [{route, name}]}: DovahHub's own tabs as the page shows
+    // them, listed under DovahHub's DovahMenu row (DovahHub.<route>), and the row's text, in the page's language.
+    void OnMenuText(const char* a_payload);
 
     // A module with that id is registered (any thread); HasModuleTab: with a tab of its own.
     bool HasModule(std::string_view a_id);

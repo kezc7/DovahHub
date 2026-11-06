@@ -2,6 +2,7 @@
 #include "ModuleHost.h"
 
 #include "Biography.h"
+#include "UiText.h"
 #include "api/DovahMenu_API.h"
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
@@ -110,6 +111,12 @@ namespace DovahHub::ModuleHost
             bool looked = false;
             DOVAHMENU_API::EntryId hub = 0;
             std::map<Modules::ModuleId, MenuEntry> entries;
+            // DovahHub's own tabs under its row (DovahHub.<route>), as the page names them.
+            std::map<std::string, MenuEntry> links;
+            std::vector<std::pair<std::string, std::string>> tabs;  // route, name; in the page's order
+            // In DovahHub's language once the page sends them; English until then.
+            std::string hubDescription = "The people you've met, your companions, your character and your story";
+            std::string tabDescription = "DovahHub, on the {0} tab";
         };
         MenuState g_menu;  // game thread
 
@@ -159,7 +166,7 @@ namespace DovahHub::ModuleHost
                 }
                 const std::string entryId = "DovahHub." + module.id;
                 const std::string name = "DovahHub \xE2\x80\xBA " + module.tab;
-                const std::string description = "DovahHub, on the " + module.tab + " tab";
+                const std::string description = UiText::Fill(g_menu.tabDescription, { module.tab });
                 auto* user = new std::string(module.id);
                 DOVAHMENU_API::EntryDesc desc{};
                 desc.size = sizeof(desc);
@@ -177,6 +184,78 @@ namespace DovahHub::ModuleHost
                 } else {
                     delete user;
                     logger::warn("DovahHub: DovahMenu entry {} not added ({})", entryId, static_cast<int>(result));
+                }
+            }
+        }
+
+        // Game thread: a child for each of DovahHub's own tabs the page shows, opened through OpenTab.
+        // A module with the same id keeps its own child.
+        void SyncLinks()
+        {
+            if (!g_menu.api) {
+                return;
+            }
+            std::map<std::string, std::string> wanted;
+            for (const auto& [route, name] : g_menu.tabs) {
+                if (Core::CoreRouteAvailable(route) && !Modules::Modules().Find(route)) {
+                    wanted.emplace(route, name);
+                }
+            }
+            for (auto it = g_menu.links.begin(); it != g_menu.links.end();) {
+                if (wanted.contains(it->first)) {
+                    ++it;
+                    continue;
+                }
+                g_menu.api->Unregister(it->second.entry);
+                delete it->second.id;
+                it = g_menu.links.erase(it);
+            }
+            unsigned added = 0;
+            for (const auto& [route, tab] : g_menu.tabs) {
+                if (!wanted.contains(route)) {
+                    continue;
+                }
+                const std::string name = "DovahHub \xE2\x80\xBA " + tab;
+                const std::string description = UiText::Fill(g_menu.tabDescription, { tab });
+                if (const auto found = g_menu.links.find(route); found != g_menu.links.end()) {
+                    g_menu.api->SetText(found->second.entry, name.c_str(), description.c_str(), nullptr);
+                    continue;
+                }
+                const std::string entryId = "DovahHub." + route;
+                auto* user = new std::string(route);
+                DOVAHMENU_API::EntryDesc desc{};
+                desc.size = sizeof(desc);
+                desc.id = entryId.c_str();
+                desc.name = name.c_str();
+                desc.description = description.c_str();
+                desc.framework = MenuFramework();
+                desc.onOpen = &OpenModuleFromMenu;
+                desc.user = user;
+                DOVAHMENU_API::EntryId entry = 0;
+                if (g_menu.api->Register(&desc, &entry) == DOVAHMENU_API::Result::Ok) {
+                    g_menu.links[route] = { entry, user };
+                    ++added;
+                } else {
+                    delete user;
+                    logger::warn("DovahHub: DovahMenu link {} not added", entryId);
+                }
+            }
+            logger::info("DovahHub: DovahMenu lists {} DovahHub tabs under DovahHub ({} new)", g_menu.links.size(), added);
+        }
+
+        // Game thread: the hub row's and the module children's text in DovahHub's language.
+        void RetextMenu()
+        {
+            if (!g_menu.api) {
+                return;
+            }
+            if (g_menu.hub) {
+                g_menu.api->SetText(g_menu.hub, nullptr, g_menu.hubDescription.c_str(), nullptr);
+            }
+            for (const auto& module : Modules::Modules().List()) {
+                if (const auto found = g_menu.entries.find(module.handle); found != g_menu.entries.end()) {
+                    const std::string description = UiText::Fill(g_menu.tabDescription, { module.tab });
+                    g_menu.api->SetText(found->second.entry, nullptr, description.c_str(), nullptr);
                 }
             }
         }
@@ -668,7 +747,7 @@ namespace DovahHub::ModuleHost
             desc.size = sizeof(desc);
             desc.id = "DovahHub";
             desc.name = "DovahHub";
-            desc.description = "The people you've met, your companions, your character and your story";
+            desc.description = g_menu.hubDescription.c_str();
             desc.version = version.c_str();
             desc.hotkey = key.c_str();
             desc.framework = MenuFramework();
@@ -677,6 +756,40 @@ namespace DovahHub::ModuleHost
             logger::info("DovahHub: added to DovahMenu ({})", static_cast<int>(result));
         }
         SyncMenu();
+        SyncLinks();
+    }
+
+    void OnMenuText(const char* a_payload)
+    {
+        const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (!request.is_object() || !request.contains("tabs") || !request["tabs"].is_array()) {
+            return;
+        }
+        const auto text = [&](const char* a_key, std::size_t a_max) {
+            return request.contains(a_key) && request[a_key].is_string() ? request[a_key].get<std::string>().substr(0, a_max) : std::string();
+        };
+        std::vector<std::pair<std::string, std::string>> tabs;
+        for (const auto& tab : request["tabs"]) {
+            if (tabs.size() >= 48 || !tab.is_object() || !tab.contains("route") || !tab["route"].is_string() || !tab.contains("name") || !tab["name"].is_string()) {
+                continue;
+            }
+            const auto route = Lower(tab["route"].get<std::string>().substr(0, 40));
+            const auto name = tab["name"].get<std::string>().substr(0, 60);
+            if (!route.empty() && !name.empty() && !route.starts_with(kModuleRoutePrefix)) {
+                tabs.emplace_back(route, name);
+            }
+        }
+        auto hub = text("description", 200);
+        auto tabDescription = text("tabDescription", 120);
+        const auto language = text("language", 8);
+        SKSE::GetTaskInterface()->AddTask([tabs = std::move(tabs), hub = std::move(hub), tabDescription = std::move(tabDescription), language]() {
+            if (!hub.empty()) g_menu.hubDescription = hub;
+            if (tabDescription.find("{0}") != std::string::npos) g_menu.tabDescription = tabDescription;
+            g_menu.tabs = tabs;
+            logger::info("DovahHub: DovahMenu text from the page ({}, {} tabs)", language, tabs.size());
+            RetextMenu();
+            SyncLinks();
+        });
     }
 
     void SetMenuHotkey(const std::string& a_key)

@@ -418,11 +418,9 @@
       "Busy",
       "Refused",
       "DovahHub \\xE2\\x80\\xBA ",
-      "DovahHub, on the ",
       "a worker thread, through PushJson",
       "Combat Group Deadlock Fix",
-      "Interrupt Package Deadlock Fix",
-      " tab"
+      "Interrupt Package Deadlock Fix"
     ],
     "OStimInterface.h": [
       "Threads"
@@ -472,7 +470,7 @@
     "loanwords": "Words a language keeps from English in its own Skyrim or gaming usage (per language, '*' for all).",
     "identical": "Catalogue keys whose translation is rightly the English text in that language (names, titles).",
     "source": "Page literals that are lookups or ids, never shown as they are (each file's list).",
-    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names, the web pairing page (served before the page and its catalogue load) and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too. Homes ownership reasons are DovahHub.log text. The alchemy preview with effect durations and the world map timings are log text; the DovahMenu entry text waits for DovahMenu taking a name per language; Journey reads the English sentences older saves held, and never shows them.",
+    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names, the web pairing page (served before the page and its catalogue load) and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too. Homes ownership reasons are DovahHub.log text. The alchemy preview with effect durations and the world map timings are log text; Journey reads the English sentences older saves held, and never shows them.",
     "shownByLookup": "Ids the page shows through DovahHubI18n.ui / P(variable): each must be in the catalogue."
   },
   "shownByLookup": {

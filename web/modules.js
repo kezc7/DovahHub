@@ -478,6 +478,35 @@
     done({ available: !!(reply && reply.available), owner: /^DovahHub(\.|$)/.test(owner) ? '' : owner });
   };
 
+  // ---- DovahMenu lists DovahHub's own tabs under its row (DovahHub.<tab>), named as the tab bar names
+  // them, in DovahHub's language. Sent on load, on a language change and when a tab is shown, hidden or switched off. ----
+  let menuSent = '', menuTimer = 0;
+  function sendMenuText() {
+    menuTimer = 0;
+    if (typeof window.dovahhubMenuText !== 'function') return;
+    const seen = new Set(), tabs = [];
+    document.querySelectorAll('.hearth-route-tab[data-route]').forEach(function (tab) {
+      const route = tab.dataset.route;
+      if (tab.hidden || tab.classList.contains('wf-module-off') || !route || route.indexOf(PREFIX) === 0 || seen.has(route)) return;
+      seen.add(route);
+      const name = tab.textContent.replace(/\s+/g, ' ').trim();
+      if (name) tabs.push({ route: route, name: name });
+    });
+    const payload = JSON.stringify({ language: DovahHubI18n.getLanguage(), tabs: tabs,
+      description: String(DovahHubI18n.phrase("The people you've met, your companions, your character and your story")),
+      tabDescription: String(DovahHubI18n.phrase('DovahHub, on the {0} tab', ['{0}'])) });
+    if (payload === menuSent) return;
+    menuSent = payload;
+    window.dovahhubMenuText(payload);
+  }
+  function menuTextSoon() { if (!menuTimer) menuTimer = setTimeout(sendMenuText, 400); }
+  window.addEventListener('dovahhubLanguageChanged', menuTextSoon);
+  const tabBar = document.querySelector('.hearth-route-tab[data-route]');
+  if (tabBar && typeof MutationObserver === 'function') {
+    new MutationObserver(menuTextSoon).observe(tabBar.closest('nav') || tabBar.parentElement, { subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  }
+  menuTextSoon();
+
   // DovahMenu's key text: modifiers, then the key's name ("Shift+N"), or its scan code for keys
   // without a plain name.
   function chordText(value) {
