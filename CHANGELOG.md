@@ -1,3 +1,7 @@
+# 0.95.14-beta
+- People > Interactions says "In your party" for anyone following you, own-AI followers included; "Recruitable" shows only for people who could join and haven't.
+- People > What they told you: the line filters wrap inside the column instead of running under the portrait, so "Overheard" (and the longer German labels) show in full.
+
 # 0.95.13-beta
 - Other mods' settings leave DovahHub's Settings page. Each module opens its own from the Settings button at the top right of its Integrations tab; DovahWheel's from the Wheels tab. A module with nothing but settings (DovahMenu) shows them on its tab straight away. DovahHub's Settings keeps its own sections, and the empty stack of dividers under Theme is gone.
 - Wardrobe: help text, buttons, lists and fields in all three columns line up with their headings, in Your outfits and Companions.
