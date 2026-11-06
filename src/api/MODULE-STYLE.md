@@ -61,6 +61,23 @@ These are a supported part of the module API. Their names stay as they are; if o
 | `hearth-level-progress` | One labelled bar (see "Bars") |
 | `hearth-stats`, `hearth-stat`, `hearth-stat-bar` | Rows of stats with a bar under each, as on Character |
 
+**Functions and events** (from DovahHub 0.95.17):
+
+| Name | What it is |
+|---|---|
+| `DovahHubI18n.getLanguage()` | DovahHub's interface language, one of the suite's codes: `en`, `fr`, `de`, `it`, `es`, `pl`, `tr`, `zh-CN`, `ja`, `ko` |
+| `dovahhubLanguageChanged` | A `window` event when the player changes DovahHub's language; `event.detail.language` is the new code |
+
+## Language
+
+The suite's default for a module's own Language setting is **Follow DovahHub**: show your page in DovahHub's language unless the player picks another. DovahHub tells you its language three ways, so a module needs no Language setting of its own to start with:
+
+- On your page, `DovahHubI18n.getLanguage()`, and the `dovahhubLanguageChanged` event when it changes: `window.addEventListener('dovahhubLanguageChanged', e => render(e.detail.language));`
+- In your DLL, the `settings` and `section` requests carry it as `"language"` (`{"language":"de"}`). DovahHub sends both again when the player changes its language, so a reply in the new language is shown at once.
+- In your DLL, for text outside those requests (HUD lines, notifications): `hub->GetLanguage()`, after `DOVAHHUB_API::HasLanguage(hub)`.
+
+A DovahHub older than 0.95.17 sends none of these: treat a missing `"language"` (and `getLanguage` not being there) as English.
+
 ## Your settings
 
 From DovahHub 0.95.1, a module that has a tab and calls AddSettings gets a **Settings** button (a cog) at the top right of its tab. It shows your settings in place of your page, and **Back** shows your page again. Your page hears `tabHidden` and `tabShown` as the settings open and close. A module with no tab (settings only) keeps its section on DovahHub's Settings tab. You don't need to do anything for this: it's the same AddSettings schema and the same `settings`, `setting`, `action` and `SetSettingStatus` calls. Leave the top right of your page clear for the button: it sits on its own line, above your page.

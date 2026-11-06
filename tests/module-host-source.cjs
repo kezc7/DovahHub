@@ -13,7 +13,7 @@ assert(main.includes('{ "dovahhubModuleCall", DovahHub::ModuleHost::OnModuleCall
 assert(host.includes('window.dovahhubModuleReply(') && host.includes('window.dovahhubModulePush(') && host.includes('window.dovahhubModuleFilesLoaded('));
 assert(host.includes('{ "error", "no such module" }') && host.includes('{ "error", "unknown request" }'));
 // The relay and pushes go through the task queue; game-thread calls refuse other threads.
-assert(host.includes('SKSE::GetTaskInterface()->AddTask([token, module, request, payload]()'));
+assert(host.includes('SKSE::GetTaskInterface()->AddTask([token, module, request, sent]()'));
 assert(host.includes('bool GameThreadOnly(const char* a_call)') && main.includes('DovahHub::ModuleHost::MarkGameThread();'));
 // Open and close, the active tab, and when the page exists.
 assert(main.includes('g_isOpen = true;\n            DovahHub::ModuleHost::SetOpen(true);') || main.includes('g_isOpen = true;\r\n            DovahHub::ModuleHost::SetOpen(true);'));

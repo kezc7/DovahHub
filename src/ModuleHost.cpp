@@ -378,6 +378,11 @@ namespace DovahHub::ModuleHost
             return GameThreadOnly("SetSituationOutfit") ? Core::SetSituationOutfit(a_actor, a_situation, a_id) : Result::NotReady;
         }
 
+        const char* ApiGetLanguage()
+        {
+            return Core::LanguageCode();
+        }
+
         const char* ApiGetOutfitsJson(const char* a_actor)
         {
             if (!GameThreadOnly("GetOutfitsJson")) {
@@ -412,6 +417,7 @@ namespace DovahHub::ModuleHost
                 g_api.AddStoryEvent = &ApiAddStoryEvent;
                 g_api.AddSection = &ApiAddSection;
                 g_api.SetSettingStatus = &ApiSetSettingStatus;
+                g_api.GetLanguage = &ApiGetLanguage;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();
@@ -793,8 +799,18 @@ namespace DovahHub::ModuleHost
         }
         const auto module = text("module").substr(0, 40);
         const auto request = text("request").substr(0, 64);
-        const auto payload = call.contains("payload") ? Dump(call["payload"]) : std::string("{}");
-        SKSE::GetTaskInterface()->AddTask([token, module, request, payload]() {
+        const auto sent = call.contains("payload") ? Dump(call["payload"]) : std::string("{}");
+        SKSE::GetTaskInterface()->AddTask([token, module, request, sent]() {
+            // DovahHub's language goes with every "settings" request, so a module can follow it. Read here
+            // on the game thread, after a language change the page sent before this call.
+            auto payload = sent;
+            if (request == "settings") {
+                auto values = Json::parse(sent, nullptr, false);
+                if (!values.is_object()) values = Json::object();
+                values["language"] = Core::LanguageCode();
+                payload = Dump(values);
+                logger::info("DovahHub: module {} asked for its settings, in language {}", module, Core::LanguageCode());
+            }
             Json reply;
             const auto found = Modules::Modules().Find(module);
             if (!found) {
@@ -863,7 +879,7 @@ namespace DovahHub::ModuleHost
         const auto name = text("name", 120);
         const auto race = text("race", 120);
         SKSE::GetTaskInterface()->AddTask([tab, token, refId, name, race]() {
-            Json ask{ { "tab", tab } };
+            Json ask{ { "tab", tab }, { "language", Core::LanguageCode() } };
             if (tab == "character") {
                 ask["actor"] = "player";
             } else if (tab == "companions") {

@@ -689,6 +689,7 @@
 
   // ---- AddSection blocks: the tab asks when it shows someone; native asks each module ----
   const sectionAsks = {};  // tab -> the token of its latest ask
+  const sectionWho = {};   // tab -> who it last asked about
   window.dovahhubModuleSectionsFor = function (tab, who) {
     const host = document.querySelector('[data-module-sections="' + CSS.escape(String(tab)) + '"]');
     if (!host) return;
@@ -701,8 +702,20 @@
     }
     const token = pageToken + '-s' + (nextCall++);
     sectionAsks[tab] = token;
+    sectionWho[tab] = who;
     window.dovahhubModuleSections(JSON.stringify(Object.assign({ tab: String(tab), token: token }, who)));
   };
+
+  // Modules follow DovahHub's language: native puts it in the "settings" and "section" requests, and
+  // when the player changes it both are asked again, so the replies come in the new language.
+  let askedLanguage = DovahHubI18n.getLanguage();
+  window.addEventListener('dovahhubLanguageChanged', function (event) {
+    const language = event && event.detail ? event.detail.language : DovahHubI18n.getLanguage();
+    if (language === askedLanguage) return;
+    askedLanguage = language;
+    modules.forEach(function (entry) { if (hasSettings(entry)) askSettingValues(entry); });
+    Object.keys(sectionAsks).forEach(function (tab) { if (sectionWho[tab]) window.dovahhubModuleSectionsFor(tab, sectionWho[tab]); });
+  });
 
   window.dovahhubModuleSectionsReply = function (token, tab, blocks) {
     if (sectionAsks[tab] !== token) return;  // another page's, or an older ask

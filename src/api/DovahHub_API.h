@@ -7,6 +7,8 @@
 // and version rules as DovahMenu_API.h. DovahHub 0.95.0 appends Close, AddStoryEvent, AddSection and
 // SetSettingStatus to the end of the table, and the "button", "status" and "binding" setting types: check
 // hostVersionNumber before using them (Has095 below does), so a module still runs on 0.92 to 0.94.
+// DovahHub 0.95.17 appends GetLanguage (HasLanguage), and the "settings" and "section" requests carry
+// "language"; a module built before then never sees either and works as it did.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -154,6 +156,7 @@ namespace DOVAHHUB_API
     };
 
     inline constexpr std::uint32_t kHostWith095 = 9500;  // PackVersion(0, 95, 0): Close to SetSettingStatus
+    inline constexpr std::uint32_t kHostWithLanguage = 9517;  // PackVersion(0, 95, 17): GetLanguage
 
     // Only RegisterModule, UnregisterModule and AddSettings (and from 0.95.0 AddStoryEvent, AddSection and
     // SetSettingStatus) may be called off the game thread (some loaders send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
@@ -208,7 +211,8 @@ namespace DOVAHHUB_API
         // "note" on any setting is shown under its label; options may also be plain strings. When the player
         // changes one, your onRequest gets request "setting" with {"key":...,"value":...}; you write your own
         // INI. The values shown come from your onRequest "settings" reply each time Settings opens ("value"
-        // in the schema until then). Over 64 KiB, or not JSON, is InvalidArgument.
+        // in the schema until then). From 0.95.17 the "settings" request's json is {"language":"de"}, DovahHub's
+        // language, and it comes again when the player changes it. Over 64 KiB, or not JSON, is InvalidArgument.
         Result (*AddSettings)(ModuleId module, const char* schemaJson);
 
         // Any thread. True while the DovahHub page is on screen.
@@ -286,7 +290,7 @@ namespace DOVAHHUB_API
 
         // Any thread. A block of your rows on one of DovahHub's own tabs: tabId "companions" (the selected
         // companion), "character" (the player) or "bestiary" (the selected foe). Each time that tab shows
-        // someone, DovahHub calls your onRequest("section", {"tab":tabId,"actor":...}) on the game thread and
+        // someone, DovahHub calls your onRequest("section", {"tab":tabId,"actor":...,"language":"de"}) on the game thread and
         // draws the reply, [{"label":"Fed","value":"2 hours ago"},...] (at most 16 rows; a label at most 40
         // chars, a value at most 120), under the title. actor is the companion's FormKey ("Skyrim.esm|0xA2C94"),
         // "player", or for the bestiary the foe's name with its race beside it:
@@ -301,6 +305,16 @@ namespace DOVAHHUB_API
         // when the module's settings have no "status" setting with that key.
         //   hub->SetSettingStatus(g_works, "forge", "2 forges running");
         Result (*SetSettingStatus)(ModuleId module, const char* key, const char* text);
+
+        // ---- appended in 0.95.17: check HasLanguage(hub) first -----------------------------------------
+
+        // Any thread. DovahHub's interface language, one of the suite's codes: "en", "fr", "de", "it", "es",
+        // "pl", "tr", "zh-CN", "ja", "ko". The pointer stays valid for the whole game. For text a module
+        // writes outside DovahHub's requests (its own HUD lines, notifications): a module whose Language
+        // setting is "Follow DovahHub" uses this. The "settings" and "section" requests carry the same code
+        // as "language" (from 0.95.17), and DovahHub asks both again when the player changes its language.
+        //   const char* lang = DOVAHHUB_API::HasLanguage(hub) ? hub->GetLanguage() : "en";
+        const char* (*GetLanguage)();
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -308,6 +322,12 @@ namespace DOVAHHUB_API
     inline bool Has095(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWith095;
+    }
+
+    // True when the host serves GetLanguage (and sends "language" with "settings" and "section").
+    inline bool HasLanguage(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithLanguage;
     }
 
     inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)

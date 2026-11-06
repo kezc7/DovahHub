@@ -13200,10 +13200,19 @@ namespace
         return theme == "skyrim" || theme == "skyrim-red" || theme == "skyrim-pink" || theme == "skyrim-green" || theme == "skyrim-blue";
     }
 
+    // The suite's language codes; modules are told DovahHub's (Core::LanguageCode, any thread).
+    constexpr const char* kLanguageCodes[]{"en", "fr", "de", "it", "es", "pl", "tr", "zh-CN", "ja", "ko"};
+    std::atomic<std::size_t> g_languageIndex{ 0 };
+
     bool IsKnownLanguage(std::string_view language)
     {
-        constexpr std::string_view languages[]{"en", "fr", "de", "it", "es", "pl", "tr", "zh-CN", "ja", "ko"};
-        return std::ranges::find(languages, language) != std::end(languages);
+        return std::ranges::find(kLanguageCodes, language) != std::end(kLanguageCodes);
+    }
+
+    void NoteLanguage(std::string_view language)
+    {
+        const auto at = std::ranges::find(kLanguageCodes, language);
+        g_languageIndex.store(at != std::end(kLanguageCodes) ? static_cast<std::size_t>(at - std::begin(kLanguageCodes)) : 0);
     }
 
     // Older theme names: plain colours keep their colour, everything else becomes the Skyrim look.
@@ -13512,6 +13521,7 @@ namespace
         }
 
         g_settings = loaded;
+        NoteLanguage(g_settings.language);
         g_openScanCode.store(g_settings.openScanCode);
         g_craftingTakeover.store(g_settings.craftingTakeover);
         g_takeoverStationMask.store(TakeoverStationMask(g_settings.takeoverStations));
@@ -13829,6 +13839,7 @@ namespace
                 return;
             }
             g_settings.language = language;
+            NoteLanguage(language);
             const bool saved = SaveSettings();
             logger::info("DovahHub: interface language {}{}", language, saved ? "" : " (save failed)");
             RefreshSettings(g_view, saved ? "languageSaved" : "saveFailed");
@@ -19786,6 +19797,11 @@ namespace DovahHub::Core
     std::filesystem::path ViewDirectory()
     {
         return GetWritableWebDirectory();
+    }
+
+    const char* LanguageCode()
+    {
+        return kLanguageCodes[g_languageIndex.load() % std::size(kLanguageCodes)];
     }
 
     const char* HostName()

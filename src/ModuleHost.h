@@ -70,6 +70,7 @@ namespace DovahHub::Core
     bool CoreRouteAvailable(std::string_view a_route);      // a core tab that is on in this install
     std::filesystem::path ViewDirectory();                  // PrismaUI/views/DovahHub through the Data view; any thread
     const char* HostName();                                  // "Magelight", "PrismaUI", "None"; any thread
+    const char* LanguageCode();                              // DovahHub's language: "en", "de", "zh-CN"...; any thread
     std::string OpenKeyName();                               // "N"
     void OpenHub();                                          // as the hotkey does
     bool CloseHub();                                         // as Escape does; false when it wasn't open
