@@ -1536,6 +1536,12 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 #player-outfit-library .wf-wardrobe-row-name b { white-space: normal; }
 #player-outfit-inventory .wf-family-check { align-items: flex-start; overflow-wrap: anywhere; }
 .wf-wardrobe-try-frame, .wf-wardrobe-try-frame.is-body { aspect-ratio: auto; height: min(34rem, 50vh); flex: 0 0 auto; margin: .2rem .3rem .8rem; }
+/* One inset per Wardrobe column. The panels have none and only some blocks brought their own, so
+   help text and buttons sat on the border: the column holds the heading's inset, the blocks drop theirs. */
+.wf-wardrobe-tab__list, .wf-wardrobe-tab__edit, .wf-wardrobe-tab__try { padding-inline: 1.9rem; }
+.wf-wardrobe-tab__list > .hearth-panel-heading, .wf-wardrobe-tab__try > .hearth-panel-heading, .wf-wardrobe-tab__list > .wf-wardrobe-mode,
+#player-outfit-library, #player-outfit-editor, .wf-wardrobe-tab__edit .wf-wardrobe-when, .wf-wardrobe-tab__edit .wf-wardrobe-hair-editor,
+.wf-wardrobe-tab__edit .wf-wardrobe-tab__empty { padding-inline: 0; }
 @media (max-width: 1100px) { .hearth-workspace--wardrobe { grid-template-columns: 16rem minmax(0, 1fr); } .wf-wardrobe-tab__try { grid-column: 1 / -1; } }
 
 /* A part of the page whose module isn't installed. */
