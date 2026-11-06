@@ -56,5 +56,31 @@ int main()
     assert(loaded.View("Inigo.esp|000D62")["gifts"] == store.View("Inigo.esp|000D62")["gifts"]);
     // Bad records are refused and leave the store as it was.
     assert(!loaded.Decode("not json") && !loaded.Decode("{\"v\":2,\"c\":[]}") && loaded.Encode() == text);
-    std::cout << "PASS together: meeting, time with you, long-jump guard, party-only kills/quests/places, firsts, gifts merged, rejoin, caps, co-save round trip, bad records refused\n";
+    // Scene quests recorded before only real quests counted: their moments go, the count drops by
+    // one each, the "first quest" mark moves to the next real one, and other moments stay.
+    {
+        Store scenes;
+        scenes.Tick(at(100, "Riften"), { { "Sally.esp|000801", "Sally" } });
+        scenes.Quest(at(101), "Riften Scripted Scene Keep");
+        scenes.Quest(at(102), "Myrwatch");
+        scenes.Quest(at(103), "Riften Scripted Scene - Bee and Barb");
+        scenes.Discover(at(103), "Riften", true);
+        scenes.Quest(at(104), "Riften Scripted Scene Keep");
+        assert(scenes.View("Sally.esp|000801")["quests"] == 4);
+        const auto names = scenes.QuestNames();
+        assert(names.size() == 3 && names.count("Myrwatch") && names.count("Riften Scripted Scene Keep"));
+        assert(scenes.DropQuests({ "Riften Scripted Scene Keep", "Riften Scripted Scene - Bee and Barb" }) == 3);
+        const auto& sally = scenes.companions.at("Sally.esp|000801");
+        assert(sally.quests == 1 && sally.firstQuest);
+        std::vector<std::string> kinds;
+        for (const auto& m : sally.moments) kinds.push_back(m.kind + (m.first ? "*" : ""));
+        assert((kinds == std::vector<std::string>{ "met*", "quest*", "discovery" }));
+        assert(sally.moments[1].text == "Finished “Myrwatch” together");
+        // Nothing to drop: nothing changes. Dropping the last quest clears the mark for the next one.
+        assert(scenes.DropQuests({ "Bloodline" }) == 0 && scenes.companions.at("Sally.esp|000801").quests == 1);
+        assert(scenes.DropQuests({ "Myrwatch" }) == 1 && !scenes.companions.at("Sally.esp|000801").firstQuest);
+        scenes.Quest(at(105), "The Pursuit");
+        assert(scenes.companions.at("Sally.esp|000801").moments.back().first);
+    }
+    std::cout << "PASS together: scene quests dropped, meeting, time with you, long-jump guard, party-only kills/quests/places, firsts, gifts merged, rejoin, caps, co-save round trip, bad records refused\n";
 }

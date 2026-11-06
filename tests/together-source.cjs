@@ -14,4 +14,14 @@ assert(main.includes('"dovahhubGetTogether"'));
 assert(!/innerHTML|insertAdjacentHTML/.test(page));
 assert(html.includes('data-companion-view="together"')&&html.includes('id="companion-together"')&&html.includes('<script src="together.js"></script>'));
 assert(pack.includes('together.js')&&pack.includes('together.css'));
-console.log('PASS together source: game-thread events under an epoch, read-only, co-save wiring, text-only page, packaged');
+// One rule for a real quest (DHUB-55): Together asks Your Story's journal check, defined once, and keeps
+// no list of its own; old scene-quest moments are cleared when the save is ready, with a log line.
+const bio=fs.readFileSync('src/Biography.cpp','utf8'),bioH=fs.readFileSync('src/Biography.h','utf8');
+assert(bioH.includes('bool JournalVisible(RE::TESQuest* quest);'));
+assert.equal((bio.match(/bool JournalVisible\(RE::TESQuest\* quest\) \{/g)||[]).length,1);
+assert(/IsCompleted\(\) \|\| !Biography::JournalVisible\(quest\)\) return;/.test(native));
+assert(/DropBackgroundQuests\(\)[\s\S]*Biography::JournalVisible\(quest\)[\s\S]*store\.DropQuests\(background\)/.test(native));
+assert(native.includes('if (ready.load()) { DropBackgroundQuests(); Tick(); }'));
+assert(native.includes('Together checked {} finished quests'));
+assert(!/Scripted Scene/i.test(native+bio));
+console.log('PASS together source: one real-quest rule shared with Your Story, old scene quests cleared, game-thread events under an epoch, read-only, co-save wiring, text-only page, packaged');

@@ -19,6 +19,10 @@ namespace DovahHub::Biography
         std::function<RE::TESForm*(std::string_view)> form;
     };
     void Configure(Helpers helpers, bool installed);
+    // What counts as a real quest everywhere (Your Story, Together): one the player can see in the
+    // journal, by a log entry or an objective on screen. Scene, dialogue and utility quests show neither.
+    // Game thread.
+    bool JournalVisible(RE::TESQuest* quest);
     // Another mod's moment (DovahHub_API.h AddStoryEvent). Accept: any thread, the checks that can be made
     // now; Ok means Tell will record it unless the story changes in between. Tell: game thread. a_date
     // formats a past day count in the game's calendar.

@@ -183,6 +183,48 @@ namespace DovahHub::Together
             ++revision;
         }
 
+        // The quest a "quest" moment names, from its text; empty for any other moment.
+        static std::string QuestName(const Moment& moment)
+        {
+            static const std::string open = "Finished “", close = "” together";
+            const auto& text = moment.text;
+            if (moment.kind != "quest" || text.size() < open.size() + close.size() || text.compare(0, open.size(), open) != 0 ||
+                text.compare(text.size() - close.size(), close.size(), close) != 0) return {};
+            return text.substr(open.size(), text.size() - open.size() - close.size());
+        }
+
+        std::set<std::string> QuestNames() const
+        {
+            std::set<std::string> names;
+            for (const auto& [key, c] : companions) for (const auto& m : c.moments) if (auto name = QuestName(m); !name.empty()) names.insert(name);
+            return names;
+        }
+
+        // Quests finished before only real ones counted: their moments go and each stops counting once.
+        // A dropped "first quest" passes the mark to the next quest moment. Returns the moments dropped.
+        unsigned DropQuests(const std::set<std::string>& names)
+        {
+            unsigned dropped = 0;
+            for (auto& [key, c] : companions) {
+                bool lostFirst = false;
+                const auto before = c.moments.size();
+                std::erase_if(c.moments, [&](const Moment& m) {
+                    if (!names.count(QuestName(m))) return false;
+                    lostFirst = lostFirst || m.first;
+                    return true;
+                });
+                const auto gone = static_cast<unsigned>(before - c.moments.size());
+                if (!gone) continue;
+                dropped += gone;
+                c.quests -= (std::min)(c.quests, gone);
+                const auto next = std::find_if(c.moments.begin(), c.moments.end(), [](const Moment& m) { return m.kind == "quest"; });
+                if (lostFirst && next != c.moments.end()) next->first = true;
+                c.firstQuest = next != c.moments.end() || c.quests > 0;
+            }
+            if (dropped) ++revision;
+            return dropped;
+        }
+
         static std::pair<std::string, unsigned> Top(const std::map<std::string, unsigned>& tally)
         {
             std::pair<std::string, unsigned> best{ "", 0 };

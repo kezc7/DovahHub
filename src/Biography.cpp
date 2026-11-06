@@ -11,6 +11,16 @@
 
 namespace DovahHub::Biography
 {
+    bool JournalVisible(RE::TESQuest* quest) {
+        if (!quest) return false;
+        if (auto* player=RE::PlayerCharacter::GetSingleton()) for(auto* item:player->GetQuestLog()) if(item && item->owner==quest && item->hasLogEntry) return true;
+        for (const auto* objective:quest->objectives) {
+            if (!objective) continue;
+            const auto state=objective->state.get();
+            if (state!=RE::QUEST_OBJECTIVE_STATE::kDormant) return true;
+        }
+        return false;
+    }
     namespace {
         Store store;
         Book book;
@@ -92,17 +102,6 @@ namespace DovahHub::Biography
                 if (!Recording(category) || epoch.load()!=boundary || token.load()!=request) return;
                 try { action(); } catch (const std::exception& e) { logger::warn("DovahHub: story event rejected: {}",e.what()); }
             });
-        }
-        // Whether the player can see the quest in the journal: a log entry, or an objective on screen.
-        bool JournalVisible(RE::TESQuest* quest) {
-            if (!quest) return false;
-            if (auto* player=RE::PlayerCharacter::GetSingleton()) for(auto* item:player->GetQuestLog()) if(item && item->owner==quest && item->hasLogEntry) return true;
-            for (const auto* objective:quest->objectives) {
-                if (!objective) continue;
-                const auto state=objective->state.get();
-                if (state!=RE::QUEST_OBJECTIVE_STATE::kDormant) return true;
-            }
-            return false;
         }
         // Quests that started before the player could see them: told as begun once they show in the
         // journal (most quests set their first journal stage just after starting). Game thread.

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Together.h"
+#include "Biography.h"
 #include <atomic>
 #include <mutex>
 
@@ -115,7 +116,8 @@ namespace DovahHub::Together
                     const auto id = e->formID;
                     Queue([id]() {
                         auto* quest = RE::TESForm::LookupByID<RE::TESQuest>(id);
-                        if (!quest || !quest->IsCompleted()) return;
+                        // Real quests only, by Your Story's rule: scene and utility quests finish all the time.
+                        if (!quest || !quest->IsCompleted() || !Biography::JournalVisible(quest)) return;
                         const auto name = Name(quest->GetFullName());
                         if (name.empty()) return;
                         const auto now = Tick();
@@ -181,6 +183,38 @@ namespace DovahHub::Together
                 return RE::BSEventNotifyControl::kContinue;
             }
         } sink;
+
+        // Quests that finished before only real ones counted: a recorded name that no journal-visible
+        // quest carries is background, so its moments go. A name no quest carries now (a removed mod)
+        // stays. Game thread.
+        void DropBackgroundQuests()
+        {
+            std::set<std::string> names;
+            {
+                const std::lock_guard lock{ mutex };
+                names = store.QuestNames();
+            }
+            std::set<std::string> found, real;
+            if (auto* data = RE::TESDataHandler::GetSingleton(); data && !names.empty()) {
+                for (auto* quest : data->GetFormArray<RE::TESQuest>()) {
+                    if (!quest) continue;
+                    const auto name = Name(quest->GetFullName());
+                    if (!names.count(name)) continue;
+                    found.insert(name);
+                    if (Biography::JournalVisible(quest)) real.insert(name);
+                }
+            }
+            std::set<std::string> background;
+            for (const auto& name : found) if (!real.count(name)) background.insert(name);
+            unsigned dropped = 0;
+            if (!background.empty()) {
+                const std::lock_guard lock{ mutex };
+                dropped = store.DropQuests(background);
+            }
+            logger::info("DovahHub: Together checked {} finished quests: {} never in the journal, {} moments dropped",
+                names.size(), background.size(), dropped);
+            for (const auto& name : background) logger::info("DovahHub: Together no longer counts \"{}\"", name);
+        }
     }
 
     void Configure(Helpers value)
@@ -201,7 +235,7 @@ namespace DovahHub::Together
     void SetReady(bool value)
     {
         ready = value;
-        if (value) SKSE::GetTaskInterface()->AddTask([]() { if (ready.load()) Tick(); });
+        if (value) SKSE::GetTaskInterface()->AddTask([]() { if (ready.load()) { DropBackgroundQuests(); Tick(); } });
     }
 
     void Checkpoint()
