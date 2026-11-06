@@ -1,3 +1,12 @@
+# 0.96.0-beta
+Release candidate for the first public release.
+- DovahMenu lists DovahHub's own tabs under DovahHub's row (Inventory, Magic, Journey and the rest), named in DovahHub's language; picking one opens DovahHub on that tab. A tab switched off in Settings drops out.
+- Settings shows DovahMenu's own key under DovahHub's, and picking DovahMenu's key says so.
+- A mod that sends its settings again while DovahHub is open (a language change) has them redrawn at once.
+- Your Story's Markdown export is written in your language. The browser pairing page, the automatic outfit messages and Your Story's new-event message follow DovahHub's language too.
+- Times read on a 24-hour clock outside English. "The Dragonborn" reads correctly after a preposition in German and other languages.
+- Corrected translations of the game's terms: the magic schools, Carry weight, Powers, Keys, Hold, Dismiss, All Items and more.
+
 # 0.95.19-beta
 - Journey follows your language: its entries (places discovered, quests completed, dragons slain, levels and skills), day headers and dates are worded in the language you pick, old entries included. The date in the bottom bar follows it too. Only quests your journal shows are recorded, and scripted scenes recorded before (such as Riften's) are removed when you load.
 - Stats names every counter and category in your language, in the game's own words where it has them ("Combat", "Quêtes"). Several wrong translations of the game's terms were corrected (hold names, Civil War, Shouts).
