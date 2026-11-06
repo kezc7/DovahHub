@@ -7091,10 +7091,13 @@
       DovahHubI18n.setText(personLocationParent, (person.hold && person.hold !== person.location ? person.hold : (person.locationParent || '')));
       personShowOnMap.disabled = !person.location && !person.hold;
 
-      // Only whether they can be recruited.
-      const recruitable = person.recruitable && !person.dead;
-      personInteractions.replaceChildren(
-        interactionRow('pp-recruit', DovahHubI18n.message("s_068fcc1f203d"), recruitable ? DovahHubI18n.message("s_5397e0583f14") : DovahHubI18n.message("s_816c52fd2bdd"), recruitable)
+      // Someone already with the player (the game's teammate flag, which own-AI followers set too) is in the
+      // party; only the others can be recruited.
+      const inParty = person.following && !person.dead;
+      const recruitable = !inParty && person.recruitable && !person.dead;
+      personInteractions.replaceChildren(inParty
+        ? interactionRow('pp-recruit', DovahHubI18n.message("s_c5226d4c6d15"), DovahHubI18n.message("s_5397e0583f14"), true)
+        : interactionRow('pp-recruit', DovahHubI18n.message("s_068fcc1f203d"), recruitable ? DovahHubI18n.message("s_5397e0583f14") : DovahHubI18n.message("s_816c52fd2bdd"), recruitable)
       );
 
       personNotes.disabled = false;
