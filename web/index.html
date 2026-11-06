@@ -1363,7 +1363,7 @@
             <div class="hearth-panel-heading"><span data-i18n="s_be763e9aba2a">Stats</span></div>
             <nav class="hearth-rail" id="stats-rail" aria-label="Stats categories" data-i18n-aria-label="s_a8f37d220127">
               <button type="button" class="hearth-rail-item is-selected" data-category="General" aria-pressed="true"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#st-level"/></svg><span><b><span data-i18n="s_9239ee2cda84">General</span></b></span></button>
-              <button type="button" class="hearth-rail-item" data-category="Quest" aria-pressed="false"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-quests"/></svg><span><b><span data-i18n="s_1defd1949b9d">Quest</span></b></span></button>
+              <button type="button" class="hearth-rail-item" data-category="Quest" aria-pressed="false"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-quests"/></svg><span><b><span data-i18n="s_eca701b5e1d8">Quests</span></b></span></button>
               <button type="button" class="hearth-rail-item" data-category="Combat" aria-pressed="false"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#cat-weapons"/></svg><span><b><span data-i18n="s_af169bb89cfb">Combat</span></b></span></button>
               <button type="button" class="hearth-rail-item" data-category="Magic" aria-pressed="false"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-magic"/></svg><span><b><span data-i18n="s_e6791be7eed7">Magic</span></b></span></button>
               <button type="button" class="hearth-rail-item" data-category="Crafting" aria-pressed="false"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-crafting"/></svg><span><b><span data-i18n="s_ea78b34da11f">Crafting</span></b></span></button>
@@ -4085,9 +4085,18 @@
     let vanillaStats = [];
     let statsAvailable = false;
     let statsReason = P("Open Stats in Skyrim to load this character's counters.");
+    // The game's category ids, shown as its menu names them ("Quest" lists quests: "Quêtes").
+    function statsCategoryName(category) {
+      return category === 'Quest' ? P('Quests') : DovahHubI18n.ui(category);
+    }
+    // A vanilla counter by the catalogue's name for it; a mod's own counter as the game labels it.
+    function statName(stat) {
+      const known = DovahHubI18n.ui(stat.name);
+      return typeof known === 'object' ? known : stat.label;
+    }
     function renderStats() {
-      DovahHubI18n.setText(document.getElementById('stats-title'), DovahHubI18n.ui(statsCategory));
-      DovahHubI18n.setAttribute(statsList, 'aria-label', DovahHubI18n.message("s_414ef6562505", [statsCategory]));
+      DovahHubI18n.setText(document.getElementById('stats-title'), statsCategoryName(statsCategory));
+      DovahHubI18n.setAttribute(statsList, 'aria-label', DovahHubI18n.message("s_414ef6562505", [statsCategoryName(statsCategory)]));
       statsRail.querySelectorAll('button').forEach(function (button) {
         const selected = button.dataset.category === statsCategory;
         button.classList.toggle('is-selected', selected);
@@ -4101,7 +4110,7 @@
         row.tabIndex = 0;
         row.dataset.meridianId = 'stats-' + stat.category + '-' + stat.name;
         const name = document.createElement('dt');
-        DovahHubI18n.setText(name, stat.label);
+        DovahHubI18n.setText(name, statName(stat));
         const value = document.createElement('dd');
         DovahHubI18n.setText(value, stat.value.toLocaleString('en-US'));
         row.append(name, value);
