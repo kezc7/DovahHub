@@ -1,3 +1,8 @@
+# 0.95.13-beta
+- Other mods' settings leave DovahHub's Settings page. Each module opens its own from the Settings button at the top right of its Integrations tab; DovahWheel's from the Wheels tab. A module with nothing but settings (DovahMenu) shows them on its tab straight away. DovahHub's Settings keeps its own sections, and the empty stack of dividers under Theme is gone.
+- Wardrobe: help text, buttons, lists and fields in all three columns line up with their headings, in Your outfits and Companions.
+- Diagnostics for the player's hair in full-body previews: each new copy logs its hair shapes against the live ones (alpha, shader flags, textures, tint, skin bones) and what differs. Nothing else about previews changes.
+
 # 0.95.12-beta
 - Sixteen machine-translated texts in Italian, Japanese, Korean, Polish and Turkish no longer show stray text copied from other entries or hidden zero-width spaces; "Following you" reads correctly in Italian and Polish.
 - The full Chinese, Japanese and Korean fonts used to build the subsets are no longer kept in the source history.
