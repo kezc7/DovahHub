@@ -9,6 +9,8 @@
 .wf-talk-summary { margin: 0 0 .9rem; color: var(--ink-soft); font-size: 1rem; }
 .wf-talk-tools { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 0 0 .8rem; }
 .wf-talk-tools .hearth-search { width: 100%; }
+/* The filters never grow past the column (they would run under the portrait); their chips wrap instead. */
+.wf-talk-tools > .hearth-companion-filters { flex: 0 1 auto; max-width: 100%; min-width: 0; }
 .wf-talk-lines { flex: 1 1 auto; min-height: 0; max-height: 24rem; overflow-y: auto; }
 .wf-talk-line { position: relative; margin: 0; padding: .75rem 0 .75rem 1.1rem; border-bottom: 1px solid var(--line-soft); }
 .wf-talk-line::before { content: ""; position: absolute; left: 0; top: 1rem; bottom: 1rem; width: 2px; background: rgba(var(--line-rgb), .35); }
