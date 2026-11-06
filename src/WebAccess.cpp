@@ -1,4 +1,5 @@
 #include "WebAccess.h"
+#include "UiText.h"
 #include "third_party/nlohmann/json.hpp"
 #include "third_party/httplib/httplib.h"
 #include <iphlpapi.h>
@@ -205,6 +206,14 @@ namespace DovahHub::Web
             }
             bool ExecuteJavaScript(Host::View::ViewHandle a_view, const char* a_script) override
             {
+                // Texts native built since the last script go first, so the page knows them by the time
+                // this script shows them.
+                const auto learned = UiText::TakeScript();
+                if (!learned.empty()) {
+                    const auto script = learned + (a_script ? a_script : "");
+                    Broadcast(script.c_str());
+                    return browsersOnly || real->ExecuteJavaScript(a_view, script.c_str());
+                }
                 Broadcast(a_script);
                 return browsersOnly || real->ExecuteJavaScript(a_view, a_script);
             }
@@ -618,7 +627,7 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
         Routes(*next);
         const char* host = a_settings.network ? "0.0.0.0" : "127.0.0.1";
         if (a_settings.port < 1024 || !next->bind_to_port(host, a_settings.port)) {
-            problem = std::format("Port {} is in use or not allowed. Try another.", a_settings.port);
+            problem = UiText::Ui("Port {0} is in use or not allowed. Try another.", a_settings.port);
             logger::warn("DovahHub: web access couldn't start: {}", problem);
             return;
         }

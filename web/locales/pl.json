@@ -2396,5 +2396,9 @@
   "s_8cdc0b66916e": "wykute bronie",
   "s_60496614bcdb": "ulepszone bronie",
   "s_f1d3694a9acf": "poznane słowa mocy",
-  "s_9f9be498941a": "Port {0} jest zajęty lub niedozwolony. Spróbuj innego."
+  "s_9f9be498941a": "Port {0} jest zajęty lub niedozwolony. Spróbuj innego.",
+  "s_ec3890fb6ec4": "{0} nie jest założone.",
+  "s_c6846803e838": "{0} nie jest w ulubionych.",
+  "s_cd1231f27e57": "{0} nie jest mocą.",
+  "s_e1b2dee0f791": "{0} to teraz ich codzienny strój; w podróży noszą {1}."
 }

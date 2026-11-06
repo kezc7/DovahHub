@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Biography.h"
+#include "UiText.h"
 #include <atomic>
 #include <algorithm>
 #include <cctype>
@@ -409,7 +410,7 @@ namespace DovahHub::Biography
         const bool success=WriteFile(output,contents.data(),static_cast<DWORD>(contents.size()),&written,nullptr) && written==contents.size();
         CloseHandle(output);
         if(!success) return "The story export could not be written completely.";
-        return "Exported to "+path.string();
+        return Ui("Exported to {0}",path.string());
     }
     void Save(SKSE::SerializationInterface* api) {
         const std::lock_guard lock{mutex}; const auto text=store.Encode();

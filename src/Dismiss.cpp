@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Dismiss.h"
+#include "UiText.h"
 
 #include "api/DFC_API.h"
 
@@ -130,7 +131,7 @@ namespace DovahHub::Dismiss
             const auto kind = dfc->GetFollowerKind(a_actor->GetFormID());
             if (kind == DFC_API::kFollowerOwnAI) {
                 result["route"] = "own";
-                result["message"] = name + " follows you their own way; part ways in their dialogue.";
+                result["message"] = Ui("{0} follows you their own way; part ways in their dialogue.", name);
                 logger::info("DovahHub: dismiss {:08X} {}: own (DFC leaves them to their own AI){}", a_actor->GetFormID(), name, a_force ? ", force kick refused" : "");
                 return result;
             }
@@ -139,9 +140,9 @@ namespace DovahHub::Dismiss
                 if (done != DFC_API::Result::NotInParty) {
                     result["route"] = "dfc";
                     result["ok"] = done == DFC_API::Result::Ok;
-                    result["message"] = done == DFC_API::Result::Ok ? name + " left your party." :
-                                        done == DFC_API::Result::NotReady ? "Dovah Follower Control is switched off, so " + name + " can't be dismissed here." :
-                                                                            "Dovah Follower Control didn't dismiss " + name + ".";
+                    result["message"] = done == DFC_API::Result::Ok ? Ui("{0} left your party.", name) :
+                                        done == DFC_API::Result::NotReady ? Ui("Dovah Follower Control is switched off, so {0} can't be dismissed here.", name) :
+                                                                            Ui("Dovah Follower Control didn't dismiss {0}.", name);
                     logger::info("DovahHub: dismiss {:08X} {}: dfc -> {}{}", a_actor->GetFormID(), name, static_cast<int>(done), a_force ? ", force kick refused" : "");
                     return result;
                 }
@@ -152,9 +153,9 @@ namespace DovahHub::Dismiss
         if (!a_force) {
             result["route"] = route;
             result["ok"] = route != "none";
-            result["message"] = route == "nff" ? "NFF is dismissing " + name + "." :
-                                route == "game" ? name + " is dismissed." :
-                                                  "Neither NFF nor the game's follower system has " + name + ": they likely keep their own AI. Force kick can still clear the game's follower marks.";
+            result["message"] = route == "nff" ? Ui("NFF is dismissing {0}.", name) :
+                                route == "game" ? Ui("{0} is dismissed.", name) :
+                                                  Ui("Neither NFF nor the game's follower system has {0}: they likely keep their own AI. Force kick can still clear the game's follower marks.", name);
             logger::info("DovahHub: dismiss {:08X} {}: {}", a_actor->GetFormID(), name, route);
             return result;
         }
@@ -169,7 +170,7 @@ namespace DovahHub::Dismiss
         started = Call(actor, "EvaluatePackage") && started;
         result["route"] = "force";
         result["ok"] = started;
-        result["message"] = started ? name + " is no longer marked as following you." : "The game's script engine didn't take the kick.";
+        result["message"] = started ? Ui("{0} is no longer marked as following you.", name) : "The game's script engine didn't take the kick.";
         logger::info("DovahHub: force kick {:08X} {}: {} ({})", a_actor->GetFormID(), name, started ? "sent" : "failed", route);
         return result;
     }

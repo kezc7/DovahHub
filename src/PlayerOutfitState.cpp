@@ -2,6 +2,7 @@
 #include "pch.h"
 #endif
 #include "PlayerOutfitState.h"
+#include "UiText.h"
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -63,18 +64,18 @@ namespace DovahHub::PlayerOutfits
         std::uint32_t slots=0;
         for(const auto& piece:wanted) {
             const auto found=FindPiece(piece,carried);
-            if(found<0) {plan.error=(found==-2 ? "Ambiguous item identity: " : "Not carried or changed: ")+piece.name;return plan;}
+            if(found<0) {plan.error=found==-2 ? Ui("Ambiguous item identity: {0}",piece.name) : Ui("Not carried or changed: {0}",piece.name);return plan;}
             const auto index=static_cast<std::size_t>(found);
             const auto& item=carried[index];
             if(!selected.insert(index).second || (slots & item.slots)) {plan.error="Outfit pieces compete for the same equipment slot.";return plan;}
             slots|=item.slots;
-            if(item.blocked) {plan.error="The game does not allow using "+item.name+" in a preset.";return plan;}
+            if(item.blocked) {plan.error=Ui("The game does not allow using {0} in a preset.",item.name);return plan;}
             if(!item.worn) plan.equip.push_back(index);
         }
         for(std::size_t i=0;i<carried.size();++i) if(carried[i].worn && !selected.contains(i)) {
             if(carried[i].protectedPiece) {
                 if(keepProtected) continue;
-                plan.error="Cannot remove protected or quest equipment: "+carried[i].name;return plan;
+                plan.error=Ui("Cannot remove protected or quest equipment: {0}",carried[i].name);return plan;
             }
             plan.remove.push_back(i);
         }

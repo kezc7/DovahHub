@@ -1,0 +1,88 @@
+#pragma once
+// Interface text native builds from parts ("Made " + name + "."). Ui() takes the English template the
+// catalogue holds (web/locales/en.json, "Made {0}.") and the parts, and returns the English words, so logs,
+// the HUD and the English page read as before. It also keeps the template and parts for that text; they
+// go to the page ahead of the next script it receives (TakeScript), so the page shows the text in its
+// language from the catalogue instead of guessing the template from the words.
+// No game types here, so the native tests can use it.
+#include "third_party/nlohmann/json.hpp"
+#include <cstddef>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+namespace DovahHub::UiText
+{
+    struct Entry
+    {
+        std::string text, templ;
+        std::vector<std::string> parts;
+    };
+
+    // Bounded: while no page is open nothing takes them, and the oldest go first.
+    inline constexpr std::size_t kMaxPending = 512;
+    inline std::mutex mutex;
+    inline std::vector<Entry> pending;
+
+    inline std::string Part(std::string_view a_value) { return std::string(a_value); }
+    inline std::string Part(const std::string& a_value) { return a_value; }
+    inline std::string Part(const char* a_value) { return a_value ? std::string(a_value) : std::string(); }
+    template <class T>
+        requires std::is_integral_v<T>
+    std::string Part(T a_value)
+    {
+        return std::to_string(a_value);
+    }
+
+    // {0}, {1}, ... replaced by the parts; anything else is kept.
+    inline std::string Fill(std::string_view a_templ, const std::vector<std::string>& a_parts)
+    {
+        std::string out;
+        out.reserve(a_templ.size() + 32);
+        for (std::size_t i = 0; i < a_templ.size(); ++i) {
+            if (a_templ[i] == '{') {
+                std::size_t j = i + 1, n = 0;
+                while (j < a_templ.size() && a_templ[j] >= '0' && a_templ[j] <= '9') n = n * 10 + (a_templ[j++] - '0');
+                if (j > i + 1 && j < a_templ.size() && a_templ[j] == '}' && n < a_parts.size()) {
+                    out += a_parts[n];
+                    i = j;
+                    continue;
+                }
+            }
+            out += a_templ[i];
+        }
+        return out;
+    }
+
+    template <class... A>
+    std::string Ui(std::string_view a_templ, const A&... a_parts)
+    {
+        std::vector<std::string> parts{ Part(a_parts)... };
+        auto text = Fill(a_templ, parts);
+        const std::lock_guard lock{ mutex };
+        if (pending.size() >= kMaxPending) pending.erase(pending.begin());
+        pending.push_back({ text, std::string(a_templ), std::move(parts) });
+        return text;
+    }
+
+    // The page call that teaches it the texts built since the last one; empty when there are none.
+    inline std::string TakeScript()
+    {
+        std::vector<Entry> taken;
+        {
+            const std::lock_guard lock{ mutex };
+            taken.swap(pending);
+        }
+        if (taken.empty()) return {};
+        nlohmann::json list = nlohmann::json::array();
+        for (const auto& e : taken) list.push_back({ { "s", e.text }, { "t", e.templ }, { "a", e.parts } });
+        return "window.DovahHubI18n&&DovahHubI18n.learn(" + list.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
+    }
+}
+
+namespace DovahHub
+{
+    using UiText::Ui;
+}

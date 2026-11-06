@@ -302,7 +302,11 @@ function cppStrings(source) {
 const nativeFiles = fs.readdirSync(path.join(root, 'src')).filter(f => /\.(?:cpp|h)$/.test(f));
 for (const f of nativeFiles) {
   for (const s of cppStrings(read('src/' + f))) {
-    if (!prose(s.value) || !/\s/.test(s.value.trim()) && !/^[A-Z][a-z]{2,}$/.test(s.value.trim())) continue;
+    // Words joined to other text with + are part of a sentence being built, however short (" reached ").
+    const q = '"' + s.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"', qa = s.context.indexOf(q);
+    const joined = qa >= 0 && (/\+\s*$/.test(s.context.slice(0, qa)) || /^\s*\+/.test(s.context.slice(qa + q.length))) &&
+      /[A-Za-z]{2,}/.test(s.value) && !/^[\w.-]+:?$|^window\.|[\\/"{}[\]<>=]/.test(s.value.trim());
+    if (!joined && (!prose(s.value) || !/\s/.test(s.value.trim()) && !/^[A-Z][a-z]{2,}$/.test(s.value.trim()))) continue;
     if (allow.names.includes(s.value.trim())) continue;
     // A string after a // comment is part of the comment.
     const comment = s.context.indexOf('//');
@@ -313,7 +317,16 @@ for (const f of nativeFiles) {
     s.value = s.value.replace(/\{(?::[^}]*)?\}/g, () => '{' + field++ + '}');
     // JSON field names, ini keys and script calls are not text.
     if (/^[A-Za-z]+$/.test(s.value) && /"\s*[,:\]]|\["|\{ *"/.test(s.context.slice(s.context.indexOf('"' + s.value + '"') + s.value.length + 1, s.context.indexOf('"' + s.value + '"') + s.value.length + 4))) continue;
-    if (englishValues.has(s.value.trim())) continue;
+    // A sentence built from parts goes through Ui("template", parts...), and its template must be the
+    // catalogue's own English: native says how it built the text, so the page never guesses.
+    const call = s.context.indexOf('"' + s.raw.slice(0, 12));
+    if (call >= 0 && /\bUi\(\s*$/.test(s.context.slice(0, call))) {
+      if (!englishValues.has(s.raw)) add('native-key', 'src/' + f + ':' + s.line, s.raw);
+      continue;
+    }
+    // std::format("Charged to {:.0f}%.", ...) builds a sentence too: it must say how, through Ui().
+    const built = s.raw !== s.value && /[A-Za-z]{2,}/.test(s.value.replace(/\{\d+\}/g, ''));
+    if (!built && englishValues.has(s.value.trim())) continue;
     // Not text: comparisons and lookups, file and plugin names, path parts, scripts, ini comments,
     // engine node names and the module API's own error replies.
     const quoted = '"' + s.raw.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
@@ -323,25 +336,26 @@ for (const f of nativeFiles) {
     if (/\/\s*$/.test(before.trimEnd()) || /^\s*\//.test(after)) continue;
     if (/\.(?:esm|esp|esl|dll|ini|json|log|png|jpe?g|nif|dds|txt|md)$/i.test(s.value.trim()) || /^(?:window\.|; )|&& window\./.test(s.value.trim())) continue;
     if (/^\s*<</.test(s.context) || /"error"\s*[,\]]\s*(?:=\s*)?$/.test(before.trimEnd()) || /\["error"\]\s*=\s*$/.test(before)) continue;
-    // A piece of a sentence native builds ("Not enough " + name + "."): the catalogue has the whole
-    // sentence as a template the page matches on arrival.
-    const piece = s.value.trim();
-    if (piece.length >= 3 && (templateValues.some(t => t.includes(piece)) || piece.length >= 6 && Object.values(en).some(t => t.includes(piece)))) continue;
     if ((allow.native[f] || []).includes(s.value)) continue;
     add('native', 'src/' + f + ':' + s.line, s.value);
   }
 }
 
+// Keyed text reaches the page: the view wrapper sends what Ui() recorded ahead of every script, and the
+// page learns it before matching by words.
+if (!/ExecuteJavaScript[\s\S]{0,400}UiText::TakeScript\(\)/.test(read('src/WebAccess.cpp'))) add('native-key', 'src/WebAccess.cpp', 'the page script wrapper must send UiText::TakeScript() first');
+if (!/learn: learn/.test(read('web/i18n.js')) || !/const keyed = fromLearned\(text\);\s*if \(keyed\) return keyed;\s*\/\/ Text native sent before/.test(read('web/i18n.js'))) add('native-key', 'web/i18n.js', 'native() must look up keyed text before matching words');
+
 // ---- report ----
 const byLang = {};
 for (const lang of LANGS) byLang[lang] = Object.assign({}, catalogueCounts[lang]);
-const shared = { page: 0, html: 0, native: 0, phrase: 0, key: 0 };
+const shared = { page: 0, html: 0, native: 0, 'native-key': 0, phrase: 0, key: 0 };
 for (const f of findings) if (f.lang === '*') shared[f.kind]++;
 const total = findings.length;
 if (process.argv.includes('--list')) for (const f of findings) console.log([f.kind, f.lang, f.where, JSON.stringify(f.text)].join('\t'));
 const jsonAt = process.argv.indexOf('--json');
 if (jsonAt > 0) fs.writeFileSync(process.argv[jsonAt + 1], JSON.stringify({ perLanguage: byLang, shared }, null, 2));
 console.log('catalogue (missing/placeholder/identical/english): ' + LANGS.map(l => l + ' ' + Object.values(byLang[l]).join('/')).join('  '));
-console.log('text outside the catalogue (every language): page scripts ' + shared.page + ', page markup ' + shared.html + ', native ' + shared.native + ', phrases not in the catalogue ' + shared.phrase + ', unknown keys ' + shared.key);
+console.log('text outside the catalogue (every language): page scripts ' + shared.page + ', page markup ' + shared.html + ', native ' + shared.native + ', Ui templates not in the catalogue ' + shared['native-key'] +', phrases not in the catalogue ' + shared.phrase + ', unknown keys ' + shared.key);
 if (total) { console.log('FAIL translation coverage: ' + total + ' findings (run with --list)'); process.exit(1); }
 console.log('PASS translation coverage: ' + Object.keys(en).length + ' messages in ' + LANGS.length + ' languages, no text outside the catalogue');

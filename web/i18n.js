@@ -86,6 +86,8 @@
     // Exact first: the nested wardrobe forms below come before any general template.
     const exactKey = englishKeys.get(value);
     if (exactKey) return message(exactKey);
+    const keyed = fromLearned(value.trim());
+    if (keyed) { keyed.original = value; return keyed; }
     const unchanged = ' Nothing was changed.';
     if (value.endsWith(unchanged)) return join([result(value.slice(0, -unchanged.length)), ui(unchanged)]);
     const retry = 'Last attempt: ';
@@ -126,17 +128,49 @@
     if (!m) return null;
     return phrase('{0}, day {1} of {2}', [phrase(m[1]), m[2], phrase(m[3])]);
   }
+  // Texts native built with Ui(): their words, with the catalogue template and parts that made them.
+  // Native sends them ahead of the script that shows them, so these need no guessing.
+  const learned = new Map();
+  function learn(list) {
+    (Array.isArray(list) ? list : []).forEach(entry => {
+      if (!entry || typeof entry.s !== 'string' || typeof entry.t !== 'string') return;
+      const text = entry.s.trim();
+      learned.delete(text);
+      learned.set(text, { t: entry.t, a: Array.isArray(entry.a) ? entry.a.map(String) : [] });
+    });
+    while (learned.size > 4000) learned.delete(learned.keys().next().value);
+  }
+  function fromLearned(text) {
+    const entry = learned.get(text);
+    if (!entry) return null;
+    const key = englishKeys.get(entry.t);
+    if (!key) { gap('no catalogue entry for native template "' + entry.t + '"'); return null; }
+    return message(key, entry.a.map(part => nativePart(part.trim(), false)));
+  }
+  // Each gap once, in DovahHub.log: native English the catalogue doesn't have shows in English.
+  const gaps = new Set();
+  function gap(line) {
+    if (gaps.has(line) || gaps.size >= 300) return;
+    gaps.add(line);
+    const log = '[i18n] ' + line;
+    try { console.warn(log); } catch (error) { /* no console */ }
+    if (typeof window.dovahhubLog === 'function') window.dovahhubLog(log);
+  }
   function native(value) {
     if (value == null || value instanceof Message || typeof value !== 'string') return value;
     const text = value.trim();
     if (!text) return value;
     const found = lookupNative(text);
     if (found) found.original = value;
+    else if (language !== 'en' && /[A-Za-z]{2,}\s+[A-Za-z]{2,}/.test(text)) gap('no translation for native text "' + text.slice(0, 200) + '" (' + language + ')');
     return found || value;
   }
   function lookupNative(text) {
     const key = englishKeys.get(text);
     if (key) return message(key);
+    const keyed = fromLearned(text);
+    if (keyed) return keyed;
+    // Text native sent before it said how it was built (records kept in the save): matched by its words.
     const date = nativeDate(text);
     if (date) return date;
     if (!templates) compileTemplates();
@@ -154,6 +188,8 @@
   function nativePart(text, isList) {
     const key = englishKeys.get(text);
     if (key) return message(key);
+    const keyed = fromLearned(text);
+    if (keyed) return keyed;
     const date = nativeDate(text);
     if (date) return date;
     const tier = /^(.+) (I|II|III|IV|V)$/.exec(text);
@@ -260,7 +296,7 @@
     if (save && typeof window.dovahhubSetLanguage === 'function') window.dovahhubSetLanguage(JSON.stringify({ language: language }));
     window.dispatchEvent(new CustomEvent('dovahhubLanguageChanged', { detail: { language: language } }));
   }
-  window.DovahHubI18n = { message: message, ui: ui, phrase: phrase, join: join, result: result, native: native, setText: setText, textNode: textNode, setHTML: setHTML, setAttribute: setAttribute,
+  window.DovahHubI18n = { message: message, ui: ui, phrase: phrase, join: join, result: result, native: native, learn: learn, setText: setText, textNode: textNode, setHTML: setHTML, setAttribute: setAttribute,
     setLanguage: setLanguage, ready: () => pending, languages: languages, getLanguage: () => language, applyStatic: applyStatic };
   document.documentElement.lang = language;
   document.documentElement.dataset.language = language;

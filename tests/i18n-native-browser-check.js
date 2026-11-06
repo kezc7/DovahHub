@@ -24,6 +24,24 @@ module.exports = async function () {
   check(tier.textContent === 'Ich errang Wanderer II, mit 150 entdeckte Orte.', 'a milestone with its tier: ' + tier.textContent);
   check(N('Sweetroll') === 'Sweetroll', 'a game record that is no phrase is returned as it is');
   check(String(api.ui('Equipped Steel Sword.')) === 'Steel Sword ausgerüstet.', 'results shown through ui() match templates too');
+  // Keyed text: native says which template and parts made the words, so nothing is guessed, even for a
+  // name that would fool matching by words ("Equipped Blade of Woe in your left hand" as one item name).
+  api.learn([{ s: 'Equipped Blade in your left hand.', t: 'Equipped {0}.', a: ['Blade in your left hand'] },
+    { s: 'Riverwood and Helgen', t: '{0} and {1}', a: ['Riverwood', 'Helgen'] },
+    { s: 'I travelled on, discovering Riverwood and Helgen.', t: 'I travelled on, discovering {0}.', a: ['Riverwood and Helgen'] }]);
+  check(String(N('Equipped Blade in your left hand.')) === 'Blade in your left hand ausgerüstet.', 'keyed text uses its own template and parts');
+  check(String(N('I travelled on, discovering Riverwood and Helgen.')) === 'Ich reiste weiter und entdeckte Riverwood und Helgen.', 'a keyed part that is itself keyed text is translated too');
+  // Native English nobody can translate is logged once, so gaps show in DovahHub.log.
+  const logged = [];
+  const realLog = window.dovahhubLog;
+  window.dovahhubLog = line => logged.push(line);
+  N('Something native says that the catalogue has never heard of.');
+  N('Something native says that the catalogue has never heard of.');
+  api.learn([{ s: 'Brand new words', t: 'Brand new {0}', a: ['words'] }]);
+  N('Brand new words');
+  window.dovahhubLog = realLog;
+  check(logged.filter(l => l.includes('never heard of')).length === 1, 'an untranslated native text is logged once: ' + logged.length);
+  check(logged.some(l => l.includes('no catalogue entry for native template "Brand new {0}"')), 'a keyed template missing from the catalogue is logged');
   await api.setLanguage('ja', false);
   check(date.textContent === '収穫の月17日（モルンダス）', 'Japanese date: ' + date.textContent);
   await api.setLanguage('en', false);

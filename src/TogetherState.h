@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "UiText.h"
 
 namespace DovahHub::Together
 {
@@ -104,9 +105,9 @@ namespace DovahHub::Together
                     companion.firstDays = now.days;
                     companion.firstDate = Clip(now.date);
                     companion.firstPlace = Clip(now.place);
-                    Add(companion, { now.days, now.date, "met", "Began travelling with you", now.place, true });
+                    Add(companion, { now.days, now.date, "met", Ui("Began travelling with you"), now.place, true });
                 } else if (!party.count(key) && companion.lastSeen >= 0 && now.days - companion.lastSeen > 1.0) {
-                    Add(companion, { now.days, now.date, "rejoined", "Travelling with you again", now.place, false });
+                    Add(companion, { now.days, now.date, "rejoined", Ui("Travelling with you again"), now.place, false });
                 } else if (party.count(key) && counted) {
                     companion.daysTogether += step;
                 }
@@ -133,7 +134,7 @@ namespace DovahHub::Together
                     ++c.dragons;
                     const bool first = !c.firstDragon;
                     c.firstDragon = true;
-                    Add(c, { now.days, now.date, "dragon", victim.empty() ? "Slew a dragon together" : "Slew the dragon " + victim + " together", now.place, first });
+                    Add(c, { now.days, now.date, "dragon", victim.empty() ? Ui("Slew a dragon together") : Ui("Slew the dragon {0} together", victim), now.place, first });
                 }
             });
             ++revision;
@@ -143,7 +144,7 @@ namespace DovahHub::Together
         {
             ForParty([&](Companion& c) {
                 ++c.places;
-                if (notable && !name.empty()) Add(c, { now.days, now.date, "discovery", "Discovered " + name, name, false });
+                if (notable && !name.empty()) Add(c, { now.days, now.date, "discovery", Ui("Discovered {0}", name), name, false });
             });
             ++revision;
         }
@@ -155,7 +156,7 @@ namespace DovahHub::Together
                 ++c.quests;
                 const bool first = !c.firstQuest;
                 c.firstQuest = true;
-                Add(c, { now.days, now.date, "quest", "Finished “" + name + "” together", now.place, first });
+                Add(c, { now.days, now.date, "quest", Ui("Finished “{0}” together", name), now.place, first });
             });
             ++revision;
         }
@@ -173,12 +174,13 @@ namespace DovahHub::Together
             auto& c = it->second;
             c.gifts += static_cast<unsigned>(count);
             const std::string label = count > 1 ? item + " (" + std::to_string(count) + ")" : item;
+            static const std::string gave = "You gave them ";
             // Gifts within the same game hour share one moment.
             if (!c.moments.empty() && c.moments.back().kind == "gift" && now.days - c.moments.back().days < 1.0 / 24.0) {
                 auto& text = c.moments.back().text;
-                if (text.size() < 200) text += ", " + label;
+                if (text.size() < 200) text = text.starts_with(gave) ? Ui("You gave them {0}", text.substr(gave.size()) + ", " + label) : text + ", " + label;
             } else {
-                Add(c, { now.days, now.date, "gift", "You gave them " + label, now.place, false });
+                Add(c, { now.days, now.date, "gift", Ui("You gave them {0}", label), now.place, false });
             }
             ++revision;
         }

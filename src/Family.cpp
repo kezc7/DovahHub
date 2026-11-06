@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "UiText.h"
 #include "Family.h"
 #include <algorithm>
 #include <cctype>
@@ -70,7 +71,7 @@ namespace DovahHub::Family
                 m.sourceKey="actor:"+std::to_string(m.actor);
                 Import(state,m); ++found;
             }
-            providers.push_back({{"name",editor},{"status",std::to_string(found)+" occupied family aliases read"}});
+            providers.push_back({{"name",editor},{"status",DovahHub::Ui("{0} occupied family aliases read",found)}});
         }
         RE::BSTSmartPointer<RE::BSScript::Object> FertilityStorage()
         {
@@ -163,7 +164,7 @@ namespace DovahHub::Family
                 providers.push_back({{"name","Fertility Mode Reloaded"},{"status","Ambiguous or invalid registry; no automatic changes made"}}); return;
             }
             for (const auto& m:discovered) Import(state,m);
-            providers.push_back({{"name","Fertility Mode Reloaded"},{"status",std::to_string(discovered.size())+" registry children read; historical other parents need confirmation"}});
+            providers.push_back({{"name","Fertility Mode Reloaded"},{"status",DovahHub::Ui("{0} registry children read; historical other parents need confirmation",discovered.size())}});
             if (data->LookupModByName("Fertility Adventures.esp")) providers.push_back({{"name","Fertility Adventures"},{"status","Manual assignment available; unique-child reader not verified"}});
         }
     }

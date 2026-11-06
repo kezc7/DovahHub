@@ -1,4 +1,6 @@
 #include "pch.h"
+#include "UiText.h"
+using DovahHub::Ui;
 
 // The UI host is PrismaUI. The Meridian preview headers stay for now; their APIs are never
 // acquired, so those paths stay off.
@@ -2233,8 +2235,7 @@ namespace
         if (!error && folder != served && owner == "overwrite") {
             logger::info("DovahHub: page folder is {} (Mod Organizer's overwrite also has one: fine under PrismaUI)", utf8(served));
         } else if (!error && folder != served) {
-            g_servedFolderWarning = "DovahHub can't open its page: more than one DovahHub mod is enabled (" + owner +
-                                    " is also installed). In Mod Organizer, untick the older DovahHub, then restart the game.";
+            g_servedFolderWarning = Ui("DovahHub can't open its page: more than one DovahHub mod is enabled ({0} is also installed). In Mod Organizer, untick the older DovahHub, then restart the game.", owner);
             logger::error("DovahHub: two DovahHub page folders: {} and {}. Untick the older DovahHub mod.",
                           utf8(folder), utf8(served));
         } else {
@@ -9551,7 +9552,7 @@ namespace
         const auto folded = LowerNoSpaces(spellName);
         for (const char* stone : kStandingStones) {
             if (folded.find(LowerNoSpaces(stone) + "stone") != std::string::npos) {
-                return std::string("The ") + stone + " Stone";
+                return Ui("The {0} Stone", stone);
             }
         }
         return {};
@@ -9567,7 +9568,7 @@ namespace
         constexpr const char* powers[] = { "Beast", "Earth", "Sun", "Tree", "Water", "Wind" };
         for (const char* power : powers) {
             const auto key=LowerNoSpaces(power) + "stone";
-            if (folded.find(key) != std::string::npos || editor.find(key) != std::string::npos) return std::string(power) + " Stone";
+            if (folded.find(key) != std::string::npos || editor.find(key) != std::string::npos) return Ui("{0} Stone", power);
         }
         return {};
     }
@@ -9987,7 +9988,7 @@ namespace
         ++it->kills;
         if (it->category == "Dragons") {
             // Every dragon slain goes in the journey log.
-            AddJourneyEntry("dragon", "Slew " + it->name, "", "");
+            AddJourneyEntry("dragon", Ui("Slew {0}", it->name), "", "");
         }
         it->maxLevel = (std::max)(it->maxLevel, level);
         it->lastDays = days;
@@ -10228,7 +10229,7 @@ namespace
         {
             if (a_event && a_event->newLevel > 0) {
                 const auto level = std::to_string(a_event->newLevel);
-                AddJourneyEntry("level", "Reached level " + level, "", "level:" + level);
+                AddJourneyEntry("level", Ui("Reached level {0}", level), "", "level:" + level);
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -10611,17 +10612,17 @@ namespace
         const char* rawName = item->GetName();
         const std::string name = rawName && rawName[0] ? rawName : "item";
         if (!recipe->CanBeCreatedOnWorkbench(station.furniture, true)) {
-            return { false, name + " can't be made here." };
+            return { false, Ui("{0} can't be made here.", name) };
         }
         for (std::uint32_t i = 0; i < recipe->requiredItems.numContainerObjects; ++i) {
             const auto* entry = recipe->requiredItems.containerObjects[i];
             if (entry && entry->obj && CraftMaterialCount(player, entry->obj) < std::abs(entry->count)) {
                 const char* materialName = entry->obj->GetName();
-                return { false, "Not enough " + std::string(materialName && materialName[0] ? materialName : "materials") + "." };
+                return { false, Ui("Not enough {0}.", materialName && materialName[0] ? std::string(materialName) : std::string("materials")) };
             }
         }
         if (!recipe->CreateItem()) {
-            return { false, "Couldn't make " + name + "." };
+            return { false, Ui("Couldn't make {0}.", name) };
         }
 
         float experience = 0.0f;
@@ -10649,7 +10650,7 @@ namespace
         const auto count = std::max<std::uint16_t>(recipe->data.numConstructed, 1);
         logger::info("DovahHub: crafted {:08X} -> {} x{} ({} {} experience)", formId, name, count, experience,
                      IsCraftSkill(station.skill) ? SkillName(station.skill) : "no");
-        return { true, count > 1 ? "Made " + name + " (" + std::to_string(count) + ")." : "Made " + name + "." };
+        return { true, count > 1 ? Ui("Made {0} ({1}).", name, count) : Ui("Made {0}.", name) };
     }
 
     // --- Mods tab (SkyUI's MCM). No script is shipped. We call SkyUI's own functions on the
@@ -11013,7 +11014,7 @@ namespace
             });
         });
         if (!started) {
-            SendMcmResult(false, std::string("This mod's menu didn't respond (") + function + ").");
+            SendMcmResult(false, Ui("This mod's menu didn't respond ({0}).", function));
         }
     }
 
@@ -11900,26 +11901,26 @@ namespace
         if (action == "equip" || action == "equipLeft") {
             const bool left = action == "equipLeft";
             if (!IsEquippable(kind) || (left && (kind != ItemKind::OneHandedWeapon || !g_leftHandSlot))) {
-                return { false, name + " can't be equipped that way." };
+                return { false, Ui("{0} can't be equipped that way.", name) };
             }
             const auto instance = unwornInstance();
             if (!instance) {
-                return { false, name + " is already equipped." };
+                return { false, Ui("{0} is already equipped.", name) };
             }
             const std::uint32_t count = kind == ItemKind::Ammo ? static_cast<std::uint32_t>(unwornCount) : 1u;
             equipManager->EquipObject(player, object, *instance, count, left ? g_leftHandSlot : nullptr, false, false, true, true);
-            return { true, left ? "Equipped " + name + " in your left hand." : "Equipped " + name + "." };
+            return { true, left ? Ui("Equipped {0} in your left hand.", name) : Ui("Equipped {0}.", name) };
         }
 
         if (action == "unequip") {
             if (inst.wornCount <= 0) {
-                return { false, name + " isn't equipped." };
+                return { false, Ui("{0} isn't equipped.", name) };
             }
             auto* worn = inst.wornRight ? inst.wornRight : inst.wornLeft;
             const RE::BGSEquipSlot* slot = worn == inst.wornLeft && !inst.wornRight ? g_leftHandSlot : nullptr;
             const std::uint32_t count = kind == ItemKind::Ammo ? static_cast<std::uint32_t>(inst.wornCount) : 1u;
             equipManager->UnequipObject(player, object, worn, count, slot, false, false, true, true);
-            return { true, "Unequipped " + name + "." };
+            return { true, Ui("Unequipped {0}.", name) };
         }
 
         if (action == "moveLeft" || action == "moveRight") {
@@ -11927,40 +11928,40 @@ namespace
             auto* from = toLeft ? inst.wornRight : inst.wornLeft;
             auto* other = toLeft ? inst.wornLeft : inst.wornRight;
             if (kind != ItemKind::OneHandedWeapon || !g_leftHandSlot || !from || other || unwornCount != 0) {
-                return { false, name + " can't be moved that way." };
+                return { false, Ui("{0} can't be moved that way.", name) };
             }
             // Only the unequip happens here. The equip runs on the next task against a fresh inventory
             // read, so no ExtraDataList pointer is held across the change.
             equipManager->UnequipObject(player, object, from, 1, toLeft ? nullptr : g_leftHandSlot, false, false, true, true);
-            InventoryActionOutcome outcome{ true, "Unequipped " + name + "." };
+            InventoryActionOutcome outcome{ true, Ui("Unequipped {0}.", name) };
             outcome.followUp = toLeft ? "equipLeft" : "equip";
             return outcome;
         }
 
         if (action == "unequipLeft") {
             if (!inst.wornLeft || kind != ItemKind::OneHandedWeapon || !g_leftHandSlot) {
-                return { false, name + " isn't in your left hand." };
+                return { false, Ui("{0} isn't in your left hand.", name) };
             }
             equipManager->UnequipObject(player, object, inst.wornLeft, 1, g_leftHandSlot, false, false, true, true);
-            return { true, "Unequipped " + name + " from your left hand." };
+            return { true, Ui("Unequipped {0} from your left hand.", name) };
         }
 
         if (action == "use") {
             if (kind != ItemKind::Consumable) {
-                return { false, name + " can't be used from here." };
+                return { false, Ui("{0} can't be used from here.", name) };
             }
             const auto instance = unwornInstance();
             if (!instance) {
-                return { false, name + " can't be used right now." };
+                return { false, Ui("{0} can't be used right now.", name) };
             }
             equipManager->EquipObject(player, object, *instance, 1, nullptr, false, false, true, true);
-            return { true, "Used " + name + "." };
+            return { true, Ui("Used {0}.", name) };
         }
 
         if (action == "read") {
             auto* book = object->As<RE::TESObjectBOOK>();
             if (kind != ItemKind::Book || !book) {
-                return { false, name + " isn't something you can read." };
+                return { false, Ui("{0} isn't something you can read.", name) };
             }
             // TESObjectBOOK::Read is the game's reading step: marks it read, gives a skill book's increase
             // once, teaches a tome's spell. Tomes have no book screen, so they're learned in place; other
@@ -11970,11 +11971,11 @@ namespace
                 const char* rawSpellName = spell ? spell->GetName() : nullptr;
                 const std::string spellName = rawSpellName && rawSpellName[0] != '\0' ? rawSpellName : "that spell";
                 if (spell && player->HasSpell(spell)) {
-                    return { false, "You already know " + spellName + "." };
+                    return { false, Ui("You already know {0}.", spellName) };
                 }
                 book->Read(player);
                 if (spell && player->HasSpell(spell)) {
-                    return { true, "Learned " + spellName + "." };
+                    return { true, Ui("Learned {0}.", spellName) };
                 }
                 return { true, "Read " + name + "." };
             }
@@ -11987,7 +11988,7 @@ namespace
                 return { false, "Quest items can't be dropped." };
             }
             if (unwornCount <= 0) {
-                return { false, "Unequip " + name + " before dropping it." };
+                return { false, Ui("Unequip {0} before dropping it.", name) };
             }
             const std::int32_t count = std::clamp<std::int32_t>(requested, 1, unwornCount);
             std::int32_t remaining = count;
@@ -12005,19 +12006,19 @@ namespace
                 remaining -= take;
             }
             const auto dropped = count - remaining;
-            return { true, dropped == 1 ? "Dropped " + name + "." : "Dropped " + std::to_string(dropped) + " × " + name + "." };
+            return { true, dropped == 1 ? Ui("Dropped {0}.", name) : Ui("Dropped {0} × {1}.", dropped, name) };
         }
 
         if (action == "favorite" || action == "unfavorite") {
             auto* changes = player->GetInventoryChanges();
             auto* realEntry = FindRealInventoryEntry(player, object);
             if (!changes || !realEntry) {
-                return { false, name + " can't be favourited from here." };
+                return { false, Ui("{0} can't be favourited from here.", name) };
             }
             if (action == "favorite") {
                 RE::ExtraDataList* xList = realEntry->extraLists && !realEntry->extraLists->empty() ? realEntry->extraLists->front() : nullptr;
                 changes->SetFavorite(realEntry, xList);
-                return { true, "Added " + name + " to favourites." };
+                return { true, Ui("Added {0} to favourites.", name) };
             }
             RE::ExtraDataList* favoriteList = nullptr;
             if (realEntry->extraLists) {
@@ -12029,10 +12030,10 @@ namespace
                 }
             }
             if (!favoriteList) {
-                return { false, name + " isn't a favourite." };
+                return { false, Ui("{0} isn't a favourite.", name) };
             }
             changes->RemoveFavorite(realEntry, favoriteList);
-            return { true, "Removed " + name + " from favourites." };
+            return { true, Ui("Removed {0} from favourites.", name) };
         }
 
         return { false, "Unknown action." };
@@ -12265,7 +12266,7 @@ namespace
         result["ok"] = charged;
         result["charged"] = true;
         result["charge"] = after;
-        result["message"] = charged ? std::format("Charged to {:.0f}%.", (std::min)(after, 100.0)) : "The game didn't charge it.";
+        result["message"] = charged ? Ui("Charged to {0}%.", std::format("{:.0f}", (std::min)(after, 100.0))) : "The game didn't charge it.";
         SendChargeResult(result);
     }
 
@@ -12615,10 +12616,10 @@ namespace
         }
         if (add) {
             favorites->SetFavorite(form);
-            return { true, "Added " + name + " to favourites." };
+            return { true, Ui("Added {0} to favourites.", name) };
         }
         favorites->RemoveFavorite(form);
-        return { true, "Removed " + name + " from favourites." };
+        return { true, Ui("Removed {0} from favourites.", name) };
     }
 
     MagicActionOutcome PerformMagicAction(RE::FormID formId, const std::string& action)
@@ -12643,7 +12644,7 @@ namespace
 
         if (auto* shout = form->As<RE::TESShout>()) {
             if (!shout->GetKnown()) {
-                return { false, "You don't know " + name + "." };
+                return { false, Ui("You don't know {0}.", name) };
             }
             if (action == "equipShout") {
                 equipManager->EquipShout(player, shout);
@@ -12652,17 +12653,17 @@ namespace
             if (action == "favorite" || action == "unfavorite") {
                 return ToggleMagicFavorite(shout, name, action == "favorite");
             }
-            return { false, name + " can't do that." };
+            return { false, Ui("{0} can't do that.", name) };
         }
 
         auto* spell = form->As<RE::SpellItem>();
         if (!spell) {
-            return { false, name + " isn't a spell or shout." };
+            return { false, Ui("{0} isn't a spell or shout.", name) };
         }
         SpellMembershipVisitor visitor{ spell };
         player->VisitSpells(visitor);
         if (!visitor.found) {
-            return { false, "You don't know " + name + "." };
+            return { false, Ui("You don't know {0}.", name) };
         }
 
         const auto type = spell->GetSpellType();
@@ -12673,28 +12674,28 @@ namespace
             const bool left = action == "equipLeft";
             auto* slot = left ? g_leftHandSlot : g_rightHandSlot;
             if (!castable || spell->IsTwoHanded() || !slot) {
-                return { false, name + " can't be equipped in one hand." };
+                return { false, Ui("{0} can't be equipped in one hand.", name) };
             }
             equipManager->EquipSpell(player, spell, slot);
-            return { true, "Equipped " + name + (left ? " in your left hand." : " in your right hand.") };
+            return { true, left ? Ui("Equipped {0} in your left hand.", name) : Ui("Equipped {0} in your right hand.", name) };
         }
         if (action == "equipBoth") {
             if (!castable || !spell->IsTwoHanded()) {
-                return { false, name + " isn't a two-handed spell." };
+                return { false, Ui("{0} isn't a two-handed spell.", name) };
             }
             equipManager->EquipSpell(player, spell, spell->GetEquipSlot());
-            return { true, "Equipped " + name + " in both hands." };
+            return { true, Ui("Equipped {0} in both hands.", name) };
         }
         if (action == "equipPower") {
             if (!power) {
-                return { false, name + " isn't a power." };
+                return { false, Ui("{0} isn't a power.", name) };
             }
             equipManager->EquipSpell(player, spell, spell->GetEquipSlot());
             return { true, "Equipped " + name + "." };
         }
         if (action == "favorite" || action == "unfavorite") {
             if (!castable && !power) {
-                return { false, name + " can't be favourited." };
+                return { false, Ui("{0} can't be favourited.", name) };
             }
             return ToggleMagicFavorite(spell, name, action == "favorite");
         }
@@ -14222,9 +14223,9 @@ namespace
         if (!potion) {
             return "none";
         }
-        std::string text = alchemy->resultPotion ? "" : "(unknown effects) ";
         const char* name = potion->GetName();
-        text += name && name[0] ? name : "(unnamed)";
+        const std::string potionName = name && name[0] ? name : "(unnamed)";
+        std::string text = alchemy->resultPotion ? potionName : Ui("(unknown effects) {0}", potionName);
         std::string effects;
         for (const auto* effect : potion->effects) {
             if (effect && effect->baseEffect) {
@@ -14811,7 +14812,7 @@ namespace
             logger::info("DovahHub: container test: {} entry {} ({}); the game reads back {}", how, found, item->data.GetName(),
                          sameEntry ? "the same entry" : readBack ? "A DIFFERENT entry" : "no entry");
             if (!sameEntry) {
-                SendContainerResult(false, std::string("Couldn't select ") + item->data.GetName() + " in the game's menu.");
+                SendContainerResult(false, Ui("Couldn't select {0} in the game's menu.", item->data.GetName()));
                 return;
             }
             // The entry may be freed by the move, so nothing reads it after.
@@ -14832,7 +14833,7 @@ namespace
             const auto movedCount = fromContainer ? afterPlayer - beforePlayer : afterTarget - beforeTarget;
             SendContainerResult(moved, moved
                 ? std::format("{} {} {}", fromContainer ? "Took" : "Gave", movedCount, name)
-                : std::format("The game didn't move {}.", name));
+                : Ui("The game didn't move {0}.", name));
             resendLater();
         });
     }
@@ -15142,7 +15143,7 @@ namespace
             const auto goldBefore = PlayerGoldCount();
             if (wantVendor && static_cast<std::int64_t>(unit) * amount > goldBefore) {
                 logger::info("DovahHub: barter test: {} x{} costs {} and you have {} gold; not bought", name, amount, unit * amount, goldBefore);
-                SendContainerResult(false, std::format("You can't afford {}.", name));
+                SendContainerResult(false, Ui("You can't afford {0}.", name));
                 return;
             }
 
@@ -15168,7 +15169,7 @@ namespace
             logger::info("DovahHub: barter test: the menu shows {} items{}", menu->IsViewingVendorItems() ? "the vendor's" : "your",
                          haveTab ? "" : " (its tab controls weren't found)");
             if (!sideShown) {
-                SendContainerResult(false, std::format("Couldn't switch the game's menu to {} items.", wantVendor ? "the merchant's" : "your"));
+                SendContainerResult(false, wantVendor ? "Couldn't switch the game's menu to the merchant's items." : "Couldn't switch the game's menu to your items.");
                 return;
             }
 
@@ -15185,7 +15186,7 @@ namespace
             logger::info("DovahHub: barter test: {} entry {} ({}, filter {:X}); the game reads back {}", how, found, name,
                          item->data.GetFilterFlag(), sameEntry ? "the same entry" : "A DIFFERENT entry");
             if (!sameEntry) {
-                SendContainerResult(false, "Couldn't select " + name + " in the game's menu.");
+                SendContainerResult(false, Ui("Couldn't select {0} in the game's menu.", name));
                 return;
             }
 
@@ -15218,7 +15219,7 @@ namespace
                          card ? std::format("{:.2f}", *card) : std::string("missing"), unit,
                          cardMatches(card) ? "" : " -- DIFFERENT; the game's card is used");
             if (!card) {
-                SendContainerResult(false, "The game's menu has no price for " + name + "; nothing traded.");
+                SendContainerResult(false, Ui("The game's menu has no price for {0}; nothing traded.", name));
                 return;
             }
 
@@ -15239,7 +15240,7 @@ namespace
             const auto goldMoved = wantVendor ? static_cast<std::int64_t>(goldBefore) - goldAfter : static_cast<std::int64_t>(goldAfter) - goldBefore;
             SendContainerResult(moved, moved
                 ? std::format("{} {} {} for {} gold", wantVendor ? "Bought" : "Sold", movedCount, name, goldMoved)
-                : std::format("The game didn't trade {}.", name));
+                : Ui("The game didn't trade {0}.", name));
             resendLater();
         });
     }
@@ -15663,7 +15664,7 @@ namespace
             }
             if (index < 0 || index >= count) {
                 logger::warn("DovahHub: improve test: '{}' (page index {}) is not in the game's list now", wanted, pageIndex);
-                SendCraftResult(false, std::format("{} isn't in the game's list now.", wanted.empty() ? std::string("That item") : wanted));
+                SendCraftResult(false, Ui("{0} isn't in the game's list now.", wanted.empty() ? std::string("That item") : wanted));
                 SendImproveSnapshot("item moved");
                 return;
             }
@@ -15680,7 +15681,7 @@ namespace
                     listEntry.GetMember("enabled", &enabled) && enabled.IsBool() && !enabled.GetBool()) {
                     const std::string greyed = ImproveEntryName(smithing, static_cast<std::uint32_t>(index));
                     logger::info("DovahHub: improve test: '{}' is greyed in the game's list; not pressed", greyed);
-                    SendCraftResult(false, std::format("The game won't improve {} any further.", greyed));
+                    SendCraftResult(false, Ui("The game won't improve {0} any further.", greyed));
                     SendImproveSnapshot("greyed");
                     return;
                 }
@@ -15694,7 +15695,7 @@ namespace
                          index, before, smithing->currentIndex, canCraft, GfxMembersText(smithing->itemInfo), requirements,
                          GfxMembersText(smithing->buttonText));
             if (!canCraft) {
-                SendCraftResult(false, std::format("The game won't improve {} now.", before));
+                SendCraftResult(false, Ui("The game won't improve {0} now.", before));
                 return;
             }
             RE::GFxValue args[1];
@@ -15718,7 +15719,7 @@ namespace
                     SKSE::GetTaskInterface()->AddUITask([]() { SendImproveSnapshot("after rebuild"); });
                 }).detach();
                 SendCraftResult(true, after.empty() || after == before
-                    ? std::format("Improved {}.", before) : std::format("{} is now {}.", before, after));
+                    ? Ui("Improved {0}.", before) : Ui("{0} is now {1}.", before, after));
             };
             RunWhenContainerSettled([finish]() {
                 if (!OfferGameQuestion(finish)) {
@@ -15940,7 +15941,7 @@ namespace
                          askedToConfirm ? " -- the game opened a message box (confirmation?)" : "");
             const auto finish = [preview]() {
                 SendAlchemyScreenSnapshot("after brew");
-                SendCraftResult(true, "Brewed " + preview + ".");
+                SendCraftResult(true, Ui("Brewed {0}.", preview));
             };
             SKSE::GetTaskInterface()->AddUITask([finish]() {
                 if (!OfferGameQuestion(finish)) {
@@ -16578,7 +16579,7 @@ namespace
                 list->root.SetMember("_selectedIndex", selected);
             }
             if (list->GetSelectedItem() != item) {
-                SendContainerResult(false, "Couldn't select " + name + " in the game's menu.");
+                SendContainerResult(false, Ui("Couldn't select {0} in the game's menu.", name));
                 return;
             }
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -16595,8 +16596,8 @@ namespace
             const auto after = ObjectCountIn(player, object);
             logger::info("DovahHub: gift test: onQuantityMenuSelect({}){} for {}: you {} -> {}", amount, called ? "" : " FAILED TO CALL",
                          name, before, after);
-            SendContainerResult(after < before, after < before ? std::format("Gave {} {}", before - after, name)
-                                                                 : std::format("The game didn't take {}.", name));
+            SendContainerResult(after < before, after < before ? Ui("Gave {0} {1}", before - after, name)
+                                                                 : Ui("The game didn't take {0}.", name));
             RunWhenContainerSettled([]() {
                 if (!OfferGameQuestion([]() { SendGiftSnapshot("after question"); })) {
                     SendGiftSnapshot("after gift");
@@ -18053,7 +18054,7 @@ namespace
                          merged.outfits, merged.people, merged.ranks);
             const auto message = merged.outfits + merged.people + merged.ranks == 0
                 ? std::string("Nothing new to import: this save already has those choices.")
-                : std::format("Added {} outfit(s), choices for {} person(s) and {} custom rank(s). This save's own choices were kept. Save the game to keep them.",
+                : Ui("Added {0} outfit(s), choices for {1} person(s) and {2} custom rank(s). This save's own choices were kept. Save the game to keep them.",
                               merged.outfits, merged.people, merged.ranks);
             g_viewApi->ExecuteJavaScript(g_view, ("window.dovahhubLegacyChoicesResult(" + EscapeJavaScriptString(message) + ");").c_str());
         });
@@ -18340,7 +18341,7 @@ namespace
             SaveWardrobe();
             logger::info("DovahHub: wardrobe outfit {} '{}' saved ({} item(s))", outfit.id, outfit.name, outfit.items.size());
             SendWardrobeState();
-            SendWardrobeResult(true, "Saved " + outfit.name + ".");
+            SendWardrobeResult(true, Ui("Saved {0}.", outfit.name));
         });
     }
 
@@ -18467,15 +18468,15 @@ namespace
             const auto* wearing = worn != g_wardrobeWorn.end() ? WardrobeOutfitById(worn->second.second) : nullptr;
             const std::string usual = outfit ? outfit->name : std::string("their own outfit");
             if (worn != g_wardrobeWorn.end() && worn->second.second != (outfit ? id : 0)) {
-                SendWardrobeResult(ok, std::format("{} is now their usual; {} they wear {}.", usual,
-                                                   worn->second.first == kWardrobeTown ? "in town" :
-                                                   worn->second.first == kWardrobeHome ? "at home" :
-                                                   worn->second.first == kWardrobeSleep ? "asleep" : "adventuring",
-                                                   wearing ? wearing->name : std::string("their own outfit")));
+                const std::string worn_name = wearing ? wearing->name : std::string("their own outfit");
+                SendWardrobeResult(ok, worn->second.first == kWardrobeTown ? Ui("{0} is now their usual; in town they wear {1}.", usual, worn_name) :
+                                       worn->second.first == kWardrobeHome ? Ui("{0} is now their usual; at home they wear {1}.", usual, worn_name) :
+                                       worn->second.first == kWardrobeSleep ? Ui("{0} is now their usual; asleep they wear {1}.", usual, worn_name) :
+                                       Ui("{0} is now their usual; adventuring they wear {1}.", usual, worn_name));
                 return;
             }
-            SendWardrobeResult(ok, outfit ? std::format("{} now wears {}.", name ? name : "They", outfit->name)
-                                          : std::format("{} is back in their own outfit.", name ? name : "They"));
+            SendWardrobeResult(ok, outfit ? Ui("{0} now wears {1}.", name ? name : "They", outfit->name)
+                                          : Ui("{0} is back in their own outfit.", name ? name : "They"));
         });
     }
 
@@ -18858,7 +18859,7 @@ namespace
             state["active"] = api->GetActiveWheelIndex();
             const auto wheels = api->GetWheelCount();
             for (std::int32_t w = 0; w < wheels && w < 64; ++w) {
-                nlohmann::json wheel{ { "index", w }, { "managed", api->IsManagedWheel(w) }, { "name", std::format("Wheel {}", w + 1) }, { "entries", nlohmann::json::array() } };
+                nlohmann::json wheel{ { "index", w }, { "managed", api->IsManagedWheel(w) }, { "name", Ui("Wheel {0}", w + 1) }, { "entries", nlohmann::json::array() } };
                 const auto entries = api->GetEntryCount(w);
                 for (std::int32_t e = 0; e < entries && e < 64; ++e) {
                     nlohmann::json items = nlohmann::json::array();
@@ -19002,7 +19003,7 @@ namespace
                         api->DeleteEntry(wheel, slot);  // don't leave an empty slot behind
                     }
                     const char* name = form->GetName();
-                    done = std::format("Added {} to wheel {}, slot {}.", name && *name ? name : "it", wheel + 1, slot + 1);
+                    done = Ui("Added {0} to wheel {1}, slot {2}.", name && *name ? name : "it", wheel + 1, slot + 1);
                     logger::info("DovahHub: wheel: added {:08X} (unique {}) to wheel {} slot {} -> {}", formId, unique, wheel, slot, result);
                 }
             } else if (op == "remove") {
@@ -19012,7 +19013,7 @@ namespace
                 logger::info("DovahHub: wheel: removed item {} from wheel {} slot {} -> {}", item, wheel, entry, result);
             } else if (op == "addSlot") {
                 result = api->AddEntry(wheel);
-                done = result >= 0 ? std::format("Slot {} added.", result + 1) : std::string();
+                done = result >= 0 ? Ui("Slot {0} added.", result + 1) : std::string();
                 logger::info("DovahHub: wheel: added a slot to wheel {} -> {}", wheel, result);
             } else if (op == "clear") {
                 statusCode = true;
@@ -19035,7 +19036,7 @@ namespace
                     done = layout == "circle" ? "Drawn as a circle." : "Drawn as a square.";
                 } else {
                     result = static_cast<std::int32_t>(dovahWheel->SetEntryAction(wheel, entry, action.c_str()));
-                    done = std::format("Put in slot {}.", entry + 1);
+                    done = Ui("Put in slot {0}.", entry + 1);
                 }
                 logger::info("DovahHub: wheel: {} wheel {} slot {} ({}{}{}) -> {}", op, wheel, entry, text, layout, action, result);
             } else if (op == "removeSlot") {

@@ -2396,5 +2396,9 @@
   "s_8cdc0b66916e": "armi forgiate",
   "s_60496614bcdb": "armi migliorate",
   "s_f1d3694a9acf": "parole del potere imparate",
-  "s_9f9be498941a": "La porta {0} è già in uso o non è consentita. Provane un'altra."
+  "s_9f9be498941a": "La porta {0} è già in uso o non è consentita. Provane un'altra.",
+  "s_ec3890fb6ec4": "{0} non è equipaggiato.",
+  "s_c6846803e838": "{0} non è tra i preferiti.",
+  "s_cd1231f27e57": "{0} non è un potere.",
+  "s_e1b2dee0f791": "{0} ora è il loro abito abituale; in avventura indossano {1}."
 }

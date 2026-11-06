@@ -367,7 +367,9 @@
     ],
     "BiographyNarrative.cpp": [
       "\n\nA record of observed events, not a reconstruction of unrecorded adventures.\n\n",
-      "Recording reached its storage limit; some later events were not retained.\n"
+      "Recording reached its storage limit; some later events were not retained.\n",
+      "# Your Story — ",
+      "## Chapter "
     ],
     "Family.cpp": [
       "Fertility Mode / FM+"
@@ -390,7 +392,10 @@
       "can craft {0}, slider shown {1}, slider entry {2}, cost {3}, charge {4}, preview {5}, button {{{6}}}, item card {{{7}}}",
       "{0} is now their usual; {1} they wear {2}.",
       "no such actor",
-      "not a unique actor"
+      "not a unique actor",
+      ";base64,",
+      "Loading",
+      "Unsupported"
     ],
     "ModuleHost.cpp": [
       "Duplicate",
@@ -414,6 +419,13 @@
       "Too many tries. Wait a minute.",
       "That code isn't right.",
       ": still here\n\n"
+    ],
+    "BiographyState.cpp": [
+      ":line"
+    ],
+    "TogetherState.h": [
+      "You gave them ",
+      "Finished “"
     ]
   },
   "_why": {

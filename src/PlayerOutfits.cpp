@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "PlayerOutfits.h"
+#include "UiText.h"
 #include <algorithm>
 #include <atomic>
 #include <bit>
@@ -180,7 +181,7 @@ namespace DovahHub::PlayerOutfits
             }
             auto inventory=ReadInventory(player);
             const auto plan=MakePlan(op->wanted,inventory.pieces,op->keepProtected);
-            if(!plan.error.empty()){Complete(op,false,false,plan.error+" Check your equipment.");return;}
+            if(!plan.error.empty()){Complete(op,false,false,DovahHub::Ui("{0} Check your equipment.",plan.error));return;}
             if(plan.remove.empty() && plan.equip.empty()){
                 Complete(op,true,false,"Player outfit equipped. Save your game to keep your presets.");
                 return;
@@ -253,7 +254,7 @@ namespace DovahHub::PlayerOutfits
         const auto plan=MakePlan(wanted,inventory.pieces,true);
         if(!plan.error.empty()) {
             logger::info("DovahHub: player outfit (automatic) for {} not changed: {}",situation,plan.error);
-            AnnounceAutomaticFailure(situation,settings,inventorySignature,"DovahHub: couldn't change into "+name+". "+plan.error,announce);
+            AnnounceAutomaticFailure(situation,settings,inventorySignature,DovahHub::Ui("DovahHub: couldn't change into {0}. {1}",name,plan.error),announce);
             return;
         }
         if(plan.remove.empty() && plan.equip.empty()){AutomaticSucceeded(situation,settings,situational);return;}
@@ -261,7 +262,7 @@ namespace DovahHub::PlayerOutfits
         logger::info("DovahHub: player outfit (automatic): situation {} -> {}",situation,name);
         working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->settings=settings;op->situation=situation;
         op->kind=OperationKind::Automatic;op->targetWearing=situational;op->wanted=std::move(wanted);op->busy=busy;op->notify=announce;
-        op->keepProtected=true;op->done="Changed into "+name+".";automaticProgress.BeginAttempt();activeOperation=op;
+        op->keepProtected=true;op->done=DovahHub::Ui("Changed into {0}.",name);automaticProgress.BeginAttempt();activeOperation=op;
         SKSE::GetTaskInterface()->AddTask([op](){Step(op);});
     }
     std::uint64_t Epoch(){return epoch.load();}
@@ -304,7 +305,7 @@ namespace DovahHub::PlayerOutfits
             out["presets"].push_back(std::move(row));
         }
         out["auto"]={{"enabled",state.automatic.enabled},{"slots",state.automatic.slots},{"remembered",state.automatic.remembered.size()},{"wearing",state.automatic.wearing}};
-        out["auto"]["message"]=automaticFailureBlocked ? "Last attempt: "+automaticFailure :
+        out["auto"]["message"]=automaticFailureBlocked ? DovahHub::Ui("Last attempt: {0}",automaticFailure) :
             rawPlayer && rawPlayer->AsActorState()->IsWeaponDrawn() ? "Sheathe your weapon before changing outfits." : "";
         return out;
     }
@@ -326,7 +327,7 @@ namespace DovahHub::PlayerOutfits
                     if(it!=state.presets.end())preset=*it;}
                 if(!preset.id){notify(false,"That player outfit no longer exists.");return;}
                 auto inventory=ReadInventory(player);const auto plan=MakePlan(preset.pieces,inventory.pieces);
-                if(!plan.error.empty()){notify(false,plan.error+" Nothing was changed.");return;}
+                if(!plan.error.empty()){notify(false,DovahHub::Ui("{0} Nothing was changed.",plan.error));return;}
                 working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;activeOperation=op;
                 SKSE::GetTaskInterface()->AddTask([op](){Step(op);});return;
             }
