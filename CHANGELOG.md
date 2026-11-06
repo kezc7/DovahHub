@@ -1,3 +1,6 @@
+# 0.95.18-beta
+- Homes finds a home you bought or acquired without your adding it: from its key in your inventory, its own finished quest (mod homes such as Myrwatch), or its rooms being yours when you're inside. DovahHub.log says for each home why it counts or doesn't. Homes you haven't bought stay hidden.
+
 # 0.95.17-beta
 - Other mods can follow DovahHub's language: DovahHub tells modules its language with their settings and sections, asks them again when you change it, and offers it to module pages and DLLs (for mod authors: DovahHubI18n.getLanguage() and GetLanguage(), see MODULE-STYLE.md).
 - Text DovahHub builds from names and numbers (story lines, results of actions, Together moments) now tells the page how it was built, so it shows in your language without guessing. Anything still untranslated is noted once in DovahHub.log.
