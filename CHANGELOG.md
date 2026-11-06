@@ -1,3 +1,9 @@
+# 0.95.19-beta
+- Journey follows your language: its entries (places discovered, quests completed, dragons slain, levels and skills), day headers and dates are worded in the language you pick, old entries included. The date in the bottom bar follows it too. Only quests your journal shows are recorded, and scripted scenes recorded before (such as Riften's) are removed when you load.
+- Stats names every counter and category in your language, in the game's own words where it has them ("Combat", "Quêtes"). Several wrong translations of the game's terms were corrected (hold names, Civil War, Shouts).
+- Companions > Together scrolls only its list of moments, not the whole column.
+- A brewed potion's result names the potion only.
+
 # 0.95.18-beta
 - Homes finds a home you bought or acquired without your adding it: from its key in your inventory, its own finished quest (mod homes such as Myrwatch), or its rooms being yours when you're inside. DovahHub.log says for each home why it counts or doesn't. Homes you haven't bought stay hidden.
 
