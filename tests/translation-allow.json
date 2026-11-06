@@ -287,7 +287,6 @@
     ],
     "web/index.html": [
       "!doctype html>",
-      "DovahHub v0.95.15-beta",
       "DovahHub v",
       "Empty",
       "Loading",

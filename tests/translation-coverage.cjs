@@ -237,7 +237,8 @@ function scanHtml(html, file) {
   while ((m = re.exec(markup))) {
     if (m[4] !== undefined) {
       const text = m[4].replace(/&[a-z]+;|&#\d+;/g, ' ').trim();
-      if (text && /[A-Za-z]{2,}/.test(text) && !open.some(e => e.i18n) && !open.some(e => /^(?:svg|symbol|title|option|code|kbd)$/i.test(e.tag))) {
+      // The version mark ("DovahHub v1.2.3-beta") is a name.
+      if (text && /[A-Za-z]{2,}/.test(text) && !/^DovahHub v\d/.test(text) && !open.some(e => e.i18n) && !open.some(e => /^(?:svg|symbol|title|option|code|kbd)$/i.test(e.tag))) {
         if (!allow.names.includes(text) && !(allow.source[file] || []).includes(text)) add('html', file + ':' + lineAt(m.index), text);
       }
       continue;
