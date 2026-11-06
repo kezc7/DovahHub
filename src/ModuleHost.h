@@ -50,8 +50,9 @@ namespace DovahHub::ModuleHost
     // that tab, asked of the modules on the game thread.
     void OnModuleSections(const char* a_payload);
 
-    // {chord, token}: which mod DovahMenu says opens with that key ("F3", "Shift+N"), answered to
-    // window.dovahhubKeyOwnerReply(token, {available, owner}). available is false without DovahMenu 0.2.2.
+    // {chord, token}: which mod DovahMenu says opens with that key ("F3", "Shift+N"), and DovahMenu's own
+    // key, answered to window.dovahhubKeyOwnerReply(token, {available, owner, hubKey}). available is false
+    // without DovahMenu 0.2.3; an empty chord asks for hubKey only.
     void OnKeyOwner(const char* a_payload);
     // {language, description, tabDescription, tabs: [{route, name}]}: DovahHub's own tabs as the page shows
     // them, listed under DovahHub's DovahMenu row (DovahHub.<route>), and the row's text, in the page's language.

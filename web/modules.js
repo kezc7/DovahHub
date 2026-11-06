@@ -461,11 +461,12 @@
   // ---- Which mod already opens with a key, from DovahMenu (FindKeyOwner); resolves {available, owner}.
   // DovahHub's own entries don't count. ----
   const ownerAsks = new Map();
+  // An empty chord asks only for DovahMenu's own key (hubKey).
   window.dovahhubAskKeyOwner = function (chord) {
     return new Promise(function (resolve) {
-      if (typeof window.dovahhubKeyOwner !== 'function' || !chord) { resolve({ available: false, owner: '' }); return; }
+      if (typeof window.dovahhubKeyOwner !== 'function') { resolve({ available: false, owner: '', hubKey: '' }); return; }
       const token = pageToken + '-k' + (nextCall++);
-      const timer = setTimeout(function () { ownerAsks.delete(token); resolve({ available: false, owner: '' }); }, 3000);
+      const timer = setTimeout(function () { ownerAsks.delete(token); resolve({ available: false, owner: '', hubKey: '' }); }, 3000);
       ownerAsks.set(token, function (reply) { clearTimeout(timer); resolve(reply); });
       window.dovahhubKeyOwner(JSON.stringify({ chord: String(chord), token: token }));
     });
@@ -475,7 +476,8 @@
     if (!done) return;
     ownerAsks.delete(String(token));
     const owner = reply && typeof reply.owner === 'string' ? reply.owner : '';
-    done({ available: !!(reply && reply.available), owner: /^DovahHub(\.|$)/.test(owner) ? '' : owner });
+    const hubKey = reply && typeof reply.hubKey === 'string' ? reply.hubKey : '';
+    done({ available: !!(reply && reply.available), owner: /^DovahHub(\.|$)/.test(owner) ? '' : owner, hubKey: hubKey });
   };
 
   // ---- DovahMenu lists DovahHub's own tabs under its row (DovahHub.<tab>), named as the tab bar names
@@ -583,7 +585,8 @@
         if (value && value.device === 'keyboard') {
           window.dovahhubAskKeyOwner(chordText(value)).then(function (reply) {
             if (current !== value || !reply.owner) return;
-            DovahHubI18n.setText(owner, DovahHubI18n.message("s_48096fb32f7c", [reply.owner]));
+            // DovahMenu's own key opens its list, not another mod.
+            DovahHubI18n.setText(owner, reply.owner === 'DovahMenu' ? DovahHubI18n.phrase("DovahMenu's own key: it opens DovahMenu's list.") : DovahHubI18n.message("s_48096fb32f7c", [reply.owner]));
             owner.hidden = false;
           });
         }

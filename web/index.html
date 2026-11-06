@@ -1896,6 +1896,7 @@
                   <b><span data-i18n="s_df0d63dbf724">Open DovahHub</span></b>
                   <small><span data-i18n="s_53d22c9ab550">Letters, number keys and F1&ndash;F12.</span></small>
                   <small class="wf-key-owner" id="setting-open-key-owner" hidden></small>
+                  <small id="setting-menu-key" hidden></small>
                 </div>
                 <select class="hearth-select" id="setting-open-key" aria-label="Keyboard key that opens DovahHub" data-i18n-aria-label="s_b1de2ed847f9"></select>
               </div>
@@ -4061,6 +4062,7 @@
           // The Museum tab reads Legacy's lists when it opens.
           if (route === 'museum') enterMuseumTab();
           if (route === 'stats' && typeof window.dovahhubGetStats === 'function') window.dovahhubGetStats('');
+          if (route === 'settings') showMenuKey();
           if (route === 'story' && window.dovahhubStoryEnter) window.dovahhubStoryEnter();
           if (route === 'homes' && window.dovahhubHomesEnter) window.dovahhubHomesEnter();
           if (route === 'wheels' && window.dovahhubWheelsEnter) window.dovahhubWheelsEnter();
@@ -12112,12 +12114,21 @@
       if (picked && window.dovahhubAskKeyOwner) {
         window.dovahhubAskKeyOwner(picked.label).then(function (reply) {
           if (Number(settingOpenKey.value) !== code || !reply.owner) return;
-          DovahHubI18n.setText(settingOpenKeyOwner, DovahHubI18n.message("s_1226d7a25bb3", [picked.label, reply.owner]));
+          DovahHubI18n.setText(settingOpenKeyOwner, reply.owner === 'DovahMenu' ? P("{0} is DovahMenu's own key: it opens DovahMenu's list.", [picked.label]) : DovahHubI18n.message("s_1226d7a25bb3", [picked.label, reply.owner]));
           settingOpenKeyOwner.hidden = false;
         });
       }
       saveSettings({ openKey: code });
     });
+    // Under the key, DovahMenu's own key (GetHotkey), so the two are told apart before one is picked.
+    const settingMenuKey = document.getElementById('setting-menu-key');
+    function showMenuKey() {
+      if (!window.dovahhubAskKeyOwner) return;
+      window.dovahhubAskKeyOwner('').then(function (reply) {
+        settingMenuKey.hidden = !reply.hubKey;
+        if (reply.hubKey) DovahHubI18n.setText(settingMenuKey, P('DovahMenu opens with {0}.', [reply.hubKey]));
+      });
+    }
 
     const SETTINGS_OUTCOMES = {
       saved: [P('Saved.'), 'is-ok'],
