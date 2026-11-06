@@ -2,6 +2,10 @@
 .wf-together-switch { margin: .4rem 0 1rem; }
 .hearth-companion-copy.is-together > #companion-detail-facts,
 .hearth-companion-copy.is-together > .wf-wardrobe-summary, .hearth-companion-copy.is-together > .wf-companion-party { display: none; }
+/* The row keeps the panel's height on Together: a long history scrolls in its own column instead of
+   stretching the portrait past the panel, where the page hides the model. */
+#companion-detail-panel > .hearth-companion-profile.is-together { grid-template-rows: minmax(0, 1fr); }
+.hearth-companion-copy.is-together { min-height: 0; overflow-y: auto; }
 .wf-together { display: flex; flex-direction: column; min-height: 0; }
 .wf-together[hidden] { display: none; }
 .wf-together-since { margin: 0 0 1rem; color: var(--ink-soft); font-size: 1.05rem; }

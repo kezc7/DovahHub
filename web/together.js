@@ -26,6 +26,7 @@
   function setView(next) {
     view = next;
     copy.classList.toggle('is-together', view === 'together');
+    copy.parentElement.classList.toggle('is-together', view === 'together');
     section.hidden = view !== 'together';
     document.querySelectorAll('[data-companion-view]').forEach(function (chip) {
       const on = chip.dataset.companionView === view;
