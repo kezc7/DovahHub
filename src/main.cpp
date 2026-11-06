@@ -7580,6 +7580,103 @@ namespace
     // Which hair the full body carries: the actor's hair head parts, then every hair-like shape in the
     // live 3D and in the copy, hidden or not. The player's full body showed other hair than the head
     // view does, and both come from the same live 3D.
+    // What could make a copied hair draw differently from the live one, per hair shape: alpha,
+    // shader flags, textures, tint, and where its skin bones are. A bone outside the shape's own
+    // tree (a physics bone the copy never cloned) keeps the copy's vertices on the live actor.
+    struct HairDetail
+    {
+        std::string alpha, flags, diffuse, normal, tint, skin;
+        bool sharedRenderer = false;
+    };
+    std::map<std::string, HairDetail> HairDetails(RE::NiAVObject* a_root, const std::map<std::string, const RE::BSGraphics::TriShape*>* a_other,
+                                                  std::map<std::string, const RE::BSGraphics::TriShape*>* a_renderers)
+    {
+        std::unordered_set<const RE::NiAVObject*> tree;
+        RE::BSVisit::TraverseScenegraphObjects(a_root, [&](RE::NiAVObject* a_object) {
+            tree.insert(a_object);
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        const auto at = [](const RE::NiAVObject* a_object) {
+            return a_object ? std::format("({:.0f}, {:.0f}, {:.0f})", a_object->world.translate.x, a_object->world.translate.y, a_object->world.translate.z) : std::string("?");
+        };
+        std::map<std::string, HairDetail> out;
+        RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* a_geometry) {
+            auto* lighting = a_geometry->lightingShaderProp_cast();
+            auto* material = lighting ? static_cast<RE::BSLightingShaderMaterialBase*>(lighting->material) : nullptr;
+            if (!material || material->GetFeature() != RE::BSShaderMaterial::Feature::kHairTint) {
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
+            const std::string name = a_geometry->name.c_str() ? a_geometry->name.c_str() : "?";
+            auto& data = a_geometry->GetGeometryRuntimeData();
+            HairDetail detail;
+            const auto* alpha = data.alphaProperty.get();
+            detail.alpha = alpha ? std::format("flags {:04X} threshold {}", alpha->alphaFlags, alpha->alphaThreshold) : std::string("none");
+            detail.flags = std::format("{:016X}", lighting->flags.underlying());
+            const auto path = [&](RE::BSTextureSet::Texture a_slot) {
+                const char* text = material->textureSet ? material->textureSet->GetTexturePath(a_slot) : nullptr;
+                return std::string(text && *text ? text : "-");
+            };
+            detail.diffuse = path(RE::BSTextureSet::Texture::kDiffuse);
+            detail.normal = path(RE::BSTextureSet::Texture::kNormal);
+            const auto& colour = static_cast<RE::BSLightingShaderMaterialHairTint*>(material)->tintColor;
+            detail.tint = std::format("{:.2f},{:.2f},{:.2f}", colour.red, colour.green, colour.blue);
+            const auto* skin = data.skinInstance.get();
+            if (!skin || !skin->skinData || !skin->bones) {
+                detail.skin = "not skinned";
+            } else {
+                const auto count = skin->skinData->GetBoneCount();
+                std::uint32_t inside = 0;
+                const RE::NiAVObject* firstOutside = nullptr;
+                for (std::uint32_t i = 0; i < count; ++i) {
+                    if (tree.contains(skin->bones[i])) ++inside;
+                    else if (!firstOutside) firstOutside = skin->bones[i];
+                }
+                detail.skin = std::format("{} bone(s), {} in this tree, {} outside", count, inside, count - inside);
+                if (firstOutside) {
+                    detail.skin += std::format(" (first outside {} at {}; root at {})", firstOutside->name.c_str() ? firstOutside->name.c_str() : "?", at(firstOutside), at(a_root));
+                }
+            }
+            if (a_renderers) (*a_renderers)[name] = data.rendererData;
+            if (a_other) {
+                const auto it = a_other->find(name);
+                detail.sharedRenderer = it != a_other->end() && it->second == data.rendererData;
+            }
+            out[name] = std::move(detail);
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        return out;
+    }
+
+    void LogHairDetails(std::uint32_t a_formId, RE::NiAVObject* a_live, RE::NiAVObject* a_copy)
+    {
+        std::map<std::string, const RE::BSGraphics::TriShape*> renderers;
+        const auto live = HairDetails(a_live, nullptr, &renderers);
+        const auto copy = HairDetails(a_copy, &renderers, nullptr);
+        for (const auto& [name, mine] : live) {
+            logger::info("DovahHub: person {:08X} hair detail live {}: alpha {}; shader flags {}; diffuse {}; normal {}; tint {}; skin {}", a_formId, name, mine.alpha,
+                         mine.flags, mine.diffuse, mine.normal, mine.tint, mine.skin);
+            const auto it = copy.find(name);
+            if (it == copy.end()) {
+                logger::info("DovahHub: person {:08X} hair differences {}: missing from the copy", a_formId, name);
+                continue;
+            }
+            const auto& other = it->second;
+            logger::info("DovahHub: person {:08X} hair detail copy {}: alpha {}; shader flags {}; diffuse {}; normal {}; tint {}; skin {}; renderer data {}", a_formId, name,
+                         other.alpha, other.flags, other.diffuse, other.normal, other.tint, other.skin, other.sharedRenderer ? "shared with the live shape" : "its own");
+            std::string differences;
+            const auto differ = [&](const char* a_field, const std::string& a, const std::string& b) {
+                if (a != b) differences += std::format("{}{}", differences.empty() ? "" : ", ", a_field);
+            };
+            differ("alpha", mine.alpha, other.alpha);
+            differ("shader flags", mine.flags, other.flags);
+            differ("diffuse", mine.diffuse, other.diffuse);
+            differ("normal", mine.normal, other.normal);
+            differ("tint", mine.tint, other.tint);
+            differ("skin", mine.skin.substr(0, mine.skin.find(" (")), other.skin.substr(0, other.skin.find(" (")));
+            logger::info("DovahHub: person {:08X} hair differences {}: {}", a_formId, name, differences.empty() ? std::string("none") : differences);
+        }
+    }
+
     void LogBodyHair(RE::Actor* a_actor, RE::NiAVObject* a_live, RE::NiAVObject* a_copy)
     {
         std::string parts;
@@ -7616,6 +7713,7 @@ namespace
         logger::info("DovahHub: person {:08X} hair head part(s): {}", a_actor ? a_actor->GetFormID() : 0, parts.empty() ? std::string("none") : parts);
         logger::info("DovahHub: person {:08X} hair shapes live: {}", a_actor ? a_actor->GetFormID() : 0, hairShapes(a_live));
         logger::info("DovahHub: person {:08X} hair shapes copy: {}", a_actor ? a_actor->GetFormID() : 0, hairShapes(a_copy));
+        LogHairDetails(a_actor ? a_actor->GetFormID() : 0, a_live, a_copy);
     }
 
     void LoadPersonBody(std::uint32_t a_formId)
