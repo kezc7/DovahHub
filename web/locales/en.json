@@ -2506,5 +2506,13 @@
   "s_3dc9316075b1": "DovahHub, on the {0} tab",
   "s_e3a04a4e96cb": "{0} is DovahMenu's own key: it opens DovahMenu's list.",
   "s_17fd36183c2b": "DovahMenu's own key: it opens DovahMenu's list.",
-  "s_e8a7f4ddf318": "DovahMenu opens with {0}."
+  "s_e8a7f4ddf318": "DovahMenu opens with {0}.",
+  "s_231cbb8e4831": "A record of observed events, not a reconstruction of unrecorded adventures.",
+  "s_a2095163ab47": "Recording reached its storage limit; some later events were not retained.",
+  "s_0f756c203a79": "Enter the access code shown in DovahHub's Settings in the game.",
+  "s_b65463cb6a42": "Connect",
+  "s_28ddbf5143fd": "Too many tries. Wait a minute.",
+  "s_98cae5551097": "That code isn't right.",
+  "s_b99f9faf0d09": "{0} became the Dragonborn's home.",
+  "s_7a2aa42c7b29": "{0} began travelling with the Dragonborn."
 }

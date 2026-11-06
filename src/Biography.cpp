@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Biography.h"
 #include "UiText.h"
+#include "NativeText.h"
 #include <atomic>
 #include <algorithm>
 #include <cctype>
@@ -87,7 +88,7 @@ namespace DovahHub::Biography
                 const std::lock_guard lock{mutex};
                 BeginIfNeeded();
                 if (store.Record(std::move(event))) {
-                    if (store.options.notifications) RE::SendHUDMessage::ShowHUDMessage("Your Story: a new event was recorded.");
+                    if (store.options.notifications) RE::SendHUDMessage::ShowHUDMessage(NativeText::Phrase("Your Story: a new event was recorded.").c_str());
                     id=store.events.back().id; kind=store.events.back().kind;
                 }
             }
@@ -393,8 +394,12 @@ namespace DovahHub::Biography
         const auto format=data.value("format",std::string{}); if(format!="json" && format!="markdown") return "Unsupported export format.";
         const auto directory=SKSE::log::log_directory(); if(!directory) return "The SKSE output directory is unavailable.";
         const auto character=Character(); std::string contents;
-        { const std::lock_guard lock{mutex}; book.Sync(store,character.value("name",std::string("Your character")));
+        // The page writes the Markdown in its language; native's own is English, for a page that sends none.
+        const bool fromPage=format=="markdown" && data.contains("text") && data["text"].is_string() && !data["text"].get_ref<const std::string&>().empty();
+        if(fromPage) contents=data["text"].get<std::string>().substr(0,kMaxBytes);
+        else { const std::lock_guard lock{mutex}; book.Sync(store,character.value("name",std::string("Your character")));
             contents=format=="json" ? store.Encode() : book.Markdown(store,character.value("name",std::string("Your character"))); }
+        logger::info("DovahHub: story export ({}{}, {} bytes)",format,fromPage ? " in the page's language" : "",contents.size());
         const auto folder=*directory / "DovahHub" / "Stories"; std::error_code error;
         std::filesystem::create_directories(folder,error); if(error) return "Could not create the story export folder.";
         const auto stamp=std::chrono::system_clock::now().time_since_epoch().count();
@@ -411,6 +416,26 @@ namespace DovahHub::Biography
         CloseHandle(output);
         if(!success) return "The story export could not be written completely.";
         return Ui("Exported to {0}",path.string());
+    }
+    Json ExportBook(const Json& data) {
+        if(!installed || !ready || !data.is_object() || !data.contains("epoch") || data["epoch"]!=epoch.load()) return {{"error","Refresh this story before exporting."}};
+        const auto character=Character(); const auto name=character.value("name",std::string("Your character"));
+        // A book of its own, told again from the first event, so every line's making is caught.
+        Book fresh; std::vector<UiText::Entry> built; bool dates=false, dropped=false;
+        { const std::lock_guard lock{mutex}; const UiText::Capture capture{built}; fresh.Sync(store,name); dates=store.options.dates; dropped=store.dropped!=0; }
+        Json chapters=Json::array();
+        for(const auto& chapter:fresh.Chapters()) {
+            Json rows=Json::array();
+            for(const auto& id:chapter["entries"]) {
+                const auto& row=fresh.Entries().at(id.get<std::size_t>()-1);
+                rows.push_back({{"date",row.value("date",std::string{})},{"text",row.value("text",std::string{})}});
+            }
+            chapters.push_back({{"id",chapter["id"]},{"title",chapter["title"]},{"entries",std::move(rows)}});
+        }
+        Json learn=Json::array();
+        for(const auto& e:built) learn.push_back({{"s",e.text},{"t",e.templ},{"a",e.parts}});
+        logger::info("DovahHub: story export book: {} chapters, {} lines built",chapters.size(),built.size());
+        return {{"name",name},{"dates",dates},{"dropped",dropped},{"chapters",std::move(chapters)},{"learn",std::move(learn)}};
     }
     void Save(SKSE::SerializationInterface* api) {
         const std::lock_guard lock{mutex}; const auto text=store.Encode();

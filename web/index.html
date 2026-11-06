@@ -2648,7 +2648,7 @@
       const carry = player && player.carry && Number.isFinite(player.carry.current) && Number.isFinite(player.carry.max) ? player.carry : null;
       DovahHubI18n.setText(playerCarry, (carry ? DovahHubI18n.join([DovahHubI18n.join([Math.round(carry.current), '/']), Math.round(carry.max)]) : '—'));
       playerCarryItem.classList.toggle('is-over', !!carry && carry.current > carry.max);
-      DovahHubI18n.setText(playerTime, (player && typeof player.time === 'string' && player.time ? player.time : '—'));
+      DovahHubI18n.setText(playerTime, (player && typeof player.time === 'string' && player.time ? N(player.time) : '—'));
       DovahHubI18n.setText(playerDate, (player && typeof player.date === 'string' ? N(player.date) : ''));
     };
 
@@ -9715,7 +9715,7 @@
 
     function journeyDate(entry) {
       const time = journeyTime(entry);
-      return entry.date ? (time ? DovahHubI18n.join([journeyDay(entry), ', ' + time]) : journeyDay(entry)) : '—';
+      return entry.date ? (time ? DovahHubI18n.join([journeyDay(entry), ', ', time]) : journeyDay(entry)) : '—';
     }
 
     // An entry keeps what it is about; its sentence is worded here, in the page's language.
@@ -9732,7 +9732,7 @@
 
     function journeyTime(entry) {
       const parts = entry.date.split(', ');
-      return parts.length > 2 ? parts[parts.length - 1] : '';
+      return parts.length > 2 ? N(parts[parts.length - 1]) : '';
     }
 
     function renderJourney() {

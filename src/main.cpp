@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "UiText.h"
+#include "NativeText.h"
 using DovahHub::Ui;
 
 // The UI host is PrismaUI. The Meridian preview headers stay for now; their APIs are never
@@ -2262,7 +2263,7 @@ namespace
                     }
                 }
             }
-            RE::BSString message(g_servedFolderWarning.c_str());
+            RE::BSString message(DovahHub::NativeText::Text(g_servedFolderWarning).c_str());
             RE::BSTArray<RE::BSString> buttons;
             buttons.push_back(RE::BSString(ok));
             const RE::BSTSmartPointer<RE::IMessageBoxCallback> callback;
@@ -10062,7 +10063,8 @@ namespace
     void StoryRequest(const char* raw,bool action)
     {
         const std::string payload=raw?raw:"";
-        if(payload.size()>4096) return;
+        // An export carries the Markdown the page wrote.
+        if(payload.size()>(action ? DovahHub::Biography::kMaxBytes+65536 : 4096)) return;
         const auto request=++g_storyUiRequest;
         const auto boundary=DovahHub::Biography::Epoch();
         SKSE::GetTaskInterface()->AddTask([payload,request,boundary,action]() {
@@ -10078,6 +10080,15 @@ namespace
                     const auto op=data.value("op",std::string{});
                     if(op=="options") message=DovahHub::Biography::Change(data);
                     else if(op=="export") message=DovahHub::Biography::Export(data);
+                    else if(op=="book") {
+                        // The page writes the Markdown in its language, then sends it back with "export".
+                        const auto book=DovahHub::Biography::ExportBook(data);
+                        if(book.contains("error")) message=book["error"].get<std::string>();
+                        else {
+                            const auto script="window.dovahhubStoryBook && window.dovahhubStoryBook("+book.dump(-1,' ',false,nlohmann::json::error_handler_t::replace)+");";
+                            g_viewApi->ExecuteJavaScript(g_view,script.c_str());
+                        }
+                    }
                     else if(op=="photos") { DovahHub::Scrapbook::SetEnabled(data.value("on",true)); message=DovahHub::Scrapbook::Enabled() ? "Pictures of big moments are on." : "Pictures of big moments are off."; }
                     else if(op=="remove-photo") message=data.contains("id") && data["id"].is_number_unsigned() && DovahHub::Scrapbook::Remove(data["id"].get<std::uint64_t>()) ? "Picture removed." : "That picture is already gone.";
                     else message="Unsupported story action.";
@@ -17944,7 +17955,7 @@ namespace
         if (auto* player = ok ? RE::PlayerCharacter::GetSingleton() : nullptr) {
             DispatchOutfitChanged("player", 0, WardrobeSituationOf(player));
         }
-        RE::SendHUDMessage::ShowHUDMessage(message.c_str());
+        RE::SendHUDMessage::ShowHUDMessage(DovahHub::NativeText::Text(message).c_str());
         if (!ok) logger::info("DovahHub: {}", message);
         if (g_viewApi && g_viewApi->IsValid(g_view)) SendPlayerOutfitState();
     }
@@ -19377,6 +19388,8 @@ namespace
                 DovahHub::Web::BrowsersOnly(false);
             });
         } });
+        // HUD lines and the browser pairing page, in DovahHub's language, from the page's catalogue.
+        DovahHub::NativeText::Configure({ GetWritableWebDirectory, []() { return std::string(DovahHub::Core::LanguageCode()); } });
         ApplyWebAccess();
 
         static InputSink inputSink;

@@ -196,6 +196,25 @@
     return { enabled: byId('enabled').checked, detailed: byId('detail').checked, notifications: false,
       chapters: true, dates: byId('dates').checked, perspective: byId('perspective').value, categories: 15 };
   }
+  // Markdown export: native sends the whole story and how each line was built; it is written here in the
+  // page's language and sent back to be saved, once the reply to the "book" request has come.
+  let exportText = '';
+  // As native escapes it: line breaks become spaces, Markdown's marks are escaped.
+  function markdownText(value) { return String(value == null ? '' : value).replace(/[\r\n]/g, ' ').replace(/([\\`*_{}[\]<>#!|])/g, '\\$1'); }
+  window.dovahhubStoryBook = function (book) {
+    if (!book || !Array.isArray(book.chapters)) return;
+    DovahHubI18n.learn(book.learn);
+    const lines = ['# ' + String(P('Your Story')) + ' — ' + markdownText(book.name), '', String(P('A record of observed events, not a reconstruction of unrecorded adventures.')), ''];
+    book.chapters.forEach(function (chapter) {
+      lines.push('## ' + String(P('Chapter {0} — {1}', [chapter.id, markdownText(N(chapter.title))])), '');
+      (Array.isArray(chapter.entries) ? chapter.entries : []).forEach(function (row) {
+        const date = book.dates && row.date ? '*' + markdownText(N(row.date)) + '* — ' : '';
+        lines.push(date + markdownText(N(row.text)), '');
+      });
+    });
+    if (book.dropped) lines.push(String(P('Recording reached its storage limit; some later events were not retained.')));
+    exportText = lines.join('\n') + '\n';
+  };
   window.dovahhubSetStory = function (data) {
     if (!active() || !data || data.generation !== generation || !Number.isSafeInteger(data.epoch)) return;
     const switched = epoch !== null && epoch !== data.epoch; epoch = data.epoch; pending = false;
@@ -209,6 +228,7 @@
     byId('photos').checked = state.photos !== false;
     render();
     say(N(data.message) || (data.dropped || data.queueDropped ? DovahHubI18n.message("s_f70a1600fb4f") : DovahHubI18n.message("s_5238d46faef1")));
+    if (exportText) { const text = exportText; exportText = ''; request({ op: 'export', format: 'markdown', text: text }); }
   };
   window.dovahhubStoryEnter = function () { if (active()) request(); };
   window.dovahhubStoryResume = function () { if (active()) request(); };
@@ -228,6 +248,7 @@
   byId('chapter-next').addEventListener('click', function () { chapter++; page = 0; request(); });
   byId('prev').addEventListener('click', function () { if (page > 0) { page--; request(); } });
   byId('next').addEventListener('click', function () { page++; request(); });
-  ['json', 'markdown'].forEach(function (format) { byId('export-' + format).addEventListener('click', function () { request({ op: 'export', format: format }); }); });
+  byId('export-json').addEventListener('click', function () { request({ op: 'export', format: 'json' }); });
+  byId('export-markdown').addEventListener('click', function () { exportText = ''; request({ op: 'book' }); });
   controls();
 })();

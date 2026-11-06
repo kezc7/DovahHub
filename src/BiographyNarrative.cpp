@@ -91,8 +91,9 @@ namespace DovahHub::Biography
             if (e.detail=="adopted") return first ? Ui("I adopted {0}.",subject) : Ui("{0} adopted {1}.",who,subject);
             return first ? Ui("I welcomed {0} into the family.",subject) : Ui("{0} welcomed {1} into the family.",who,subject);
         }
-        if (e.kind=="home") return first ? Ui("{0} became my home.",subject) : Ui("{0} became {1}'s home.",subject,who);
-        if (e.kind=="companion") return first ? Ui("{0} began travelling with me.",subject) : Ui("{0} began travelling with {1}.",subject,who);
+        // "The Dragonborn" after a preposition has its own sentence, so a language can decline it ("mit dem Drachenblut").
+        if (e.kind=="home") return first ? Ui("{0} became my home.",subject) : name.empty() ? Ui("{0} became the Dragonborn's home.",subject) : Ui("{0} became {1}'s home.",subject,who);
+        if (e.kind=="companion") return first ? Ui("{0} began travelling with me.",subject) : name.empty() ? Ui("{0} began travelling with the Dragonborn.",subject) : Ui("{0} began travelling with {1}.",subject,who);
         if (e.kind=="milestone") {
             if (e.detail.empty()) return first ? Ui("I earned {0}.",subject) : Ui("{0} earned {1}.",who,subject);
             return first ? Ui("I earned {0}, with {1} {2}.",subject,value,e.detail) : Ui("{0} earned {1}, with {2} {3}.",who,subject,value,e.detail);

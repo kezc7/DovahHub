@@ -7,7 +7,9 @@
 // No game types here, so the native tests can use it.
 #include "third_party/nlohmann/json.hpp"
 #include <cstddef>
+#include <deque>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -25,6 +27,21 @@ namespace DovahHub::UiText
     inline constexpr std::size_t kMaxPending = 512;
     inline std::mutex mutex;
     inline std::vector<Entry> pending;
+    // The last texts built, kept after the page takes them: native text shown outside the page (HUD lines)
+    // is translated from its template too (NativeText.h).
+    inline constexpr std::size_t kMaxRecent = 256;
+    inline std::deque<Entry> recent;
+    // While set, on this thread only, Ui() keeps what it builds here instead of for the page: a story
+    // export gathers how each line it tells was made.
+    inline constexpr std::size_t kMaxCapture = 40000;
+    inline thread_local std::vector<Entry>* capture = nullptr;
+    struct Capture
+    {
+        explicit Capture(std::vector<Entry>& a_into) { capture = &a_into; }
+        ~Capture() { capture = nullptr; }
+        Capture(const Capture&) = delete;
+        Capture& operator=(const Capture&) = delete;
+    };
 
     inline std::string Part(std::string_view a_value) { return std::string(a_value); }
     inline std::string Part(const std::string& a_value) { return a_value; }
@@ -61,10 +78,26 @@ namespace DovahHub::UiText
     {
         std::vector<std::string> parts{ Part(a_parts)... };
         auto text = Fill(a_templ, parts);
+        if (capture) {
+            if (capture->size() < kMaxCapture) capture->push_back({ text, std::string(a_templ), std::move(parts) });
+            return text;
+        }
         const std::lock_guard lock{ mutex };
+        if (recent.size() >= kMaxRecent) recent.pop_front();
+        recent.push_back({ text, std::string(a_templ), parts });
         if (pending.size() >= kMaxPending) pending.erase(pending.begin());
         pending.push_back({ text, std::string(a_templ), std::move(parts) });
         return text;
+    }
+
+    // How a text was built, if it is one of the last ones built; the newest first.
+    inline std::optional<Entry> Recent(std::string_view a_text)
+    {
+        const std::lock_guard lock{ mutex };
+        for (auto it = recent.rbegin(); it != recent.rend(); ++it) {
+            if (it->text == a_text) return *it;
+        }
+        return std::nullopt;
     }
 
     // The page call that teaches it the texts built since the last one; empty when there are none.

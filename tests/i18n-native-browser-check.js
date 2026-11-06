@@ -42,10 +42,16 @@ module.exports = async function () {
   window.dovahhubLog = realLog;
   check(logged.filter(l => l.includes('never heard of')).length === 1, 'an untranslated native text is logged once: ' + logged.length);
   check(logged.some(l => l.includes('no catalogue entry for native template "Brand new {0}"')), 'a keyed template missing from the catalogue is logged');
+  // DHUB-57: the game's 12-hour clock reads as a 24-hour one outside English, again after a change.
+  const night = shown(N('10:42 PM')), midnight = shown(N('12:05 AM')), noon = shown(N('12:30 PM'));
+  const stamped = shown(N('Morndas, 17th of Last Seed, 9:15 AM'));
+  check(night.textContent === '22:42' && midnight.textContent === '00:05' && noon.textContent === '12:30', 'German times: ' + [night, midnight, noon].map(e => e.textContent).join(' '));
+  check(stamped.textContent === 'Morndas, 17. Letzte Saat, 09:15', 'a date with its time: ' + stamped.textContent);
   await api.setLanguage('ja', false);
   check(date.textContent === '収穫の月17日（モルンダス）', 'Japanese date: ' + date.textContent);
   await api.setLanguage('en', false);
   check(made.textContent === 'Made Iron Dagger (3).' && travel.textContent.startsWith('I travelled on'), 'back to English, word for word');
-  [date, made, story, travel, quest, tier].forEach(el => el.remove());
+  check(night.textContent === '10:42 PM' && stamped.textContent === 'Morndas, 17th of Last Seed, 9:15 AM', 'English keeps the game’s clock');
+  [date, made, story, travel, quest, tier, night, midnight, noon, stamped].forEach(el => el.remove());
   return checks;
 };

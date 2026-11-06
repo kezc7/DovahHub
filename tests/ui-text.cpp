@@ -32,4 +32,19 @@ int main()
         assert(UiText::pending.size() == UiText::kMaxPending && UiText::pending.back().text == "Slot 599 added." && UiText::pending.front().text == "Slot 88 added.");
     }
     std::cout << "PASS ui-text: English kept, template and parts recorded, handed over once, bounded\n";
+    // DHUB-57: a story export catches how every line was made, on its own thread, and the page's queue
+    // is left alone; the capture ends with its scope.
+    {
+        const auto queued = [] { const std::lock_guard lock{ UiText::mutex }; return UiText::pending.size(); }();
+        std::vector<UiText::Entry> built;
+        {
+            const UiText::Capture capture{ built };
+            assert(Ui("I travelled on, discovering {0}.", Ui("{0} and {1}", "Riverwood", "Helgen")) == "I travelled on, discovering Riverwood and Helgen.");
+        }
+        assert(built.size() == 2 && built[0].templ == "{0} and {1}" && built[1].parts[0] == "Riverwood and Helgen");
+        assert([] { const std::lock_guard lock{ UiText::mutex }; return UiText::pending.size(); }() == queued);
+        Ui("Wig on.");
+        assert(built.size() == 2);
+        std::cout << "PASS ui-text: an export captures how its lines were made without touching the page's queue\n";
+    }
 }

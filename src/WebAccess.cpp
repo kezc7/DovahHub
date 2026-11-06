@@ -1,5 +1,6 @@
 #include "WebAccess.h"
 #include "UiText.h"
+#include "NativeText.h"
 #include "third_party/nlohmann/json.hpp"
 #include "third_party/httplib/httplib.h"
 #include <iphlpapi.h>
@@ -337,19 +338,42 @@ namespace DovahHub::Web
             return it != types.end() ? it->second : std::string{};
         }
 
-        constexpr std::string_view kPairPage = R"(<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DovahHub</title>
+        constexpr std::string_view kPairPage = R"(<!doctype html><html lang="%LANG%"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DovahHub</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c0c0d;color:#e9e6df;font:16px system-ui,sans-serif}
 form{display:grid;gap:14px;padding:28px;border:1px solid #3a3836;max-width:320px;margin:16px}h1{margin:0;font-size:20px;letter-spacing:.3em}
 p{margin:0;color:#a9a49b;line-height:1.5}input{font:28px monospace;letter-spacing:.3em;padding:10px;background:#141416;color:#fff;border:1px solid #57534d;text-align:center}
-button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6df;color:#111;border:0;cursor:pointer}.bad{color:#e0645a}</style></head>
-<body><form method="post" action="/pair"><h1>DOVAHHUB</h1><p>Enter the access code shown in DovahHub's Settings in the game.</p>
-<input name="code" inputmode="numeric" autocomplete="off" maxlength="6" autofocus>%MESSAGE%<button>CONNECT</button></form></body></html>)";
+button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padding:12px;background:#e9e6df;color:#111;border:0;cursor:pointer}.bad{color:#e0645a}</style></head>
+<body><form method="post" action="/pair"><h1>DOVAHHUB</h1><p>%PROMPT%</p>
+<input name="code" inputmode="numeric" autocomplete="off" maxlength="6" autofocus>%MESSAGE%<button>%CONNECT%</button></form></body></html>)";
 
-        std::string PairPage(std::string_view a_message)
+        // The pairing page comes before DovahHub's page and its catalogue: its lines are the catalogue's,
+        // in DovahHub's language, read natively (NativeText.h).
+        std::string HtmlText(std::string_view a_text)
         {
+            std::string out;
+            for (const char c : a_text) {
+                switch (c) {
+                case '&': out += "&amp;"; break;
+                case '<': out += "&lt;"; break;
+                case '>': out += "&gt;"; break;
+                case '"': out += "&quot;"; break;
+                default: out += c;
+                }
+            }
+            return out;
+        }
+
+        std::string PairPage(const char* a_message)
+        {
+            const auto line = [](const char* a_english) { return HtmlText(NativeText::Phrase(a_english)); };
             std::string page(kPairPage);
-            const auto at = page.find("%MESSAGE%");
-            page.replace(at, 9, a_message.empty() ? std::string{} : "<p class=\"bad\">" + std::string(a_message) + "</p>");
+            const auto put = [&](std::string_view a_field, const std::string& a_value) {
+                if (const auto at = page.find(a_field); at != std::string::npos) page.replace(at, a_field.size(), a_value);
+            };
+            put("%LANG%", NativeText::Language());
+            put("%PROMPT%", line("Enter the access code shown in DovahHub's Settings in the game."));
+            put("%MESSAGE%", a_message ? "<p class=\"bad\">" + line(a_message) + "</p>" : std::string{});
+            put("%CONNECT%", line("Connect"));
             return page;
         }
 
@@ -413,7 +437,7 @@ button{font:600 14px system-ui;letter-spacing:.2em;padding:12px;background:#e9e6
             });
 
             a_server.Get("/pair", [](const httplib::Request&, httplib::Response& a_res) {
-                a_res.set_content(PairPage({}), "text/html; charset=utf-8");
+                a_res.set_content(PairPage(nullptr), "text/html; charset=utf-8");
             });
             a_server.Post("/pair", [](const httplib::Request& a_req, httplib::Response& a_res) {
                 const auto code = a_req.get_param_value("code");

@@ -36,7 +36,10 @@ namespace DovahHub::Biography
     Json Snapshot(const Json& query = Json::object());
     Json Entry(std::uint64_t id);  // one generated entry, for the cover picture's caption
     std::string Change(const Json& request);
-    std::string Export(const Json& request);
+    std::string Export(const Json& request);  // with "text", the Markdown the page wrote in its language
+    // The whole story for the page to write in its language: chapters, each entry's date and words, and
+    // how each was built ({s, t, a}, as the page learns keyed text).
+    Json ExportBook(const Json& request);
     void Save(SKSE::SerializationInterface* serialization);
     void Load(SKSE::SerializationInterface* serialization, std::uint32_t version, std::uint32_t length);
     void Revert();

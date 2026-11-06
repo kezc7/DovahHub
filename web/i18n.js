@@ -58,6 +58,8 @@
   function render(message) {
     // Native text keeps the plugin's own English wording.
     if (message.original !== undefined && language === 'en') return message.original;
+    // The game's clock ("10:42 PM"): as it is in English, on a 24-hour clock in the other languages.
+    if (message.clock) return language === 'en' ? message.clock.text : String(message.clock.hours).padStart(2, '0') + ':' + message.clock.minutes;
     if (message.parts) return message.parts.map(value => value instanceof Message ? render(value) : String(value == null ? '' : value)).join('');
     const translated = language !== 'en' && catalog.locales[language] && catalog.locales[language][message.key];
     return format(translated || catalog.source[message.key] || message.key, message.values);
@@ -128,6 +130,21 @@
     if (!m) return null;
     return phrase('{0}, day {1} of {2}', [phrase(m[1]), m[2], phrase(m[3])]);
   }
+  const clockPattern = /^(\d{1,2}):(\d{2}) (AM|PM)$/;
+  function nativeClock(text) {
+    const m = clockPattern.exec(text);
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return null;
+    const value = message('');
+    value.clock = { text: text, hours: Number(m[1]) % 12 + (m[3] === 'PM' ? 12 : 0), minutes: m[2] };
+    return value;
+  }
+  // A date with the time after it ("Morndas, 17th of Last Seed, 10:42 PM").
+  function nativeDateTime(text) {
+    const at = text.lastIndexOf(', ');
+    const clock = at > 0 ? nativeClock(text.slice(at + 2)) : null;
+    const date = clock ? nativeDate(text.slice(0, at)) : null;
+    return date ? join([date, ', ', clock]) : null;
+  }
   // Texts native built with Ui(): their words, with the catalogue template and parts that made them.
   // Native sends them ahead of the script that shows them, so these need no guessing.
   const learned = new Map();
@@ -171,7 +188,7 @@
     const keyed = fromLearned(text);
     if (keyed) return keyed;
     // Text native sent before it said how it was built (records kept in the save): matched by its words.
-    const date = nativeDate(text);
+    const date = nativeDate(text) || nativeClock(text) || nativeDateTime(text);
     if (date) return date;
     if (!templates) compileTemplates();
     for (const t of templates) {
@@ -190,7 +207,7 @@
     if (key) return message(key);
     const keyed = fromLearned(text);
     if (keyed) return keyed;
-    const date = nativeDate(text);
+    const date = nativeDate(text) || nativeClock(text) || nativeDateTime(text);
     if (date) return date;
     const tier = /^(.+) (I|II|III|IV|V)$/.exec(text);
     if (tier && englishKeys.has(tier[1])) return join([message(englishKeys.get(tier[1])), ' ' + tier[2]]);
