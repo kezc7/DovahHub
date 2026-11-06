@@ -2400,5 +2400,7 @@
   "s_ec3890fb6ec4": "{0} n'est pas équipé.",
   "s_c6846803e838": "{0} n'est pas un favori.",
   "s_cd1231f27e57": "{0} n'est pas un pouvoir.",
-  "s_e1b2dee0f791": "{0} est maintenant sa tenue habituelle ; en aventure, il ou elle porte {1}."
+  "s_e1b2dee0f791": "{0} est maintenant sa tenue habituelle ; en aventure, il ou elle porte {1}.",
+  "s_0eb2425db8aa": "Quête terminée : {0}",
+  "s_f8b4cdb9641b": "{0} : niveau {1} atteint"
 }

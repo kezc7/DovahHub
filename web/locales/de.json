@@ -2400,5 +2400,7 @@
   "s_ec3890fb6ec4": "{0} ist nicht ausgerüstet.",
   "s_c6846803e838": "{0} ist kein Favorit.",
   "s_cd1231f27e57": "{0} ist keine Kraft.",
-  "s_e1b2dee0f791": "{0} ist jetzt ihr Alltagsoutfit; auf Abenteuern tragen sie {1}."
+  "s_e1b2dee0f791": "{0} ist jetzt ihr Alltagsoutfit; auf Abenteuern tragen sie {1}.",
+  "s_0eb2425db8aa": "Quest abgeschlossen: {0}",
+  "s_f8b4cdb9641b": "{0}: Stufe {1} erreicht"
 }

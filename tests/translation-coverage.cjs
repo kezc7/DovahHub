@@ -304,8 +304,9 @@ for (const f of nativeFiles) {
   for (const s of cppStrings(read('src/' + f))) {
     // Words joined to other text with + are part of a sentence being built, however short (" reached ").
     const q = '"' + s.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"', qa = s.context.indexOf(q);
-    const joined = qa >= 0 && (/\+\s*$/.test(s.context.slice(0, qa)) || /^\s*\+/.test(s.context.slice(qa + q.length))) &&
-      /[A-Za-z]{2,}/.test(s.value) && !/^[\w.-]+:?$|^window\.|[\\/"{}[\]<>=]/.test(s.value.trim());
+    // A single word counts too (" reached ", std::string("Discovered ") + name): an id has no spaces round it.
+    const joined = qa >= 0 && (/\+\s*$/.test(s.context.slice(0, qa)) || /^\s*\)?\s*\+/.test(s.context.slice(qa + q.length))) &&
+      /[A-Za-z]{2,}/.test(s.value) && !/^[\w.-]+:?$/.test(s.value) && !/^window\.|[\\/"{}[\]<>=]/.test(s.value.trim());
     if (!joined && (!prose(s.value) || !/\s/.test(s.value.trim()) && !/^[A-Z][a-z]{2,}$/.test(s.value.trim()))) continue;
     if (allow.names.includes(s.value.trim())) continue;
     // A string after a // comment is part of the comment.

@@ -21,6 +21,7 @@ using DovahHub::Ui;
 #include "Scrapbook.h"
 #include "Talk.h"
 #include "Homes.h"
+#include "JourneyText.h"
 #include "CharacterChoices.h"
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
@@ -9988,7 +9989,7 @@ namespace
         ++it->kills;
         if (it->category == "Dragons") {
             // Every dragon slain goes in the journey log.
-            AddJourneyEntry("dragon", Ui("Slew {0}", it->name), "", "");
+            AddJourneyEntry("dragon", it->name, "", "");
         }
         it->maxLevel = (std::max)(it->maxLevel, level);
         it->lastDays = days;
@@ -10146,11 +10147,12 @@ namespace
 
     // --- Journey log. A per-character timeline from the game's own events: level-ups, places
     // discovered, quests completed, dragon souls, dragons slain (from the bestiary) and skills
-    // reaching 25/50/75/100. Stored in the co-save beside the bestiary. ---
+    // reaching 25/50/75/100. Stored in the co-save beside the bestiary. An entry keeps what it is
+    // about, and the page words it in the player's language (JourneyText.h). ---
     struct JourneyEntry
     {
         std::string kind; // level | location | quest | soul | dragon | skill
-        std::string title;
+        std::string title;  // what it is about: the place, quest, dragon or skill, or the level reached
         std::string detail;
         std::string key;  // dedupe key for events that must only log once
         float days = 0.0f;
@@ -10229,7 +10231,7 @@ namespace
         {
             if (a_event && a_event->newLevel > 0) {
                 const auto level = std::to_string(a_event->newLevel);
-                AddJourneyEntry("level", Ui("Reached level {0}", level), "", "level:" + level);
+                AddJourneyEntry("level", level, "", "level:" + level);
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -10238,7 +10240,7 @@ namespace
         {
             if (a_event && a_event->mapMarkerData) {
                 if (const char* name = a_event->mapMarkerData->locationName.GetFullName(); name && name[0] != '\0') {
-                    AddJourneyEntry("location", std::string("Discovered ") + name, "", std::string("location:") + name);
+                    AddJourneyEntry("location", name, "", std::string("location:") + name);
                 }
             }
             return RE::BSEventNotifyControl::kContinue;
@@ -10247,7 +10249,7 @@ namespace
         RE::BSEventNotifyControl ProcessEvent(const RE::DragonSoulsGained::Event* a_event, RE::BSTEventSource<RE::DragonSoulsGained::Event>*) override
         {
             if (a_event && a_event->souls > 0.0f) {
-                AddJourneyEntry("soul", "Absorbed a dragon soul", "", "");
+                AddJourneyEntry("soul", "", "", "");
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -10265,7 +10267,7 @@ namespace
             const auto value = static_cast<int>(player->AsActorValueOwner()->GetBaseActorValue(a_event->actorValue));
             if (value == 25 || value == 50 || value == 75 || value == 100) {
                 const auto level = std::to_string(value);
-                AddJourneyEntry("skill", std::string(skill) + " reached " + level, "", std::string("skill:") + skill + ":" + level);
+                AddJourneyEntry("skill", skill, "", std::string("skill:") + skill + ":" + level);
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -10280,14 +10282,16 @@ namespace
             const auto formId = a_event->formID;
             SKSE::GetTaskInterface()->AddTask([formId]() {
                 auto* quest = RE::TESForm::LookupByID<RE::TESQuest>(formId);
-                if (!quest || !quest->IsCompleted() || quest->GetType() == RE::QUEST_DATA::Type::kNone) {
+                // Only quests the journal shows, as Your Story counts them: not scripted scenes.
+                if (!quest || !quest->IsCompleted() || quest->GetType() == RE::QUEST_DATA::Type::kNone ||
+                    !DovahHub::Biography::JournalVisible(quest)) {
                     return;
                 }
                 const char* name = quest->GetFullName();
                 if (!name || name[0] == '\0') {
                     return;
                 }
-                AddJourneyEntry("quest", "Completed " + ResolveQuestText(quest, name),
+                AddJourneyEntry("quest", ResolveQuestText(quest, name),
                     QuestCategory(quest->GetType()), "quest:" + FormKey(quest));
             });
             return RE::BSEventNotifyControl::kContinue;
@@ -10314,8 +10318,10 @@ namespace
                 script.push_back(',');
             }
             script += "{\"seq\":" + std::to_string(i);
+            const auto subject = DovahHub::Journey::SubjectOf(entry.kind, entry.title, entry.key);
             script += ",\"kind\":" + EscapeJavaScriptString(entry.kind);
-            script += ",\"title\":" + EscapeJavaScriptString(entry.title);
+            script += ",\"name\":" + EscapeJavaScriptString(subject.name);
+            script += ",\"value\":" + EscapeJavaScriptString(subject.value);
             script += ",\"detail\":" + EscapeJavaScriptString(entry.detail);
             script += ",\"days\":" + FormatRecordValue(entry.days);
             script += ",\"date\":" + EscapeJavaScriptString(entry.date);
@@ -11457,12 +11463,45 @@ namespace
                 logger::warn("DovahHub: journey record ended early after {} entries", loaded.size());
                 break;
             }
+            // Entries saved before kept an English sentence; from now on only what they are about.
+            entry.title = DovahHub::Journey::SubjectOf(entry.kind, entry.title, entry.key).name;
             loaded.push_back(std::move(entry));
         }
         const std::lock_guard lock{ g_journeyMutex };
         g_journey = std::move(loaded);
         g_journeyDropped = dropped;
         logger::info("DovahHub: journey loaded ({} entries)", g_journey.size());
+    }
+
+    // Quests recorded before only journal quests counted (scripted scenes such as Riften's) go, as in
+    // Together. A quest no loaded file has now (a removed mod) stays. Game thread, after a load.
+    RE::TESForm* FormFromKey(std::string_view a_key);
+    void DropBackgroundJourneyQuests()
+    {
+        std::vector<std::string> keys;
+        {
+            const std::lock_guard lock{ g_journeyMutex };
+            for (const auto& entry : g_journey) {
+                if (const auto key = DovahHub::Journey::QuestKey(entry.kind, entry.key); !key.empty()) keys.emplace_back(key);
+            }
+        }
+        std::set<std::string> background;
+        for (const auto& key : keys) {
+            auto* quest = FormFromKey(key);
+            if (auto* asQuest = quest ? quest->As<RE::TESQuest>() : nullptr; asQuest && !DovahHub::Biography::JournalVisible(asQuest)) {
+                background.insert(key);
+            }
+        }
+        std::size_t dropped = 0;
+        if (!background.empty()) {
+            const std::lock_guard lock{ g_journeyMutex };
+            dropped = std::erase_if(g_journey, [&](const JourneyEntry& entry) {
+                const auto key = DovahHub::Journey::QuestKey(entry.kind, entry.key);
+                return !key.empty() && background.contains(std::string(key));
+            });
+        }
+        logger::info("DovahHub: journey checked {} finished quests: {} never in the journal, {} entries dropped",
+            keys.size(), background.size(), dropped);
     }
 
     // OStim encounter counts, kept even while counting is off.
@@ -14228,7 +14267,8 @@ namespace
         return text;
     }
 
-    std::string AlchemyPreviewText(AlchemySubMenu* alchemy)
+    // The potion the picked ingredients make, by the game's own name: what the player is told.
+    std::string AlchemyPotionName(AlchemySubMenu* alchemy)
     {
         RE::AlchemyItem* potion = alchemy->resultPotion ? alchemy->resultPotion : alchemy->unknownPotion;
         if (!potion) {
@@ -14236,7 +14276,17 @@ namespace
         }
         const char* name = potion->GetName();
         const std::string potionName = name && name[0] ? name : "(unnamed)";
-        std::string text = alchemy->resultPotion ? potionName : Ui("(unknown effects) {0}", potionName);
+        return alchemy->resultPotion ? potionName : Ui("(unknown effects) {0}", potionName);
+    }
+
+    // For the log: the name with each effect's magnitude and duration.
+    std::string AlchemyPreviewText(AlchemySubMenu* alchemy)
+    {
+        RE::AlchemyItem* potion = alchemy->resultPotion ? alchemy->resultPotion : alchemy->unknownPotion;
+        if (!potion) {
+            return "none";
+        }
+        const std::string text = AlchemyPotionName(alchemy);
         std::string effects;
         for (const auto* effect : potion->effects) {
             if (effect && effect->baseEffect) {
@@ -15929,6 +15979,7 @@ namespace
                 return;
             }
             const std::string preview = AlchemyPreviewText(alchemy);
+            const std::string brewed = AlchemyPotionName(alchemy);
             std::vector<std::pair<RE::TESBoundObject*, std::int32_t>> before;
             auto* player = RE::PlayerCharacter::GetSingleton();
             for (const auto index : alchemy->selectedIndexes) {
@@ -15950,9 +16001,9 @@ namespace
             }
             logger::info("DovahHub: alchemy screen: CraftButtonPress for {}: {}{}", preview, used,
                          askedToConfirm ? " -- the game opened a message box (confirmation?)" : "");
-            const auto finish = [preview]() {
+            const auto finish = [brewed]() {
                 SendAlchemyScreenSnapshot("after brew");
-                SendCraftResult(true, Ui("Brewed {0}.", preview));
+                SendCraftResult(true, Ui("Brewed {0}.", brewed));
             };
             SKSE::GetTaskInterface()->AddUITask([finish]() {
                 if (!OfferGameQuestion(finish)) {
@@ -19525,6 +19576,7 @@ namespace
             DovahHub::Scrapbook::SetReady(g_saveReady.load());
             DovahHub::Talk::SetReady(g_saveReady.load());
             DovahHub::Homes::SetReady(g_saveReady.load());
+            if (g_saveReady.load()) SKSE::GetTaskInterface()->AddTask([]() { DropBackgroundJourneyQuests(); });
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("save loaded");

@@ -856,7 +856,7 @@
   "s_cb9a068536d4": "Draghi uccisi",
   "s_d6c52f3bbd62": "Anime del drago assorbite",
   "s_ac9539d9ff34": "Traguardi di abilità",
-  "s_9fef2589e534": "Primo ingresso",
+  "s_9fef2589e534": "Prima voce",
   "s_7fc238570822": "Tutti i pickup",
   "s_48c2a13dc621": "Questa sessione",
   "s_25010cea8f31": "Bottino",
@@ -2400,5 +2400,7 @@
   "s_ec3890fb6ec4": "{0} non è equipaggiato.",
   "s_c6846803e838": "{0} non è tra i preferiti.",
   "s_cd1231f27e57": "{0} non è un potere.",
-  "s_e1b2dee0f791": "{0} ora è il loro abito abituale; in avventura indossano {1}."
+  "s_e1b2dee0f791": "{0} ora è il loro abito abituale; in avventura indossano {1}.",
+  "s_0eb2425db8aa": "Missione completata: {0}",
+  "s_f8b4cdb9641b": "{0}: livello {1} raggiunto"
 }
