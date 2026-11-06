@@ -1,3 +1,7 @@
+# 0.95.17-beta
+- Other mods can follow DovahHub's language: DovahHub tells modules its language with their settings and sections, asks them again when you change it, and offers it to module pages and DLLs (for mod authors: DovahHubI18n.getLanguage() and GetLanguage(), see MODULE-STYLE.md).
+- Text DovahHub builds from names and numbers (story lines, results of actions, Together moments) now tells the page how it was built, so it shows in your language without guessing. Anything still untranslated is noted once in DovahHub.log.
+
 # 0.95.16-beta
 - Body text in every language: Your Story, milestones, Together, dates, results of actions and the page's own labels, notes and tooltips now show in the chosen language, not just the menu titles. About 770 new texts in each language, with Skyrim's own localised names where known.
 - About 145 earlier translations corrected, including wrong meanings ("Open World Map", "Force kick", "Following", "First").
