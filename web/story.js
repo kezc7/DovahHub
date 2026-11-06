@@ -5,9 +5,10 @@
   const route = document.querySelector('[data-route-panel="story"]');
   const content = byId('content');
   const labels = { overview: DovahHubI18n.message("s_0efc2e6be4c2"), chapters: DovahHubI18n.message("s_034e27330489"), timeline: DovahHubI18n.message("s_018514a3d58a"), people: DovahHubI18n.message("s_b37554f695b1"), places: DovahHubI18n.message("s_0cd3597453ab") };
-  const kinds = { begin: 'The record begins', 'quest-start': 'Quest begun', 'quest-complete': 'Quest completed', 'quest-fail': 'Quest reported failed',
-    'quest-stop': 'Quest stopped', 'quest-stage': 'Journal progress', level: 'Level milestone', skill: 'Skill milestone', discovery: 'Discovery', soul: 'Dragon souls', dragon: 'Dragon killed', 'named-death': 'Named death',
-    marriage: 'Marriage', adoption: 'Family', home: 'Home', companion: 'Companion', milestone: 'Milestone', travel: 'Travels' };
+  const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
+  const kinds = { begin: P('The record begins'), 'quest-start': P('Quest begun'), 'quest-complete': P('Quest completed'), 'quest-fail': P('Quest reported failed'),
+    'quest-stop': P('Quest stopped'), 'quest-stage': P('Journal progress'), level: P('Level milestone'), skill: P('Skill milestone'), discovery: P('Discovery'), soul: P('Dragon souls'), dragon: P('Dragon killed'), 'named-death': P('Named death'),
+    marriage: P('Marriage'), adoption: P('Family'), home: P('Home'), companion: P('Companion'), milestone: P('Milestone'), travel: P('Travels') };
   let view = 'overview', page = 0, chapter = 0, entity = '', search = '', category = 0;
   let generation = 0, epoch = null, pending = false, state = null;
   function active() { return !route.hidden && moduleOn('story'); }
@@ -51,18 +52,25 @@
       figure.append(picture, remove);
       item.appendChild(figure);
     }
-    const when = state.options.dates ? (row.dateEnd && row.dateEnd !== row.date ? row.date + ' – ' + row.dateEnd : row.date) : '';
+    const when = state.options.dates ? (row.dateEnd && row.dateEnd !== row.date ? DovahHubI18n.join([N(row.date), ' – ', N(row.dateEnd)]) : N(row.date)) : '';
     // Another mod's moment is labelled with that mod's tab.
-    const kind = row.kind === 'module' ? ((window.dovahhubModuleTitle && window.dovahhubModuleTitle(row.module)) || 'Another mod') : kinds[row.kind];
-    item.appendChild(el('small', '', [when, kind || 'Observed event', row.location].filter(Boolean).join(' · ')));
-    item.appendChild(el('p', '', (row.text || row.subject || DovahHubI18n.message("s_c66fcdaa1e54"))));
+    const kind = row.kind === 'module' ? ((window.dovahhubModuleTitle && window.dovahhubModuleTitle(row.module)) || P('Another mod')) : kinds[row.kind];
+    item.appendChild(el('small', '', dotted([when, kind || P('Observed event'), row.location])));
+    item.appendChild(el('p', '', (N(row.text) || row.subject || DovahHubI18n.message("s_c66fcdaa1e54"))));
     // A line someone in the quest said to the player.
     if (row.quote && typeof row.quote.text === 'string' && row.quote.text) {
       const quote = el('blockquote', 'wf-story-quote');
-      quote.append(el('p', '', '“' + row.quote.text + '”'), el('cite', '', '— ' + (row.quote.speaker || 'Someone') + (state.options.dates && row.quote.date ? ', ' + row.quote.date : '')));
+      quote.append(el('p', '', '“' + row.quote.text + '”'), el('cite', '', DovahHubI18n.join(['— ', row.quote.speaker || P('Someone'), state.options.dates && row.quote.date ? ', ' : '', state.options.dates && row.quote.date ? N(row.quote.date) : ''])));
       item.appendChild(quote);
     }
     return item;
+  }
+  // Parts joined with " · ", each translated where it is interface text.
+  function dotted(parts) {
+    const kept = parts.filter(function (part) { return part && String(part); });
+    const joined = [];
+    kept.forEach(function (part, i) { if (i) joined.push(' · '); joined.push(part); });
+    return DovahHubI18n.join(joined);
   }
   function button(text, onClick) {
     const node = el('button', 'hearth-proof-button', text); node.type = 'button'; node.addEventListener('click', onClick); return node;
@@ -86,10 +94,10 @@
     } else if (view === 'chapters' || view === 'timeline') {
       if (view === 'chapters') {
         byId('chapter').replaceChildren();
-        state.chapterList.forEach(function (row) { const option = el('option', '', DovahHubI18n.message("s_b3d105a5b52e", [row.id, row.title])); option.value = row.id; byId('chapter').appendChild(option); });
+        state.chapterList.forEach(function (row) { const option = el('option', '', DovahHubI18n.message("s_b3d105a5b52e", [row.id, N(row.title)])); option.value = row.id; byId('chapter').appendChild(option); });
         byId('chapter').value = String(chapter);
         const selected = state.chapterList.find(function (row) { return row.id === chapter; });
-        if (selected) content.appendChild(el('h3', '', selected.title));
+        if (selected) content.appendChild(el('h3', '', N(selected.title)));
       }
       if (!state.rows.length) content.appendChild(el('p', '', state.totalEvents ? DovahHubI18n.message("s_119b2132c05d") : DovahHubI18n.message("s_fc90f4a876be")));
       state.rows.forEach(function (row) { content.appendChild(entry(row)); });
@@ -102,10 +110,10 @@
         item.dataset.meridianId = 'story-entity-' + row.key;
         content.appendChild(item);
         if (row.key === entity) {
-          const facts = el('dl', 'hearth-facts'); fact(facts, DovahHubI18n.message("s_7ea014de7bfb"), row.context);
+          const facts = el('dl', 'hearth-facts'); fact(facts, DovahHubI18n.message("s_7ea014de7bfb"), N(row.context));
           if (view === 'people') { fact(facts, DovahHubI18n.message("s_78ad0808cfb2"), row.race); fact(facts, DovahHubI18n.message("s_b36e8224809a"), row.affiliation); fact(facts, DovahHubI18n.message("s_9b4a86cba424"), DovahHubI18n.message("s_305cc3649e63")); }
           else fact(facts, DovahHubI18n.message("s_cc79c95cc45f"), row.region);
-          if (state.options.dates) fact(facts, DovahHubI18n.message("s_d22f6f5cf263"), row.firstDate);
+          if (state.options.dates) fact(facts, DovahHubI18n.message("s_d22f6f5cf263"), N(row.firstDate));
           content.appendChild(facts); state.related.forEach(function (event) { content.appendChild(entry(event)); });
         }
       });
@@ -128,7 +136,7 @@
       picture.src = photo.photo; picture.alt = ''; picture.decoding = 'async';
       picture.addEventListener('error', function () { picture.remove(); art.classList.add('is-empty'); });
       art.appendChild(picture);
-      if (photo.entry && typeof photo.entry.text === 'string') art.appendChild(el('figcaption', '', photo.entry.text));
+      if (photo.entry && typeof photo.entry.text === 'string') art.appendChild(el('figcaption', '', N(photo.entry.text)));
     } else {
       art.classList.add('is-empty');
     }
@@ -141,11 +149,14 @@
     names.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_888994356d2f")), el('h3', 'wf-story-cover-name', (c.name || DovahHubI18n.message("s_ba1c4c9750b8"))));
     head.append(face, names);
     text.appendChild(head);
-    text.appendChild(el('p', 'wf-story-cover-line', [c.race, c.level ? 'Level ' + c.level : '', c.day ? 'Day ' + c.day : ''].filter(Boolean).join(' · ')));
+    text.appendChild(el('p', 'wf-story-cover-line', dotted([c.race, c.level ? P('Level {0}', [c.level]) : '', c.day ? P('Day {0}', [c.day]) : ''])));
     const totals = c.totals || {};
-    const tally = [[totals.quests, 'quest', 'quests'], [totals.dragons, 'dragon', 'dragons'], [totals.places, 'place', 'places']]
-      .filter(function (t) { return Number.isInteger(t[0]); }).map(function (t) { return t[0].toLocaleString('en-US') + ' ' + (t[0] === 1 ? t[1] : t[2]); });
-    if (tally.length) text.appendChild(el('p', 'wf-story-cover-tally', tally.join(' · ')));
+    const count = function (n, one, many) { return Number.isInteger(n) ? (n === 1 ? one : many) : ''; };
+    const n = function (value) { return Number.isInteger(value) ? value.toLocaleString('en-US') : ''; };
+    const tally = [count(totals.quests, P('{0} quest', [n(totals.quests)]), P('{0} quests', [n(totals.quests)])),
+      count(totals.dragons, P('{0} dragon', [n(totals.dragons)]), P('{0} dragons', [n(totals.dragons)])),
+      count(totals.places, P('{0} place', [n(totals.places)]), P('{0} places', [n(totals.places)]))].filter(Boolean);
+    if (tally.length) text.appendChild(el('p', 'wf-story-cover-tally', dotted(tally)));
     const chapters = state.chapterList;
     if (!state.totalEvents) {
       text.appendChild(el('p', '', state.options.enabled ? DovahHubI18n.message("s_b074fda163b6") : DovahHubI18n.message("s_12bdf80d0198")));
@@ -153,7 +164,7 @@
     } else if (chapters.length) {
       const now = chapters[chapters.length - 1];
       const box = el('div', 'wf-story-now');
-      box.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_0c6258805ca1", [now.id])), el('b', '', now.title), el('small', '', DovahHubI18n.message("s_9ebf2a1564ed", [now.count, now.count === 1 ? '' : DovahHubI18n.message("s_a0f1490a20d0")])));
+      box.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_0c6258805ca1", [now.id])), el('b', '', N(now.title)), el('small', '', DovahHubI18n.message("s_9ebf2a1564ed", [now.count, now.count === 1 ? '' : DovahHubI18n.message("s_a0f1490a20d0")])));
       text.appendChild(box);
       text.appendChild(button(DovahHubI18n.message("s_4f4840a82399"), function () { view = 'chapters'; chapter = 0; page = 0; request(); }));
     }
@@ -166,7 +177,7 @@
         const item = el('li');
         const open = button('', function () { view = 'chapters'; chapter = row.id; page = 0; request(); });
         open.dataset.meridianId = 'story-contents-' + row.id;
-        open.append(el('span', 'wf-story-contents-num', String(row.id)), el('span', 'wf-story-contents-title', row.title), el('small', '', state.options.dates ? row.date : ''));
+        open.append(el('span', 'wf-story-contents-num', String(row.id)), el('span', 'wf-story-contents-title', N(row.title)), el('small', '', state.options.dates ? N(row.date) : ''));
         item.appendChild(open);
         list.appendChild(item);
       });
@@ -197,7 +208,7 @@
     byId('dates').checked = options.dates === true;
     byId('photos').checked = state.photos !== false;
     render();
-    say(data.message || (data.dropped || data.queueDropped ? DovahHubI18n.message("s_f70a1600fb4f") : DovahHubI18n.message("s_5238d46faef1")));
+    say(N(data.message) || (data.dropped || data.queueDropped ? DovahHubI18n.message("s_f70a1600fb4f") : DovahHubI18n.message("s_5238d46faef1")));
   };
   window.dovahhubStoryEnter = function () { if (active()) request(); };
   window.dovahhubStoryResume = function () { if (active()) request(); };

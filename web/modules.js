@@ -372,7 +372,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'hearth-proof-button';
-      DovahHubI18n.setText(button, String(setting.text || setting.label || 'Run'));
+      DovahHubI18n.setText(button, setting.text || setting.label ? String(setting.text || setting.label) : DovahHubI18n.phrase('Run'));
       const note = document.createElement('small');
       note.setAttribute('aria-live', 'polite');
       button.addEventListener('click', function () {
@@ -518,10 +518,10 @@
   }
 
   function bindingName(value) {
-    if (!value || typeof value !== 'object') return 'Not set';
+    if (!value || typeof value !== 'object') return DovahHubI18n.phrase('Not set');
     if (value.name) return String(value.name);
     if (value.device === 'gamepad') return (value.modifier ? padName(value.modifier) + ' + ' : '') + padName(value.button);
-    return 'Key ' + value.code;
+    return DovahHubI18n.phrase('Key {0}', [value.code]);
   }
 
   function bindingControl(label, setting, send) {

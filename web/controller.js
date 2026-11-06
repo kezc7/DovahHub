@@ -457,6 +457,10 @@
       leftThumb: 'LS', rightThumb: 'RS', start: 'Menu', back: 'View' }
   };
   var DPAD = { dpadUp: 'D-pad Up', dpadDown: 'D-pad Down', dpadLeft: 'D-pad Left', dpadRight: 'D-pad Right', none: '' };
+  // Button names in the page's language (Menu, View and the D-pad have names; letters stay).
+  function shown(label) {
+    return global.DovahHubI18n && /^(?:Menu|View|D-pad (?:Up|Down|Left|Right))$/.test(label) ? String(global.DovahHubI18n.phrase(label)) : label;
+  }
 
   Object.defineProperty(global, 'MeridianInput', { configurable: true, value: Object.freeze({
     version: 1,
@@ -467,7 +471,7 @@
     getPrompt: function (action) {
       var control = BINDINGS[action] || 'none';
       return Object.freeze({ action: action, control: control, family: state.glyphFamily,
-        label: control === 'none' ? '' : (LABELS.xbox[control] || DPAD[control] || control) });
+        label: control === 'none' ? '' : shown(LABELS.xbox[control] || DPAD[control] || control) });
     },
     attachNavigation: attachNavigation
   }) });

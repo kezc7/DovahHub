@@ -2112,6 +2112,8 @@
   </div>
 
   <script>
+    // Interface text by its English wording, and text native sends in English, in the page's language.
+    const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
     // --- Small shared DOM helpers ---
     // Each symbol's viewBox, looked up once (PrismaUI needs it on the outer <svg> to scale the icon).
     const symbolViewBoxes = new Map();
@@ -2137,9 +2139,9 @@
     // Legacy of the Dragonborn museum markers. Native sends "needed", "found" or "displayed" on
     // Inventory, Loot and Crafting rows while the setting is on; html.has-museum-markers shows them.
     const MUSEUM_STATES = {
-      needed: { mark: 'Needed', detail: 'Legacy museum: needed, not found yet' },
-      found: { mark: 'Found', detail: 'Legacy museum: found, not displayed yet' },
-      displayed: { mark: 'In museum', detail: 'Legacy museum: on display' }
+      needed: { mark: P('Needed'), detail: P('Legacy museum: needed, not found yet') },
+      found: { mark: P('Found'), detail: P('Legacy museum: found, not displayed yet') },
+      displayed: { mark: P('In museum'), detail: P('Legacy museum: on display') }
     };
 
     function museumState(value) {
@@ -2226,17 +2228,17 @@
     };
 
     const CATEGORY_DESCRIPTIONS = {
-      favorites: 'Items you have marked as favourites, as in the game’s Favorites menu.',
-      all: 'Every item currently carried by the player.',
-      Weapons: 'Weapons currently carried by the player.',
-      Apparel: 'Apparel currently carried by the player.',
-      Potions: 'Potions currently carried by the player.',
-      Scrolls: 'Scrolls currently carried by the player.',
-      Food: 'Food currently carried by the player.',
-      Ingredients: 'Ingredients currently carried by the player.',
-      Books: 'Books currently carried by the player.',
-      Keys: 'Keys currently carried by the player.',
-      Misc: 'Miscellaneous items currently carried by the player.'
+      favorites: P('Items you have marked as favourites, as in the game’s Favorites menu.'),
+      all: P('Every item currently carried by the player.'),
+      Weapons: P('Weapons currently carried by the player.'),
+      Apparel: P('Apparel currently carried by the player.'),
+      Potions: P('Potions currently carried by the player.'),
+      Scrolls: P('Scrolls currently carried by the player.'),
+      Food: P('Food currently carried by the player.'),
+      Ingredients: P('Ingredients currently carried by the player.'),
+      Books: P('Books currently carried by the player.'),
+      Keys: P('Keys currently carried by the player.'),
+      Misc: P('Miscellaneous items currently carried by the player.')
     };
 
     let latestItems = [];
@@ -2636,7 +2638,7 @@
     window.dovahhubSetPlayer = function (player) {
       // Native is talking to the page, so the real game is behind it.
       document.documentElement.classList.remove('is-preview');
-      const name = player && typeof player.name === 'string' && player.name.length > 0 ? player.name : 'Unknown';
+      const name = player && typeof player.name === 'string' && player.name.length > 0 ? player.name : P('Unknown');
       DovahHubI18n.setText(playerName, name);
       DovahHubI18n.setAttribute(playerName, "title", name); // the bar truncates long names
       DovahHubI18n.setText(playerLevel, (player && Number.isFinite(player.level) ? String(player.level) : '—'));
@@ -2674,24 +2676,24 @@
     const COMBAT_CATEGORIES = ['all', 'favorites', 'Weapons', 'Apparel'];
     const ONE_HANDED = ['sword', 'dagger', 'waraxe', 'mace', 'staff'];
     const TWO_HANDED = ['greatsword', 'battleaxe', 'warhammer', 'bow', 'crossbow'];
-    const ARMOR_CLASSES = { light: 'Light', heavy: 'Heavy', clothing: 'Cloth' };
+    const ARMOR_CLASSES = { light: P('Light'), heavy: P('Heavy'), clothing: P('Cloth') };
     const CATEGORY_KINDS = {
-      Weapons: 'Weapon', Apparel: 'Apparel', Potions: 'Potion', Scrolls: 'Scroll', Food: 'Food',
-      Ingredients: 'Ingredient', Books: 'Book', Keys: 'Key', Misc: 'Misc'
+      Weapons: P('Weapon'), Apparel: P('Apparel'), Potions: P('Potion'), Scrolls: P('Scroll'), Food: P('Food'),
+      Ingredients: P('Ingredient'), Books: P('Book'), Keys: P('Key'), Misc: P('Misc')
     };
     const NUMERIC_SORTS = ['stat', 'value', 'weight'];
 
     function itemTypeLabel(item) {
-      if (item.ammo) return item.ammo.kind === 'bolt' ? 'Bolt' : 'Arrow';
-      if (item.poison) return 'Poison';
+      if (item.ammo) return item.ammo.kind === 'bolt' ? P('Bolt') : P('Arrow');
+      if (item.poison) return P('Poison');
       if (item.subtype) return SUBTYPES[item.subtype].label;
-      return CATEGORY_KINDS[item.category] || item.category;
+      return CATEGORY_KINDS[item.category] || DovahHubI18n.ui(item.category);
     }
 
     function itemEquipLabel(item) {
       if (ONE_HANDED.includes(item.subtype)) return '1H';
       if (TWO_HANDED.includes(item.subtype)) return '2H';
-      if (item.ammo) return 'Ammo';
+      if (item.ammo) return P('Ammo');
       return ARMOR_CLASSES[item.armorClass] || '';
     }
 
@@ -2947,7 +2949,7 @@
     }
 
     function useLabel(item) {
-      return item.category === 'Food' || item.category === 'Ingredients' ? 'Eat' : 'Drink';
+      return item.category === 'Food' || item.category === 'Ingredients' ? P('Eat') : P('Drink');
     }
 
     // What E / controller A does: unequip what's worn, else equip, use or read.
@@ -3173,28 +3175,28 @@
     function itemTooltip(item) {
       const facts = [];
       if (item.compare) {
-        facts.push([COMPARE_SLOTS[item.compare.slot].unit === 'damage' ? 'Damage' : 'Armor', formatCompareValue(item.compare.value)]);
+        facts.push([COMPARE_SLOTS[item.compare.slot].unit === 'damage' ? P('Damage') : P('Armor'), formatCompareValue(item.compare.value)]);
         const verdict = compareVerdict(item);
         if (verdict && verdict.baseline) {
-          facts.push(['vs equipped', verdict.direction === 'same' ? 'Same' : (verdict.delta > 0 ? '▲ +' : '▼ ') + formatCompareValue(verdict.delta), 'is-' + verdict.direction]);
+          facts.push([P('vs equipped'), verdict.direction === 'same' ? P('Same') : (verdict.delta > 0 ? '▲ +' : '▼ ') + formatCompareValue(verdict.delta), 'is-' + verdict.direction]);
         }
       }
-      if (item.value !== null) facts.push(['Value', item.value.toLocaleString('en-US') + ' gold']);
-      if (item.weight !== null) facts.push(['Weight', formatWeight(item.weight)]);
-      if (item.value !== null && item.weight > 0) facts.push(['Value per weight', (Math.round(item.value / item.weight * 10) / 10).toLocaleString('en-US')]);
-      if (item.count > 1) facts.push(['Carried', '×' + item.count]);
-      const kind = [item.subtype ? SUBTYPES[item.subtype].label : '', item.category, item.enchanted ? 'Enchanted' : '']
+      if (item.value !== null) facts.push([P('Value'), P('{0} gold', [item.value.toLocaleString('en-US')])]);
+      if (item.weight !== null) facts.push([P('Weight'), formatWeight(item.weight)]);
+      if (item.value !== null && item.weight > 0) facts.push([P('Value per weight'), (Math.round(item.value / item.weight * 10) / 10).toLocaleString('en-US')]);
+      if (item.count > 1) facts.push([P('Carried'), '×' + item.count]);
+      const kind = [item.subtype ? SUBTYPES[item.subtype].label : '', DovahHubI18n.ui(item.category), item.enchanted ? P('Enchanted') : '']
         .filter(Boolean).filter(function (v, i, all) { return all.indexOf(v) === i; }).join(' · ');
-      const state = [item.equipped ? 'Equipped' : '', item.favorite ? 'Favourite' : '', item.quest ? 'Quest item' : ''].filter(Boolean).join(' · ');
+      const state = [item.equipped ? P('Equipped') : '', item.favorite ? P('Favourite') : '', item.quest ? P('Quest item') : ''].filter(Boolean).join(' · ');
       tooltipContent(item.name, kind, facts, state);
     }
 
     function spellTooltip(spell) {
       const facts = [];
-      if (spell.cost > 0) facts.push(['Magicka', String(spell.cost)]);
-      if (spell.slot) facts.push(['Equipped', { right: 'Right hand', left: 'Left hand', both: 'Both hands', voice: 'Voice' }[spell.slot] || 'Yes']);
+      if (spell.cost > 0) facts.push([P('Magicka'), String(spell.cost)]);
+      if (spell.slot) facts.push([P('Equipped'), { right: P('Right hand'), left: P('Left hand'), both: P('Both hands'), voice: P('Voice') }[spell.slot] || P('Yes')]);
       const text = spell.description || '';
-      tooltipContent(spell.name, [spell.type, spell.category].filter(Boolean).join(' · '), facts,
+      tooltipContent(spell.name, [DovahHubI18n.ui(spell.type), DovahHubI18n.ui(spell.category)].filter(Boolean).join(' · '), facts,
         text.length > 220 ? text.slice(0, 217).trimEnd() + '…' : text);
     }
 
@@ -3299,8 +3301,9 @@
       const delta = Math.round(item.compare.value) - Math.round(baseline.item.compare.value);
       const direction = delta > 0 ? 'up' : delta < 0 ? 'down' : 'same';
       const title = direction === 'same'
-        ? 'Same ' + slot.unit + ' as ' + baseline.item.name
-        : (delta > 0 ? '+' : '') + formatCompareValue(delta) + ' ' + slot.unit + ' compared with ' + baseline.item.name;
+        ? (slot.unit === 'damage' ? P('Same damage as {0}', [baseline.item.name]) : P('Same armour as {0}', [baseline.item.name]))
+        : (slot.unit === 'damage' ? P('{0} damage compared with {1}', [(delta > 0 ? '+' : '') + formatCompareValue(delta), baseline.item.name])
+          : P('{0} armour compared with {1}', [(delta > 0 ? '+' : '') + formatCompareValue(delta), baseline.item.name]));
       return { direction: direction, delta: delta, baseline: baseline.item, title: title };
     }
 
@@ -3393,7 +3396,7 @@
       DovahHubI18n.setText(document.getElementById('item-card-name'), (item.count > 1 ? DovahHubI18n.join([DovahHubI18n.join([DovahHubI18n.join([item.name, ' (']), item.count]), ')']) : item.name));
       const marks = document.getElementById('item-card-marks');
       marks.replaceChildren();
-      [[item.enchanted, 'Enchanted', '\u26a1'], [item.favorite, 'Favourite', '\u2605'], [!!item.equipped, 'Equipped', '\u25cf']].forEach(function (mark) {
+      [[item.enchanted, P('Enchanted'), '\u26a1'], [item.favorite, P('Favourite'), '\u2605'], [!!item.equipped, P('Equipped'), '\u25cf']].forEach(function (mark) {
         if (!mark[0]) return;
         const el = document.createElement('span');
         DovahHubI18n.setAttribute(el, "title", mark[1]);
@@ -3408,17 +3411,17 @@
         ? (Math.round(engineChange) === 0 ? null : { direction: engineChange > 0 ? 'up' : 'down', title: DovahHubI18n.message("s_10fdb464b62f", [(engineChange > 0 ? '+' : '') + Math.round(engineChange)]) })
         : compareVerdict(item);
       const isWeapon = item.category === 'Weapons' && !item.ammo;
-      if (detail && Number.isFinite(detail.damage)) stats.push(['Damage', cardNumber(detail.damage), verdict]);
-      else if (item.ammo) stats.push(['Damage', cardNumber(item.ammo.damage)]);
-      else if (item.compare && COMPARE_SLOTS[item.compare.slot].unit === 'damage') stats.push(['Damage', cardNumber(item.compare.value), verdict]);
-      if (detail && Number.isFinite(detail.armor)) stats.push(['Armour', cardNumber(detail.armor), verdict]);
-      else if (!detail && item.compare && COMPARE_SLOTS[item.compare.slot].unit === 'armor') stats.push(['Armour', cardNumber(item.compare.value), verdict]);
-      if (detail && Number.isFinite(detail.stagger)) stats.push(['Stagger', cardNumber(detail.stagger)]);
-      stats.push(['Weight', item.weight === null || item.weight === undefined ? '\u2014' : cardNumber(item.weight)]);
-      if (detail && Number.isFinite(detail.speed)) stats.push(['Speed', cardNumber(detail.speed)]);
-      stats.push(['Value', cardNumber(item.value)]);
-      if (detail && Number.isFinite(detail.reach)) stats.push(['Reach', cardNumber(detail.reach)]);
-      if (detail && detail.soul) stats.push(['Soul', detail.soul + (detail.gemSize && detail.gemSize !== detail.soul ? ' / ' + detail.gemSize : '')]);
+      if (detail && Number.isFinite(detail.damage)) stats.push([P('Damage'), cardNumber(detail.damage), verdict]);
+      else if (item.ammo) stats.push([P('Damage'), cardNumber(item.ammo.damage)]);
+      else if (item.compare && COMPARE_SLOTS[item.compare.slot].unit === 'damage') stats.push([P('Damage'), cardNumber(item.compare.value), verdict]);
+      if (detail && Number.isFinite(detail.armor)) stats.push([P('Armour'), cardNumber(detail.armor), verdict]);
+      else if (!detail && item.compare && COMPARE_SLOTS[item.compare.slot].unit === 'armor') stats.push([P('Armour'), cardNumber(item.compare.value), verdict]);
+      if (detail && Number.isFinite(detail.stagger)) stats.push([P('Stagger'), cardNumber(detail.stagger)]);
+      stats.push([P('Weight'), item.weight === null || item.weight === undefined ? '\u2014' : cardNumber(item.weight)]);
+      if (detail && Number.isFinite(detail.speed)) stats.push([P('Speed'), cardNumber(detail.speed)]);
+      stats.push([P('Value'), cardNumber(item.value)]);
+      if (detail && Number.isFinite(detail.reach)) stats.push([P('Reach'), cardNumber(detail.reach)]);
+      if (detail && detail.soul) stats.push([P('Soul'), detail.soul + (detail.gemSize && detail.gemSize !== detail.soul ? ' / ' + detail.gemSize : '')]);
       itemCardStats.replaceChildren.apply(itemCardStats, stats.map(function (stat) {
         const cell = document.createElement('div');
         const label = document.createElement('small');
@@ -3442,10 +3445,10 @@
         if (!detail) return '';
         const signed = function (n) { const v = Math.round(n); return v === 0 ? '' : ' (' + (v > 0 ? '+' : '−') + Math.abs(v) + ')'; };
         if (item.category === 'Apparel' && Number.isFinite(detail.armorTotal)) {
-          return 'Armour rating ' + Math.floor(detail.armorTotal) + (Number.isFinite(detail.armorChange) && !item.equipped ? signed(detail.armorChange) : '');
+          return P('Armour rating {0}', [Math.floor(detail.armorTotal) + (Number.isFinite(detail.armorChange) && !item.equipped ? signed(detail.armorChange) : '')]);
         }
         if (item.category === 'Weapons' && Number.isFinite(detail.damageTotal)) {
-          return 'Damage ' + Math.round(detail.damageTotal) + (Number.isFinite(detail.damageChange) && !item.equipped ? signed(detail.damageChange) : '');
+          return P('Damage {0}', [Math.round(detail.damageTotal) + (Number.isFinite(detail.damageChange) && !item.equipped ? signed(detail.damageChange) : '')]);
         }
         return '';
       })();
@@ -3543,7 +3546,7 @@
         return;
       }
       if (typeof result.message === 'string') {
-        DovahHubI18n.setText(itemActionStatus, result.message);
+        DovahHubI18n.setText(itemActionStatus, N(result.message));
         itemActionStatus.className = 'hearth-item-action-status ' + (result.ok ? 'is-ok' : 'is-warning');
       }
     };
@@ -3642,7 +3645,7 @@
     const skillCharacter = document.getElementById('skill-character');
     const skillCharacterBar = document.getElementById('skill-character-bar');
     const skillPerkPoints = document.getElementById('skill-perk-points');
-    const PERK_STATES = { taken: 'Taken', partial: 'Partly taken', available: 'Available now', locked: 'Locked' };
+    const PERK_STATES = { taken: P('Taken'), partial: P('Partly taken'), available: P('Available now'), locked: P('Locked') };
     // The game's skill order: the mage's six, then the warrior's, then the thief's (actor value
     // ids). Custom skills follow, by name.
     const SKILL_GAME_ORDER = [21, 19, 20, 22, 18, 23, 10, 11, 9, 7, 6, 8, 12, 15, 14, 13, 17, 16].map(function (av) { return 'av:' + av; });
@@ -3696,7 +3699,7 @@
           nodes: Array.isArray(s.nodes) ? s.nodes.filter(function (n) { return n && typeof n.id === 'string'; }).map(function (n) {
             return {
               id: n.id,
-              name: typeof n.name === 'string' ? n.name : 'Perk',
+              name: typeof n.name === 'string' ? n.name : P('Perk'),
               description: typeof n.description === 'string' ? n.description : '',
               x: Number.isFinite(n.x) ? n.x : 0,
               y: Number.isFinite(n.y) ? n.y : 0,
@@ -3809,7 +3812,7 @@
 
     function showSkillDetails(skill) {
       DovahHubI18n.setText(document.getElementById('skill-detail-name'), (skill ? skill.name : '—'));
-      DovahHubI18n.setText(document.getElementById('skill-detail-source'), (skill ? DovahHubI18n.join([DovahHubI18n.join([skill.category, ' · ']), (skill.source || DovahHubI18n.message("s_c66a467ce4dd"))]) : '—'));
+      DovahHubI18n.setText(document.getElementById('skill-detail-source'), (skill ? DovahHubI18n.join([DovahHubI18n.join([DovahHubI18n.ui(skill.category), ' · ']), (skill.source || DovahHubI18n.message("s_c66a467ce4dd"))]) : '—'));
       DovahHubI18n.setText(document.getElementById('skill-detail-description'), (skill ? (skill.description || DovahHubI18n.message("s_6934ceeb3884")) : DovahHubI18n.message("s_5ba782c09b8c")));
       DovahHubI18n.setText(document.getElementById('skill-detail-level'), (skill ? formatSkillLevel(skill) : '—'));
       document.getElementById('skill-detail-bar').style.width = (skill && skill.progress !== null ? Math.round(skill.progress * 100) : 0) + '%';
@@ -3927,7 +3930,7 @@
       const state = document.getElementById('skill-perk-state');
       state.replaceChildren();
       if (perk) {
-        [PERK_STATES[perk.state], perk.ranks > 1 ? 'Rank ' + perk.taken + ' of ' + perk.ranks : ''].forEach(function (text) {
+        [PERK_STATES[perk.state], perk.ranks > 1 ? P('Rank {0} of {1}', [perk.taken, perk.ranks]) : ''].forEach(function (text) {
           if (!text) return;
           const chip = document.createElement('span');
           chip.className = 'hearth-item-chip';
@@ -3936,7 +3939,7 @@
         });
       }
       const requirement = perk && perk.taken < perk.ranks
-        ? [perk.requirement ? 'Requires ' + perk.requirement : '', perk.otherRequirements ? (perk.requirement ? 'and other requirements' : 'Has other requirements') : ''].filter(Boolean).join(' ')
+        ? (perk.requirement && perk.otherRequirements ? P('Requires {0} and other requirements', [N(perk.requirement)]) : perk.requirement ? P('Requires {0}', [N(perk.requirement)]) : perk.otherRequirements ? P('Has other requirements') : '')
         : '';
       DovahHubI18n.setText(document.getElementById('skill-perk-requirement'), requirement);
       DovahHubI18n.setText(document.getElementById('skill-perk-description'), (perk ? perk.description : ''));
@@ -4081,9 +4084,9 @@
     let statsCategory = 'General';
     let vanillaStats = [];
     let statsAvailable = false;
-    let statsReason = "Open Stats in Skyrim to load this character's counters.";
+    let statsReason = P("Open Stats in Skyrim to load this character's counters.");
     function renderStats() {
-      DovahHubI18n.setText(document.getElementById('stats-title'), statsCategory);
+      DovahHubI18n.setText(document.getElementById('stats-title'), DovahHubI18n.ui(statsCategory));
       DovahHubI18n.setAttribute(statsList, 'aria-label', DovahHubI18n.message("s_414ef6562505", [statsCategory]));
       statsRail.querySelectorAll('button').forEach(function (button) {
         const selected = button.dataset.category === statsCategory;
@@ -4116,7 +4119,7 @@
     });
     window.dovahhubSetStats = function (payload) {
       statsAvailable = !!payload && payload.available === true;
-      statsReason = payload && typeof payload.reason === 'string' && payload.reason ? payload.reason : 'Stats are unavailable.';
+      statsReason = payload && typeof payload.reason === 'string' && payload.reason ? N(payload.reason) : P('Stats are unavailable.');
       vanillaStats = payload && Array.isArray(payload.entries) ? payload.entries.filter(function (stat) {
         return stat && typeof stat.name === 'string' && stat.name && typeof stat.label === 'string' &&
           statsCategories.includes(stat.category) && Number.isInteger(stat.value) && stat.value >= 0 && stat.value <= 4294967295;
@@ -4166,16 +4169,16 @@
     };
 
     const SPELL_CATEGORY_DESCRIPTIONS = {
-      favorites: 'Spells, powers and shouts you have marked as favourites.',
-      all: 'A list of spells you know, grouped by school of magic.',
-      Alteration: 'Alteration spells you know.',
-      Conjuration: 'Conjuration spells you know.',
-      Destruction: 'Destruction spells you know.',
-      Illusion: 'Illusion spells you know.',
-      Restoration: 'Restoration spells you know.',
-      Shouts: 'Shouts you have learned.',
-      Powers: 'Powers and lesser powers you know.',
-      'Active Effects': 'Magic effects currently active on you.'
+      favorites: P('Spells, powers and shouts you have marked as favourites.'),
+      all: P('A list of spells you know, grouped by school of magic.'),
+      Alteration: P('Alteration spells you know.'),
+      Conjuration: P('Conjuration spells you know.'),
+      Destruction: P('Destruction spells you know.'),
+      Illusion: P('Illusion spells you know.'),
+      Restoration: P('Restoration spells you know.'),
+      Shouts: P('Shouts you have learned.'),
+      Powers: P('Powers and lesser powers you know.'),
+      'Active Effects': P('Magic effects currently active on you.')
     };
 
     let latestSpells = [];
@@ -4214,7 +4217,7 @@
     // Level is the spell's skill tier from native's minimum skill (spells only). ---
     const SPELL_SORT_ORDER = ['name', 'school', 'level', 'type', 'cost'];
     const SPELL_NUMERIC_SORTS = ['level', 'cost'];
-    const SPELL_LEVELS = [[100, 'Master'], [75, 'Expert'], [50, 'Adept'], [25, 'Apprentice'], [0, 'Novice']];
+    const SPELL_LEVELS = [[100, P('Master')], [75, P('Expert')], [50, P('Adept')], [25, P('Apprentice')], [0, P('Novice')]];
 
     function spellLevelLabel(spell) {
       if (spell.level === null) return '';
@@ -4315,9 +4318,9 @@
 
       spellArt.style.backgroundImage = SCHOOL_ICONS[spell.category] ? 'url("art/spell-' + slug(spell.category) + '.svg")' : 'url("art/spell-powers.svg")';
       DovahHubI18n.setText(spellDetailName, spell.name.toUpperCase());
-      DovahHubI18n.setText(spellDetailSchool, spell.category);
+      DovahHubI18n.setText(spellDetailSchool, DovahHubI18n.ui(spell.category));
       DovahHubI18n.setText(spellDetailDescription, ((spell.description || DovahHubI18n.message("s_eb3cdb582202"))));
-      DovahHubI18n.setText(spellDetailType, spell.type);
+      DovahHubI18n.setText(spellDetailType, DovahHubI18n.ui(spell.type));
       DovahHubI18n.setText(spellDetailCost, (spell.cost > 0 ? String(spell.cost) : '—'));
       DovahHubI18n.setText(spellDetailKnown, DovahHubI18n.message("s_5397e0583f14"));
       DovahHubI18n.setText(spellDetailEquipped, (spell.slot ? DovahHubI18n.message("s_9f79ba520f93", [(SLOT_LABELS[spell.slot] || spell.slot)]) : (spell.equipped ? DovahHubI18n.message("s_5397e0583f14") : DovahHubI18n.message("s_816c52fd2bdd"))));
@@ -4368,7 +4371,7 @@
         if (spell.slot) {
           const badge = document.createElement('em');
           badge.className = 'hearth-item-badge';
-          DovahHubI18n.setText(badge, { right: 'R', left: 'L', both: 'R L', voice: 'Voice' }[spell.slot]);
+          DovahHubI18n.setText(badge, { right: 'R', left: 'L', both: 'R L', voice: P('Voice') }[spell.slot]);
           DovahHubI18n.setAttribute(badge, "title", DovahHubI18n.message("s_62c4afa3a1ec", [(SLOT_LABELS[spell.slot] || spell.slot)]));
           name.appendChild(badge);
         }
@@ -4377,7 +4380,7 @@
         const school = document.createElement('span');
         school.className = 'hearth-row-cell';
         const schoolLabel = document.createElement('span');
-        DovahHubI18n.setText(schoolLabel, spell.category);
+        DovahHubI18n.setText(schoolLabel, DovahHubI18n.ui(spell.category));
         school.append(schoolIcon(spell.category), schoolLabel);
 
         const level = document.createElement('span');
@@ -4386,7 +4389,7 @@
 
         const type = document.createElement('span');
         type.className = 'hearth-row-cell';
-        DovahHubI18n.setText(type, spell.type);
+        DovahHubI18n.setText(type, DovahHubI18n.ui(spell.type));
 
         const cost = document.createElement('strong');
         cost.className = 'hearth-item-count hearth-col-num';
@@ -4440,15 +4443,15 @@
     let magicPending = false;
     let magicPendingTimer = null;
 
-    const SLOT_LABELS = { right: 'right hand', left: 'left hand', both: 'both hands', voice: 'voice' };
+    const SLOT_LABELS = { right: P('right hand'), left: P('left hand'), both: P('both hands'), voice: P('voice') };
     const MAGIC_BUTTONS = [
-      ['equipRight', 'Equip right', 'sch-destruction'],
-      ['equipLeft', 'Equip left', 'sch-destruction'],
-      ['equipBoth', 'Equip (both hands)', 'sch-destruction'],
-      ['equipPower', 'Equip power', 'sch-powers'],
-      ['equipShout', 'Equip shout', 'sch-shouts'],
-      ['favorite', 'Favourite', 'ui-star'],
-      ['unfavorite', 'Unfavourite', 'ui-star']
+      ['equipRight', P('Equip right'), 'sch-destruction'],
+      ['equipLeft', P('Equip left'), 'sch-destruction'],
+      ['equipBoth', P('Equip (both hands)'), 'sch-destruction'],
+      ['equipPower', P('Equip power'), 'sch-powers'],
+      ['equipShout', P('Equip shout'), 'sch-shouts'],
+      ['favorite', P('Favourite'), 'ui-star'],
+      ['unfavorite', P('Unfavourite'), 'ui-star']
     ];
 
     function selectedSpell() {
@@ -4497,8 +4500,8 @@
       }
 
       const chips = [];
-      if (spell.slot) chips.push('Equipped · ' + (SLOT_LABELS[spell.slot] || spell.slot));
-      if (spell.favorite) chips.push('Favourite');
+      if (spell.slot) chips.push(P('Equipped · {0}', [SLOT_LABELS[spell.slot] || spell.slot]));
+      if (spell.favorite) chips.push(P('Favourite'));
       chips.forEach(function (text) {
         const chip = document.createElement('span');
         chip.className = 'hearth-item-chip';
@@ -4511,7 +4514,7 @@
         spellActions.appendChild(actionButton(entry[1], entry[2], function () { sendMagicAction(spell, entry[0]); }));
       });
       if (wheelerReady() && spell.formId && spell.category !== 'Active Effects' && spell.type !== 'Ability') {
-        spellActions.appendChild(actionButton('Add to wheel\u2026', 'ui-star', function () { openWheelEditor({ formId: spell.formId, name: spell.name }); }, 'wf-wheel-action'));
+        spellActions.appendChild(actionButton(P('Add to wheel\u2026'), 'ui-star', function () { openWheelEditor({ formId: spell.formId, name: spell.name }); }, 'wf-wheel-action'));
       }
       spellActions.querySelectorAll('button').forEach(function (button) { button.disabled = magicPending; });
 
@@ -5424,7 +5427,7 @@
       latestWorlds = payload && Array.isArray(payload.worlds) ? payload.worlds.filter(function (w) {
         return w && typeof w.id === 'string' && w.id.length > 0;
       }).map(function (w) {
-        return { id: w.id, name: text(w.name) || 'Unknown world', map: validMap(w.map) ? w.map : null };
+        return { id: w.id, name: text(w.name) || P('Unknown world'), map: validMap(w.map) ? w.map : null };
       }) : [];
       // Only the markers on the player's map are listed.
       allLocations = allMarkers.filter(function (m) { return m.known === true; }).map(function (m) {
@@ -5434,7 +5437,7 @@
           x: m.x,
           y: m.y,
           world: m.world,
-          typeLabel: type[0],
+          typeLabel: P(type[0]),
           category: type[1],
           hold: text(m.hold),
           canTravel: m.canTravel === true,
@@ -5509,7 +5512,7 @@
         const quests = open.filter(function (quest) { return quest.category === type; });
         // Within a type, the tracked quests come first.
         quests.sort(function (a, b) { return (b.tracked ? 1 : 0) - (a.tracked ? 1 : 0) || byName(a, b); });
-        if (quests.length > 0) groups.push({ label: (QUEST_GROUP_LABELS[type] || type), quests: quests });
+        if (quests.length > 0) groups.push({ label: (QUEST_GROUP_LABELS[type] || DovahHubI18n.ui(type)), quests: quests });
       });
       const done = latestQuests.filter(function (quest) { return quest.completed; }).sort(byName);
       if (done.length > 0) groups.push({ label: DovahHubI18n.message("s_1798b3ba42ee"), quests: done });
@@ -5532,7 +5535,7 @@
         return;
       }
 
-      DovahHubI18n.setText(questDetailCategory, (quest.completed ? DovahHubI18n.message("s_cf187c2cbbc3", [quest.category]) : quest.category));
+      DovahHubI18n.setText(questDetailCategory, (quest.completed ? DovahHubI18n.message("s_cf187c2cbbc3", [DovahHubI18n.ui(quest.category)]) : DovahHubI18n.ui(quest.category)));
       DovahHubI18n.setText(questDetailName, quest.name);
       // Many quests (most Miscellaneous ones) have no journal text in the
       // game; like the game's own journal, show the current objectives then.
@@ -7209,7 +7212,7 @@
         const groups = new Map();
         visible.forEach(function (person) {
           const keys = activePeopleFilter === 'holds'
-            ? [person.hold || 'Unknown hold']
+            ? [person.hold || P('Unknown hold')]
             : (person.factions.length > 0 ? person.factions.map(function (f) { return f.name; }) : ['No faction']);
           keys.forEach(function (key) {
             if (!groups.has(key)) groups.set(key, []);
@@ -7313,9 +7316,9 @@
 
     const WARDROBE_SITUATIONS = [
       { key: 'adventuring', label: DovahHubI18n.message("s_bdcc12ca78f9"), where: '' },
-      { key: 'town', label: DovahHubI18n.message("s_1834c9210c99"), where: 'in town' },
-      { key: 'home', label: DovahHubI18n.message("s_c3d7effb25f5"), where: 'at home' },
-      { key: 'sleep', label: DovahHubI18n.message("s_b9692bbecea9"), where: 'asleep' }
+      { key: 'town', label: DovahHubI18n.message("s_1834c9210c99"), where: P('in town') },
+      { key: 'home', label: DovahHubI18n.message("s_c3d7effb25f5"), where: P('at home') },
+      { key: 'sleep', label: DovahHubI18n.message("s_b9692bbecea9"), where: P('asleep') }
     ];
 
     // What they have on now: native's record of the last dressing, else
@@ -7623,9 +7626,9 @@
         select.dataset.slot = slot.key;
         DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_c62a7dc8c743", [slot.label]));
         const options = slot.key === 'everyday'
-          ? [[0, 'Their own outfit']]
-          : [[0, 'Same as everyday' + (usual ? ' (' + usual.name + ')' : '')], [-1, 'Their own outfit']];
-        options.concat(outfits.map(function (o) { return [o.id, o.name]; })).concat([[WARDROBE_CREATE, 'Create outfit\u2026']])
+          ? [[0, P('Their own outfit')]]
+          : [[0, usual ? P('Same as everyday ({0})', [usual.name]) : P('Same as everyday')], [-1, P('Their own outfit')]];
+        options.concat(outfits.map(function (o) { return [o.id, o.name]; })).concat([[WARDROBE_CREATE, P('Create outfit\u2026')]])
           .forEach(function (option) {
             const el = document.createElement('option');
             el.value = String(option[0]);
@@ -7660,11 +7663,11 @@
     // --- Wig and hair colour. The colour is sent as you pick it (sliders at most every 150 ms) and
     // shows on them straight away. ---
     const HAIR_SWATCHES = [
-      ['Jet black', 0x141210], ['Dark brown', 0x3b2a1f], ['Brown', 0x5e4130], ['Chestnut', 0x7a4a2a],
-      ['Auburn', 0x8c3b22], ['Copper', 0xb5562a], ['Ginger', 0xc8703a], ['Strawberry blonde', 0xd09a6a],
-      ['Golden blonde', 0xd9b26f], ['Ash blonde', 0xc8b998], ['Platinum', 0xe8e0cc], ['Grey', 0x9a9a96],
-      ['White', 0xf2f2ee], ['Crimson', 0x9e1b22], ['Violet', 0x5a2d82], ['Teal', 0x2a7a7a],
-      ['Ice blue', 0x7fb4d9], ['Forest green', 0x2f5d34]
+      [P('Jet black'), 0x141210], [P('Dark brown'), 0x3b2a1f], [P('Brown'), 0x5e4130], [P('Chestnut'), 0x7a4a2a],
+      [P('Auburn'), 0x8c3b22], [P('Copper'), 0xb5562a], [P('Ginger'), 0xc8703a], [P('Strawberry blonde'), 0xd09a6a],
+      [P('Golden blonde'), 0xd9b26f], [P('Ash blonde'), 0xc8b998], [P('Platinum'), 0xe8e0cc], [P('Grey'), 0x9a9a96],
+      [P('White'), 0xf2f2ee], [P('Crimson'), 0x9e1b22], [P('Violet'), 0x5a2d82], [P('Teal'), 0x2a7a7a],
+      [P('Ice blue'), 0x7fb4d9], [P('Forest green'), 0x2f5d34]
     ];
     const wigPicker = document.getElementById('wardrobe-wig-picker');
     const wigSearch = document.getElementById('wardrobe-wig-search');
@@ -7818,7 +7821,7 @@
         row.className = 'wf-wardrobe-result';
         DovahHubI18n.setHTML(row, "<span></span><small></small>");
         DovahHubI18n.setText(row.querySelector('span'), item.name);
-        DovahHubI18n.setText(row.querySelector('small'), DovahHubI18n.join([DovahHubI18n.join([({ heavy: 'Heavy', light: 'Light', clothing: 'Clothing' }[item.type] || ''), ' \u00b7 ']), item.plugin]));
+        DovahHubI18n.setText(row.querySelector('small'), DovahHubI18n.join([DovahHubI18n.join([({ heavy: P('Heavy'), light: P('Light'), clothing: P('Clothing') }[item.type] || ''), ' \u00b7 ']), item.plugin]));
         row.addEventListener('click', function () {
           if (wardrobeEditing.items.some(function (i) { return i.key === item.key; })) return;
           if (wardrobeEditing.items.length >= 32) { wardrobeSay('An outfit holds up to 32 pieces.', false); return; }
@@ -7877,7 +7880,7 @@
     document.getElementById('wardrobe-new').addEventListener('click', function () {
       endWardrobePreview();
       wardrobeCreateFor = null;
-      wardrobeEditing = { id: 0, name: 'New outfit', items: [] };
+      wardrobeEditing = { id: 0, name: String(P('New outfit')), items: [] };
       renderWardrobe();
       wardrobeName.focus();
       wardrobeName.select();
@@ -7900,7 +7903,7 @@
 
     function saveWardrobeOutfit() {
       if (!wardrobeEditing) return;
-      const outfit = { id: wardrobeEditing.id, name: (wardrobeName.value || '').trim() || 'Outfit', items: wardrobeEditing.items };
+      const outfit = { id: wardrobeEditing.id, name: (wardrobeName.value || '').trim() || String(P('Outfit')), items: wardrobeEditing.items };
       endWardrobePreview();
       wardrobeCall('dovahhubWardrobeSave', outfit);
       const createFor = wardrobeCreateFor;
@@ -7990,7 +7993,7 @@
     }
 
     function wheelItemLabel(entry) {
-      if (!entry.items.length) return 'Empty';
+      if (!entry.items.length) return P('Empty');
       return entry.items[0].name + (entry.items.length > 1 ? ' +' + (entry.items.length - 1) : '');
     }
 
@@ -8040,7 +8043,7 @@
         DovahHubI18n.setHTML(slot, "<small></small><span></span>");
         DovahHubI18n.setText(slot.querySelector('small'), String(index + 1));
         DovahHubI18n.setText(slot.querySelector('span'), wheelItemLabel(entry));
-        DovahHubI18n.setAttribute(slot, 'aria-label', ('Slot ' + (index + 1) + ': ' + entry.items.map(function (i) { return i.name; }).join(', ') || DovahHubI18n.message("s_ad87109bfff0")));
+        DovahHubI18n.setAttribute(slot, 'aria-label', P('Slot {0}: {1}', [index + 1, entry.items.map(function (i) { return i.name; }).join(', ') || DovahHubI18n.message("s_ad87109bfff0")]));
         slot.addEventListener('click', function () { wheelChosen.entry = index; renderWheelEditor(); });
         wheelRing.appendChild(slot);
       });
@@ -8297,7 +8300,7 @@
     // The Relationship fact and visibility control, also redrawn on their
     // own after a change (the rest of the profile, and its 3D view, stay).
     function showPersonRelationship(person) {
-      DovahHubI18n.setText(personFacts.relationship, (person.hostile ? DovahHubI18n.message("s_49ce5de18c09") : (person.relationshipAuto ? person.relationship : (person.encounterLover ? DovahHubI18n.message("s_c68d7a92c132") : (person.relationship || DovahHubI18n.message("s_81e76e5ba6e3"))))));
+      DovahHubI18n.setText(personFacts.relationship, (person.hostile ? DovahHubI18n.message("s_49ce5de18c09") : (person.relationshipAuto ? DovahHubI18n.ui(person.relationship) : (person.encounterLover ? DovahHubI18n.message("s_c68d7a92c132") : (person.relationship || DovahHubI18n.message("s_81e76e5ba6e3"))))));
       personChoices.replaceChildren(personChoiceButtons(person, false));
     }
 
@@ -8313,13 +8316,13 @@
     // why not, or ''.
     function addCustomRank(person, raw) {
       const name = String(raw || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40).trim();
-      if (!name || name.charAt(0) === '#') return 'Give the rank a name.';
+      if (!name || name.charAt(0) === '#') return P('Give the rank a name.');
       const lowered = name.toLowerCase();
       if (['all', 'other', 'hidden'].includes(lowered) ||
           RANK_LADDER.concat(customRanks).some(function (r) { return r.toLowerCase() === lowered; })) {
-        return 'There is already a rank called that.';
+        return P('There is already a rank called that.');
       }
-      if (customRanks.length >= 32) return 'That is as many ranks as DovahHub keeps.';
+      if (customRanks.length >= 32) return P('That is as many ranks as DovahHub keeps.');
       customRanks.push(name);
       rankOrder.unshift(name);
       saveCustomRanks();
@@ -8376,7 +8379,7 @@
       };
       option(select, '', DovahHubI18n.message("s_1c40ad9feeda", [defaultRank(person)]));
       const ranks = document.createElement('optgroup');
-      ranks.label = 'Ranks, highest first';
+      ranks.label = P('Ranks, highest first');
       rankOrder.forEach(function (r) { option(ranks, r, customRanks.includes(r) ? DovahHubI18n.message("s_c0ffca174ec2", [r]) : r); });
       select.appendChild(ranks);
       option(select, '__new', DovahHubI18n.message("s_697ffd4e013a"));
@@ -8432,13 +8435,13 @@
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'hearth-proof-button';
-        DovahHubI18n.setText(remove, DovahHubI18n.message("s_8e7e174890ab", [person.relationship]));
+        DovahHubI18n.setText(remove, DovahHubI18n.message("s_8e7e174890ab", [DovahHubI18n.ui(person.relationship)]));
         DovahHubI18n.setAttribute(remove, "title", DovahHubI18n.message("s_b63b9c87b155"));
         let armed = false;
         remove.addEventListener('click', function () {
           if (!armed) {
             armed = true;
-            DovahHubI18n.setText(remove, DovahHubI18n.message("s_7865516270e7", [person.relationship]));
+            DovahHubI18n.setText(remove, DovahHubI18n.message("s_7865516270e7", [DovahHubI18n.ui(person.relationship)]));
             return;
           }
           deleteCustomRank(person.relationship);
@@ -8532,10 +8535,10 @@
     let hideEncounterCounts = false;
     function relationshipChips(person) {
       const chips = [];
-      if (person.following) chips.push(['Following', 'is-ok']);
-      if (person.dead) chips.push(['Deceased', 'is-muted']);
-      else if (person.hostile) chips.push(['Hostile', 'is-warning']);
-      if (person.encounters && !hideEncounterCounts) chips.push(['Encounters ' + person.encounters, '']);
+      if (person.following) chips.push([P('Following'), 'is-ok']);
+      if (person.dead) chips.push([P('Deceased'), 'is-muted']);
+      else if (person.hostile) chips.push([P('Hostile'), 'is-warning']);
+      if (person.encounters && !hideEncounterCounts) chips.push([P('Encounters {0}', [person.encounters]), '']);
       return chips.map(function (c) { return '<span class="wf-rel-chip ' + c[1] + '">' + escapeHtml(c[0]) + '</span>'; }).join('');
     }
 
@@ -8561,7 +8564,7 @@
         ? person.related.map(function (r) { return escapeHtml(r.name) + (r.label ? ' <small>(' + escapeHtml(r.label) + ')</small>' : ''); }).join('<br>')
         : "<span class=\"wf-rel-none\"><span data-i18n=\"s_54e5c8d017cc\">None recorded</span></span>";
       const text = document.createElement('div');
-      DovahHubI18n.setHTML(text, (((((((((((((((((((((((((("<div class=\"wf-rel-kicker\">" + escapeHtml(person.relationship || 'Acquaintance')) + (person.relationshipAuto ? "" : (person.encounterLover ? " <small><span data-i18n=\"s_460cabb1e3c3\">(after an encounter)</span></small>" : ""))) + "</div>") + "<h2 class=\"wf-rel-name\">") + escapeHtml(person.name)) + "</h2>") + "<div class=\"wf-rel-sub\">") + escapeHtml([person.race, person.level ? 'level ' + person.level : ''].filter(Boolean).join(', '))) + "</div>") + "<div class=\"hearth-ornament\" aria-hidden=\"true\"><span></span><i></i><span></span></div>") + "<div class=\"wf-rel-chips\">") + relationshipChips(person)) + "</div>") + relationshipTrack(person)) + "<dl class=\"hearth-facts wf-rel-facts\">") + "<div><dt><span data-i18n=\"s_525f61b67292\">Where</span></dt><dd>") + escapeHtml(where) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_3bd32832287a\">Hold</span></dt><dd>") + escapeHtml(person.hold) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_4efb6cb7c018\">Family</span></dt><dd>") + family) + "</dd></div>") + (person.note ? (("<div><dt><span data-i18n=\"s_dcd3b715ebd6\">Your note</span></dt><dd>" + escapeHtml(person.note)) + "</dd></div>") : "")) + "</dl>"));
+      DovahHubI18n.setHTML(text, (((((((((((((((((((((((((("<div class=\"wf-rel-kicker\">" + escapeHtml(String(DovahHubI18n.ui(person.relationship || 'Acquaintance')))) + (person.relationshipAuto ? "" : (person.encounterLover ? " <small><span data-i18n=\"s_460cabb1e3c3\">(after an encounter)</span></small>" : ""))) + "</div>") + "<h2 class=\"wf-rel-name\">") + escapeHtml(person.name)) + "</h2>") + "<div class=\"wf-rel-sub\">") + escapeHtml([person.race, person.level ? 'level ' + person.level : ''].filter(Boolean).join(', '))) + "</div>") + "<div class=\"hearth-ornament\" aria-hidden=\"true\"><span></span><i></i><span></span></div>") + "<div class=\"wf-rel-chips\">") + relationshipChips(person)) + "</div>") + relationshipTrack(person)) + "<dl class=\"hearth-facts wf-rel-facts\">") + "<div><dt><span data-i18n=\"s_525f61b67292\">Where</span></dt><dd>") + escapeHtml(where) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_3bd32832287a\">Hold</span></dt><dd>") + escapeHtml(person.hold) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_4efb6cb7c018\">Family</span></dt><dd>") + family) + "</dd></div>") + (person.note ? (("<div><dt><span data-i18n=\"s_dcd3b715ebd6\">Your note</span></dt><dd>" + escapeHtml(person.note)) + "</dd></div>") : "")) + "</dl>"));
       const actions = document.createElement('div');
       actions.className = 'hearth-companion-portrait-actions';
       const openPeople = document.createElement('button');
@@ -8588,7 +8591,7 @@
       el.className = className + ' wf-rel-item' + (person.id === selectedRelationshipId ? ' is-selected' : '') + (person.dead ? ' is-dead' : '');
       el.dataset.id = person.id;
       el.dataset.meridianId = 'rel-' + person.id;
-      DovahHubI18n.setAttribute(el, "title", person.name + ' · ' + (person.relationship || 'Acquaintance'));
+      DovahHubI18n.setAttribute(el, "title", person.name + ' · ' + DovahHubI18n.ui(person.relationship || 'Acquaintance'));
       el.addEventListener('click', function () { selectRelationship(person.id); });
       return el;
     }
@@ -8611,7 +8614,7 @@
           const card = relationshipItem('button', p, 'wf-rel-card');
           card.appendChild(relationshipPortrait(p, 'wf-rel-portrait wf-rel-portrait--tile'));
           const label = document.createElement('span');
-          DovahHubI18n.setHTML(label, ((((("<b>" + escapeHtml(p.name)) + "</b><small>") + escapeHtml(p.dead ? 'Deceased' : p.following ? 'Following you' : (p.location || p.hold || ''))) + (p.encounters && !hideEncounterCounts ? (" · Encounters " + p.encounters) : "")) + "</small>"));
+          DovahHubI18n.setHTML(label, ((((("<b>" + escapeHtml(p.name)) + "</b><small>") + escapeHtml(p.dead ? String(P('Deceased')) : p.following ? String(P('Following you')) : (p.location || p.hold || ''))) + (p.encounters && !hideEncounterCounts ? (" · " + escapeHtml(String(P('Encounters {0}', [p.encounters])))) : "")) + "</small>"));
           card.appendChild(label);
           grid.appendChild(card);
         });
@@ -8710,7 +8713,7 @@
           });
           return b;
         };
-        row.append(name, move('Move up', '\u25b2', -1, i === 0), move('Move down', '\u25bc', 1, i === rankOrder.length - 1));
+        row.append(name, move(P('Move up'), '\u25b2', -1, i === 0), move(P('Move down'), '\u25bc', 1, i === rankOrder.length - 1));
         if (customRanks.includes(rank)) {
           const del = document.createElement('button');
           del.type = 'button';
@@ -8894,7 +8897,7 @@
     const lootFactUnique = document.getElementById('loot-fact-unique');
     const lootFactSince = document.getElementById('loot-fact-since');
 
-    const LOOT_DESCRIPTION = 'What you have picked up since this save was loaded, newest first.';
+    const LOOT_DESCRIPTION = P('What you have picked up since this save was loaded, newest first.');
     const BEST_SLOTS = [
       { label: DovahHubI18n.message("s_53132f258437"), icon: 'lt-onehand', unit: DovahHubI18n.message("s_7bf6d1d3a58a") },
       { label: DovahHubI18n.message("s_6cfe89fd9fd7"), icon: 'lt-twohand', unit: DovahHubI18n.message("s_7bf6d1d3a58a") },
@@ -8988,7 +8991,7 @@
     // Merged over the whole session first, then filtered, so a filter never
     // joins two pickups that weren't actually back-to-back.
     function renderLootTimeline() {
-      setLootHead(['Item', 'Count', 'Source', 'When']);
+      setLootHead([P('Item'), P('Count'), P('Source'), P('When')]);
       let currentDay = null;
       mergedTimeline(latestLootEvents).filter(lootMatches).reverse().forEach(function (event) {
         if (event.dayIndex !== currentDay) {
@@ -9014,7 +9017,7 @@
     }
 
     function renderLootByItem(visible) {
-      setLootHead(['Item', 'Total', 'Last source', 'Last picked up']);
+      setLootHead([P('Item'), P('Total'), P('Last source'), P('Last picked up')]);
       const items = new Map();
       visible.forEach(function (event) {
         const item = items.get(event.formId);
@@ -9092,7 +9095,7 @@
         const kind = best && best.kind !== slot.label ? best.kind : '';
         if (best && (kind || best.equipped || best.count > 1)) {
           const meta = document.createElement('em');
-          DovahHubI18n.setText(meta, [kind, best.count > 1 ? '×' + best.count : '', best.equipped ? 'Equipped' : '']
+          DovahHubI18n.setText(meta, [kind, best.count > 1 ? '×' + best.count : '', best.equipped ? P('Equipped') : '']
             .filter(Boolean).join(' · '));
           if (best.equipped) meta.classList.add('is-equipped');
           text.appendChild(meta);
@@ -9193,8 +9196,8 @@
     const characterBounties = document.getElementById('character-bounties');
 
     const RESISTANCES = [
-      ['fire', 'Fire'], ['frost', 'Frost'], ['shock', 'Shock'],
-      ['poison', 'Poison'], ['magic', 'Magic'], ['disease', 'Disease']
+      ['fire', P('Fire')], ['frost', P('Frost')], ['shock', P('Shock')],
+      ['poison', P('Poison')], ['magic', P('Magic')], ['disease', P('Disease')]
     ];
     // The nine holds, matched against crime-faction names by hold or
     // capital (e.g. "Crime Faction Whiterun", "CrimeFactionReach").
@@ -9256,11 +9259,11 @@
     }
 
     function yesNo(value) {
-      return value === true ? 'Yes' : value === false ? 'No' : 'Unknown';
+      return value === true ? P('Yes') : value === false ? P('No') : P('Unknown');
     }
 
     function listOrNone(values) {
-      return values.length ? values.join(', ') : 'None';
+      return values.length ? values.join(', ') : P('None');
     }
 
     window.dovahhubSetCharacter = function (payload) {
@@ -9334,7 +9337,7 @@
       else {
         const powers = strings(data.allMakerPowers);
         const active = new Set(strings(data.allMakerActive));
-        DovahHubI18n.setText(characterAllMaker, (powers.length ? powers.map(function (power) { return power + (active.has(power) ? ' — Active' : ' — Known'); }).join(', ') : DovahHubI18n.message("s_6eef6648406c")));
+        DovahHubI18n.setText(characterAllMaker, (powers.length ? powers.map(function (power) { return String(active.has(power) ? P('{0} — Active', [power]) : P('{0} — Known', [power])); }).join(', ') : DovahHubI18n.message("s_6eef6648406c")));
       }
       DovahHubI18n.setText(characterBlessings, (available ? listOrNone(strings(data.blessings)) : '—'));
       const diseases = strings(data.diseases);
@@ -9392,9 +9395,9 @@
     const alchemyDetailSecondKicker = document.getElementById('alchemy-detail-second-kicker');
     const alchemyDetailSecond = document.getElementById('alchemy-detail-second');
     const ALCHEMY_MODES = {
-      brew: { title: DovahHubI18n.message("s_6c779c91d268"), description: DovahHubI18n.message("s_3cad1f6c0f63"), unit: DovahHubI18n.message("s_31d2aa3280d4"), head: ['Effect', 'Carried', 'Type', 'Ingredients'] },
-      effects: { title: DovahHubI18n.message("s_8f25a859269c"), description: DovahHubI18n.message("s_de8860dd0442"), unit: DovahHubI18n.message("s_31d2aa3280d4"), head: ['Effect', 'Carried', 'Type', 'Ingredients'] },
-      ingredients: { title: DovahHubI18n.message("s_f9e84ee2ac46"), description: DovahHubI18n.message("s_fb2be6fc64ce"), unit: DovahHubI18n.message("s_13d43133bb66"), head: ['Ingredient', 'Carried', 'Known', 'Effects'] }
+      brew: { title: DovahHubI18n.message("s_6c779c91d268"), description: DovahHubI18n.message("s_3cad1f6c0f63"), unit: DovahHubI18n.message("s_31d2aa3280d4"), head: [P('Effect'), P('Carried'), P('Type'), P('Ingredients')] },
+      effects: { title: DovahHubI18n.message("s_8f25a859269c"), description: DovahHubI18n.message("s_de8860dd0442"), unit: DovahHubI18n.message("s_31d2aa3280d4"), head: [P('Effect'), P('Carried'), P('Type'), P('Ingredients')] },
+      ingredients: { title: DovahHubI18n.message("s_f9e84ee2ac46"), description: DovahHubI18n.message("s_fb2be6fc64ce"), unit: DovahHubI18n.message("s_13d43133bb66"), head: [P('Ingredient'), P('Carried'), P('Known'), P('Effects')] }
     };
     let latestIngredients = [];
     let alchemyMode = 'brew';
@@ -9514,7 +9517,7 @@
       ingredient.effects.forEach(function (effect) {
         const shown = effect.known || alchemyShowAll;
         alchemyDetailFirst.appendChild(detailLine(shown ? effect.name : DovahHubI18n.message("s_2220f30ad69e"),
-          shown ? (effect.hostile ? 'Harmful' : 'Beneficial') + (effect.known ? '' : ' · hidden') : '?',
+          shown ? DovahHubI18n.join([effect.hostile ? P('Harmful') : P('Beneficial'), effect.known ? '' : P(' · hidden')]) : '?',
           shown ? (effect.hostile ? 'is-harmful' : 'is-beneficial') : 'is-empty'));
       });
       DovahHubI18n.setText(alchemyDetailSecondKicker, DovahHubI18n.message("s_a4557a3ff043"));
@@ -9682,7 +9685,7 @@
       soul: { icon: 'sch-shouts' },
       skill: { icon: 'nav-skills' }
     };
-    const JOURNEY_DESCRIPTION = 'Milestones on this character’s road, newest first, saved with your game.';
+    const JOURNEY_DESCRIPTION = P("Milestones on this character's road, newest first, saved with your game.");
     let latestJourney = [];
     let latestJourneyDropped = 0;
     let activeJourneyKind = 'all';
@@ -9833,11 +9836,11 @@
       { id: 'misc', label: DovahHubI18n.message("s_0a893ece8e46"), icon: 'cat-misc' }
     ];
     const WEAPON_SUBS = {
-      sword: 'Swords', dagger: 'Daggers', waraxe: 'War Axes', mace: 'Maces', greatsword: 'Greatswords',
-      battleaxe: 'Battleaxes', warhammer: 'Warhammers', bow: 'Bows', crossbow: 'Crossbows', staff: 'Staves'
+      sword: P('Swords'), dagger: P('Daggers'), waraxe: P('War Axes'), mace: P('Maces'), greatsword: P('Greatswords'),
+      battleaxe: P('Battleaxes'), warhammer: P('Warhammers'), bow: P('Bows'), crossbow: P('Crossbows'), staff: P('Staves')
     };
-    const ARMOR_SUBS = { body: 'Cuirasses', head: 'Helmets', hands: 'Gauntlets', feet: 'Boots', shield: 'Shields' };
-    const CLOTHING_SUBS = { body: 'Clothes', head: 'Hoods', hands: 'Gloves', feet: 'Shoes' };
+    const ARMOR_SUBS = { body: P('Cuirasses'), head: P('Helmets'), hands: P('Gauntlets'), feet: P('Boots'), shield: P('Shields') };
+    const CLOTHING_SUBS = { body: P('Clothes'), head: P('Hoods'), hands: P('Gloves'), feet: P('Shoes') };
     // The smelter's tree, by what comes out: one entry per metal (Iron holds smelting iron ore and
     // every iron thing you can melt down), then anything else.
     function smelterGroups() {
@@ -9902,19 +9905,19 @@
     // { group, sub } for a recipe; sub is '' for groups without sub-kinds.
     function recipePlace(recipe) {
       if (atEnchant()) {
-        return { group: recipe.enchantKind, sub: recipe.enchantKind === 'soulgem' ? '' : recipe.weaponSide ? 'Weapons' : 'Armour' };
+        return { group: recipe.enchantKind, sub: recipe.enchantKind === 'soulgem' ? '' : recipe.weaponSide ? P('Weapons') : P('Armour') };
       }
       if (atSmelter()) {
         if (recipe.melt || recipe.ingot) return { group: 'metal-' + metalOf(recipe), sub: '' };
         return { group: 'misc', sub: '' };
       }
       switch (recipe.kind) {
-        case 'weapon': return { group: 'weapons', sub: WEAPON_SUBS[recipe.subtype] || 'Other' };
-        case 'ammo': return { group: 'weapons', sub: 'Ammo' };
+        case 'weapon': return { group: 'weapons', sub: WEAPON_SUBS[recipe.subtype] || P('Other') };
+        case 'ammo': return { group: 'weapons', sub: P('Ammo') };
         case 'armour':
           return recipe.armorClass === 'clothing' && recipe.subtype !== 'shield'
-            ? { group: 'clothing', sub: CLOTHING_SUBS[recipe.subtype] || 'Other' }
-            : { group: 'armor', sub: ARMOR_SUBS[recipe.subtype] || 'Other' };
+            ? { group: 'clothing', sub: CLOTHING_SUBS[recipe.subtype] || P('Other') }
+            : { group: 'armor', sub: ARMOR_SUBS[recipe.subtype] || P('Other') };
         case 'jewellery': return { group: 'jewelry', sub: '' };
         case 'scroll': return { group: 'scrolls', sub: '' };
         case 'potion': return { group: 'potions', sub: '' };
@@ -9925,11 +9928,11 @@
 
     function recipeTypeLabel(recipe) {
       if (atEnchant()) {
-        const label = ENCHANT_KIND_LABELS[recipe.enchantKind] || 'Other';
-        return recipe.enchantKind === 'effect' && recipe.max ? label + ' \u00b7 up to ' + Math.round(recipe.max) : label;
+        const label = ENCHANT_KIND_LABELS[recipe.enchantKind] || P('Other');
+        return recipe.enchantKind === 'effect' && recipe.max ? P('{0} · up to {1}', [label, Math.round(recipe.max)]) : label;
       }
       if (recipe.kind === 'armour' && recipe.armorClass && recipe.subtype !== 'shield') {
-        const cls = { heavy: 'Heavy', light: 'Light', clothing: 'Cloth' }[recipe.armorClass];
+        const cls = { heavy: P('Heavy'), light: P('Light'), clothing: P('Cloth') }[recipe.armorClass];
         const slot = SUBTYPES[recipe.subtype] ? SUBTYPES[recipe.subtype].label : '';
         return [cls, slot].filter(Boolean).join(' ');
       }
@@ -10019,8 +10022,8 @@
     function enchantAction() {
       const disenchanting = latestRecipes.some(function (r) { return r.picked && r.enchantKind === 'disenchant'; });
       const e = craftStation && craftStation.enchant;
-      if (disenchanting) return { verb: 'Disenchant', ready: true };
-      return { verb: 'Enchant', ready: !!e && !!e.item && e.effects.length > 0 && !!e.soulGem };
+      if (disenchanting) return { verb: P('Disenchant'), ready: true };
+      return { verb: P('Enchant'), ready: !!e && !!e.item && e.effects.length > 0 && !!e.soulGem };
     }
 
     function renderCraftActions(recipe) {
@@ -10463,7 +10466,7 @@
         const alchemy = atAlchemy();
         row.append(
           name,
-          alchemy ? cell(recipe.effects.length ? recipe.effects.join(', ') : 'Unknown effects') : smelter ? cell(smeltedFrom(recipe)) : cell(recipeTypeLabel(recipe)),
+          alchemy ? cell(recipe.effects.length ? recipe.effects.join(', ') : P('Unknown effects')) : smelter ? cell(smeltedFrom(recipe)) : cell(recipeTypeLabel(recipe)),
           alchemy ? cell(recipe.carried === null ? '' : String(recipe.carried), 'wf-col-num') : smelter ? cell(recipe.materials[0] ? String(recipe.materials[0].have) : '', 'wf-col-num') : cell(stat === null ? '' : String(Math.round(stat)), 'wf-col-num'),
           cell(recipe.weight === null ? '' : String(Math.round(recipe.weight * 100) / 100), 'wf-col-num'),
           cell(recipe.value.toLocaleString('en-US'), 'wf-col-num')
@@ -10680,7 +10683,7 @@
       const holder = document.createElement('div');
       DovahHubI18n.setHTML(holder, String(question.text || ''));
       DovahHubI18n.setText(gameQuestionText, ((holder.textContent || DovahHubI18n.message("s_084f33af9513"))));
-      const labels = Array.isArray(question.buttons) && question.buttons.length ? question.buttons : ['Yes', 'No'];
+      const labels = Array.isArray(question.buttons) && question.buttons.length ? question.buttons : [P('Yes'), P('No')];
       gameQuestionButtons.replaceChildren.apply(gameQuestionButtons, labels.map(function (label, index) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -10701,7 +10704,7 @@
 
     window.dovahhubCraftResult = function (result) {
       craftPending = false;
-      DovahHubI18n.setText(craftingActionStatus, (result && typeof result.message === 'string' ? result.message : ''));
+      DovahHubI18n.setText(craftingActionStatus, (result && typeof result.message === 'string' ? N(result.message) : ''));
       craftingActionStatus.className = 'hearth-item-action-status ' + (result && result.ok ? 'is-ok' : 'is-warning');
       renderCraftActions(selectedRecipe());
     };
@@ -10719,7 +10722,7 @@
     const modsOptions = document.getElementById('mods-options');
     const modsStatus = document.getElementById('mods-status');
     const MCM_TYPE = { empty: 0, header: 1, text: 2, toggle: 3, slider: 4, menu: 5, color: 6, keymap: 7, input: 8 };
-    const MCM_TYPE_LABELS = ['', 'Section', 'Text', 'Switch', 'Slider', 'Dropdown', 'Colour', 'Key', 'Text entry'];
+    const MCM_TYPE_LABELS = ['', P('Section'), P('Text'), P('Switch'), P('Slider'), P('Dropdown'), P('Colour'), P('Key'), P('Text entry')];
     const MCM_FLAG_DISABLED = 0x01;
     // SkyUI's key codes: DirectInput scan codes for the keyboard, 256+ for
     // the mouse, 266+ for controller buttons (the same as SKSE's Input).
@@ -10756,9 +10759,9 @@
     let modsWaiting = false;
 
     function mcmKeyName(code) {
-      if (!Number.isFinite(code) || code < 0) return 'None';
+      if (!Number.isFinite(code) || code < 0) return P('None');
       if (code >= 266 && code < 266 + MCM_GAMEPAD_CONTROLS.length) return controlLabel(MCM_GAMEPAD_CONTROLS[code - 266]);
-      return MCM_KEY_NAMES[code] || 'Key ' + code;
+      return MCM_KEY_NAMES[code] || P('Key {0}', [code]);
     }
 
     // SkyUI slider format strings: {N} is the value with N decimals.
@@ -10783,7 +10786,7 @@
 
     function mcmValueText(option) {
       switch (option.type) {
-        case MCM_TYPE.toggle: return option.number !== 0 ? 'On' : 'Off';
+        case MCM_TYPE.toggle: return option.number !== 0 ? P('On') : P('Off');
         case MCM_TYPE.slider: return mcmSliderText(option.value, option.number);
         case MCM_TYPE.color: return mcmColorText(option.number);
         case MCM_TYPE.keymap: return mcmKeyName(option.number);
@@ -10813,7 +10816,7 @@
     }
 
     function setModsStatus(text, ok) {
-      DovahHubI18n.setText(modsStatus, ((text || '')));
+      DovahHubI18n.setText(modsStatus, N(text || ''));
       modsStatus.className = 'hearth-item-action-status' + (text ? (ok ? ' is-ok' : ' is-warning') : '');
     }
 
@@ -11238,7 +11241,7 @@
         const swatch = document.createElement('span');
         swatch.className = 'wf-wardrobe-swatch';
         const label = document.createElement('b');
-        const sliders = ['Red', 'Green', 'Blue'].map(function (name, i) {
+        const sliders = [P('Red'), P('Green'), P('Blue')].map(function (name, i) {
           const l = document.createElement('label');
           const span = document.createElement('span');
           DovahHubI18n.setText(span, name);
@@ -11353,7 +11356,7 @@
       People: 'nav-people', Undead: 'sch-conjuration', Animals: 'nav-bestiary', Creatures: 'nav-bestiary',
       Daedra: 'sch-destruction', Dragons: 'sch-shouts', Automatons: 'nav-settings', Other: 'cat-misc'
     };
-    const BESTIARY_DESCRIPTION = 'Everything this character has killed, saved with your game.';
+    const BESTIARY_DESCRIPTION = P('Everything this character has killed, saved with your game.');
     let latestBestiary = [];
     let latestBestiaryDropped = 0;
     let activeBestiaryCategory = 'all';
@@ -11561,7 +11564,7 @@
 
     function showLibraryDetails(book) {
       setBestiaryFact('library-detail-name', book ? book.name : '—');
-      setBestiaryFact('library-detail-kind', book ? [book.category === 'Skill Books' && book.skill ? 'Skill Book · ' + book.skill : book.category.replace(/s$/, ''), book.source].filter(Boolean).join(' · ') : DovahHubI18n.message("s_70be7e89c9aa"));
+      setBestiaryFact('library-detail-kind', book ? [book.category === 'Skill Books' && book.skill ? P('Skill Book · {0}', [book.skill]) : P(book.category.replace(/s$/, '')), book.source].filter(Boolean).join(' · ') : DovahHubI18n.message("s_70be7e89c9aa"));
       libraryReadButton.disabled = !book;
       showLibraryText(book);
     }
@@ -11606,7 +11609,7 @@
         DovahHubI18n.setText(label, book.name);
         name.append(icon(LIBRARY_ICONS[book.category] || 'cat-books'), label);
         // Many notes share one name, so a note also shows the mod it comes from.
-        const shelfNote = book.category === 'Skill Books' ? 'Skill Book' : book.category === 'Notes' ? book.source : '';
+        const shelfNote = book.category === 'Skill Books' ? P('Skill Book') : book.category === 'Notes' ? book.source : '';
         row.append(name, lootCell(book.category === 'Skill Books' ? (book.skill || DovahHubI18n.message("s_92c42fcc26bd")) : book.category.replace(/s$/, ''), shelfNote));
         row.addEventListener('click', function () {
           selectedLibraryKey = book.formId;
@@ -11670,10 +11673,10 @@
     const museumCount = document.getElementById('museum-count');
     const museumSearchInput = document.getElementById('museum-search');
     const MUSEUM_VIEWS = {
-      displayed: { title: DovahHubI18n.message("s_4bbc976963f1"), text: 'Everything you have displayed in the Dragonborn Gallery.', mark: 'displayed' },
-      carried: { title: DovahHubI18n.message("s_906a94bbe416"), text: 'Museum pieces you have on you now, ready to display.', mark: 'found' },
-      found: { title: DovahHubI18n.message("s_bbba84135de6"), text: 'Museum pieces you have found but keep elsewhere.', mark: 'found' },
-      needed: { title: DovahHubI18n.message("s_27c0ee6e6420"), text: 'Museum pieces you haven\u2019t found yet.', mark: 'needed' }
+      displayed: { title: DovahHubI18n.message("s_4bbc976963f1"), text: P('Everything you have displayed in the Dragonborn Gallery.'), mark: 'displayed' },
+      carried: { title: DovahHubI18n.message("s_906a94bbe416"), text: P('Museum pieces you have on you now, ready to display.'), mark: 'found' },
+      found: { title: DovahHubI18n.message("s_bbba84135de6"), text: P('Museum pieces you have found but keep elsewhere.'), mark: 'found' },
+      needed: { title: DovahHubI18n.message("s_27c0ee6e6420"), text: P('Museum pieces you haven\u2019t found yet.'), mark: 'needed' }
     };
     const MUSEUM_PAGE = 250;
     let museumItems = [];
@@ -11748,7 +11751,7 @@
         name.append(icon(activeMuseumState === 'displayed' ? 'nav-museum' : activeMuseumState === 'needed' ? 'ui-search' : 'nav-inventory'), label);
         const type = document.createElement('span');
         type.className = 'hearth-item-cell';
-        DovahHubI18n.setText(type, item.type);
+        DovahHubI18n.setText(type, DovahHubI18n.ui(item.type));
         const from = document.createElement('span');
         from.className = 'hearth-item-cell wf-museum-from';
         DovahHubI18n.setText(from, item.source);
@@ -11984,7 +11987,7 @@
     }
 
     function controlLabel(control) {
-      return DPAD_LABELS[control] || CONTROL_LABELS[glyphFamily()][control] || control;
+      return String(DovahHubI18n.ui(DPAD_LABELS[control] || CONTROL_LABELS[glyphFamily()][control] || control));
     }
 
     function chordLabel(modifier, button) {
@@ -12025,7 +12028,7 @@
       let status = '';
       let tone = '';
       if (!s.controllerAvailable) {
-        status = 'No controller support was found (it needs Magelight UI 1.5 or PrismaUI 1.5 or later), so DovahHub is keyboard and mouse only.';
+        status = P('No controller support was found (it needs Magelight UI 1.5 or PrismaUI 1.5 or later), so DovahHub is keyboard and mouse only.');
         tone = 'is-warning';
       } else if (s.shortcutStatus === 'ok') {
         status = DovahHubI18n.phrase('Hold {0}, then press {1} to open DovahHub.', [controlLabel(s.openModifier), controlLabel(s.openButton)]);
@@ -12034,7 +12037,7 @@
         status = DovahHubI18n.phrase('{0} is already in use, so it can’t open DovahHub. Choose another combination.', [chord]);
         tone = 'is-warning';
       } else if (s.shortcutStatus === 'disabled') {
-        status = 'Controller support is off. DovahHub opens with the keyboard only.';
+        status = P('Controller support is off. DovahHub opens with the keyboard only.');
       } else {
         status = DovahHubI18n.phrase('{0} can’t be used to open DovahHub. Choose two different buttons.', [chord]);
         tone = 'is-warning';
@@ -12088,27 +12091,27 @@
     });
 
     const SETTINGS_OUTCOMES = {
-      saved: ['Saved.', 'is-ok'],
-      conflict: ['That combination is already in use. Kept the previous one.', 'is-warning'],
-      invalid: ['Those controls aren’t allowed. Nothing was changed.', 'is-warning'],
-      saveFailed: ['Applied for this session, but DovahHub.ini could not be written.', 'is-warning'],
-      themeSaved: ['Theme saved.', 'is-ok'],
-      languageSaved: ['Language saved.', 'is-ok'],
-      craftingTakeoverSaved: ['Crafting stations saved.', 'is-ok'],
-      alchemyProbeSaved: ['Station test setting saved.', 'is-ok'],
-      containerTestSaved: ['Containers saved.', 'is-ok'],
-      barterTestSaved: ['Trading saved.', 'is-ok'],
-      improveTestSaved: ['Improving saved.', 'is-ok'],
-      alchemyScreenSaved: ['Alchemy saved.', 'is-ok'],
-      enchantTestSaved: ['Enchanting saved.', 'is-ok'],
-      giftTestSaved: ['Gifts saved.', 'is-ok'],
-      museumMarkersSaved: ['Museum setting saved.', 'is-ok'],
-      ostimEncountersSaved: ['OStim setting saved.', 'is-ok'],
-      autoPortraitsSaved: ['Portrait setting saved.', 'is-ok'],
-      webSaved: ['Web access saved.', 'is-ok'],
-      museumTabSaved: ['Museum tab setting saved.', 'is-ok'],
-      nativeItem3DSaved: ['Item preview setting saved.', 'is-ok'],
-      relationshipsLayoutSaved: ['Relationships layout saved.', 'is-ok']
+      saved: [P('Saved.'), 'is-ok'],
+      conflict: [P('That combination is already in use. Kept the previous one.'), 'is-warning'],
+      invalid: [P('Those controls aren’t allowed. Nothing was changed.'), 'is-warning'],
+      saveFailed: [P('Applied for this session, but DovahHub.ini could not be written.'), 'is-warning'],
+      themeSaved: [P('Theme saved.'), 'is-ok'],
+      languageSaved: [P('Language saved.'), 'is-ok'],
+      craftingTakeoverSaved: [P('Crafting stations saved.'), 'is-ok'],
+      alchemyProbeSaved: [P('Station test setting saved.'), 'is-ok'],
+      containerTestSaved: [P('Containers saved.'), 'is-ok'],
+      barterTestSaved: [P('Trading saved.'), 'is-ok'],
+      improveTestSaved: [P('Improving saved.'), 'is-ok'],
+      alchemyScreenSaved: [P('Alchemy saved.'), 'is-ok'],
+      enchantTestSaved: [P('Enchanting saved.'), 'is-ok'],
+      giftTestSaved: [P('Gifts saved.'), 'is-ok'],
+      museumMarkersSaved: [P('Museum setting saved.'), 'is-ok'],
+      ostimEncountersSaved: [P('OStim setting saved.'), 'is-ok'],
+      autoPortraitsSaved: [P('Portrait setting saved.'), 'is-ok'],
+      webSaved: [P('Web access saved.'), 'is-ok'],
+      museumTabSaved: [P('Museum tab setting saved.'), 'is-ok'],
+      nativeItem3DSaved: [P('Item preview setting saved.'), 'is-ok'],
+      relationshipsLayoutSaved: [P('Relationships layout saved.'), 'is-ok']
     };
 
     // --- Themes. Native keeps the choice in DovahHub.ini ([Appearance] Theme=) and sends it with the
@@ -12539,8 +12542,8 @@
       if (!item) { card.classList.add('is-empty'); return; }
       card.classList.remove('is-empty');
       DovahHubI18n.setText(document.getElementById('container-card-name'), (item.count > 1 ? DovahHubI18n.join([DovahHubI18n.join([DovahHubI18n.join([item.name, ' (']), item.count]), ')']) : item.name));
-      DovahHubI18n.setText(document.getElementById('container-card-kind'), [SUBTYPES[item.subtype] ? SUBTYPES[item.subtype].label : item.category,
-        item.enchanted ? 'Enchanted' : '', item.stolen ? 'Stolen' : ''].filter(Boolean).join(' \u00b7 '));
+      DovahHubI18n.setText(document.getElementById('container-card-kind'), [SUBTYPES[item.subtype] ? SUBTYPES[item.subtype].label : DovahHubI18n.ui(item.category),
+        item.enchanted ? P('Enchanted') : '', item.stolen ? P('Stolen') : ''].filter(Boolean).join(' \u00b7 '));
       renderContainerCardStats(item, null);
       containerCardTimer = setTimeout(function () {
         if (containerCardItem === item && typeof window.dovahhubItemDetail === 'function') {
@@ -12551,14 +12554,14 @@
     function renderContainerCardStats(item, detail) {
       const stats = [];
       const num = function (v) { return Math.round(v * 100) / 100 === Math.round(v) ? Math.round(v).toLocaleString('en-US') : String(Math.round(v * 100) / 100); };
-      if (detail && Number.isFinite(detail.damage)) stats.push(['Damage', num(detail.damage)]);
-      if (detail && Number.isFinite(detail.armor)) stats.push(['Armour', num(detail.armor)]);
-      if (detail && Number.isFinite(detail.stagger)) stats.push(['Stagger', num(detail.stagger)]);
-      stats.push(['Weight', num(item.weight || 0)]);
-      if (detail && Number.isFinite(detail.speed)) stats.push(['Speed', num(detail.speed)]);
-      stats.push(['Value', num(item.unitPrice || item.value || 0)]);
-      if (detail && Number.isFinite(detail.reach)) stats.push(['Reach', num(detail.reach)]);
-      if (detail && detail.soul) stats.push(['Soul', detail.soul]);
+      if (detail && Number.isFinite(detail.damage)) stats.push([P('Damage'), num(detail.damage)]);
+      if (detail && Number.isFinite(detail.armor)) stats.push([P('Armour'), num(detail.armor)]);
+      if (detail && Number.isFinite(detail.stagger)) stats.push([P('Stagger'), num(detail.stagger)]);
+      stats.push([P('Weight'), num(item.weight || 0)]);
+      if (detail && Number.isFinite(detail.speed)) stats.push([P('Speed'), num(detail.speed)]);
+      stats.push([P('Value'), num(item.unitPrice || item.value || 0)]);
+      if (detail && Number.isFinite(detail.reach)) stats.push([P('Reach'), num(detail.reach)]);
+      if (detail && detail.soul) stats.push([P('Soul'), detail.soul]);
       const box = document.getElementById('container-card-stats');
       box.replaceChildren.apply(box, stats.map(function (stat) {
         const cell = document.createElement('div');
@@ -12586,9 +12589,9 @@
       let line = '';
       const signed = function (n) { const v = Math.round(n); return v === 0 ? '' : ' (' + (v > 0 ? '+' : '\u2212') + Math.abs(v) + ')'; };
       if (detail && item.category === 'Apparel' && Number.isFinite(detail.armorTotal) && Number.isFinite(detail.armorChange) && !item.worn) {
-        line = 'Armour rating ' + Math.floor(detail.armorTotal) + signed(detail.armorChange);
+        line = P('Armour rating {0}', [Math.floor(detail.armorTotal) + signed(detail.armorChange)]);
       } else if (detail && item.category === 'Weapons' && Number.isFinite(detail.damageTotal) && Number.isFinite(detail.damageChange) && !item.worn) {
-        line = 'Damage ' + Math.round(detail.damageTotal) + signed(detail.damageChange);
+        line = P('Damage {0}', [Math.round(detail.damageTotal) + signed(detail.damageChange)]);
       }
       DovahHubI18n.setText(total, line);
       total.hidden = !line;
@@ -12660,7 +12663,7 @@
           showContainerQty();
         }
       }
-      containerTarget = typeof payload.target === 'string' ? payload.target : 'Container';
+      containerTarget = typeof payload.target === 'string' ? payload.target : String(P('Container'));
       containerMode = typeof payload.mode === 'string' ? payload.mode : 'loot';
       barterGold = {
         player: Number.isFinite(payload.playerGold) ? payload.playerGold : 0,
@@ -12822,14 +12825,14 @@
       DovahHubI18n.setText(settingWebCode, ((webSettings.code || '')));
       const addresses = Array.isArray(webSettings.addresses) ? webSettings.addresses : [];
       let text = '';
-      if (!webSettings.enabled) text = 'Off.';
-      else if (webSettings.problem) text = webSettings.problem;
+      if (!webSettings.enabled) text = String(P('Off.'));
+      else if (webSettings.problem) text = String(N(webSettings.problem));
       else if (webSettings.running && addresses.length) {
-        text = 'On this PC, open ' + addresses[0] + ' in a web browser.';
-        if (webSettings.network) text += addresses.length > 1 ? ' On a phone or tablet: ' + addresses.slice(1).join(' or ') + '.' : ' No home network address was found.';
-        if (webSettings.browsers > 0) text += ' ' + webSettings.browsers + ' connected now.';
+        text = String(P('On this PC, open {0} in a web browser.', [addresses[0]]));
+        if (webSettings.network) text += String(addresses.length > 1 ? P(' On a phone or tablet: {0}.', [addresses.slice(1).join(String(P(' or ')))]) : P(' No home network address was found.'));
+        if (webSettings.browsers > 0) text += String(P(' {0} connected now.', [webSettings.browsers]));
       }
-      if (inBrowser) text = 'Change these in the game. ' + text;
+      if (inBrowser) text = String(P('Change these in the game. ')) + text;
       DovahHubI18n.setText(settingWebStatus, text);
       settingWebStatus.className = 'hearth-setting-status' + (webSettings.enabled && webSettings.problem ? ' is-warning' : webSettings.running ? ' is-ok' : '');
     }
@@ -12950,13 +12953,13 @@
     // ordinary tab is remembered instead.
     let lastBrowseRoute = 'inventory';
 
-    window.dovahhubLegacyChoicesResult = function (message) { DovahHubI18n.setText(document.getElementById('import-legacy-result'), String(message)); };
+    window.dovahhubLegacyChoicesResult = function (message) { DovahHubI18n.setText(document.getElementById('import-legacy-result'), N(String(message))); };
     // DovahHub's own question box: window.confirm shows nothing in the game's web view.
     document.getElementById('import-legacy-choices').addEventListener('click', function () {
       if (typeof window.dovahhubImportLegacyChoices !== 'function') return;
       const asked = window.dovahhubConfirm
-        ? window.dovahhubConfirm({ text: 'Add older shared wardrobe and relationship choices to this save? Choices this save already has are kept.', yes: 'Import' })
-        : Promise.resolve(window.confirm('Add older shared wardrobe and relationship choices to this save?'));
+        ? window.dovahhubConfirm({ text: P('Add older shared wardrobe and relationship choices to this save? Choices this save already has are kept.'), yes: P('Import') })
+        : Promise.resolve(window.confirm(String(P('Add older shared wardrobe and relationship choices to this save?'))));
       asked.then(function (yes) { if (yes) window.dovahhubImportLegacyChoices(''); });
     });
     function currentViewState() {
@@ -13160,40 +13163,40 @@
       if (document.documentElement.classList.contains('is-station')) {
         if (stationPicks()) {
           footerPrompts.replaceChildren(
-            gamepad ? prompt(controlLabel('south'), 'Pick') : prompt(DovahHubI18n.message("s_79cbc5eb672a"), 'Pick'),
+            gamepad ? prompt(controlLabel('south'), P('Pick')) : prompt(DovahHubI18n.message("s_79cbc5eb672a"), P('Pick')),
             gamepad ? prompt(controlLabel('west'), craftVerb(), 'craftMake') : prompt('E', craftVerb(), 'craftMake'),
-            gamepad ? prompt(controlLabel('east'), 'Exit', 'close') : prompt('ESC', 'Exit', 'close')
+            gamepad ? prompt(controlLabel('east'), P('Exit'), 'close') : prompt('ESC', P('Exit'), 'close')
           );
           return;
         }
         footerPrompts.replaceChildren(
           gamepad ? prompt(controlLabel('south'), craftVerb(), 'craftMake') : prompt('E', craftVerb(), 'craftMake'),
-          gamepad ? prompt(controlLabel('east'), 'Exit', 'close') : prompt('ESC', 'Exit', 'close')
+          gamepad ? prompt(controlLabel('east'), P('Exit'), 'close') : prompt('ESC', P('Exit'), 'close')
         );
         return;
       }
       if (activeRoute() === 'relationships') {
         footerPrompts.replaceChildren(
-          gamepad ? prompt(controlLabel('leftTrigger'), 'Previous', 'relationshipPrev') : prompt('[', 'Previous', 'relationshipPrev'),
-          gamepad ? prompt(controlLabel('rightTrigger'), 'Next', 'relationshipNext') : prompt(']', 'Next', 'relationshipNext'),
-          gamepad ? prompt(controlLabel('east'), 'Close', 'close') : prompt('ESC', 'Close', 'close')
+          gamepad ? prompt(controlLabel('leftTrigger'), P('Previous'), 'relationshipPrev') : prompt('[', P('Previous'), 'relationshipPrev'),
+          gamepad ? prompt(controlLabel('rightTrigger'), P('Next'), 'relationshipNext') : prompt(']', P('Next'), 'relationshipNext'),
+          gamepad ? prompt(controlLabel('east'), P('Close'), 'close') : prompt('ESC', P('Close'), 'close')
         );
         return;
       }
       if (activeRoute() === 'skills') {
         footerPrompts.replaceChildren(
-          gamepad ? prompt(controlLabel('leftTrigger'), 'Previous skill', 'skillPrev') : prompt('←', 'Previous skill', 'skillPrev'),
-          gamepad ? prompt(controlLabel('rightTrigger'), 'Next skill', 'skillNext') : prompt('→', 'Next skill', 'skillNext'),
-          gamepad ? prompt(controlLabel('east'), 'Close', 'close') : prompt('ESC', 'Close', 'close')
+          gamepad ? prompt(controlLabel('leftTrigger'), P('Previous skill'), 'skillPrev') : prompt('←', P('Previous skill'), 'skillPrev'),
+          gamepad ? prompt(controlLabel('rightTrigger'), P('Next skill'), 'skillNext') : prompt('→', P('Next skill'), 'skillNext'),
+          gamepad ? prompt(controlLabel('east'), P('Close'), 'close') : prompt('ESC', P('Close'), 'close')
         );
         return;
       }
       if (document.documentElement.classList.contains('is-container') && activeRoute() === 'container' && containerQtyOpen()) {
         footerPrompts.replaceChildren(
-          gamepad ? prompt('← / →', 'Fewer / more') : prompt('← / →', 'Fewer / more'),
-          gamepad ? prompt('↑ / ↓', 'Ten more / fewer') : null,
-          gamepad ? prompt(controlLabel('south'), 'Confirm', 'containerQtyOk') : prompt(DovahHubI18n.message("s_2b9eceb7a86a"), 'Confirm', 'containerQtyOk'),
-          gamepad ? prompt(controlLabel('east'), 'Cancel', 'containerQtyCancel') : prompt('ESC', 'Cancel', 'containerQtyCancel')
+          gamepad ? prompt('← / →', P('Fewer / more')) : prompt('← / →', P('Fewer / more')),
+          gamepad ? prompt('↑ / ↓', P('Ten more / fewer')) : null,
+          gamepad ? prompt(controlLabel('south'), P('Confirm'), 'containerQtyOk') : prompt(DovahHubI18n.message("s_2b9eceb7a86a"), P('Confirm'), 'containerQtyOk'),
+          gamepad ? prompt(controlLabel('east'), P('Cancel'), 'containerQtyCancel') : prompt('ESC', P('Cancel'), 'containerQtyCancel')
         );
         Array.prototype.slice.call(footerPrompts.childNodes).forEach(function (n) { if (!n || n.nodeType !== 1) footerPrompts.removeChild(n); });
         return;
@@ -13202,68 +13205,68 @@
         footerPrompts.replaceChildren(
           gamepad ? prompt(controlLabel('south'), containerVerb(false) + '…') : prompt(DovahHubI18n.message("s_79cbc5eb672a"), containerVerb(false) + '…'),
           gamepad ? prompt(controlLabel('north'), containerVerb(true)) : null,
-          containerSide === 'container' && !isBarter() && !isGift() ? gamepad ? prompt(controlLabel('west'), 'Take all', 'containerTakeAll') : prompt('T', 'Take all', 'containerTakeAll') : null,
-          gamepad ? prompt(controlLabel('back'), 'Switch tab', 'containerSwitch') : prompt(DovahHubI18n.message("s_fe06eb6459c8"), 'Switch tab', 'containerSwitch'),
-          gamepad ? prompt(controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), 'Category') : null,
-          gamepad ? prompt(controlLabel('east'), 'Exit', 'close') : prompt('ESC', 'Exit', 'close')
+          containerSide === 'container' && !isBarter() && !isGift() ? gamepad ? prompt(controlLabel('west'), P('Take all'), 'containerTakeAll') : prompt('T', P('Take all'), 'containerTakeAll') : null,
+          gamepad ? prompt(controlLabel('back'), P('Switch tab'), 'containerSwitch') : prompt(DovahHubI18n.message("s_fe06eb6459c8"), P('Switch tab'), 'containerSwitch'),
+          gamepad ? prompt(controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), P('Category')) : null,
+          gamepad ? prompt(controlLabel('east'), P('Exit'), 'close') : prompt('ESC', P('Exit'), 'close')
         );
         Array.prototype.slice.call(footerPrompts.childNodes).forEach(function (n) { if (!n || n.nodeType !== 1) footerPrompts.removeChild(n); });
         return;
       }
       if (wheelOpen()) {
         footerPrompts.replaceChildren(
-          gamepad ? prompt(controlLabel('south'), 'Choose') : prompt(DovahHubI18n.message("s_79cbc5eb672a"), 'Choose'),
-          gamepad ? prompt(controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), 'Wheel') : null,
-          gamepad ? prompt(controlLabel('east'), 'Done') : prompt('ESC', 'Done')
+          gamepad ? prompt(controlLabel('south'), P('Choose')) : prompt(DovahHubI18n.message("s_79cbc5eb672a"), P('Choose')),
+          gamepad ? prompt(controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), P('Wheel')) : null,
+          gamepad ? prompt(controlLabel('east'), P('Done')) : prompt('ESC', P('Done'))
         );
         Array.prototype.slice.call(footerPrompts.childNodes).forEach(function (n) { if (!n || n.nodeType !== 1) footerPrompts.removeChild(n); });
         return;
       }
       if (gamepad && activeRoute() === 'map') {
-        const stick = glyphFamily() === 'playstation' ? 'R3' : glyphFamily() === 'xbox' ? 'RS' : 'Right stick';
+        const stick = glyphFamily() === 'playstation' ? 'R3' : glyphFamily() === 'xbox' ? 'RS' : P('Right stick');
         footerPrompts.replaceChildren(
-          prompt(stick, 'Move'),
-          prompt(controlLabel('leftTrigger') + ' / ' + controlLabel('rightTrigger'), 'Zoom'),
-          prompt(controlLabel('south'), mapPadCursor ? 'Select place' : 'Select'),
-          prompt(controlLabel('north'), 'Centre on me', 'mapCentre'),
-          prompt(controlLabel('east'), 'Close', 'close')
+          prompt(stick, P('Move')),
+          prompt(controlLabel('leftTrigger') + ' / ' + controlLabel('rightTrigger'), P('Zoom')),
+          prompt(controlLabel('south'), mapPadCursor ? P('Select place') : P('Select')),
+          prompt(controlLabel('north'), P('Centre on me'), 'mapCentre'),
+          prompt(controlLabel('east'), P('Close'), 'close')
         );
         return;
       }
       if (gamepad && onMagic) {
         footerPrompts.replaceChildren(
-          prompt(controlLabel('south'), 'Equip', 'spellEquip'),
-          prompt(controlLabel('west'), 'Left hand', 'spellLeft'),
-          prompt(controlLabel('north'), 'Favourite', 'spellFavourite'),
-          wheelerReady() ? prompt(controlLabel('leftThumb'), 'Wheel', 'wheelAdd') : null,
-          prompt(controlLabel('back'), 'Sort', 'spellSort'),
-          prompt(controlLabel('east'), 'Close', 'close')
+          prompt(controlLabel('south'), P('Equip'), 'spellEquip'),
+          prompt(controlLabel('west'), P('Left hand'), 'spellLeft'),
+          prompt(controlLabel('north'), P('Favourite'), 'spellFavourite'),
+          wheelerReady() ? prompt(controlLabel('leftThumb'), P('Wheel'), 'wheelAdd') : null,
+          prompt(controlLabel('back'), P('Sort'), 'spellSort'),
+          prompt(controlLabel('east'), P('Close'), 'close')
         );
       } else if (onMagic) {
-        footerPrompts.replaceChildren(prompt('E', 'Equip', 'spellEquip'), prompt('Q', 'Left hand', 'spellLeft'), prompt('F', 'Favourite', 'spellFavourite'), prompt('S', 'Sort', 'spellSort'), prompt('ESC', 'Close', 'close'));
+        footerPrompts.replaceChildren(prompt('E', P('Equip'), 'spellEquip'), prompt('Q', P('Left hand'), 'spellLeft'), prompt('F', P('Favourite'), 'spellFavourite'), prompt('S', P('Sort'), 'spellSort'), prompt('ESC', P('Close'), 'close'));
       } else if (gamepad && onInventory) {
         footerPrompts.replaceChildren(
-          prompt(controlLabel('south'), 'Equip / use', 'itemUse'),
-          prompt(controlLabel('leftTrigger'), 'Left hand', 'itemLeft'),
-          prompt(controlLabel('west'), 'Drop', 'itemDrop'),
-          prompt(controlLabel('north'), 'Favourite', 'itemFavourite'),
-          canCharge(selectedItem()) ? prompt(controlLabel('start'), 'Charge', 'itemCharge') : null,
-          wheelerReady() ? prompt(controlLabel('leftThumb'), 'Wheel', 'wheelAdd') : null,
-          prompt(controlLabel('back'), 'Sort', 'itemSort'),
-          prompt(controlLabel('east'), 'Close', 'close')
+          prompt(controlLabel('south'), P('Equip / use'), 'itemUse'),
+          prompt(controlLabel('leftTrigger'), P('Left hand'), 'itemLeft'),
+          prompt(controlLabel('west'), P('Drop'), 'itemDrop'),
+          prompt(controlLabel('north'), P('Favourite'), 'itemFavourite'),
+          canCharge(selectedItem()) ? prompt(controlLabel('start'), P('Charge'), 'itemCharge') : null,
+          wheelerReady() ? prompt(controlLabel('leftThumb'), P('Wheel'), 'wheelAdd') : null,
+          prompt(controlLabel('back'), P('Sort'), 'itemSort'),
+          prompt(controlLabel('east'), P('Close'), 'close')
         );
       } else if (gamepad) {
         footerPrompts.replaceChildren(
-          prompt(chordLabel(latestSettings.openModifier, latestSettings.openButton), 'Open DovahHub'),
-          prompt(controlLabel('east'), 'Close', 'close'),
-          prompt(controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), 'Switch tab')
+          prompt(chordLabel(latestSettings.openModifier, latestSettings.openButton), P('Open DovahHub')),
+          prompt(controlLabel('east'), P('Close'), 'close'),
+          prompt(controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), P('Switch tab'))
         );
       } else if (activeRoute() === 'crafting' && !gamepad) {
-        footerPrompts.replaceChildren(prompt('E', 'Make', 'craftMake'), prompt('ESC', 'Close', 'close'));
+        footerPrompts.replaceChildren(prompt('E', P('Make'), 'craftMake'), prompt('ESC', P('Close'), 'close'));
       } else if (onInventory) {
-        footerPrompts.replaceChildren(prompt('E', 'Equip / use', 'itemUse'), prompt('Q', 'Left hand', 'itemLeft'), prompt('R', 'Drop', 'itemDrop'), prompt('F', 'Favourite', 'itemFavourite'), prompt('S', 'Sort', 'itemSort'), prompt('ESC', 'Close', 'close'));
+        footerPrompts.replaceChildren(prompt('E', P('Equip / use'), 'itemUse'), prompt('Q', P('Left hand'), 'itemLeft'), prompt('R', P('Drop'), 'itemDrop'), prompt('F', P('Favourite'), 'itemFavourite'), prompt('S', P('Sort'), 'itemSort'), prompt('ESC', P('Close'), 'close'));
       } else {
-        footerPrompts.replaceChildren(prompt(keyLabel(latestSettings.openKey), 'Open DovahHub'), prompt('ESC', 'Close', 'close'));
+        footerPrompts.replaceChildren(prompt(keyLabel(latestSettings.openKey), P('Open DovahHub')), prompt('ESC', P('Close'), 'close'));
       }
     }
 
@@ -13274,12 +13277,12 @@
       DovahHubI18n.setText(controllerFactGlyphs, GLYPH_FAMILY_NAMES[glyphFamily()]);
 
       const rows = [
-        [DovahHubI18n.join(['D-pad / ', glyphFamily() === 'playstation' ? DovahHubI18n.ui('L stick') : DovahHubI18n.ui('Left stick')]), 'Move between items'],
-        [controlLabel('south'), 'Select'],
-        [controlLabel('east'), 'Back / close DovahHub'],
-        [controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), 'Previous / next tab'],
-        [glyphFamily() === 'playstation' ? 'R stick' : 'Right stick', 'Scroll, or turn a 3D preview'],
-        [controlLabel('rightThumb'), 'Toggle the cursor']
+        [DovahHubI18n.join(['D-pad / ', glyphFamily() === 'playstation' ? P('L stick') : P('Left stick')]), P('Move between items')],
+        [controlLabel('south'), P('Select')],
+        [controlLabel('east'), P('Back / close DovahHub')],
+        [controlLabel('leftShoulder') + ' / ' + controlLabel('rightShoulder'), P('Previous / next tab')],
+        [glyphFamily() === 'playstation' ? P('R stick') : P('Right stick'), P('Scroll, or turn a 3D preview')],
+        [controlLabel('rightThumb'), P('Toggle the cursor')]
       ];
       controllerGuide.replaceChildren();
       rows.forEach(function (row) {

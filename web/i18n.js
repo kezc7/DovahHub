@@ -47,7 +47,7 @@
     }
     toString() { return render(this); }
     valueOf() { return render(this); }
-    toJSON() { return this.parts ? this.parts.map(value => value instanceof Message ? value.toJSON() : String(value == null ? '' : value)).join('') : format(catalog.source[this.key] || this.key, this.values, true); }
+    toJSON() { if (this.original !== undefined) return this.original; return this.parts ? this.parts.map(value => value instanceof Message ? value.toJSON() : String(value == null ? '' : value)).join('') : format(catalog.source[this.key] || this.key, this.values, true); }
   }
   function format(text, values, english) {
     return String(text).replace(/\{(\d+)\}/g, (_, index) => {
@@ -56,6 +56,8 @@
     });
   }
   function render(message) {
+    // Native text keeps the plugin's own English wording.
+    if (message.original !== undefined && language === 'en') return message.original;
     if (message.parts) return message.parts.map(value => value instanceof Message ? render(value) : String(value == null ? '' : value)).join('');
     const translated = language !== 'en' && catalog.locales[language] && catalog.locales[language][message.key];
     return format(translated || catalog.source[message.key] || message.key, message.values);
@@ -66,7 +68,9 @@
   function ui(value) {
     if (value instanceof Message) return value;
     const key = englishKeys.get(value);
-    return key ? message(key) : value;
+    if (key) return message(key);
+    // Native results with a name or number in them, and dates, match by their template.
+    return typeof value === 'string' ? native(value) : value;
   }
   function phrase(english, values) {
     const key = englishKeys.get(english);
@@ -78,8 +82,10 @@
     return value;
   }
   function result(value) {
-    const exact = ui(value);
-    if (exact !== value || value instanceof Message || typeof value !== 'string') return exact;
+    if (value instanceof Message || typeof value !== 'string') return value;
+    // Exact first: the nested wardrobe forms below come before any general template.
+    const exactKey = englishKeys.get(value);
+    if (exactKey) return message(exactKey);
     const unchanged = ' Nothing was changed.';
     if (value.endsWith(unchanged)) return join([result(value.slice(0, -unchanged.length)), ui(unchanged)]);
     const retry = 'Last attempt: ';
@@ -92,7 +98,75 @@
         return phrase(template, [value.slice(prefix.length, suffix ? -suffix.length : undefined)]);
       }
     }
-    return value;
+    return native(value);
+  }
+  // Text the plugin sends in English (labels, results, story lines, dates) is translated here when the
+  // catalogue has it: exactly, or as a template whose {n} parts are names, numbers and game records.
+  // Those parts are translated only when they are themselves interface text or a date. Names, items and
+  // places from the game never become catalogue text by accident: only whole known phrases change.
+  let templates = null;
+  const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function compileTemplates() {
+    templates = [];
+    for (const [key, value] of Object.entries(catalog.source)) {
+      if (!/\{\d+\}/.test(value) || !/[A-Za-z]{2,}/.test(value.replace(/\{\d+\}/g, ''))) continue;
+      const order = [];
+      const pattern = escape(value).replace(/\\\{(\d+)\\\}/g, (_, n) => { order.push(Number(n)); return '([\\s\\S]+?)'; });
+      // The places a travel line lists ("discovering A, B and C") are read as a list.
+      const lists = new Set((value.match(/(?:discovering|through|reaching) \{\d+\}/g) || []).map(m => Number(/\d+/.exec(m)[0])));
+      templates.push({ key, order, lists, re: new RegExp('^' + pattern + '$'), weight: value.replace(/\{\d+\}/g, '').length });
+    }
+    templates.sort((a, b) => b.weight - a.weight);
+  }
+  const DAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
+  const MONTHS = ['Morning Star', "Sun's Dawn", 'First Seed', "Rain's Hand", 'Second Seed', 'Midyear', "Sun's Height", 'Last Seed', 'Hearthfire', 'Frostfall', "Sun's Dusk", 'Evening Star'];
+  const datePattern = new RegExp('^(' + DAYS.join('|') + '), (\\d{1,2})(?:st|nd|rd|th) of (' + MONTHS.map(escape).join('|') + ')$');
+  function nativeDate(text) {
+    const m = datePattern.exec(text);
+    if (!m) return null;
+    return phrase('{0}, day {1} of {2}', [phrase(m[1]), m[2], phrase(m[3])]);
+  }
+  function native(value) {
+    if (value == null || value instanceof Message || typeof value !== 'string') return value;
+    const text = value.trim();
+    if (!text) return value;
+    const found = lookupNative(text);
+    if (found) found.original = value;
+    return found || value;
+  }
+  function lookupNative(text) {
+    const key = englishKeys.get(text);
+    if (key) return message(key);
+    const date = nativeDate(text);
+    if (date) return date;
+    if (!templates) compileTemplates();
+    for (const t of templates) {
+      const m = t.re.exec(text);
+      if (!m) continue;
+      const values = [];
+      t.order.forEach((n, i) => { values[n] = nativePart(m[i + 1], t.lists.has(n)); });
+      return message(t.key, values);
+    }
+    return null;
+  }
+  // A part of a native sentence: a known phrase, a date, a milestone with its tier ("Wanderer II") or a
+  // list of places ("A, B and 2 more places"). Anything else is a name or record and stays as it is.
+  function nativePart(text, isList) {
+    const key = englishKeys.get(text);
+    if (key) return message(key);
+    const date = nativeDate(text);
+    if (date) return date;
+    const tier = /^(.+) (I|II|III|IV|V)$/.exec(text);
+    if (tier && englishKeys.has(tier[1])) return join([message(englishKeys.get(tier[1])), ' ' + tier[2]]);
+    const list = /^(.+?)((?:, .+?)*) and (?:(\d+) more places?|(.+))$/.exec(text);
+    if (isList && list) {
+      const items = [list[1]].concat(list[2] ? list[2].slice(2).split(', ') : []);
+      if (list[4] !== undefined) items.push(list[4]);
+      const head = items.slice(0, -1).join(', ');
+      if (list[3] !== undefined) return phrase(list[3] === '1' ? '{0} and {1} more place' : '{0} and {1} more places', [items.join(', '), list[3]]);
+      return phrase('{0} and {1}', [head, items[items.length - 1]]);
+    }
+    return text;
   }
   function setText(element, value) {
     if (!element) return '';
@@ -101,6 +175,8 @@
     element.removeAttribute && element.removeAttribute('data-i18n');
     const text = value instanceof Message ? render(value) : value == null ? '' : String(value);
     element.textContent = text;
+    // An empty translation still leaves a text node, so a later language change has one to update.
+    if (element.nodeType === 1 && !element.firstChild) element.appendChild(document.createTextNode(''));
     if (value instanceof Message) bindings.set(element.nodeType === 1 ? element.firstChild : element, { message: value, last: text });
     scheduleCleanup();
     return text;
@@ -184,7 +260,7 @@
     if (save && typeof window.dovahhubSetLanguage === 'function') window.dovahhubSetLanguage(JSON.stringify({ language: language }));
     window.dispatchEvent(new CustomEvent('dovahhubLanguageChanged', { detail: { language: language } }));
   }
-  window.DovahHubI18n = { message: message, ui: ui, phrase: phrase, join: join, result: result, setText: setText, textNode: textNode, setHTML: setHTML, setAttribute: setAttribute,
+  window.DovahHubI18n = { message: message, ui: ui, phrase: phrase, join: join, result: result, native: native, setText: setText, textNode: textNode, setHTML: setHTML, setAttribute: setAttribute,
     setLanguage: setLanguage, ready: () => pending, languages: languages, getLanguage: () => language, applyStatic: applyStatic };
   document.documentElement.lang = language;
   document.documentElement.dataset.language = language;

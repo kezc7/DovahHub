@@ -16,6 +16,7 @@
     if (text !== undefined) DovahHubI18n.setText(n, text);
     return n;
   }
+  const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
   function number(n) { return Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '0'; }
 
   function request() {
@@ -52,12 +53,12 @@
 
     const since = $('together-since');
     since.replaceChildren();
-    since.append(DovahHubI18n.textNode(DovahHubI18n.message("s_571bec9d8f6e")), el('b', '', (c.since.date || DovahHubI18n.message("s_fd92cc8545a9"))));
+    since.append(DovahHubI18n.textNode(DovahHubI18n.message("s_571bec9d8f6e")), el('b', '', (N(c.since.date) || DovahHubI18n.message("s_fd92cc8545a9"))));
     if (c.since.place) since.append(' · ' + c.since.place);
 
     const stats = $('together-stats');
     stats.replaceChildren();
-    [['Days together', c.daysTogether], ['Foes defeated', c.foes], ['Dragons', c.dragons], ['Places found', c.places], ['Quests', c.quests]].forEach(function (pair) {
+    [[P('Days together'), c.daysTogether], [P('Foes defeated'), c.foes], [P('Dragons'), c.dragons], [P('Places found'), c.places], [P('Quests'), c.quests]].forEach(function (pair) {
       const box = el('div', 'wf-together-stat');
       box.append(el('b', '', number(pair[1])), el('span', '', pair[0]));
       stats.appendChild(box);
@@ -65,10 +66,10 @@
 
     const extra = $('together-extra');
     extra.replaceChildren();
-    if (c.favouritePlace) extra.append(DovahHubI18n.textNode(DovahHubI18n.message("s_60dc732346b7")), el('b', '', c.favouritePlace.name), ' · ' + number(c.favouritePlace.count) + (c.favouritePlace.count === 1 ? ' visit' : ' visits'));
+    if (c.favouritePlace) extra.append(DovahHubI18n.textNode(DovahHubI18n.message("s_60dc732346b7")), el('b', '', c.favouritePlace.name), DovahHubI18n.textNode(c.favouritePlace.count === 1 ? P(' · {0} visit', [number(c.favouritePlace.count)]) : P(' · {0} visits', [number(c.favouritePlace.count)])));
     if (c.favouritePlace && c.mostFought) extra.append('   ·   ');
     if (c.mostFought) extra.append(DovahHubI18n.textNode(DovahHubI18n.message("s_d20085338e3e")), el('b', '', c.mostFought.name), ' · ' + number(c.mostFought.count));
-    if (c.gifts) extra.append(DovahHubI18n.textNode(DovahHubI18n.message("s_2c128ae6d1dc", [(c.favouritePlace || c.mostFought ? '   ·   ' : '') + number(c.gifts) + (c.gifts === 1 ? ' gift' : ' gifts')])));
+    if (c.gifts) extra.append(DovahHubI18n.textNode(DovahHubI18n.message("s_2c128ae6d1dc", [DovahHubI18n.join([c.favouritePlace || c.mostFought ? '   ·   ' : '', c.gifts === 1 ? P('{0} gift', [number(c.gifts)]) : P('{0} gifts', [number(c.gifts)])])])));
 
     const list = $('together-moments');
     list.replaceChildren();
@@ -78,8 +79,8 @@
     if (!shown.length) list.appendChild(el('p', 'hearth-detail-note', filter === 'all' ? DovahHubI18n.message("s_85edb1db6d74") : DovahHubI18n.message("s_b5ad26f922b3")));
     shown.forEach(function (m) {
       const row = el('div', 'wf-together-moment' + (m.first ? ' is-first' : ''));
-      row.append(el('div', 'wf-together-when', (m.date || '')));
-      const what = el('div', 'wf-together-what', m.text);
+      row.append(el('div', 'wf-together-when', (N(m.date) || '')));
+      const what = el('div', 'wf-together-what', N(m.text));
       if (m.first) what.appendChild(el('span', 'wf-together-tag', DovahHubI18n.message("s_916a78d701de")));
       else if (m.kind === 'gift') what.appendChild(el('span', 'wf-together-tag', DovahHubI18n.message("s_8d0a32ed6339")));
       row.appendChild(what);

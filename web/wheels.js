@@ -33,10 +33,16 @@
   function request() {
     if (typeof window.dovahhubWheelGet === 'function') window.dovahhubWheelGet('{}');
   }
+  const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
+  function dotted(parts) {
+    const joined = [];
+    parts.filter(function (part) { return part && String(part); }).forEach(function (part, i) { if (i) joined.push(' · '); joined.push(part); });
+    return DovahHubI18n.join(joined);
+  }
   function edit(payload) {
     if (pending || typeof window.dovahhubWheelEdit !== 'function') return;
     pending = true;
-    message = 'Working…';
+    message = P('Working…');
     messageOk = true;
     window.dovahhubWheelEdit(JSON.stringify(payload));
     render();
@@ -54,9 +60,9 @@
   }
 
   function slotLabel(entry) {
-    if (entry.action) return entry.action.registered ? entry.action.name : entry.action.name + ' (mod not loaded)';
+    if (entry.action) return entry.action.registered ? entry.action.name : P('{0} (mod not loaded)', [entry.action.name]);
     if (entry.items.length) return entry.items[0].name;
-    return 'Empty';
+    return P('Empty');
   }
 
   function render() {
@@ -84,11 +90,11 @@
       row.dataset.meridianId = 'wheel-' + wheel.index;
       row.setAttribute('aria-pressed', wheel.index === chosen ? 'true' : 'false');
       const label = el('span');
-      label.append(el('b', '', (wheel.name || DovahHubI18n.message("s_dd04ce93fd45", [wheel.index + 1]))), el('small', '', [
-        wheel.entries.length + ' slot' + (wheel.entries.length === 1 ? '' : 's'),
-        wheel.index === state.active ? 'Current' : '',
-        wheel.managed ? 'Kept by ' + (wheel.owner || 'another mod') : ''
-      ].filter(Boolean).join(' · ')));
+      label.append(el('b', '', (wheel.name || DovahHubI18n.message("s_dd04ce93fd45", [wheel.index + 1]))), el('small', '', dotted([
+        wheel.entries.length === 1 ? P('{0} slot', [wheel.entries.length]) : P('{0} slots', [wheel.entries.length]),
+        wheel.index === state.active ? P('Current') : '',
+        wheel.managed ? (wheel.owner ? P('Kept by {0}', [wheel.owner]) : P('Kept by another mod')) : ''
+      ])));
       row.appendChild(label);
       row.addEventListener('click', function () { chosen = wheel.index; slot = -1; render(); });
       list.appendChild(row);
@@ -102,10 +108,10 @@
     }
     const editable = !wheel.managed && !state.busy && !pending;
     DovahHubI18n.setText($('wheels-title'), ((wheel.name || DovahHubI18n.message("s_dd04ce93fd45", [wheel.index + 1]))));
-    DovahHubI18n.setText($('wheels-sub'), [state.host, wheel.layout ? (wheel.layout === 'circle' ? 'Drawn as a circle' : 'Drawn as a square') : '',
-      wheel.managed ? 'Kept by ' + (wheel.owner || 'another mod') + ', so it can’t be changed here' : ''].filter(Boolean).join(' · '));
+    DovahHubI18n.setText($('wheels-sub'), dotted([state.host, wheel.layout ? (wheel.layout === 'circle' ? P('Drawn as a circle') : P('Drawn as a square')) : '',
+      wheel.managed ? (wheel.owner ? P('Kept by {0}, so it can’t be changed here', [wheel.owner]) : P('Kept by another mod, so it can’t be changed here')) : '']));
     if (state.busy) body.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_9e23ea543395")));
-    if (message) body.appendChild(el('p', 'hearth-item-action-status ' + (messageOk ? 'is-ok' : 'is-warning'), message));
+    if (message) body.appendChild(el('p', 'hearth-item-action-status ' + (messageOk ? 'is-ok' : 'is-warning'), N(message)));
 
     if (dovahWheel() && !wheel.managed) {
       const tools = el('div', 'wf-wheels-tools');
@@ -121,7 +127,7 @@
       name.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); rename.click(); } });
       const layout = el('select', 'hearth-select wf-wheels-layout');
       DovahHubI18n.setAttribute(layout, 'aria-label', DovahHubI18n.message("s_972ad8d8a503"));
-      [['square', 'Square'], ['circle', 'Circle']].forEach(function (pair) {
+      [['square', P('Square')], ['circle', P('Circle')]].forEach(function (pair) {
         const option = el('option', '', pair[1]);
         option.value = pair[0];
         layout.appendChild(option);

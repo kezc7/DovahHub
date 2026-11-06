@@ -5,6 +5,9 @@
   const $ = function (id) { return document.getElementById(id); };
   const route = document.querySelector('[data-route-panel="milestones"]');
   const NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
+  const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
+  // Group names as shown (their ids are the table's own English names).
+  const GROUP_NAMES = { All: P('All'), Exploration: P('Exploration'), Combat: P('Combat'), Magic: P('Magic'), Crafting: P('Crafting'), Quests: P('Quests'), Life: P('Life'), Underworld: P('Underworld') };
   const GROUPS = [
     { id: 'Exploration', icon: 'loc-all' },
     { id: 'Combat', icon: 'cat-weapons' },
@@ -76,11 +79,11 @@
     const head = el('div', 'wf-mile-head');
     head.appendChild(icon(groupOf[m.group].icon, 'wf-mile-icon'));
     const name = el('div');
-    name.append(el('b', '', m.title + (m.reached ? ' ' + NUMERALS[m.reached - 1] : '')),
+    name.append(el('b', '', DovahHubI18n.join([N(m.title), m.reached ? ' ' + NUMERALS[m.reached - 1] : ''])),
       el('small', 'wf-mile-tier', done ? DovahHubI18n.message("s_39a923fe1214") : m.reached ? DovahHubI18n.message("s_6056eb7b919a", [m.reached, m.tiers.length]) : DovahHubI18n.message("s_8de95fd5b412")));
     head.appendChild(name);
     box.appendChild(head);
-    box.appendChild(el('p', '', m.text));
+    box.appendChild(el('p', '', N(m.text)));
     const bar = el('div', 'wf-mile-bar');
     const fill = el('i');
     fill.style.width = Math.max(0, Math.min(100, m.progress * 100)).toFixed(1) + '%';
@@ -101,7 +104,7 @@
     if (!stats || !available) {
       DovahHubI18n.setText($('milestones-title'), DovahHubI18n.message("s_e7bdefe8f85d"));
       DovahHubI18n.setText($('milestones-sub'), '');
-      DovahHubI18n.setText(note, (stats ? (reason || DovahHubI18n.message("s_e1fc51c0c5b7")) : DovahHubI18n.message("s_317c08677b8d")));
+      DovahHubI18n.setText(note, (stats ? (N(reason) || DovahHubI18n.message("s_e1fc51c0c5b7")) : DovahHubI18n.message("s_317c08677b8d")));
       note.hidden = false;
       return;
     }
@@ -119,7 +122,7 @@
       button.setAttribute('aria-pressed', group === g.id ? 'true' : 'false');
       button.appendChild(icon(g.icon, 'hearth-rail-item__icon'));
       const label = el('span');
-      label.append(el('b', '', g.id), el('small', '', t.got + ' / ' + t.of));
+      label.append(el('b', '', GROUP_NAMES[g.id] || g.id), el('small', '', t.got + ' / ' + t.of));
       button.appendChild(label);
       button.addEventListener('click', function () { group = g.id; render(); });
       rail.appendChild(button);
@@ -130,10 +133,10 @@
     DovahHubI18n.setText($('milestones-title'), DovahHubI18n.message("s_7388d66750e0", [t.got, t.of]));
     const open = shown.filter(function (m) { return m.next !== null; });
     const closest = open.sort(function (a, b) { return b.progress - a.progress; })[0];
-    DovahHubI18n.setText($('milestones-sub'), (closest ? DovahHubI18n.message("s_96c8eb33bb40", [closest.title, NUMERALS[closest.reached], count(closest.next - closest.value)]) : DovahHubI18n.message("s_45f968c97688")));
+    DovahHubI18n.setText($('milestones-sub'), (closest ? DovahHubI18n.message("s_96c8eb33bb40", [N(closest.title), NUMERALS[closest.reached], count(closest.next - closest.value)]) : DovahHubI18n.message("s_45f968c97688")));
     shown.slice().sort(function (a, b) { return (b.reached ? 1 : 0) - (a.reached ? 1 : 0); })
       .forEach(function (m) { grid.appendChild(card(m)); });
-    DovahHubI18n.setText(note, (result.missing ? DovahHubI18n.message("s_8e2586f3c09e", [result.missing + (result.missing === 1 ? ' milestone is' : ' milestones are'), result.missing === 1 ? DovahHubI18n.message("s_cc604445fc3f") : DovahHubI18n.message("s_688fcd370a5b")]) : ''));
+    DovahHubI18n.setText(note, (result.missing ? DovahHubI18n.message("s_8e2586f3c09e", [result.missing === 1 ? P('{0} milestone is', [result.missing]) : P('{0} milestones are', [result.missing]), result.missing === 1 ? DovahHubI18n.message("s_cc604445fc3f") : DovahHubI18n.message("s_688fcd370a5b")]) : ''));
     note.hidden = !result.missing;
   }
 

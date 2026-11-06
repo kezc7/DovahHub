@@ -7,7 +7,8 @@
   const details = byId('family-details');
   const editor = byId('family-editor');
   const message = byId('family-message');
-  let snapshot = { available: false, epoch: 0, player: { name: 'Your character' }, members: [], providers: [] };
+  const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
+  let snapshot = { available: false, epoch: 0, player: { name: P('Your character') }, members: [], providers: [] };
   let selected = 0, selectedParent = 0, draft = null, pending = false, selectNewest = false, removeArmed = 0;
   let searchTarget = 'actor', searchQuery = '';
   const labels = { spouse: DovahHubI18n.message("s_04aee080b498"), child: DovahHubI18n.message("s_6842c74c4d51"), biological: DovahHubI18n.message("s_d23798b7b35e"), adopted: DovahHubI18n.message("s_0cc9378055c4"),
@@ -55,7 +56,7 @@
     const child = snapshot.members.find(function (m) { return m.role === 'child' && m.otherParent === actor; });
     if (!child) return null;
     const spouse = snapshot.members.find(function (m) { return m.role === 'spouse' && m.actor === actor; });
-    return { actor: actor, name: spouse ? spouse.name : child.otherParentName || 'Unavailable parent',
+    return { actor: actor, name: spouse ? spouse.name : N(child.otherParentName) || P('Unavailable parent'),
       portrait: child.otherParentPortrait || spouse && spouse.portrait, portraitKey: child.otherParentPortraitKey,
       actorInfo: child.otherParentInfo || spouse && spouse.actorInfo, spouse: spouse };
   }
@@ -111,7 +112,7 @@
       fact(facts, DovahHubI18n.message("s_985c04dd9d9f"), member.otherParentName);
       fact(facts, DovahHubI18n.message("s_5c115bdda579"), member.parentage === 'adopted' || member.adopted ? DovahHubI18n.message("s_5397e0583f14") : member.parentage === 'biological' ? DovahHubI18n.message("s_816c52fd2bdd") : DovahHubI18n.message("s_305cc3649e63"));
     }
-    fact(facts, DovahHubI18n.message("s_6da13addb000"), member.source);
+    fact(facts, DovahHubI18n.message("s_6da13addb000"), N(member.source));
     fact(facts, DovahHubI18n.message("s_d219c68101f5"), member.actorInfo ? (member.actorInfo.location || DovahHubI18n.message("s_4f20e4f5bc3d")) : DovahHubI18n.message("s_2ae989bb0337"));
     fact(facts, DovahHubI18n.message("s_bae7d5be7082"), member.actorInfo ? member.actorInfo.dead ? DovahHubI18n.message("s_f13fa3438318") : member.actorInfo.disabled ? DovahHubI18n.message("s_5259016382b8") : DovahHubI18n.message("s_cf8a16921699") : DovahHubI18n.message("s_72bb1f7395a3"));
     details.appendChild(facts);
@@ -173,7 +174,7 @@
       if (!children.length) tree.appendChild(el('p', 'wf-family-empty', DovahHubI18n.message("s_ed695b2269c7")));
     } else tree.appendChild(el('p', 'wf-family-empty', DovahHubI18n.message("s_630d4fb7fd27")));
     byId('family-sources').replaceChildren();
-    snapshot.providers.forEach(function (p) { const paragraph = el('p'); paragraph.append(el('strong', '', p.name + ': '), DovahHubI18n.textNode(p.status)); byId('family-sources').appendChild(paragraph); });
+    snapshot.providers.forEach(function (p) { const paragraph = el('p'); paragraph.append(el('strong', '', DovahHubI18n.join([N(p.name), ': '])), DovahHubI18n.textNode(N(p.status))); byId('family-sources').appendChild(paragraph); });
     renderDetails();
     if (window.dovahhubShowFamilyPlayer) window.dovahhubShowFamilyPlayer(snapshot.available ? snapshot.player : null, snapshot.epoch, !!refreshPlayer);
     if (focused) {
@@ -183,9 +184,9 @@
   }
   function fillParents() {
     const select = byId('family-parent'); select.replaceChildren();
-    const options = new Map([[0, 'Unspecified']]);
+    const options = new Map([[0, P('Unspecified')]]);
     snapshot.members.filter(function (m) { return m.role === 'spouse' && m.actor && m.actor !== draft.actor; }).forEach(function (m) { options.set(m.actor, m.name); });
-    if (draft.otherParent) options.set(draft.otherParent, draft.otherParentName || 'Assigned NPC');
+    if (draft.otherParent) options.set(draft.otherParent, N(draft.otherParentName) || P('Assigned NPC'));
     options.forEach(function (name, id) { const option = el('option', '', name); option.value = String(id); select.appendChild(option); });
     select.value = String(draft.otherParent || 0);
   }
@@ -267,7 +268,7 @@
   window.dovahhubSetFamily = function (data) {
     const nextEpoch = data && Number.isSafeInteger(data.epoch) ? data.epoch : 0;
     if (nextEpoch !== snapshot.epoch) { draft = null; pending = false; selected = 0; selectedParent = 0; removeArmed = 0; selectNewest = false; searchQuery = ''; byId('family-save').disabled = false; say(''); }
-    snapshot = { available: !!data && data.available === true, epoch: nextEpoch, player: data && data.player || { name: 'Your character' },
+    snapshot = { available: !!data && data.available === true, epoch: nextEpoch, player: data && data.player || { name: P('Your character') },
       members: data && Array.isArray(data.members) ? data.members.filter(function (m) { return m && Number.isInteger(m.id) && typeof m.name === 'string' && (m.role === 'child' || m.role === 'spouse'); }) : [],
       providers: data && Array.isArray(data.providers) ? data.providers : [] };
     if (!snapshot.available) { draft = null; pending = false; selected = 0; selectedParent = 0; selectNewest = false; byId('family-save').disabled = false; }
@@ -277,7 +278,7 @@
     render(true);
   };
   window.dovahhubFamilyReset = function () {
-    snapshot = { available: false, epoch: 0, player: { name: 'Your character' }, members: [], providers: [] };
+    snapshot = { available: false, epoch: 0, player: { name: P('Your character') }, members: [], providers: [] };
     draft = null; pending = false; selected = 0; selectedParent = 0; removeArmed = 0; searchQuery = '';
   };
   window.dovahhubFamilyResult = function (data) {
@@ -286,7 +287,7 @@
     byId('family-add').disabled = !snapshot.available;
     if (data && data.ok) { draft = null; removeArmed = 0; }
     else selectNewest = false;
-    say((data && data.message || DovahHubI18n.message("s_7a78d27f85c9"))); renderDetails();
+    say((data && N(data.message) || DovahHubI18n.message("s_7a78d27f85c9"))); renderDetails();
   };
   window.dovahhubFamilyEnter = function () { call('dovahhubFamilyGet'); };
   byId('family-refresh').addEventListener('click', function () { if (draft) { say(DovahHubI18n.message("s_e3af01a0aaaa")); return; } window.dovahhubFamilyEnter(); });

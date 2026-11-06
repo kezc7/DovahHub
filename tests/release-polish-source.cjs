@@ -30,6 +30,6 @@ assert(page.includes("|| 'skyrim'); } catch (error) { applyTheme('skyrim'); }"))
 // OStim: counted as before, but the numbers can be hidden on Relationships; off by default.
 assert(main.includes('bool hideEncounterCounts = false;') && main.includes('<< "HideCounts="') && main.includes('{ "dovahhubSetHideEncounterCounts", OnWebSetHideEncounterCounts }'));
 assert(page.includes('id="setting-ostim-hide-counts"') && page.includes("applyHideEncounterCounts(payload.hideEncounterCounts === true);"));
-assert.equal((page.match(/Encounters ['\"] \+/g) || []).length, 2, 'two places show a count');
-assert(page.includes("if (person.encounters && !hideEncounterCounts) chips.push(") && page.includes('(p.encounters && !hideEncounterCounts ? (" · Encounters "'));
+assert.equal((page.match(/P\('Encounters \{0\}'/g) || []).length, 2, 'two places show a count');
+assert(page.includes("if (person.encounters && !hideEncounterCounts) chips.push(") && page.includes("(p.encounters && !hideEncounterCounts ? (\" · \" + escapeHtml(String(P('Encounters {0}'"));
 console.log('PASS release polish: version mark, no test text, Skyrim theme by default, OStim counts can be hidden');

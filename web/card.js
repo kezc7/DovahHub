@@ -89,7 +89,7 @@
     ctx.font = font(600, 17);
     spaced(String(DovahHubI18n.ui('DRAGONBORN')), left, 92, 5);
 
-    const name = text('character-name') || 'Dragonborn';
+    const name = text('character-name') || String(DovahHubI18n.phrase('Dragonborn'));
     ctx.fillStyle = '#ffffff';
     ctx.font = font(500, name.length > 14 ? 52 : 68);
     spaced(name.toUpperCase(), left, 160, name.length > 14 ? 8 : 12);
@@ -114,7 +114,7 @@
     knot(ctx, (left + ruleEnd) / 2, 232.5, 9);
 
     // The game's own counters.
-    const counters = [['Days', stat('Days Passed')], ['Places', stat('Locations Discovered')], ['Quests', stat('Quests Completed')], ['Dragon souls', stat('Dragon Souls Collected')]]
+    const counters = [[DovahHubI18n.phrase('Days'), stat('Days Passed')], [DovahHubI18n.phrase('Places'), stat('Locations Discovered')], [DovahHubI18n.phrase('Quests'), stat('Quests Completed')], [DovahHubI18n.phrase('Dragon souls'), stat('Dragon Souls Collected')]]
       .filter(function (pair) { return Number.isFinite(pair[1]); });
     const column = counters.length ? Math.min(180, (ruleEnd - left) / counters.length) : 0;
     counters.forEach(function (pair, i) {
@@ -125,7 +125,7 @@
       ctx.fillText(pair[1].toLocaleString(DovahHubI18n.getLanguage()), x, 312);
       ctx.fillStyle = 'rgba(244,241,234,.5)';
       ctx.font = font(600, 14);
-      ctx.fillText(String(DovahHubI18n.ui(pair[0])).toUpperCase(), x, 340);
+      ctx.fillText(String(pair[0]).toUpperCase(), x, 340);
       if (i) { ctx.fillStyle = 'rgba(244,241,234,.14)'; ctx.fillRect(left + column * i, 270, 1, 76); }
       ctx.textAlign = 'left';
     });

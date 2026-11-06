@@ -16,5 +16,5 @@ for (const [name, text] of [['index.html', page], ['homes.js', homes]]) {
   for (const call of text.match(/[^.\w]confirm\(/g) || []) assert.fail(name + ' calls confirm( directly');
   assert(/window\.dovahhubConfirm\s*\?\s*window\.dovahhubConfirm\(/.test(text), name + ' asks through DovahHub');
 }
-assert(page.includes('id="import-legacy-result"') && page.includes("DovahHubI18n.setText(document.getElementById('import-legacy-result'), String(message))"));
+assert(page.includes('id="import-legacy-result"') && page.includes("DovahHubI18n.setText(document.getElementById('import-legacy-result'), N(String(message)))"));
 console.log('PASS DHUB-38: older choices merge into the save (save wins); confirmations use DovahHub\'s own box');

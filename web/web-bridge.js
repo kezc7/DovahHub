@@ -34,8 +34,8 @@
       post('/api/call', JSON.stringify({ name: name, payload: typeof payload === 'string' ? payload : '' })).then(function (response) {
         if (response.ok) return;
         if (response.status === 401) { location.reload(); return; }
-        status(response.status === 404 ? 'That only works in the game.' : 'Skyrim didn’t accept that.', 4000);
-      }).catch(function () { status('Can’t reach Skyrim.', 4000); });
+        status(response.status === 404 ? DovahHubI18n.phrase('That only works in the game.') : DovahHubI18n.phrase('Skyrim didn’t accept that.'), 4000);
+      }).catch(function () { status(DovahHubI18n.phrase('Can’t reach Skyrim.'), 4000); });
     };
   });
 
@@ -48,7 +48,7 @@
       try { (0, eval)(event.data); } catch (error) { console.error('DovahHub update failed', error); }
     };
     source.onerror = function () {
-      status('Can’t reach Skyrim. Trying again…');
+      status(DovahHubI18n.phrase('Can’t reach Skyrim. Trying again…'));
       // While the game is down the browser retries by itself. Once the game answers again the old
       // key is refused and the stream is closed for good: load the page again for a new one.
       if (source.readyState !== EventSource.CLOSED) return;

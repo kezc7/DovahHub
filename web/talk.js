@@ -51,14 +51,14 @@
 
     const kinds = p.kinds || {};
     const parts = Object.keys(LABELS).filter(function (k) { return kinds[k]; }).map(function (k) { return kinds[k] + ' ' + LABELS[k].toLowerCase(); });
-    DovahHubI18n.setText($('talk-summary'), DovahHubI18n.message("s_2ca1d21d7f6b", [p.total + (p.total === 1 ? ' line' : ' lines'), parts.length ? ' · ' + parts.join(' · ') : '']));
+    DovahHubI18n.setText($('talk-summary'), DovahHubI18n.message("s_2ca1d21d7f6b", [p.total === 1 ? DovahHubI18n.phrase('{0} line', [p.total]) : DovahHubI18n.phrase('{0} lines', [p.total]), parts.length ? ' · ' + parts.join(' · ') : '']));
 
     const first = $('talk-first');
     first.replaceChildren();
     if (p.first) {
       first.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_71781cc83c79")));
       const quote = el('blockquote', 'wf-talk-line wf-talk-line--first');
-      quote.append(el('q', '', p.first.text), el('div', 'wf-talk-meta', [p.first.date, p.first.place].filter(Boolean).join(' · ')));
+      quote.append(el('q', '', p.first.text), el('div', 'wf-talk-meta', [DovahHubI18n.native(p.first.date), p.first.place].filter(Boolean).join(' · ')));
       first.appendChild(quote);
     }
 
@@ -73,8 +73,8 @@
     shown.forEach(function (line) {
       const quote = el('blockquote', 'wf-talk-line wf-talk-line--' + line.kind);
       quote.appendChild(el('q', '', line.text));
-      const meta = [line.date, line.place, LABELS[line.kind] || ''].filter(Boolean);
-      if (line.count > 1) meta.push('said ' + line.count + ' times');
+      const meta = [DovahHubI18n.native(line.date), line.place, LABELS[line.kind] || ''].filter(Boolean);
+      if (line.count > 1) meta.push(DovahHubI18n.phrase('said {0} times', [line.count]));
       quote.appendChild(el('div', 'wf-talk-meta', meta.join(' · ')));
       list.appendChild(quote);
     });

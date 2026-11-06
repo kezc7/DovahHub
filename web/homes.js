@@ -7,6 +7,12 @@
   let data = null;
   let selected = '';
   let message = '';
+  const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
+  function dotted(parts) {
+    const joined = [];
+    parts.filter(function (part) { return part && String(part); }).forEach(function (part, i) { if (i) joined.push(' · '); joined.push(part); });
+    return DovahHubI18n.join(joined);
+  }
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -50,7 +56,7 @@
         row.dataset.meridianId = 'home-' + home.key;
         row.setAttribute('aria-pressed', home.key === selected ? 'true' : 'false');
         const label = el('span');
-        label.append(el('b', '', home.name), el('small', '', [home.hold, home.confidence === 'possible' ? 'Ownership to check' : '', home.people.length ? home.people.length + ' here now' : ''].filter(Boolean).join(' · ')));
+        label.append(el('b', '', home.name), el('small', '', dotted([home.hold, home.confidence === 'possible' ? P('Ownership to check') : '', home.people.length ? P('{0} here now', [home.people.length]) : ''])));
         row.appendChild(label);
         row.addEventListener('click', function () { selected = home.key; render(); });
         list.appendChild(row);
@@ -59,7 +65,7 @@
 
     const home = homes.find(function (h) { return h.key === selected; });
     DovahHubI18n.setText($('homes-title'), (home ? home.name : DovahHubI18n.message("s_7488f1dc095a")));
-    DovahHubI18n.setText($('homes-sub'), (home ? [home.hold, home.here ? 'You are here now' : home.lastVisit ? 'Last here ' + home.lastVisit.date : ''].filter(Boolean).join(' · ') : ''));
+    DovahHubI18n.setText($('homes-sub'), (home ? dotted([home.hold, home.here ? P('You are here now') : home.lastVisit ? P('Last here {0}', [N(home.lastVisit.date)]) : '']) : ''));
 
     if (home) {
       body.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_3a4595488ab8")));
@@ -96,12 +102,12 @@
       side.appendChild(el('p', 'hearth-detail-note', DovahHubI18n.message("s_2b08777648e8", [candidate.name])));
       side.appendChild(button(DovahHubI18n.message("s_9e0a342f39a7"), function () {
         // DovahHub's own question box: window.confirm shows nothing in the game's web view.
-        const text = 'Add ' + candidate.name + ' to your owned homes for this save?';
-        (window.dovahhubConfirm ? window.dovahhubConfirm({ text: text, yes: 'Add' }) : Promise.resolve(window.confirm(text)))
+        const text = P('Add {0} to your owned homes for this save?', [candidate.name]);
+        (window.dovahhubConfirm ? window.dovahhubConfirm({ text: text, yes: P('Add') }) : Promise.resolve(window.confirm(String(text))))
           .then(function (yes) { if (yes) action('confirm', candidate.key); });
       }, false));
     }
-    if (message) side.appendChild(el('p', 'hearth-detail-note', message));
+    if (message) side.appendChild(el('p', 'hearth-detail-note', N(message)));
     if (home) {
       side.appendChild(el('p', 'hearth-detail-note', home.confidence === 'possible' ? DovahHubI18n.message("s_709513601e85") : DovahHubI18n.message("s_ec513e22dfea")));
       const hide = button(DovahHubI18n.message("s_ab1b0fa252ae"), function () { action('hide', home.key); }, false);
@@ -111,7 +117,7 @@
       side.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_f5797032e35f")));
       hidden.forEach(function (entry) {
         const row = el('div', 'wf-homes-hidden');
-        row.append(el('span', '', [entry.name || 'Hidden home', entry.hold].filter(Boolean).join(' · ')), button(DovahHubI18n.message("s_3cbe6d6b9a8d"), function () { action('restore', entry.key); }, false));
+        row.append(el('span', '', dotted([entry.name && entry.name !== 'Hidden home' ? entry.name : P('Hidden home'), entry.hold])), button(DovahHubI18n.message("s_3cbe6d6b9a8d"), function () { action('restore', entry.key); }, false));
         side.appendChild(row);
       });
     }

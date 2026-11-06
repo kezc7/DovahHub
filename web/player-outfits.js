@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const byId = function (id) { return document.getElementById('player-outfit-' + id); };
-  let state = { available: false, epoch: 0, inventoryVersion: 0, inventory: [], presets: [], player: { name: 'Player', refId: 0, loaded: false } };
+  let state = { available: false, epoch: 0, inventoryVersion: 0, inventory: [], presets: [], player: { name: DovahHubI18n.phrase('Player'), refId: 0, loaded: false } };
   let draft = null;
   let pending = false;
   let armedDelete = 0;
@@ -168,7 +168,7 @@
     render(); if (window.dovahhubPlayerWardrobeUpdated) window.dovahhubPlayerWardrobeUpdated();
   };
   window.dovahhubPlayerOutfitsReset = function () {
-    state = { available: false, epoch: 0, inventoryVersion: 0, inventory: [], presets: [], player: { name: 'Player', refId: 0, loaded: false } };
+    state = { available: false, epoch: 0, inventoryVersion: 0, inventory: [], presets: [], player: { name: DovahHubI18n.phrase('Player'), refId: 0, loaded: false } };
     draft = null; pending = false; armedDelete = 0;
   };
   window.dovahhubPlayerOutfitResult = function (result) {
