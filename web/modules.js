@@ -693,23 +693,38 @@
   // Rebuilt only when a module or its schema changes: every settings send passes the list again,
   // and a rebuild would show the schema's values over the ones the module sent.
   let renderedSettings = '';
+  function settingsKey() {
+    return JSON.stringify(Array.from(modules.values()).map(function (entry) { return [entry.id, !!entry.settingsBox, entry.info.settings || null]; }));
+  }
+  function buildSettings(entry) {
+    entry.controls = {};
+    if (!entry.settingsBox) return;
+    entry.settingsBox.replaceChildren();
+    entry.cog.hidden = !hasSettings(entry) || !!entry.settingsOnly;
+    if (!hasSettings(entry)) {
+      showModuleSettings(entry, false);
+      return;
+    }
+    fillSettings(entry, entry.settingsBox);
+    if (!entry.settingsBox.hidden) askSettingValues(entry);
+  }
   function renderSettings() {
-    const key = JSON.stringify(Array.from(modules.values()).map(function (entry) { return [entry.id, !!entry.settingsBox, entry.info.settings || null]; }));
+    const key = settingsKey();
     if (key === renderedSettings) return;
     renderedSettings = key;
-    modules.forEach(function (entry) {
-      entry.controls = {};
-      if (!entry.settingsBox) return;
-      entry.settingsBox.replaceChildren();
-      entry.cog.hidden = !hasSettings(entry) || !!entry.settingsOnly;
-      if (!hasSettings(entry)) {
-        showModuleSettings(entry, false);
-        return;
-      }
-      fillSettings(entry, entry.settingsBox);
-      if (!entry.settingsBox.hidden) askSettingValues(entry);
-    });
+    modules.forEach(buildSettings);
   }
+  // A module sent its settings again (a new language, new choices): only its own are redrawn, at once,
+  // and the values are asked again if they are on screen. One that had none waits for the next refresh,
+  // which adds its tab.
+  window.dovahhubModuleSettingsChanged = function (id, schema) {
+    const entry = modules.get(String(id));
+    if (!entry || !schema || typeof schema !== 'object') return;
+    if (JSON.stringify(entry.info.settings || null) === JSON.stringify(schema)) return;
+    entry.info.settings = schema;
+    buildSettings(entry);
+    renderedSettings = settingsKey();
+  };
 
   window.dovahhubModuleStatus = function (id, key, text) {
     const entry = modules.get(String(id));

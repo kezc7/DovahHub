@@ -354,9 +354,24 @@ namespace DovahHub::ModuleHost
             const auto result = Modules::Modules().SetSettings(a_module, std::string_view(a_schema, strnlen(a_schema, Modules::kMaxSettingsBytes + 1)));
             if (result != Result::Ok) {
                 logger::warn("DovahHub: module settings not added ({})", ResultName(result));
-            } else if (!OnGameThread()) {
-                const auto module = Modules::Modules().Get(a_module);
+                return result;
+            }
+            const auto module = Modules::Modules().Get(a_module);
+            if (!OnGameThread()) {
                 logger::info("DovahHub: module {} settings added on thread {}, not the game thread", module ? module->id : std::string("?"), ::GetCurrentThreadId());
+            }
+            // Sent again while the page is up (modules re-send theirs in a new language): the page redraws
+            // that module's settings now, not on the next settings refresh.
+            if (module && g_viewReady.load()) {
+                const auto schema = Json::parse(module->settings, nullptr, false);
+                if (!schema.is_discarded()) {
+                    SKSE::GetTaskInterface()->AddTask([id = module->id, script = "window.dovahhubModuleSettingsChanged && window.dovahhubModuleSettingsChanged(" + Dump(module->id) + "," + Dump(schema) + ");"]() {
+                        if (g_viewReady.load()) {
+                            Core::RunScript(script);
+                            logger::info("DovahHub: module {} sent its settings again; the page redraws them", id);
+                        }
+                    });
+                }
             }
             return result;
         }
