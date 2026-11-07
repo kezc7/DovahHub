@@ -71,6 +71,18 @@ namespace DovahHub::Homes::Storage
         return {};
     }
 
+    // The same reason as a code, for other mods (DovahHub_API.h GetHomesJson): "plot", "rooms", "key",
+    // "quest" or "confirmed"; "" when the home doesn't count.
+    inline std::string_view OwnershipCode(const Evidence& a_e)
+    {
+        if (a_e.boughtPlot) return "plot";
+        if (a_e.official && a_e.playerOwnsRoom) return "rooms";
+        if (a_e.holdsKey) return "key";
+        if (a_e.questDone) return "quest";
+        if (a_e.confirmed) return "confirmed";
+        return {};
+    }
+
     inline bool ConfirmedOwnership(bool officialCell, bool playerOwnsRoom, bool boughtPlot, bool manuallyConfirmed)
     {
         Evidence e;

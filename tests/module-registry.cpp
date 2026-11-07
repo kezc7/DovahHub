@@ -194,7 +194,8 @@ int main()
         assert(registry.Generation() > before);
         assert(registry.Get(module)->sections.size() == 2 && registry.Get(module)->sections.at("companions") == "Horse");
         assert(registry.SetSection(module, "companions", "Mount") == Result::Ok && registry.Get(module)->sections.at("companions") == "Mount");
-        assert(registry.SetSection(module, "people", "Horse") == Result::InvalidArgument);
+        assert(registry.SetSection(module, "map", "Horse") == Result::InvalidArgument);
+        assert(registry.SetSection(module, "people", "Letters") == Result::Ok && registry.SetSection(module, "people", "") == Result::Ok);  // 0.97.0
         assert(registry.SetSection(module, "character", std::string(65, 'x')) == Result::InvalidArgument);
         assert(registry.SetSection(4242, "character", "Horse") == Result::InvalidModule);
         assert(registry.SetSection(module, "bestiary", "") == Result::Ok && !registry.Get(module)->sections.contains("bestiary"));

@@ -198,8 +198,11 @@ namespace DovahHub::Homes
         // ownership in a mod and visits never establish acquisition. A purchase changes the room's owner in
         // the save, and the game applies that to a room only once it's loaded, so a room seen as the
         // player's while loaded is remembered (with the confirmations) for when it isn't.
+        // a_why and a_cells, when given, get each owned home's reason code and every interior cell of each home.
         std::map<const RE::BGSLocation*, std::string> OwnedHouses(RE::TESDataHandler* data, RE::PlayerCharacter* player,
-                                                                   const RE::TESNPC* base, bool log = false)
+                                                                   const RE::TESNPC* base, bool log = false,
+                                                                   std::map<const RE::BGSLocation*, std::string>* a_why = nullptr,
+                                                                   std::map<const RE::BGSLocation*, std::vector<std::string>>* a_cells = nullptr)
         {
             struct Rooms
             {
@@ -214,6 +217,7 @@ namespace DovahHub::Homes
                 const auto* house = HouseOf(cell->GetLocation());
                 if (!house) continue;
                 auto& rooms = houses[house];
+                if (a_cells && helpers.key) (*a_cells)[house].push_back(helpers.key(cell));
                 const auto* origin = cell->GetFile(0);
                 // The base game, DLC and Creation Club (Severin Manor, Bloodchill Manor), not only Skyrim.esm.
                 rooms.official = rooms.official || (origin && Storage::IsOfficialPlugin(origin->fileName));
@@ -251,6 +255,7 @@ namespace DovahHub::Homes
                     const auto reason = Storage::OwnershipReason(evidence);
                     if (!reason.empty()) {
                         owned[house] = "confirmed";
+                        if (a_why) (*a_why)[house] = std::string(Storage::OwnershipCode(evidence));
                         ++counted;
                     }
                     verdict = reason.empty()
@@ -297,6 +302,29 @@ namespace DovahHub::Homes
             if (entry.second == "confirmed" && !hidden.contains(key)) list.emplace_back(key, Name(house));
         }
         return list;
+    }
+
+    Json OwnedDetails()
+    {
+        Json items = Json::array();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* data = RE::TESDataHandler::GetSingleton();
+        auto* base = player ? player->GetActorBase() : nullptr;
+        if (!ready.load() || !data || !base || !helpers.key) return items;
+        std::map<const RE::BGSLocation*, std::string> why;
+        std::map<const RE::BGSLocation*, std::vector<std::string>> cells;
+        const auto owned = OwnedHouses(data, player, base, false, &why, &cells);
+        const std::lock_guard lock{ mutex };
+        for (const auto& [house, state] : owned) {
+            const auto key = helpers.key(house);
+            if (state != "confirmed" || hidden.contains(key)) continue;
+            const RE::BGSLocation* hold = house;
+            for (int depth = 0; hold && depth < 8 && !hold->HasKeywordString("LocTypeHold"); ++depth) hold = hold->parentLoc;
+            items.push_back({ { "key", key }, { "name", Name(house) }, { "hold", HoldOf(house) },
+                { "holdKey", hold && hold->HasKeywordString("LocTypeHold") ? helpers.key(hold) : std::string() },
+                { "cells", cells[house] }, { "why", why[house] } });
+        }
+        return items;
     }
 
     Json Snapshot()

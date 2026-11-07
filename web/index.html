@@ -858,6 +858,7 @@
             <div class="hearth-rule"></div>
             <div class="hearth-detail-kicker"><span data-i18n="s_0b3583ecaaa3">Interactions</span></div>
             <div class="hearth-stats hearth-interactions" id="person-interactions"></div>
+            <div class="wf-module-sections" data-module-sections="people" hidden></div>
             <div class="hearth-rule"></div>
             <div class="hearth-detail-kicker"><span data-i18n="s_70440046a3dc">Notes</span></div>
             <textarea class="hearth-notes" id="person-notes" rows="3" placeholder="Add your own notes about this person&hellip;" data-i18n-placeholder="s_72e4540d5bca" aria-label="Notes about this person" data-i18n-aria-label="s_dd898c865b98"></textarea>
@@ -1481,6 +1482,7 @@
               <button type="button" class="hearth-rail-item" data-category="Recipes"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#cat-food"/></svg><span><b><span data-i18n="s_9fb1092f32d4">Recipes</span></b></span><small class="hearth-rail-count" data-count-for="Recipes">0</small></button>
               <button type="button" class="hearth-rail-item" data-category="Journals"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-journey"/></svg><span><b><span data-i18n="s_6d4ae6f862f0">Journals</span></b></span><small class="hearth-rail-count" data-count-for="Journals">0</small></button>
               <button type="button" class="hearth-rail-item" data-category="Notes"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#cat-scrolls"/></svg><span><b><span data-i18n="s_70440046a3dc">Notes</span></b></span><small class="hearth-rail-count" data-count-for="Notes">0</small></button>
+              <button type="button" class="hearth-rail-item" data-category="Keepsakes" id="library-keepsakes" hidden><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#cat-scrolls"/></svg><span><b><span data-i18n="s_ccf1f72ed10c">Keepsakes</span></b></span><small class="hearth-rail-count" data-count-for="Keepsakes">0</small></button>
             </nav>
             <div class="hearth-rail-note">
               <svg class="hearth-rail-sigil" viewBox="0 0 64 100" aria-hidden="true"><use href="#emblem"/></svg>
@@ -7030,6 +7032,8 @@
     let shownPersonDetails;
     function showPersonDetails(person) {
       if (window.dovahhubTalkPerson) window.dovahhubTalkPerson(person);
+      // Other mods' blocks for this person (AddSection "people").
+      if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('people', person && person.refId > 0 ? { refId: person.refId } : null);
       shownPersonDetails = person;
       refreshPersonOBody(person);
       if (portraitStudio.active && (!person || !portraitStudio.current || person.id !== portraitStudio.current.id)) {
@@ -11540,7 +11544,9 @@
     const libraryList = document.getElementById('library-list');
     const libraryText = document.getElementById('library-text');
     const libraryReadButton = document.getElementById('library-read');
-    const LIBRARY_ICONS = { Books: 'cat-books', 'Skill Books': 'nav-skills', Recipes: 'cat-food', Journals: 'nav-journey', Notes: 'cat-scrolls' };
+    const LIBRARY_ICONS = { Books: 'cat-books', 'Skill Books': 'nav-skills', Recipes: 'cat-food', Journals: 'nav-journey', Notes: 'cat-scrolls', Keepsakes: 'cat-scrolls' };
+    // A keepsake's kind, as other mods name it (AddLibraryEntry).
+    const KEEPSAKE_KINDS = { letter: P('Letter'), poster: P('Poster') };
     const LIBRARY_PREVIEW_LENGTH = 1500;
     let latestLibrary = [];
     let activeLibraryCategory = 'all';
@@ -11569,6 +11575,11 @@
 
     function readSelectedLibraryBook() {
       const book = selectedLibraryBook();
+      // Another mod's keepsake opens on that mod's tab.
+      if (book && book.module) {
+        if (window.dovahhubOpenModuleEntry) window.dovahhubOpenModuleEntry(book.module, book.key);
+        return;
+      }
       if (!book || typeof window.dovahhubLibraryAction !== 'function') return;
       sendViewState();
       window.dovahhubLibraryAction(JSON.stringify({ formId: book.formId, action: 'read' }));
@@ -11577,6 +11588,10 @@
     function showLibraryText(book) {
       if (!book) {
         DovahHubI18n.setText(libraryText, '');
+        return;
+      }
+      if (book.module) {
+        DovahHubI18n.setText(libraryText, P('Opens on the {0} tab.', [book.source]));
         return;
       }
       const text = libraryTexts[book.formId];
@@ -11597,7 +11612,8 @@
 
     function showLibraryDetails(book) {
       setBestiaryFact('library-detail-name', book ? book.name : '—');
-      setBestiaryFact('library-detail-kind', book ? [book.category === 'Skill Books' && book.skill ? P('Skill Book · {0}', [book.skill]) : P(book.category.replace(/s$/, '')), book.source].filter(Boolean).join(' · ') : DovahHubI18n.message("s_70be7e89c9aa"));
+      const kindName = book && book.module ? (KEEPSAKE_KINDS[book.kind] || P('Keepsake')) : book && book.category === 'Skill Books' && book.skill ? P('Skill Book · {0}', [book.skill]) : book ? P(book.category.replace(/s$/, '')) : '';
+      setBestiaryFact('library-detail-kind', book ? (book.source ? DovahHubI18n.join([kindName, ' · ', book.source]) : kindName) : DovahHubI18n.message("s_70be7e89c9aa"));
       libraryReadButton.disabled = !book;
       showLibraryText(book);
     }
@@ -11642,8 +11658,9 @@
         DovahHubI18n.setText(label, book.name);
         name.append(icon(LIBRARY_ICONS[book.category] || 'cat-books'), label);
         // Many notes share one name, so a note also shows the mod it comes from.
-        const shelfNote = book.category === 'Skill Books' ? P('Skill Book') : book.category === 'Notes' ? book.source : '';
-        row.append(name, lootCell(book.category === 'Skill Books' ? (book.skill || DovahHubI18n.message("s_92c42fcc26bd")) : book.category.replace(/s$/, ''), shelfNote));
+        const shelfNote = book.category === 'Skill Books' ? P('Skill Book') : book.category === 'Notes' || book.module ? book.source : '';
+        const shelfKind = book.module ? (KEEPSAKE_KINDS[book.kind] || P('Keepsake')) : book.category === 'Skill Books' ? (book.skill || DovahHubI18n.message("s_92c42fcc26bd")) : P(book.category.replace(/s$/, ''));
+        row.append(name, lootCell(shelfKind, shelfNote));
         row.addEventListener('click', function () {
           selectedLibraryKey = book.formId;
           libraryList.querySelectorAll('.hearth-list-row').forEach(function (r) { r.classList.toggle('is-selected', r === row); });
@@ -11668,7 +11685,7 @@
         item.classList.toggle('is-selected', item === button);
       });
       activeLibraryCategory = button.dataset.category;
-      DovahHubI18n.setText(libraryTitle, (activeLibraryCategory === 'all' ? DovahHubI18n.message("s_da5ff3a6805d") : activeLibraryCategory));
+      DovahHubI18n.setText(libraryTitle, (activeLibraryCategory === 'all' ? DovahHubI18n.message("s_da5ff3a6805d") : DovahHubI18n.ui(activeLibraryCategory)));
       renderLibraryList();
     });
 
@@ -11694,6 +11711,14 @@
           museum: museumState(b.museum)
         };
       });
+      // Other mods' keepsakes, on their own shelf.
+      const keepsakes = payload && Array.isArray(payload.keepsakes) ? payload.keepsakes : [];
+      keepsakes.forEach(function (k) {
+        if (!k || typeof k.module !== 'string' || typeof k.key !== 'string' || typeof k.title !== 'string' || !k.title) return;
+        latestLibrary.push({ formId: 'keepsake:' + k.module + ':' + k.key, name: k.title, category: 'Keepsakes', skill: '', module: k.module, key: k.key,
+          kind: text(k.kind), source: (window.dovahhubModuleTitle && window.dovahhubModuleTitle(k.module)) || k.module, museum: museumState(null) });
+      });
+      document.getElementById('library-keepsakes').hidden = !latestLibrary.some(function (b) { return b.module; });
       renderLibraryList();
     };
 

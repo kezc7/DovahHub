@@ -118,6 +118,16 @@
   };
 
   // A module's tab title, for Your Story's rows of its moments.
+  // A module's keepsake on the Library's Keepsakes shelf (AddLibraryEntry): its tab opens, and it hears
+  // "libraryOpen" with the entry's key, to show the entry there.
+  window.dovahhubOpenModuleEntry = function (id, key) {
+    const entry = modules.get(String(id));
+    if (!entry || !entry.api) return false;
+    if (entry.tab) entry.tab.click();
+    entry.api.call('libraryOpen', { key: String(key), language: DovahHubI18n.getLanguage() });
+    return true;
+  };
+
   window.dovahhubModuleTitle = function (id) {
     const entry = modules.get(String(id || ''));
     return entry ? String(entry.info.tab || (entry.info.settings && entry.info.settings.title) || entry.id) : '';

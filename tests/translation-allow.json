@@ -267,7 +267,9 @@
     "fr": [
       "s_af169bb89cfb",
       "s_70b813b96a41",
-      "s_8de9c76b0f76"
+      "s_8de9c76b0f76",
+      "s_2c924e308820",
+      "s_57d7f743bbd1"
     ],
     "it": [
       "s_16e536fb8b8b"
@@ -276,7 +278,8 @@
       "s_9239ee2cda84"
     ],
     "tr": [
-      "s_16e536fb8b8b"
+      "s_16e536fb8b8b",
+      "s_2c924e308820"
     ]
   },
   "source": {
@@ -328,7 +331,8 @@
       "Riften",
       "The Rift",
       "display:inline-block;width:1em;height:1em;margin-right:.5em;vertical-align:-.15em;border:1px solid var(--line-soft);background:",
-      "Skyrim.esm|0000003C"
+      "Skyrim.esm|0000003C",
+      "Keepsakes"
     ]
   },
   "native": {

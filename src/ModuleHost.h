@@ -85,4 +85,13 @@ namespace DovahHub::Core
     DOVAHHUB_API::Result EquipOutfit(const char* a_actor, std::uint32_t a_id);
     DOVAHHUB_API::Result SetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id);
     const char* GetOutfitsJson(const char* a_actor);
+
+    // Reads for other mods (DovahHub_API.h, from 0.97.0): JSON, keys in the API's form ("Skyrim.esm|0x13BAB").
+    std::string BestiaryJson(std::uint32_t a_limit, std::uint32_t a_offset);
+    std::string PeopleJson(std::uint32_t a_limit, std::uint32_t a_offset);
+    std::string PersonJson(const char* a_key, std::uint32_t a_lines);
+    std::string HomesJson();
+    std::string PortraitJson(const char* a_key);
+    DOVAHHUB_API::Result AddLibraryEntry(const std::string& a_module, const char* a_json);
+    DOVAHHUB_API::Result RemoveLibraryEntry(const std::string& a_module, const char* a_key);
 }

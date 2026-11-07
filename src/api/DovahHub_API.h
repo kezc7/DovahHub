@@ -11,6 +11,8 @@
 // "language"; a module built before then never sees either and works as it did.
 // DovahHub 0.96.4 sends kMsgStoryEvent, and the player's kMsgOutfitChanged names the outfit
 // (HasStoryMessages). Nothing in the table changes; a module that doesn't listen sees no difference.
+// DovahHub 0.97.0 appends the reads (GetBestiaryJson to RemoveLibraryEntry, HasKeepsakes), the "people"
+// section tab and the "libraryOpen" request.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -160,6 +162,7 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWith095 = 9500;  // PackVersion(0, 95, 0): Close to SetSettingStatus
     inline constexpr std::uint32_t kHostWithLanguage = 9517;  // PackVersion(0, 95, 17): GetLanguage
     inline constexpr std::uint32_t kHostWithStoryMessages = 9604;  // PackVersion(0, 96, 4): kMsgStoryEvent
+    inline constexpr std::uint32_t kHostWithKeepsakes = 9700;  // PackVersion(0, 97, 0): GetBestiaryJson to RemoveLibraryEntry
 
     // Only RegisterModule, UnregisterModule and AddSettings (and from 0.95.0 AddStoryEvent, AddSection and
     // SetSettingStatus) may be called off the game thread (some loaders send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
@@ -318,6 +321,39 @@ namespace DOVAHHUB_API
         // as "language" (from 0.95.17), and DovahHub asks both again when the player changes its language.
         //   const char* lang = DOVAHHUB_API::HasLanguage(hub) ? hub->GetLanguage() : "en";
         const char* (*GetLanguage)();
+
+        // ---- appended in 0.97.0: check HasKeepsakes(api) first ------------------------------------------
+        // Reads of what DovahHub keeps for the loaded save. Game thread: off it they answer "" (and log it).
+        // Each answer is UTF-8 JSON that lives until the next read on the same thread. Keys are in the
+        // "Skyrim.esm|0x13BAB" form; "player" is the player. Lists answer {"total":N,"items":[...]}: limit 0
+        // gives 100, the most is 500. Before a save is loaded, lists are empty and the others "{}".
+
+        // The Bestiary, most kills first: {"name","race","category","kills","maxLevel",
+        // "first":{"days","date","place"},"last":{...}}.
+        const char* (*GetBestiaryJson)(std::uint32_t limit, std::uint32_t offset);
+        // Everyone People lists: {"key","name","race","female","rank" (DovahHub's rank name, custom ranks
+        // included; "" when none),"gameRank" (the game's, -4 to 4),"following","dead","met" ("talked" or "seen"),
+        // "place","hold" (where they are now)}. The first read after a load scans and can take a moment.
+        const char* (*GetPeopleJson)(std::uint32_t limit, std::uint32_t offset);
+        // One person, as above, plus "told": the newest lines of What they told you (at most lines, at most 50;
+        // text at most 240 bytes, cut on a whole character): {"text","place","date","days","kind"}. {} when
+        // People doesn't list them.
+        const char* (*GetPersonJson)(const char* actorKey, std::uint32_t lines);
+        // The homes the player owns (unbought ones never): {"key","name","hold","holdKey","cells":[every
+        // interior cell of the home],"why" ("plot","rooms","key","quest" or "confirmed")}. key is the one the
+        // "home" story event carries as subjectId.
+        const char* (*GetHomesJson)();
+        // The picture DovahHub has of them: the one chosen for them, otherwise their automatic portrait (the
+        // player: the character card picture). {"path" (absolute),"width","height","kind" ("chosen",
+        // "automatic" or "card")}, PNG or JPEG at the size it was saved; {} when there's none. Never made here.
+        const char* (*GetPortraitJson)(const char* actorKey);
+        // A keepsake of yours on the Library's Keepsakes shelf, kept with the save (any thread):
+        // {"key" (1..120, one per module per save; again = update),"title" (at most 120, in the player's
+        // language),"kind" ("letter", "poster"...),"subject" (optional key),"days" (optional)}.
+        // Opening it opens your tab and sends you the request "libraryOpen" {"key","language"}.
+        // Ok, InvalidArgument, InvalidModule, NoSave, Refused (2000 entries already).
+        Result (*AddLibraryEntry)(ModuleId module, const char* entryJson);
+        Result (*RemoveLibraryEntry)(ModuleId module, const char* key);
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -331,6 +367,12 @@ namespace DOVAHHUB_API
     inline bool HasLanguage(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithLanguage;
+    }
+
+    // True when the host serves GetBestiaryJson to RemoveLibraryEntry, the "people" section and "libraryOpen".
+    inline bool HasKeepsakes(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithKeepsakes;
     }
 
     // True when the host sends kMsgStoryEvent and the player's outfit fields in kMsgOutfitChanged.

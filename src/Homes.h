@@ -31,6 +31,9 @@ namespace DovahHub::Homes
     nlohmann::json Snapshot();  // game thread
     std::string Change(std::string_view payload); // hide or restore a discovered home
     std::vector<std::pair<std::string, std::string>> Owned();  // {key, name}
+    // The owned homes for other mods: [{key, name, hold, holdKey, cells: [cell keys], why}] (keys as helpers.key
+    // makes them). Game thread.
+    nlohmann::json OwnedDetails();
     void Save(SKSE::SerializationInterface* intfc);
     void Load(SKSE::SerializationInterface* intfc, std::uint32_t version, std::uint32_t length);
     void Revert();

@@ -3,6 +3,7 @@
 #include "UiText.h"
 #include "NativeText.h"
 #include "ModuleHost.h"
+#include "ApiKey.h"
 #include <atomic>
 #include <charconv>
 #include <algorithm>
@@ -88,8 +89,8 @@ namespace DovahHub::Biography
             auto* player=RE::PlayerCharacter::GetSingleton();
             const char* name=player ? player->GetName() : nullptr;
             Json out{{"id",e.id},{"kind",kind},{"category",categoryName},{"source",module ? ModuleIdOf(e) : std::string("dovahhub")},
-                {"module",module ? ModuleIdOf(e) : std::string()},{"key",e.key},{"subject",e.subject},{"subjectId",e.subjectId},
-                {"detail",e.detail},{"value",e.value},{"location",e.location},{"date",e.date},{"days",e.days},
+                {"module",module ? ModuleIdOf(e) : std::string()},{"key",e.key},{"subject",e.subject},{"subjectId",e.subjectId.empty() ? std::string() : ApiKey(e.subjectId)},
+                {"detail",e.detail},{"value",e.value},{"location",e.location},{"region",e.region},{"date",e.date},{"days",e.days},
                 {"text",Narrate(e,perspective,name ? name : "")}};
             // A milestone tier ("milestone:<title>:<tier>"): the tier, and its name in DovahHub's language.
             if (!module && e.kind=="milestone" && e.key.starts_with("milestone:")) {

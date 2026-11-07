@@ -1,0 +1,41 @@
+// DHUB-68: the reads agreed with DovahHub Keepsakes (DovahSuite PO\DKS-HUB-API.md), appended to the table in
+// the agreed order behind HasKeepsakes (0.97.0). Game thread only; keys in the API's form; a portrait is only
+// ever a picture DovahHub already saved, never a render or a copy of live 3D (DHUB-49).
+const fs = require('node:fs'), assert = require('node:assert/strict');
+const api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8'), host = fs.readFileSync('src/ModuleHost.cpp', 'utf8');
+const main = fs.readFileSync('src/main.cpp', 'utf8'), bio = fs.readFileSync('src/Biography.cpp', 'utf8');
+const homes = fs.readFileSync('src/Homes.cpp', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8'), modules = fs.readFileSync('web/modules.js', 'utf8');
+// The table: appended after GetLanguage, in the agreed order, and gated.
+const order = ['GetLanguage', 'GetBestiaryJson', 'GetPeopleJson', 'GetPersonJson', 'GetHomesJson', 'GetPortraitJson', 'AddLibraryEntry', 'RemoveLibraryEntry'];
+let at = 0;
+for (const name of order) {
+  const i = api.indexOf('(*' + name + ')', at);
+  assert(i > at, name + ' in order');
+  at = i;
+}
+assert(/\(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);\s*\};/.test(api), 'RemoveLibraryEntry is the last entry');
+assert(api.includes('kHostWithKeepsakes = 9700;') && /inline bool HasKeepsakes\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithKeepsakes;/.test(api));
+for (const name of order.slice(1)) assert(host.includes('g_api.' + name + ' = &Api' + name + ';'), name + ' filled in');
+// Game thread only for the reads; "" off it.
+assert(host.includes('out = GameThreadOnly(a_call) ? a_read() : std::string();'));
+for (const name of ['GetBestiaryJson', 'GetPeopleJson', 'GetPersonJson', 'GetHomesJson', 'GetPortraitJson']) assert(host.includes('Answer("' + name + '"'), name + ' answers through the game-thread check');
+// Keys in the API's form.
+assert(main.includes('{ { "key", ApiKey(a_row.id) }') && main.includes('home["key"] = ApiKey(') && main.includes('cells.push_back(ApiKey('));
+assert(bio.includes('{"subjectId",e.subjectId.empty() ? std::string() : ApiKey(e.subjectId)}') && bio.includes('{"region",e.region}'), 'story events: API keys and the hold');
+assert(/else if \(tab == "people"\) \{[\s\S]{0,200}ask\["actor"\] = key\.empty\(\) \? key : ApiKey\(key\);/.test(host), 'People sections get the API key');
+// People: the same rows as the tab, without the excluded.
+assert(main.includes('std::vector<PersonRow> rows = CollectPeople(closeCount);') && main.includes('rows = CollectPeople(close);'), 'one scan for the tab and the API');
+assert(main.includes('if (!row.excluded) items.push_back(PersonItem(row));') && main.includes('row.gameRank = relationship ? 4 - static_cast<int>(relationship->level.get()) : 0;'));
+// Homes: cells and a reason code.
+assert(homes.includes('if (a_cells && helpers.key) (*a_cells)[house].push_back(helpers.key(cell));') && homes.includes('(*a_why)[house] = std::string(Storage::OwnershipCode(evidence));'));
+// Portraits: files only.
+const portrait = main.slice(main.indexOf('    std::string PortraitJson(const char* a_key)'), main.indexOf('    Result AddLibraryEntry('));
+assert(portrait.includes('"card-player.png"') && portrait.includes('g_portraitMap.find(target.key)') && portrait.includes('AutoPortraitName(*face)'));
+assert(!/Clone\(|LoadPerson|PortraitRequest/.test(portrait), 'never renders or copies');
+// Library: kept per save, shown on the Keepsakes shelf, opened on the module's tab.
+assert(main.includes("constexpr std::uint32_t kModuleLibraryRecord = 'MLIB';") && main.includes('SaveModuleLibrary(a_intfc);') && main.includes('LoadModuleLibrary(a_intfc, version);'));
+assert(main.includes('script += ",\\"keepsakes\\":"'), 'sent with the Library');
+assert(page.includes("category: 'Keepsakes'") && page.includes('if (window.dovahhubOpenModuleEntry) window.dovahhubOpenModuleEntry(book.module, book.key);'));
+assert(modules.includes("entry.api.call('libraryOpen', { key: String(key), language: DovahHubI18n.getLanguage() });"));
+assert(page.includes('data-module-sections="people"') && page.includes("window.dovahhubModuleSectionsFor('people', person && person.refId > 0 ? { refId: person.refId } : null);"));
+console.log('PASS keepsakes API: reads appended in the agreed order behind HasKeepsakes, game thread, API keys, saved pictures only, Library shelf and People section');

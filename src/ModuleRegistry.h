@@ -27,7 +27,7 @@ namespace DovahHub::Modules
     inline constexpr std::size_t kMaxSettingsBytes = 64 * 1024;
     inline constexpr std::size_t kMaxStatusLength = 200;
     // The tabs AddSection can put a module's block on.
-    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary" };
+    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people" };
 
     struct Module
     {

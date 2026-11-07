@@ -2514,5 +2514,13 @@
   "s_28ddbf5143fd": "Too many tries. Wait a minute.",
   "s_98cae5551097": "That code isn't right.",
   "s_b99f9faf0d09": "{0} became the Dragonborn's home.",
-  "s_7a2aa42c7b29": "{0} began travelling with the Dragonborn."
+  "s_7a2aa42c7b29": "{0} began travelling with the Dragonborn.",
+  "s_ccf1f72ed10c": "Keepsakes",
+  "s_b600c0369392": "Keepsake",
+  "s_ee14050617b7": "Letter",
+  "s_a33539ca77a6": "Poster",
+  "s_584b5795a9d5": "Opens on the {0} tab.",
+  "s_2c924e308820": "Note",
+  "s_57d7f743bbd1": "Journal",
+  "s_1dcda804c96d": "Recipe"
 }

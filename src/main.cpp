@@ -23,6 +23,7 @@ using DovahHub::Ui;
 #include "Talk.h"
 #include "Homes.h"
 #include "JourneyText.h"
+#include "ApiKey.h"
 #include "CharacterChoices.h"
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
@@ -6039,6 +6040,7 @@ namespace
         bool seen = false;  // listed for having been seen nearby, never talked to
         std::string relationship;
         std::string relationshipAuto;  // the game's rank, when a custom one is set
+        int gameRank = 0;  // the game's relationship rank to the player, -4 (archnemesis) to 4 (lover)
         bool excluded = false;  // left off People / Relationships
         std::string location;
         std::string locationParent;
@@ -6262,15 +6264,9 @@ namespace
         return actor->IsSummoned();
     }
 
-    void RefreshPeople(Host::View::ViewHandle view)
+    // Everyone People lists, sorted by name: the page's list and the module API's. Game thread.
+    std::vector<PersonRow> CollectPeople(std::size_t& a_closeCount)
     {
-        logger::info("DovahHub: people refresh requested");
-
-        if (!g_viewApi || !g_viewApi->IsValid(view)) {
-            logger::error("DovahHub: people send failed because the Meridian view is invalid");
-            return;
-        }
-
         std::vector<PersonRow> rows;
         std::size_t closeCount = 0;
         // Someone let in only by rank can have several unique references; keep the best placed one,
@@ -6450,6 +6446,7 @@ namespace
                 row.summon = summon;
 
                 row.relationship = relationship ? RelationshipName(relationship->level.get()) : "";
+                row.gameRank = relationship ? 4 - static_cast<int>(relationship->level.get()) : 0;
 
                 if (auto* location = actor->GetCurrentLocation()) {
                     if (const char* locationName = location->GetName(); locationName && locationName[0] != '\0') {
@@ -6568,6 +6565,22 @@ namespace
             return std::lexicographical_compare(a.name.begin(), a.name.end(), b.name.begin(), b.name.end(),
                 [](unsigned char lhs, unsigned char rhs) { return std::tolower(lhs) < std::tolower(rhs); });
         });
+
+        a_closeCount = closeCount;
+        return rows;
+    }
+
+    void RefreshPeople(Host::View::ViewHandle view)
+    {
+        logger::info("DovahHub: people refresh requested");
+
+        if (!g_viewApi || !g_viewApi->IsValid(view)) {
+            logger::error("DovahHub: people send failed because the Meridian view is invalid");
+            return;
+        }
+
+        std::size_t closeCount = 0;
+        std::vector<PersonRow> rows = CollectPeople(closeCount);
 
         const bool obodyAvailable = OBodyPresetAvailable();
         logger::info("DovahHub: OBody preset getter {}", obodyAvailable ? "available" : "unavailable");
@@ -11557,6 +11570,55 @@ namespace
             keys.size(), background.size(), dropped);
     }
 
+    // --- Library entries modules add (DovahHub_API.h AddLibraryEntry): listed on the Library's Keepsakes
+    // shelf, kept per save; their text stays with the module, which shows it on its own tab. ---
+    struct ModuleLibraryEntry
+    {
+        std::string module, key, title, kind, subject;
+        double days = -1.0;
+    };
+    constexpr std::uint32_t kModuleLibraryRecord = 'MLIB';
+    constexpr std::uint32_t kModuleLibraryVersion = 1;
+    constexpr std::size_t kMaxModuleLibraryEntries = 2000;
+    std::mutex g_moduleLibraryMutex;
+    std::vector<ModuleLibraryEntry> g_moduleLibrary;
+
+    void SaveModuleLibrary(SKSE::SerializationInterface* a_intfc)
+    {
+        const std::lock_guard lock{ g_moduleLibraryMutex };
+        if (g_moduleLibrary.empty() || !a_intfc->OpenRecord(kModuleLibraryRecord, kModuleLibraryVersion)) {
+            return;
+        }
+        bool ok = a_intfc->WriteRecordData(static_cast<std::uint32_t>(g_moduleLibrary.size()));
+        for (const auto& entry : g_moduleLibrary) {
+            ok = ok && WriteCosaveString(a_intfc, entry.module) && WriteCosaveString(a_intfc, entry.key) && WriteCosaveString(a_intfc, entry.title) &&
+                 WriteCosaveString(a_intfc, entry.kind) && WriteCosaveString(a_intfc, entry.subject) && a_intfc->WriteRecordData(entry.days);
+        }
+        logger::info("DovahHub: module library entries saved ({}{})", g_moduleLibrary.size(), ok ? "" : ", write failed");
+    }
+
+    void LoadModuleLibrary(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version)
+    {
+        std::uint32_t count = 0;
+        if (a_version != kModuleLibraryVersion || a_intfc->ReadRecordData(count) != sizeof(count)) {
+            return;
+        }
+        std::vector<ModuleLibraryEntry> loaded;
+        for (std::uint32_t i = 0; i < count && loaded.size() < kMaxModuleLibraryEntries; ++i) {
+            ModuleLibraryEntry entry;
+            if (!(ReadCosaveString(a_intfc, entry.module) && ReadCosaveString(a_intfc, entry.key) && ReadCosaveString(a_intfc, entry.title) &&
+                  ReadCosaveString(a_intfc, entry.kind) && ReadCosaveString(a_intfc, entry.subject) &&
+                  a_intfc->ReadRecordData(entry.days) == sizeof(entry.days))) {
+                logger::warn("DovahHub: module library record ended early after {} entries", loaded.size());
+                break;
+            }
+            loaded.push_back(std::move(entry));
+        }
+        const std::lock_guard lock{ g_moduleLibraryMutex };
+        g_moduleLibrary = std::move(loaded);
+        logger::info("DovahHub: module library entries loaded ({})", g_moduleLibrary.size());
+    }
+
     // OStim encounter counts, kept even while counting is off.
     void SaveEncounters(SKSE::SerializationInterface* a_intfc)
     {
@@ -11661,6 +11723,7 @@ namespace
         }
         SaveBestiary(a_intfc);
         SaveJourney(a_intfc);
+        SaveModuleLibrary(a_intfc);
         SaveEncounters(a_intfc);
         SaveSeenPeople(a_intfc);
         DovahHub::Family::Save(a_intfc);
@@ -11693,6 +11756,8 @@ namespace
                 LoadBestiary(a_intfc, version);
             } else if (type == kJourneyRecord) {
                 LoadJourney(a_intfc, version);
+            } else if (type == kModuleLibraryRecord) {
+                LoadModuleLibrary(a_intfc, version);
             } else if (type == kEncounterRecord) {
                 LoadEncounters(a_intfc, version);
             } else if (type == kSeenRecord) {
@@ -11747,6 +11812,10 @@ namespace
             const std::lock_guard lock{ g_journeyMutex };
             g_journey.clear();
             g_journeyDropped = 0;
+        }
+        {
+            const std::lock_guard lock{ g_moduleLibraryMutex };
+            g_moduleLibrary.clear();
         }
         {
             const std::lock_guard lock{ g_seenMutex };
@@ -13030,7 +13099,17 @@ namespace
             script += ",\"museum\":" + (book.museum ? EscapeJavaScriptString(book.museum) : std::string("null"));
             script += '}';
         }
-        script += "]});";
+        script += "]";
+        {
+            // A module's own entries, for the Keepsakes shelf.
+            nlohmann::json entries = nlohmann::json::array();
+            const std::lock_guard lock{ g_moduleLibraryMutex };
+            for (const auto& entry : g_moduleLibrary) {
+                entries.push_back({ { "module", entry.module }, { "key", entry.key }, { "title", entry.title }, { "kind", entry.kind }, { "days", entry.days } });
+            }
+            script += ",\"keepsakes\":" + entries.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        }
+        script += "});";
 
         logger::info("DovahHub: library resolved with {} read books", books.size());
         if (!g_viewApi->ExecuteJavaScript(view, script.c_str())) {
@@ -20207,6 +20286,211 @@ namespace DovahHub::Core
             }
         }
         return finish();
+    }
+
+    // ---- reads for other mods (DovahHub_API.h, from 0.97.0). Game thread; keys in the API's form. ----
+    namespace
+    {
+        nlohmann::json Page(std::vector<nlohmann::json>& a_items, std::uint32_t a_limit, std::uint32_t a_offset)
+        {
+            const std::size_t limit = a_limit == 0 ? 100 : (std::min)(a_limit, 500u);
+            nlohmann::json items = nlohmann::json::array();
+            for (std::size_t i = a_offset; i < a_items.size() && items.size() < limit; ++i) {
+                items.push_back(std::move(a_items[i]));
+            }
+            return { { "total", a_items.size() }, { "items", std::move(items) } };
+        }
+
+        std::string Text(const nlohmann::json& a_json)
+        {
+            return a_json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        }
+
+        // People, as the People tab lists them, kept for a few seconds: a module asking about several
+        // people in a row doesn't scan for each.
+        const std::vector<PersonRow>& PeopleNow()
+        {
+            static std::vector<PersonRow> rows;
+            static std::chrono::steady_clock::time_point at{};
+            static std::uint64_t generation = 0;
+            const auto now = std::chrono::steady_clock::now();
+            if (rows.empty() || now - at > std::chrono::seconds(5) || generation != g_characterGeneration.load()) {
+                std::size_t close = 0;
+                const auto started = now;
+                rows = CollectPeople(close);
+                at = std::chrono::steady_clock::now();
+                generation = g_characterGeneration.load();
+                logger::info("DovahHub: module API: people read ({} people, {} ms)", rows.size(),
+                    std::chrono::duration_cast<std::chrono::milliseconds>(at - started).count());
+            }
+            return rows;
+        }
+
+        nlohmann::json PersonItem(const PersonRow& a_row)
+        {
+            return { { "key", ApiKey(a_row.id) }, { "name", a_row.name }, { "race", a_row.race }, { "female", a_row.female },
+                { "rank", a_row.relationship }, { "gameRank", a_row.gameRank }, { "following", a_row.following }, { "dead", a_row.dead },
+                { "met", a_row.seen ? "seen" : "talked" }, { "place", a_row.location }, { "hold", a_row.hold } };
+        }
+
+        // A PNG's or JPEG's size from its header; {0, 0} when it's neither.
+        std::pair<std::uint32_t, std::uint32_t> ImageSize(const std::filesystem::path& a_file)
+        {
+            std::ifstream in(a_file, std::ios::binary);
+            std::vector<unsigned char> head(64 * 1024);
+            in.read(reinterpret_cast<char*>(head.data()), static_cast<std::streamsize>(head.size()));
+            head.resize(static_cast<std::size_t>(in.gcount()));
+            const auto be = [&](std::size_t a_at, int a_bytes) {
+                std::uint32_t value = 0;
+                for (int i = 0; i < a_bytes; ++i) value = (value << 8) | head[a_at + i];
+                return value;
+            };
+            if (head.size() >= 24 && head[0] == 0x89 && head[1] == 'P' && head[2] == 'N' && head[3] == 'G') {
+                return { be(16, 4), be(20, 4) };
+            }
+            for (std::size_t i = 2; head.size() >= 4 && head[0] == 0xFF && head[1] == 0xD8 && i + 9 < head.size();) {
+                if (head[i] != 0xFF) break;
+                const auto marker = head[i + 1];
+                const auto length = be(i + 2, 2);
+                if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
+                    return { be(i + 7, 2), be(i + 5, 2) };
+                }
+                i += 2 + length;
+            }
+            return { 0, 0 };
+        }
+    }
+
+    std::string BestiaryJson(std::uint32_t a_limit, std::uint32_t a_offset)
+    {
+        std::vector<BestiaryEntry> entries;
+        {
+            const std::lock_guard lock{ g_bestiaryMutex };
+            entries = g_bestiary;
+        }
+        std::stable_sort(entries.begin(), entries.end(), [](const BestiaryEntry& a, const BestiaryEntry& b) { return a.kills > b.kills; });
+        std::vector<nlohmann::json> items;
+        for (const auto& e : entries) {
+            items.push_back({ { "name", e.name }, { "race", e.race }, { "category", e.category }, { "kills", e.kills }, { "maxLevel", e.maxLevel },
+                { "first", { { "days", e.firstDays }, { "date", e.firstDate }, { "place", e.firstLocation } } },
+                { "last", { { "days", e.lastDays }, { "date", e.lastDate }, { "place", e.lastLocation } } } });
+        }
+        return Text(Page(items, a_limit, a_offset));
+    }
+
+    std::string PeopleJson(std::uint32_t a_limit, std::uint32_t a_offset)
+    {
+        if (!g_saveReady.load()) return Text({ { "total", 0 }, { "items", nlohmann::json::array() } });
+        std::vector<nlohmann::json> items;
+        for (const auto& row : PeopleNow()) {
+            if (!row.excluded) items.push_back(PersonItem(row));
+        }
+        return Text(Page(items, a_limit, a_offset));
+    }
+
+    std::string PersonJson(const char* a_key, std::uint32_t a_lines)
+    {
+        if (!g_saveReady.load() || !a_key || !*a_key) return "{}";
+        const auto target = ResolveActor(a_key);
+        if (target.error != Result::Ok || target.player) return "{}";
+        const auto& rows = PeopleNow();
+        const auto row = std::ranges::find_if(rows, [&](const PersonRow& r) { return r.id == target.key && !r.excluded; });
+        if (row == rows.end()) return "{}";
+        auto out = PersonItem(*row);
+        nlohmann::json told = nlohmann::json::array();
+        const auto talk = DovahHub::Talk::Snapshot(target.key);
+        if (const auto person = talk.find("person"); person != talk.end() && person->is_object() && person->contains("lines")) {
+            std::vector<nlohmann::json> lines((*person)["lines"].begin(), (*person)["lines"].end());
+            std::ranges::stable_sort(lines, [](const nlohmann::json& a, const nlohmann::json& b) { return a.value("days", 0.0) > b.value("days", 0.0); });
+            for (auto& line : lines) {
+                if (told.size() >= (std::min)(a_lines, 50u)) break;
+                auto text = line.value("text", std::string());
+                if (text.size() > 240) {
+                    std::size_t cut = 240;
+                    while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) --cut;  // a whole character
+                    text.resize(cut);
+                }
+                told.push_back({ { "text", text }, { "place", line.value("place", std::string()) }, { "date", line.value("date", std::string()) },
+                    { "days", line.value("days", 0.0) }, { "kind", line.value("kind", std::string()) } });
+            }
+        }
+        out["told"] = std::move(told);
+        return Text(out);
+    }
+
+    std::string HomesJson()
+    {
+        if (!g_saveReady.load()) return Text({ { "total", 0 }, { "items", nlohmann::json::array() } });
+        auto homes = DovahHub::Homes::OwnedDetails();
+        for (auto& home : homes) {
+            home["key"] = ApiKey(home.value("key", std::string()));
+            home["holdKey"] = home.value("holdKey", std::string()).empty() ? std::string() : ApiKey(home.value("holdKey", std::string()));
+            nlohmann::json cells = nlohmann::json::array();
+            for (const auto& cell : home["cells"]) cells.push_back(ApiKey(cell.get<std::string>()));
+            home["cells"] = std::move(cells);
+        }
+        return Text({ { "total", homes.size() }, { "items", std::move(homes) } });
+    }
+
+    // The picture DovahHub has: the one chosen for them, otherwise their automatic portrait; the player's
+    // character card picture for "player".
+    std::string PortraitJson(const char* a_key)
+    {
+        if (!g_saveReady.load() || !a_key || !*a_key) return "{}";
+        const auto target = ResolveActor(a_key);
+        if (target.error != Result::Ok) return "{}";
+        const auto folder = GetPortraitDirectory();
+        std::filesystem::path file;
+        std::string kind;
+        if (target.player) {
+            file = folder / "card-player.png";
+            kind = "card";
+        } else if (const auto chosen = g_portraitMap.find(target.key); chosen != g_portraitMap.end()) {
+            file = folder / chosen->second;
+            kind = "chosen";
+        } else if (const auto face = FaceGenKeyFor(target.actor)) {
+            file = folder / AutoPortraitName(*face);
+            kind = "automatic";
+        }
+        std::error_code error;
+        if (file.empty() || !std::filesystem::is_regular_file(file, error)) return "{}";
+        const auto [width, height] = ImageSize(file);
+        if (!width || !height) return "{}";
+        return Text({ { "path", file.string() }, { "width", width }, { "height", height }, { "kind", kind } });
+    }
+
+    Result AddLibraryEntry(const std::string& a_module, const char* a_json)
+    {
+        if (!g_saveReady.load()) return Result::NoSave;
+        const auto json = nlohmann::json::parse(std::string_view(a_json ? a_json : "", a_json ? strnlen(a_json, 8192) : 0), nullptr, false);
+        const auto text = [&](const char* a_field, std::size_t a_max) {
+            return json.is_object() && json.contains(a_field) && json[a_field].is_string() && json[a_field].get_ref<const std::string&>().size() <= a_max
+                ? json[a_field].get<std::string>() : std::string();
+        };
+        ModuleLibraryEntry entry{ a_module, text("key", 120), text("title", 120), text("kind", 16), text("subject", 200) };
+        if (entry.key.empty() || entry.title.empty()) return Result::InvalidArgument;
+        if (json.contains("days") && json["days"].is_number()) entry.days = json["days"].get<double>();
+        const std::lock_guard lock{ g_moduleLibraryMutex };
+        const auto existing = std::ranges::find_if(g_moduleLibrary, [&](const ModuleLibraryEntry& e) { return e.module == a_module && e.key == entry.key; });
+        const bool updated = existing != g_moduleLibrary.end();
+        if (updated) {
+            *existing = std::move(entry);
+        } else if (g_moduleLibrary.size() >= kMaxModuleLibraryEntries) {
+            return Result::Refused;
+        } else {
+            g_moduleLibrary.push_back(std::move(entry));
+        }
+        logger::info("DovahHub: module {} library entry {} kept ({} in all)", a_module, updated ? "updated" : "added", g_moduleLibrary.size());
+        return Result::Ok;
+    }
+
+    Result RemoveLibraryEntry(const std::string& a_module, const char* a_key)
+    {
+        if (!g_saveReady.load()) return Result::NoSave;
+        const std::string key(a_key ? a_key : "", a_key ? strnlen(a_key, 121) : 0);
+        const std::lock_guard lock{ g_moduleLibraryMutex };
+        const auto removed = std::erase_if(g_moduleLibrary, [&](const ModuleLibraryEntry& e) { return e.module == a_module && e.key == key; });
+        return removed ? Result::Ok : Result::NotFound;
     }
 }
 

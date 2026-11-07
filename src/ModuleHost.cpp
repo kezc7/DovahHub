@@ -2,6 +2,7 @@
 #include "ModuleHost.h"
 
 #include "Biography.h"
+#include "ApiKey.h"
 #include "UiText.h"
 #include "api/DovahMenu_API.h"
 #include "plugin.h"
@@ -11,6 +12,7 @@
 #include <atomic>
 #include <chrono>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <thread>
@@ -477,6 +479,54 @@ namespace DovahHub::ModuleHost
             return Core::LanguageCode();
         }
 
+        // The 0.97.0 reads: game thread only, as the other calls are; off it, "" (and the log says so).
+        // The string lives until the next read on the same thread.
+        const char* Answer(const char* a_call, const std::function<std::string()>& a_read)
+        {
+            thread_local std::string out;
+            out = GameThreadOnly(a_call) ? a_read() : std::string();
+            return out.c_str();
+        }
+        const char* ApiGetBestiaryJson(std::uint32_t a_limit, std::uint32_t a_offset)
+        {
+            return Answer("GetBestiaryJson", [&] { return Core::BestiaryJson(a_limit, a_offset); });
+        }
+        const char* ApiGetPeopleJson(std::uint32_t a_limit, std::uint32_t a_offset)
+        {
+            return Answer("GetPeopleJson", [&] { return Core::PeopleJson(a_limit, a_offset); });
+        }
+        const char* ApiGetPersonJson(const char* a_key, std::uint32_t a_lines)
+        {
+            return Answer("GetPersonJson", [&] { return Core::PersonJson(a_key, a_lines); });
+        }
+        const char* ApiGetHomesJson()
+        {
+            return Answer("GetHomesJson", [] { return Core::HomesJson(); });
+        }
+        const char* ApiGetPortraitJson(const char* a_key)
+        {
+            return Answer("GetPortraitJson", [&] { return Core::PortraitJson(a_key); });
+        }
+        // Any thread: kept on the game thread, as AddStoryEvent is.
+        Result ApiAddLibraryEntry(Modules::ModuleId a_module, const char* a_json)
+        {
+            const auto module = Modules::Modules().Get(a_module);
+            if (!module) return Result::InvalidModule;
+            if (!a_json) return Result::InvalidArgument;
+            if (OnGameThread()) return Core::AddLibraryEntry(module->id, a_json);
+            SKSE::GetTaskInterface()->AddTask([id = module->id, json = std::string(a_json, strnlen(a_json, 8192))]() { Core::AddLibraryEntry(id, json.c_str()); });
+            return Result::Ok;
+        }
+        Result ApiRemoveLibraryEntry(Modules::ModuleId a_module, const char* a_key)
+        {
+            const auto module = Modules::Modules().Get(a_module);
+            if (!module) return Result::InvalidModule;
+            if (!a_key) return Result::InvalidArgument;
+            if (OnGameThread()) return Core::RemoveLibraryEntry(module->id, a_key);
+            SKSE::GetTaskInterface()->AddTask([id = module->id, key = std::string(a_key, strnlen(a_key, 121))]() { Core::RemoveLibraryEntry(id, key.c_str()); });
+            return Result::Ok;
+        }
+
         const char* ApiGetOutfitsJson(const char* a_actor)
         {
             if (!GameThreadOnly("GetOutfitsJson")) {
@@ -512,6 +562,13 @@ namespace DovahHub::ModuleHost
                 g_api.AddSection = &ApiAddSection;
                 g_api.SetSettingStatus = &ApiSetSettingStatus;
                 g_api.GetLanguage = &ApiGetLanguage;
+                g_api.GetBestiaryJson = &ApiGetBestiaryJson;
+                g_api.GetPeopleJson = &ApiGetPeopleJson;
+                g_api.GetPersonJson = &ApiGetPersonJson;
+                g_api.GetHomesJson = &ApiGetHomesJson;
+                g_api.GetPortraitJson = &ApiGetPortraitJson;
+                g_api.AddLibraryEntry = &ApiAddLibraryEntry;
+                g_api.RemoveLibraryEntry = &ApiRemoveLibraryEntry;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();
@@ -1015,6 +1072,10 @@ namespace DovahHub::ModuleHost
                 ask["actor"] = "player";
             } else if (tab == "companions") {
                 ask["actor"] = Core::ActorKey(refId);
+            } else if (tab == "people") {
+                // The API's key form, as the reads give it.
+                const auto key = Core::ActorKey(refId);
+                ask["actor"] = key.empty() ? key : ApiKey(key);
             } else {
                 ask["actor"] = name;
                 ask["race"] = race;

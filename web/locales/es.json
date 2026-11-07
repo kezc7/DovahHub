@@ -2514,5 +2514,13 @@
   "s_28ddbf5143fd": "Demasiados intentos. Espera un minuto.",
   "s_98cae5551097": "Ese código no es correcto.",
   "s_b99f9faf0d09": "{0} se convirtió en el hogar del Sangre de dragón.",
-  "s_7a2aa42c7b29": "{0} empezó a viajar con el Sangre de dragón."
+  "s_7a2aa42c7b29": "{0} empezó a viajar con el Sangre de dragón.",
+  "s_ccf1f72ed10c": "Recuerdos",
+  "s_b600c0369392": "Recuerdo",
+  "s_ee14050617b7": "Carta",
+  "s_a33539ca77a6": "Cartel",
+  "s_584b5795a9d5": "Se abre en la pestaña {0}.",
+  "s_2c924e308820": "Nota",
+  "s_57d7f743bbd1": "Diario",
+  "s_1dcda804c96d": "Receta"
 }
