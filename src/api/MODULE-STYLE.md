@@ -73,8 +73,8 @@ These are a supported part of the module API. Their names stay as they are; if o
 | Message | When |
 |---|---|
 | `kMsgOpened`, `kMsgClosed` | DovahHub opened or closed |
-| `kMsgOutfitChanged` | Wardrobe re-dressed someone. From 0.96.3 the player's also has `playerOutfit`, `name` and `how` (`"automatic"` or `"manual"`) |
-| `kMsgStoryEvent` | From 0.96.3: Your Story recorded an event (DovahHub's own, or one a module sent with `AddStoryEvent`): `kind`, `module`, `subject`, `value`, `text` and more. Only while the story records that event's category. Check `DOVAHHUB_API::HasStoryMessages(hub)` |
+| `kMsgOutfitChanged` | Wardrobe re-dressed someone. From 0.96.4 each says why (`reason`: `wardrobe`, `situation`, `load`, `attach` or `api`), and the player's also has `playerOutfit`, `name` and `how` (`"automatic"` or `"manual"`) |
+| `kMsgStoryEvent` | From 0.96.4: Your Story recorded an event (DovahHub's own, or one a module sent with `AddStoryEvent`): `kind`, `category`, `source` (a module's id, or `dovahhub`), `subject`, `tier` and `title` for a milestone tier, `text` and more. Only while the story records that event's category. Check `DOVAHHUB_API::HasStoryMessages(hub)` |
 
 ## Language
 

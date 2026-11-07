@@ -6,7 +6,7 @@ const fs = require('node:fs'), assert = require('node:assert/strict');
 const api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8'), bio = fs.readFileSync('src/Biography.cpp', 'utf8');
 const main = fs.readFileSync('src/main.cpp', 'utf8'), outfits = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
 assert(api.includes('inline constexpr std::uint32_t kMsgStoryEvent = 0x44484205;'), 'the next free DHB message');
-assert(api.includes('kHostWithStoryMessages = 9603;') && /inline bool HasStoryMessages\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithStoryMessages;/.test(api));
+assert(api.includes('kHostWithStoryMessages = 9604;') && /inline bool HasStoryMessages\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithStoryMessages;/.test(api));
 assert(/Result \(\*SetSettingStatus\)[\s\S]*?const char\* \(\*GetLanguage\)\(\);\s*\};/.test(api), 'the table still ends with GetLanguage');
 // Story events.
 assert(bio.includes('const auto kind=module ? ModuleKindOf(e) : e.kind;') && bio.includes('{"kind",kind}'), 'a module event carries its own kind');
