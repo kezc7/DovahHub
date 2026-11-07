@@ -1,3 +1,8 @@
+# 0.96.2-beta
+Release candidate.
+- Body previews of custom followers (and the player) are reused again for the same look; 0.96.1 made a new copy every time, so a follower could run out of previews. A person whose previews are used up now shows their head instead of nothing.
+- Companions shows a follower's full Form ID, as the console does (an ESL follower read 0x00000001).
+
 # 0.96.1-beta
 Release candidate.
 - Person previews hold on to the game's preview scene instead of pointing into it, and check it every frame, so a scene the game changes or unloads under an open preview is never touched afterwards.
