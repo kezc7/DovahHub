@@ -6892,7 +6892,7 @@ namespace
     // the right size, turning about their middle.
     struct ItemFit
     {
-        RE::NiAVObject* model = nullptr;
+        RE::NiPointer<RE::NiAVObject> model;  // held, so it's never touched after the game drops it
         float baseScale = 1.0f;
         float fit = 1.0f;
         RE::NiPoint3 centreOffset{};
@@ -6946,7 +6946,7 @@ namespace
         if (!(radius > 0.01f) || !std::isfinite(radius) || !(wanted > 0.0f) || !(model->local.scale > 0.0001f)) {
             return;
         }
-        g_itemFit.model = model;
+        g_itemFit.model = RE::NiPointer<RE::NiAVObject>(model);
         g_itemFit.baseScale = model->local.scale;
         g_itemFit.fit = std::clamp(wanted / radius, 0.1f, 10.0f);
         g_itemFit.centreOffset = model->local.rotate.Transpose() * (model->worldBound.center - model->local.translate) *
@@ -6962,8 +6962,9 @@ namespace
             return;
         }
         auto& models = a_manager.GetRuntimeData().loadedModels;
-        if (models.empty() || models.back().spModel.get() != g_itemFit.model) {
+        if (models.empty() || models.back().spModel.get() != g_itemFit.model.get()) {
             g_itemFit.valid = false;
+            g_itemFit.model.reset();
             return;
         }
         auto& model = *g_itemFit.model;
@@ -6980,8 +6981,10 @@ namespace
         RE::NiPointer<RE::NiNode> node;
         std::vector<RE::NiPointer<RE::NiNode>> wigs;
         bool headgear = false;  // wigs are hoods: the head's own hair goes once one is on the head
-        RE::NiNode* parent = nullptr;
-        RE::NiAVObject* carrier = nullptr;
+        // The game's carrier model (Inventory3DManager's loaded coin) and its parent, held so neither is
+        // used after the game unloads them; checked against the manager every frame before use.
+        RE::NiPointer<RE::NiNode> parent;
+        RE::NiPointer<RE::NiAVObject> carrier;
         RE::NiMatrix3 baseRotate{};
         RE::NiPoint3 centreOffset{};
         float fit = 1.0f;
@@ -7033,13 +7036,25 @@ namespace
         return g_person.wanted;
     }
 
+    // The carrier the person hangs from is still the model the game shows.
+    bool PersonCarrierCurrent()
+    {
+        auto* manager = RE::Inventory3DManager::GetSingleton();
+        if (!manager || !g_person.carrier) {
+            return false;
+        }
+        const auto& models = manager->GetRuntimeData().loadedModels;
+        return !models.empty() && models.back().spModel.get() == g_person.carrier.get();
+    }
+
     void RemovePerson(bool a_reloadItem)
     {
         if (g_person.attached && g_person.parent && g_person.node) {
             g_person.parent->DetachChild(g_person.node.get());
         }
         const bool wasShown = g_person.wanted;
-        if (g_person.carrier) {
+        // Shown again only if the game still shows it; a carrier it swapped out is just let go.
+        if (g_person.carrier && PersonCarrierCurrent()) {
             g_person.carrier->SetAppCulled(false);
         }
         g_person = PersonState{};
@@ -8087,6 +8102,18 @@ namespace
             return;
         }
         auto& runtime = a_manager.GetRuntimeData();
+        // The game swapped or unloaded the carrier under the preview: leave the parent held from before,
+        // and join the new carrier next frame.
+        if (g_person.attached && !PersonCarrierCurrent()) {
+            if (g_person.parent) {
+                g_person.parent->DetachChild(g_person.node.get());
+            }
+            logger::info("DovahHub: person {:08X}: the game changed the preview's carrier model; attaching to the new one", g_person.formId);
+            g_person.attached = false;
+            g_person.carrier.reset();
+            g_person.parent.reset();
+            return;
+        }
         if (!g_person.attached) {
             if (runtime.loadTask || runtime.loadedModels.empty() || !runtime.loadedModels.back().spModel) {
                 return;
@@ -8095,8 +8122,8 @@ namespace
             if (!carrier->parent) {
                 return;
             }
-            g_person.carrier = carrier;
-            g_person.parent = carrier->parent;
+            g_person.carrier = RE::NiPointer<RE::NiAVObject>(carrier);
+            g_person.parent = RE::NiPointer<RE::NiNode>(carrier->parent);
             g_person.node->local.translate = g_item3DTarget.centre;
             g_person.node->local.scale = 1.0f;
             g_person.node->local.rotate = g_person.baseRotate;
