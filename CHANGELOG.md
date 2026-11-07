@@ -1,3 +1,9 @@
+# 0.97.0-beta
+Release candidate.
+- The Library has a Keepsakes shelf for letters, posters and other keepsakes that mods add (DovahHub Keepsakes). Opening one opens that mod's tab.
+- Mods can add their own block on a person's People page.
+- For mod authors: reads of the Bestiary, People, a person's What they told you, owned homes and saved portraits, and Library entries of your own (HasKeepsakes; see DovahHub_API.h and MODULE-STYLE.md). Story events also say which hold they happened in.
+
 # 0.96.4-beta
 Release candidate.
 - For mod authors: the story and outfit messages carry the fields agreed with Minipets: where a story event came from, its category, and a milestone tier's number and name; and why someone was dressed (the Wardrobe tab, moving somewhere, a load, a cell loading, or another mod). The messages start with this version (HasStoryMessages).
