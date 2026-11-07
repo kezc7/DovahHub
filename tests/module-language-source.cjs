@@ -6,7 +6,7 @@ const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8'), hostH = fs.readFileS
 const main = fs.readFileSync('src/main.cpp', 'utf8'), api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8');
 const style = fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8'), page = fs.readFileSync('web/modules.js', 'utf8');
 // Settings: inside the game-thread task, so a language change queued before it is already applied.
-assert(/AddTask\(\[token, module, request, sent\]\(\) \{[\s\S]{0,400}if \(request == "settings"\) \{[\s\S]{0,200}values\["language"\] = Core::LanguageCode\(\);/.test(host), 'settings carry the language');
+assert(/Later\(\[token, module, request, sent\]\(\) \{[\s\S]{0,400}if \(request == "settings"\) \{[\s\S]{0,200}values\["language"\] = Core::LanguageCode\(\);/.test(host), 'settings carry the language');
 assert(host.includes('Json ask{ { "tab", tab }, { "language", Core::LanguageCode() } };'), 'sections carry the language');
 assert(host.includes('logger::info("DovahHub: module {} asked for its settings, in language {}"'), 'the log line the player checks');
 // One list of codes; the index is atomic so GetLanguage works from any thread.

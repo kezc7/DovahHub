@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "Together.h"
 #include "Biography.h"
+#include "GameThread.h"
 #include <atomic>
 #include <mutex>
 
@@ -235,7 +236,7 @@ namespace DovahHub::Together
     void SetReady(bool value)
     {
         ready = value;
-        if (value) SKSE::GetTaskInterface()->AddTask([]() { if (ready.load()) { DropBackgroundQuests(); Tick(); } });
+        if (value) SKSE::GetTaskInterface()->AddTask([]() { GameThread::Note("Together's load check"); if (ready.load()) { DropBackgroundQuests(); Tick(); } });
     }
 
     void Checkpoint()

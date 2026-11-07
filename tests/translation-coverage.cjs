@@ -269,7 +269,7 @@ const templateValues = Object.values(en).filter(v => /\{\d+\}/.test(v));
 function withoutQuietCalls(source) {
   const chars = source.split('');
   // Also DovahHub's own log and diagnostic helpers, and the module API's refusal reasons.
-  const re = /\b(?:logger::\w+|SKSE::log::\w+|spdlog::\w+|throw\s+[\w:]+|static_assert|std::runtime_error|std::invalid_argument|std::logic_error|log|Log|fail|Fail|LogPlayerExtraLock|Send\w*Snapshot|ResetLootHistory|CloseMcmMod|differ)\s*\(/g;
+  const re = /\b(?:logger::\w+|SKSE::log::\w+|spdlog::\w+|GameThread::Note|throw\s+[\w:]+|static_assert|std::runtime_error|std::invalid_argument|std::logic_error|log|Log|fail|Fail|LogPlayerExtraLock|Send\w*Snapshot|ResetLootHistory|CloseMcmMod|differ)\s*\(/g;
   let m;
   while ((m = re.exec(source))) {
     let j = m.index + m[0].length, depth = 1;

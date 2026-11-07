@@ -15,7 +15,7 @@ assert(/script \+= ",\\"name\\":" \+ EscapeJavaScriptString\(subject\.name\);\s*
 assert(/IsCompleted\(\) \|\| quest->GetType\(\) == RE::QUEST_DATA::Type::kNone \|\|\s*!DovahHub::Biography::JournalVisible\(quest\)/.test(main), 'only journal quests are recorded');
 assert(/void DropBackgroundJourneyQuests\(\)[\s\S]{0,900}!DovahHub::Biography::JournalVisible\(asQuest\)/.test(main));
 assert(main.includes('logger::info("DovahHub: journey checked {} finished quests: {} never in the journal, {} entries dropped"'));
-assert(/case SKSE::MessagingInterface::kPostLoadGame:[\s\S]{0,700}AddTask\(\[\]\(\) \{ DropBackgroundJourneyQuests\(\); \}\)/.test(main), 'checked after every load');
+assert(/case SKSE::MessagingInterface::kPostLoadGame:[\s\S]{0,700}AddTask\(\[\]\(\) \{ DovahHub::GameThread::Note\("Journey's load check"\); DropBackgroundJourneyQuests\(\); \}\)/.test(main), 'checked after every load');
 // The page words it, and its dates follow the language.
 assert(page.includes("case 'quest': return P('Completed {0}', [entry.name]);") && page.includes("default: return P('{0} reached {1}', [DovahHubI18n.ui(entry.name), entry.value]);"));
 assert(page.includes('DovahHubI18n.setText(title, journeyText(entry));'));

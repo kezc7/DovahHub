@@ -3,6 +3,7 @@
 
 #include "Biography.h"
 #include "ApiKey.h"
+#include "GameThread.h"
 #include "UiText.h"
 #include "api/DovahMenu_API.h"
 #include "plugin.h"
@@ -29,7 +30,14 @@ namespace DovahHub::ModuleHost
         constexpr std::size_t kMaxFileBytes = 1024 * 1024;
         constexpr std::size_t kMaxPageBytes = 4 * 1024 * 1024;
 
-        std::atomic<std::uint32_t> g_gameThread{ 0 };
+        std::atomic<std::uint32_t> g_gameThread{ 0 };  // the thread SKSE loaded us on, until RE::Main has one
+
+        // Work for the game thread (module requests, DovahMenu, the page): later, as AddTask is, but always
+        // on the game's main thread, which AddTask isn't in every setup.
+        void Later(std::function<void()> a_work)
+        {
+            GameThread::Defer(std::move(a_work), g_gameThread.load());
+        }
         std::atomic<bool> g_open{ false };
         std::atomic<bool> g_viewReady{ false };
         std::string g_activeRoute;  // game thread
@@ -79,12 +87,15 @@ namespace DovahHub::ModuleHost
             return Modules::Modules().Find(a_route.substr(kModuleRoutePrefix.size()));
         }
 
-        // Game thread. Callbacks run outside the registry's lock: List() and Find() return copies.
+        // Callbacks run outside the registry's lock (List() and Find() return copies), on the game thread:
+        // from here when this is it, otherwise from a UI task on it.
         void Fire(const Module& a_module, const char* a_event)
         {
-            if (a_module.onEvent) {
-                a_module.onEvent(a_event, a_module.user);
+            if (!a_module.onEvent) {
+                return;
             }
+            GameThread::Run([onEvent = a_module.onEvent, user = a_module.user, event = std::string(a_event)]() { onEvent(event.c_str(), user); },
+                g_gameThread.load());
         }
 
         void FireAll(const char* a_event)
@@ -268,8 +279,8 @@ namespace DovahHub::ModuleHost
         {
             if (a_gameThread) {
                 SyncMenu();
-            } else if (auto* tasks = SKSE::GetTaskInterface()) {
-                tasks->AddTask([a_id]() {
+            } else {
+                Later([a_id]() {
                     SyncMenu();
                     logger::info("DovahHub: DovahMenu entries synced on the game thread for module {}", a_id);
                 });
@@ -316,7 +327,7 @@ namespace DovahHub::ModuleHost
             if (result != Result::Ok) {
                 return result;
             }
-            SKSE::GetTaskInterface()->AddTask([script = std::move(script)]() {
+            Later([script = std::move(script)]() {
                 if (g_viewReady.load()) {
                     Core::RunScript(script);
                 }
@@ -367,7 +378,7 @@ namespace DovahHub::ModuleHost
             if (module && g_viewReady.load()) {
                 const auto schema = Json::parse(module->settings, nullptr, false);
                 if (!schema.is_discarded()) {
-                    SKSE::GetTaskInterface()->AddTask([id = module->id, script = "window.dovahhubModuleSettingsChanged && window.dovahhubModuleSettingsChanged(" + Dump(module->id) + "," + Dump(schema) + ");"]() {
+                    Later([id = module->id, script = "window.dovahhubModuleSettingsChanged && window.dovahhubModuleSettingsChanged(" + Dump(module->id) + "," + Dump(schema) + ");"]() {
                         if (g_viewReady.load()) {
                             Core::RunScript(script);
                             logger::info("DovahHub: module {} sent its settings again; the page redraws them", id);
@@ -418,7 +429,7 @@ namespace DovahHub::ModuleHost
                 break;
             }
             logger::info("DovahHub: module {} story event {} ({}) queued", module->id, moment->kind, moment->event.key.substr(0, 80));
-            SKSE::GetTaskInterface()->AddTask([moment = *moment]() mutable { Biography::Tell(std::move(moment), &Core::GameDate); });
+            Later([moment = *moment]() mutable { Biography::Tell(std::move(moment), &Core::GameDate); });
             return Result::Ok;
         }
 
@@ -450,7 +461,7 @@ namespace DovahHub::ModuleHost
             const auto stored = Modules::Modules().Get(a_module);
             const auto shown = stored && stored->statuses.contains(key) ? stored->statuses.at(key) : std::string();
             if (g_viewReady.load()) {
-                SKSE::GetTaskInterface()->AddTask([script = "window.dovahhubModuleStatus && window.dovahhubModuleStatus(" + Dump(id) + "," + Dump(key) + "," + Dump(shown) + ");"]() {
+                Later([script = "window.dovahhubModuleStatus && window.dovahhubModuleStatus(" + Dump(id) + "," + Dump(key) + "," + Dump(shown) + ");"]() {
                     if (g_viewReady.load()) {
                         Core::RunScript(script);
                     }
@@ -514,7 +525,7 @@ namespace DovahHub::ModuleHost
             if (!module) return Result::InvalidModule;
             if (!a_json) return Result::InvalidArgument;
             if (OnGameThread()) return Core::AddLibraryEntry(module->id, a_json);
-            SKSE::GetTaskInterface()->AddTask([id = module->id, json = std::string(a_json, strnlen(a_json, 8192))]() { Core::AddLibraryEntry(id, json.c_str()); });
+            Later([id = module->id, json = std::string(a_json, strnlen(a_json, 8192))]() { Core::AddLibraryEntry(id, json.c_str()); });
             return Result::Ok;
         }
         Result ApiRemoveLibraryEntry(Modules::ModuleId a_module, const char* a_key)
@@ -523,7 +534,7 @@ namespace DovahHub::ModuleHost
             if (!module) return Result::InvalidModule;
             if (!a_key) return Result::InvalidArgument;
             if (OnGameThread()) return Core::RemoveLibraryEntry(module->id, a_key);
-            SKSE::GetTaskInterface()->AddTask([id = module->id, key = std::string(a_key, strnlen(a_key, 121))]() { Core::RemoveLibraryEntry(id, key.c_str()); });
+            Later([id = module->id, key = std::string(a_key, strnlen(a_key, 121))]() { Core::RemoveLibraryEntry(id, key.c_str()); });
             return Result::Ok;
         }
 
@@ -724,7 +735,7 @@ namespace DovahHub::ModuleHost
 
     bool OnGameThread()
     {
-        return g_gameThread.load() == ::GetCurrentThreadId();
+        return GameThread::Here(g_gameThread.load());
     }
 
     void LoadManifests()
@@ -854,7 +865,7 @@ namespace DovahHub::ModuleHost
         auto hub = text("description", 200);
         auto tabDescription = text("tabDescription", 120);
         const auto language = text("language", 8);
-        SKSE::GetTaskInterface()->AddTask([tabs = std::move(tabs), hub = std::move(hub), tabDescription = std::move(tabDescription), language]() {
+        Later([tabs = std::move(tabs), hub = std::move(hub), tabDescription = std::move(tabDescription), language]() {
             if (!hub.empty()) g_menu.hubDescription = hub;
             if (tabDescription.find("{0}") != std::string::npos) g_menu.tabDescription = tabDescription;
             g_menu.tabs = tabs;
@@ -985,7 +996,7 @@ namespace DovahHub::ModuleHost
         const auto module = text("module").substr(0, 40);
         const auto request = text("request").substr(0, 64);
         const auto sent = call.contains("payload") ? Dump(call["payload"]) : std::string("{}");
-        SKSE::GetTaskInterface()->AddTask([token, module, request, sent]() {
+        Later([token, module, request, sent]() {
             // DovahHub's language goes with every "settings" request, so a module can follow it. Read here
             // on the game thread, after a language change the page sent before this call.
             auto payload = sent;
@@ -1026,7 +1037,7 @@ namespace DovahHub::ModuleHost
         }
         const auto chord = request["chord"].get<std::string>().substr(0, 40);
         const auto token = request["token"].get<std::string>().substr(0, 64);
-        SKSE::GetTaskInterface()->AddTask([chord, token]() {
+        Later([chord, token]() {
             // DovahMenu 0.2.3 added FindKeyOwner and GetHotkey at the end of its table. An empty chord
             // only asks for DovahMenu's own key.
             const auto* menu = g_menu.api ? g_menu.api : DOVAHMENU_API::RequestApi();
@@ -1066,7 +1077,7 @@ namespace DovahHub::ModuleHost
         const auto refId = request.contains("refId") && request["refId"].is_number_unsigned() ? request["refId"].get<std::uint32_t>() : 0u;
         const auto name = text("name", 120);
         const auto race = text("race", 120);
-        SKSE::GetTaskInterface()->AddTask([tab, token, refId, name, race]() {
+        Later([tab, token, refId, name, race]() {
             Json ask{ { "tab", tab }, { "language", Core::LanguageCode() } };
             if (tab == "character") {
                 ask["actor"] = "player";
@@ -1185,15 +1196,19 @@ namespace DovahHub::ModuleHost
                 logger::info("DovahHub: module {} page: {} bytes of html, {} css, {} js from {}", id, html.size(), files["css"].size(), files["js"].size(), module->pageDir);
             }
             auto script = "window.dovahhubModuleFilesLoaded && window.dovahhubModuleFilesLoaded(" + Dump(id) + "," + Dump(files) + ");";
-            SKSE::GetTaskInterface()->AddTask([script = std::move(script)]() { Core::RunScript(script); });
+            Later([script = std::move(script)]() { Core::RunScript(script); });
         }).detach();
     }
 
+    // Listeners are told on the game thread, as DovahHub_API.h promises: from here when this is it, otherwise
+    // from a UI task on it.
     void Dispatch(std::uint32_t a_type, const std::string& a_json)
     {
-        if (auto* messaging = SKSE::GetMessagingInterface()) {
-            messaging->Dispatch(a_type, const_cast<char*>(a_json.c_str()), static_cast<std::uint32_t>(a_json.size() + 1), nullptr);
-        }
+        GameThread::Run([a_type, json = a_json]() {
+            if (auto* messaging = SKSE::GetMessagingInterface()) {
+                messaging->Dispatch(a_type, const_cast<char*>(json.c_str()), static_cast<std::uint32_t>(json.size() + 1), nullptr);
+            }
+        }, g_gameThread.load());
     }
 }
 

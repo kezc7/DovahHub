@@ -24,6 +24,7 @@ using DovahHub::Ui;
 #include "Homes.h"
 #include "JourneyText.h"
 #include "ApiKey.h"
+#include "GameThread.h"
 #include "CharacterChoices.h"
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
@@ -19642,9 +19643,10 @@ namespace
         case SKSE::MessagingInterface::kDataLoaded:
             logger::info("DovahHub: received kDataLoaded");
             // Some loaders send this on a loading thread; a task always runs on the game's own.
+            // The game's main thread is RE::Main's; in some setups AddTask's tasks run on other threads too,
+            // so a task can't be what marks it. Logged once a task has run, beside the thread it ran on.
             SKSE::GetTaskInterface()->AddTask([]() {
-                DovahHub::ModuleHost::MarkGameThread();
-                logger::info("DovahHub: game thread is {}", ::GetCurrentThreadId());
+                logger::info("DovahHub: game thread is {} (RE::Main); this AddTask task ran on {}", DovahHub::GameThread::Id(), ::GetCurrentThreadId());
             });
             StartPlayerLockWatch();
             CheckServedWebDirectory();
@@ -19755,7 +19757,7 @@ namespace
             DovahHub::Scrapbook::SetReady(g_saveReady.load());
             DovahHub::Talk::SetReady(g_saveReady.load());
             DovahHub::Homes::SetReady(g_saveReady.load());
-            if (g_saveReady.load()) SKSE::GetTaskInterface()->AddTask([]() { DropBackgroundJourneyQuests(); });
+            if (g_saveReady.load()) SKSE::GetTaskInterface()->AddTask([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("save loaded");

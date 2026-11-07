@@ -11,9 +11,9 @@ assert(/Result \(\*SetSettingStatus\)[\s\S]*?const char\* \(\*GetLanguage\)\(\);
 // Story events.
 assert(bio.includes('const auto kind=module ? ModuleKindOf(e) : e.kind;') && bio.includes('{"kind",kind}'), 'a module event carries its own kind');
 assert(bio.includes('{"source",module ? ModuleIdOf(e) : std::string("dovahhub")}') && bio.includes('{"category",categoryName}'));
-assert(/if \(!module && e\.kind=="milestone" && e\.key\.starts_with\("milestone:"\)\)[\s\S]{0,500}out\["tier"\]=tier; out\["title"\]=NativeText::Phrase\(title\)\+" "\+kNumerals\[tier-1\];/.test(bio), 'tier and its name in the hub language');
+assert(/if \(!module && e\.kind=="milestone" && milestone\.starts_with\("milestone:"\)\)[\s\S]{0,500}out\["tier"\]=tier; out\["title"\]=NativeText::Phrase\(title\)\+" "\+kNumerals\[tier-1\];/.test(bio), 'tier and its name in the hub language');
 assert(/message=StoryMessage\(store\.events\.back\(\),store\.options\.perspective\)/.test(bio), 'built from the event the story kept');
-assert(/if \(!message\.empty\(\)\) SKSE::GetTaskInterface\(\)->AddTask\(\[message=std::move\(message\)\]\(\) \{ ModuleHost::Dispatch\(DOVAHHUB_API::kMsgStoryEvent,message\); \}\);/.test(bio), 'sent from a game-thread task, outside the story lock');
+assert(bio.includes('if (!message.empty()) ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message);'), 'sent outside the story lock; Dispatch takes it to the game thread');
 // Outfits: why, and the player's own outfit.
 assert(main.includes('{ "situation", kNames[std::clamp(a_situation, 0, 3)] }, { "reason", a_reason } };'), 'reason on the Wardrobe message');
 assert(main.includes('{ "reason", a_reason }, { "playerOutfit", worn.id }, { "name", worn.name },') && main.includes('{ "how", worn.automatic ? "automatic" : "manual" }'), 'and on the player\'s, with the outfit');

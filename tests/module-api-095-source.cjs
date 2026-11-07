@@ -25,7 +25,7 @@ for (const name of ['Close', 'AddStoryEvent', 'AddSection', 'SetSettingStatus'])
 const close = host.slice(host.indexOf('Result ApiClose()'), host.indexOf('Result ApiAddStoryEvent('));
 assert(close.includes('GameThreadOnly("Close")') && close.includes('Core::CloseHub()') && close.includes('Result::NotReady'));
 const story095 = host.slice(host.indexOf('Result ApiAddStoryEvent('), host.indexOf('Result ApiAddSection('));
-assert(story095.includes('Biography::ReadModuleMoment(') && story095.includes('Biography::Accept(') && story095.includes('AddTask(') && story095.includes('Biography::Tell('));
+assert(story095.includes('Biography::ReadModuleMoment(') && story095.includes('Biography::Accept(') && story095.includes('Later(') && story095.includes('Biography::Tell('));
 assert(host.includes('row["sections"]') && host.includes('row["statuses"]'));
 assert(host.includes('module.onRequest("section", payload.c_str(), module.user)') && host.includes('window.dovahhubModuleSectionsReply'));
 

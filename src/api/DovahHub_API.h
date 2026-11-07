@@ -168,6 +168,12 @@ namespace DOVAHHUB_API
     // SetSettingStatus) may be called off the game thread (some loaders send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
     // when made from another thread;
     // GetOutfitsJson returns {"error":"called off the game thread"}.
+    //
+    // "The game thread" is the game's main thread, RE::Main::GetSingleton()->threadID. In some load orders
+    // SKSE's AddTask runs tasks on other threads as well, so being in a task proves nothing. DovahHub calls
+    // your onRequest, onEvent and every SKSE message on the game thread (from 0.97.2 also in those load orders).
+    // To call DovahHub from your own code: call it from those callbacks, or queue the work with SKSE's
+    // AddUITask (UI tasks run on the game thread), or check RE::Main's threadID yourself; not from AddTask.
     struct DovahHubApi1
     {
         std::uint32_t apiVersion;        // = kApiVersion1

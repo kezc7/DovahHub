@@ -4,6 +4,7 @@
 #include "NativeText.h"
 #include "ModuleHost.h"
 #include "ApiKey.h"
+#include "GameThread.h"
 #include <atomic>
 #include <charconv>
 #include <algorithm>
@@ -92,12 +93,14 @@ namespace DovahHub::Biography
                 {"module",module ? ModuleIdOf(e) : std::string()},{"key",e.key},{"subject",e.subject},{"subjectId",e.subjectId.empty() ? std::string() : ApiKey(e.subjectId)},
                 {"detail",e.detail},{"value",e.value},{"location",e.location},{"region",e.region},{"date",e.date},{"days",e.days},
                 {"text",Narrate(e,perspective,name ? name : "")}};
-            // A milestone tier ("milestone:<title>:<tier>"): the tier, and its name in DovahHub's language.
-            if (!module && e.kind=="milestone" && e.key.starts_with("milestone:")) {
-                const auto at=e.key.rfind(':');
-                const auto title=e.key.substr(10,at>10 ? at-10 : 0);
+            // A milestone tier ("milestone:<title>:<tier>", kept as a life fact: "life:milestone:..."): the tier,
+            // and its name in DovahHub's language.
+            const std::string_view milestone=std::string_view(e.key).starts_with("life:") ? std::string_view(e.key).substr(5) : std::string_view(e.key);
+            if (!module && e.kind=="milestone" && milestone.starts_with("milestone:")) {
+                const auto at=milestone.rfind(':');
+                const auto title=std::string(milestone.substr(10,at>10 ? at-10 : 0));
                 int tier=0;
-                if (at!=std::string::npos) std::from_chars(e.key.data()+at+1,e.key.data()+e.key.size(),tier);
+                if (at!=std::string_view::npos) std::from_chars(milestone.data()+at+1,milestone.data()+milestone.size(),tier);
                 static constexpr const char* kNumerals[]={"I","II","III","IV","V"};
                 if (tier>=1 && tier<=5 && !title.empty()) { out["tier"]=tier; out["title"]=NativeText::Phrase(title)+" "+kNumerals[tier-1]; }
             }
@@ -120,8 +123,8 @@ namespace DovahHub::Biography
                     message=StoryMessage(store.events.back(),store.options.perspective).dump(-1,' ',false,Json::error_handler_t::replace);
                 }
             }
-            // Other mods hear it on the game thread, after the story kept it.
-            if (!message.empty()) SKSE::GetTaskInterface()->AddTask([message=std::move(message)]() { ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message); });
+            // Other mods hear it on the game thread (Dispatch takes it there), after the story kept it.
+            if (!message.empty()) ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message);
             if (id && recorded) recorded(id,photo ? std::string("module-photo") : kind);  // outside the lock
             if (id && CategoryOf(kind)!=Life) LifeCheck();
         }
@@ -130,6 +133,7 @@ namespace DovahHub::Biography
             if(pending.fetch_add(1)>=256) { --pending; ++queueDropped; return; }
             const auto boundary=epoch.load(), request=token.load();
             SKSE::GetTaskInterface()->AddTask([category,boundary,request,action=std::move(action)]() {
+                GameThread::Note("a Your Story event task");
                 --pending;
                 if (!Recording(category) || epoch.load()!=boundary || token.load()!=request) return;
                 try { action(); } catch (const std::exception& e) { logger::warn("DovahHub: story event rejected: {}",e.what()); }
