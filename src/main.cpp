@@ -5056,6 +5056,7 @@ namespace
     bool g_portraitKnownListed = false;
     bool g_portraitKnownStarted = false;  // known.txt exists
     std::atomic_bool g_autoPortraitsOn{ true };  // [People] AutoPortraits
+    std::atomic_bool g_liveBodyPreviews{ true };  // [Preview] LiveBodyPreviews
     constexpr std::size_t kMaxPortraitKnown = 65536;
 
     std::filesystem::path PortraitKnownFile() { return GetPortraitDirectory() / "known.txt"; }
@@ -7911,6 +7912,10 @@ namespace
 
     RE::NiPointer<RE::NiNode> LoadLivePersonHead(RE::Actor* a_actor)
     {
+        if (!g_liveBodyPreviews.load()) {
+            logger::info("DovahHub: person {:08X}: no loaded-head copy (LiveBodyPreviews=0)", a_actor ? a_actor->GetFormID() : 0u);
+            return {};
+        }
         // The player's RaceMenu face has no exported FaceGeom. The same
         // private-copy checks apply to its real third-person face subtree.
         if (!a_actor) return {};
@@ -8589,7 +8594,11 @@ namespace
                 g_personStatus.store(static_cast<int>(PersonStatus::Failed));
                 return;
             }
-            if (fullBody) {
+            // LiveBodyPreviews=0: no live 3D is copied this session; the head shows instead.
+            if (fullBody && !g_liveBodyPreviews.load()) {
+                logger::info("DovahHub: person {:08X}: live body previews are off (LiveBodyPreviews=0); showing the head", formId);
+            }
+            if (fullBody && g_liveBodyPreviews.load()) {
                 LoadPersonBody(formId);
             } else {
                 LoadPersonHead(formId);
@@ -13268,6 +13277,9 @@ namespace
         // Make portraits of people met since last time when People opens. On by default.
         bool autoPortraits = true;
         bool nativeItem3D = false;  // experimental
+        // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
+        // and portraits only, so a session can run with no live copies at all.
+        bool liveBodyPreviews = true;
         // DovahHub in a web browser while the game runs. Off by default; the home network too.
         bool webAccess = false;
         std::uint16_t webPort = 8710;
@@ -13553,6 +13565,12 @@ namespace
                     } else {
                         logger::warn("DovahHub: DovahHub.ini GameRenderer is not true or false; using false");
                     }
+                } else if (key == "LiveBodyPreviews") {
+                    if (value == "true" || value == "1" || value == "false" || value == "0") {
+                        loaded.liveBodyPreviews = value == "true" || value == "1";
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini LiveBodyPreviews is not 1 or 0; using 1");
+                    }
                 } else if (key == "AutoPortraits") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.autoPortraits = value == "true" || value == "1";
@@ -13624,6 +13642,9 @@ namespace
         logger::info("DovahHub: museum markers {}", g_settings.museumMarkers ? "on" : "off");
         g_ostimEncounters.store(g_settings.ostimEncounters);
         g_autoPortraitsOn.store(g_settings.autoPortraits);
+        g_liveBodyPreviews.store(g_settings.liveBodyPreviews);
+        logger::info("DovahHub: live body previews {} (DovahHub.ini [Preview] LiveBodyPreviews={})", g_settings.liveBodyPreviews ? "on" : "off",
+                     g_settings.liveBodyPreviews ? 1 : 0);
         // Under PrismaUI the game draws every preview.
         g_settings.nativeItem3D = true;
         g_nativeItem3D.store(true);
@@ -13691,6 +13712,8 @@ namespace
              << "[Preview]\n"
              << "; draw item previews with the game's own inventory renderer (experimental)\n"
              << "GameRenderer=" << (g_settings.nativeItem3D ? "true" : "false") << '\n'
+             << "; 1: full-body and loaded-head previews copy the person's live 3D. 0: FaceGen heads and portraits only\n"
+             << "LiveBodyPreviews=" << (g_settings.liveBodyPreviews ? "1" : "0") << '\n'
              << "[Web]\n"
              << "; open DovahHub in a web browser while the game runs, on this port\n"
              << "WebAccess=" << (g_settings.webAccess ? "true" : "false") << '\n'
