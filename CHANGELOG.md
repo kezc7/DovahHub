@@ -1,3 +1,8 @@
+# 0.97.2-beta
+Release candidate.
+- In load orders where SKSE runs tasks off the game's main thread, other mods now hear DovahHub's messages and requests on the main thread, as promised. DovahHub.log says when a task ran elsewhere.
+- Milestone tiers reach other mods with their tier and name again.
+
 # 0.97.1-beta
 Release candidate.
 - Nothing from one character shows in another: starting a new game during a session now clears what DovahHub's pages still showed of the last character, and each character has their own card picture (Your Story's cover no longer shows the last character's face). A character's card picture from before this version needs taking again.
