@@ -1,3 +1,9 @@
+# 0.96.1-beta
+Release candidate.
+- Person previews hold on to the game's preview scene instead of pointing into it, and check it every frame, so a scene the game changes or unloads under an open preview is never touched afterwards.
+- A body or head copy that still follows the live actor in any way (a skin root, or a material faded by the live actor's nodes) is made again rather than shown again.
+- New setting DovahHub.ini [Preview] LiveBodyPreviews (1 by default). 0 makes no copy of anyone's live 3D: full-body views show the head instead. DovahHub.log says which way it runs at startup.
+
 # 0.96.0-beta
 Release candidate for the first public release.
 - DovahMenu lists DovahHub's own tabs under DovahHub's row (Inventory, Magic, Journey and the rest), named in DovahHub's language; picking one opens DovahHub on that tab. A tab switched off in Settings drops out.
