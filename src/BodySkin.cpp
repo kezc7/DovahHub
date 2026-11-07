@@ -59,7 +59,7 @@ namespace DovahHub
             }
         }
 
-        int boneLinks = 0, transformLinks = 0, roots = 0, treeLinks = 0, shared = 0;
+        int boneLinks = 0, transformLinks = 0, roots = 0, treeLinks = 0, shared = 0, unmatchedRoots = 0;
         for (auto* tree : trees) {
             auto& data = tree->GetRuntimeData();
             for (std::uint32_t i = 0; i < data.numBones; ++i) {
@@ -82,6 +82,9 @@ namespace DovahHub
             if (const auto it = nodes.find(skin->rootParent); it != nodes.end()) {
                 skin->rootParent = it->second;
                 ++roots;
+            } else if (skin->rootParent) {
+                // A root outside the copy keeps this skin tied to something the copy doesn't own.
+                ++unmatchedRoots;
             }
             const bool ownBones = skin->bones && !liveArrays.contains(skin->bones);
             const bool ownTransforms = skin->boneWorldTransforms && !liveArrays.contains(skin->boneWorldTransforms);
@@ -105,7 +108,8 @@ namespace DovahHub
             return RE::BSVisit::BSVisitControl::kContinue;
         });
         logger::info("DovahHub: person {:08X} body skin: {} bone, {} transform, {} root and {} flattened-node link(s) rebound; "
-                     "{} shared skin/array(s) left untouched", a_formId, boneLinks, transformLinks, roots, treeLinks, shared);
-        return shared;
+                     "{} shared skin/array(s) left untouched, {} skin root(s) outside the copy", a_formId, boneLinks, transformLinks, roots, treeLinks,
+                     shared, unmatchedRoots);
+        return shared + unmatchedRoots;
     }
 }

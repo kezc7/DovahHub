@@ -7544,7 +7544,9 @@ namespace
     // can still point at the live actor's, which the world sets to 0 while paused, so those parts
     // drew fully faded. Materials the copy doesn't share are pointed at the copy's own root fade
     // node (held at 1 by UpdatePerson); shared ones are only counted, never changed.
-    void RepointBodyFades(RE::NiAVObject* a_live, RE::NiNode* a_copy, std::uint32_t a_formId)
+    // Returns how many materials the copy shares with the live actor while faded by a node outside the
+    // copy: such a copy still follows the live actor, so it isn't reused.
+    int RepointBodyFades(RE::NiAVObject* a_live, RE::NiNode* a_copy, std::uint32_t a_formId)
     {
         std::unordered_set<const RE::BSShaderProperty*> liveShaders;
         RE::BSVisit::TraverseScenegraphGeometries(a_live, [&](RE::BSGeometry* a_geometry) {
@@ -7569,7 +7571,7 @@ namespace
             }
             return RE::BSVisit::BSVisitControl::kContinue;
         });
-        int total = 0, shared = 0, outside = 0, repointed = 0, clear = 0;
+        int total = 0, shared = 0, outside = 0, repointed = 0, clear = 0, sharedOutside = 0;
         RE::BSVisit::TraverseScenegraphGeometries(a_copy, [&](RE::BSGeometry* a_geometry) {
             auto* shader = a_geometry->GetGeometryRuntimeData().shaderProperty.get();
             if (!shader) {
@@ -7581,6 +7583,7 @@ namespace
             clear += shader->alpha < 0.01f ? 1 : 0;
             if (shader->fadeNode && !copyFades.contains(shader->fadeNode)) {
                 ++outside;
+                sharedOutside += isShared ? 1 : 0;
                 if (!isShared && rootFade) {
                     shader->fadeNode = rootFade;
                     ++repointed;
@@ -7589,10 +7592,11 @@ namespace
             return RE::BSVisit::BSVisitControl::kContinue;
         });
         logger::info("DovahHub: person {:08X} body copy: {} material(s), {} shared with the live actor, {} faded by a node outside "
-                     "the copy ({} pointed at the copy's own), {} at alpha 0",
-                     a_formId, total, shared, outside, repointed, clear);
+                     "the copy ({} pointed at the copy's own, {} shared and left), {} at alpha 0",
+                     a_formId, total, shared, outside, repointed, sharedOutside, clear);
         logger::info("DovahHub: person {:08X} body copy: {} preprocessed world-cull cache(s), {} cached not visible; preview will cull afresh",
                      a_formId, cachedCull, cachedInvisible);
+        return sharedOutside;
     }
 
     // Which hair the full body carries: the actor's hair head parts, then every hair-like shape in the
@@ -7773,8 +7777,9 @@ namespace
             }
             body = RE::NiPointer<RE::NiNode>(node);
             g_previewCopies.Add(a_formId);
-            const bool reusable = DovahHub::RebindBodySkin(live, node, a_formId) == 0;
-            RepointBodyFades(live, node, a_formId);
+            const int skinShared = DovahHub::RebindBodySkin(live, node, a_formId);
+            const int fadeShared = RepointBodyFades(live, node, a_formId);
+            const bool reusable = skinShared == 0 && fadeShared == 0;
             LogBodyHair(actor, live, node);
             if (it != g_bodyCopies->end()) {
                 g_setAsideCopies->push_back(std::move(it->second.node));  // kept, never freed
@@ -7936,8 +7941,9 @@ namespace
             logger::warn("DovahHub: person {:08X}: missing-head copy is shared or has no matching face; skipped", a_actor->GetFormID());
             return {};
         }
-        const bool sharesSkin = DovahHub::RebindBodySkin(live, node, a_actor->GetFormID()) != 0;
-        RepointBodyFades(live, node, a_actor->GetFormID());
+        const int skinShared = DovahHub::RebindBodySkin(live, node, a_actor->GetFormID());
+        const int fadeShared = RepointBodyFades(live, node, a_actor->GetFormID());
+        const bool sharesSkin = skinShared != 0 || fadeShared != 0;
         retained.usable = !sharesSkin && FaceSkinIsPrivate(live, node, copiedFace) && KeepOnlyFaceGeometry(node, copiedFace);
         logger::info("DovahHub: person {:08X}: private loaded head {}", a_actor->GetFormID(), retained.usable ? "ready" : "rejected (skin links or empty face)");
         return retained.usable ? retained.node : RE::NiPointer<RE::NiNode>{};
