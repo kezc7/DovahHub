@@ -1,3 +1,7 @@
+# 0.97.1-beta
+Release candidate.
+- Nothing from one character shows in another: starting a new game during a session now clears what DovahHub's pages still showed of the last character, and each character has their own card picture (Your Story's cover no longer shows the last character's face). A character's card picture from before this version needs taking again.
+
 # 0.97.0-beta
 Release candidate.
 - The Library has a Keepsakes shelf for letters, posters and other keepsakes that mods add (DovahHub Keepsakes). Opening one opens that mod's tab.
