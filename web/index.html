@@ -6079,7 +6079,9 @@
       DovahHubI18n.setText(companionFactFollowing, (companion.following ? DovahHubI18n.message("s_60e96b1bacd4") : (companion.recruitable ? DovahHubI18n.message("s_068fcc1f203d") : DovahHubI18n.message("s_31a2d3c61fee"))));
       DovahHubI18n.setText(companionFactEssential, (typeof companion.essential === 'boolean' ? (companion.essential ? DovahHubI18n.message("s_5397e0583f14") : DovahHubI18n.message("s_816c52fd2bdd")) : '—'));
       DovahHubI18n.setText(companionFactPlugin, ((companion.sourcePlugin || '—')));
-      DovahHubI18n.setText(companionFactFormId, (companion.formId ? DovahHubI18n.message("s_1c8faf4e9213", [companion.formId]) : '—'));
+      // The reference's full ID, as the console shows it (an ESL record's own ID is only its local part).
+      const shownFormId = companion.refId > 0 ? (companion.refId >>> 0).toString(16).toUpperCase().padStart(8, '0') : companion.formId;
+      DovahHubI18n.setText(companionFactFormId, (shownFormId ? DovahHubI18n.message("s_1c8faf4e9213", [shownFormId]) : '—'));
       DovahHubI18n.setText(companionFactHealth, formatStat(companion.health));
       DovahHubI18n.setText(companionFactMagicka, formatStat(companion.magicka));
       DovahHubI18n.setText(companionFactStamina, formatStat(companion.stamina));

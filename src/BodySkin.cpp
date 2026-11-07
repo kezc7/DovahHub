@@ -59,7 +59,19 @@ namespace DovahHub
             }
         }
 
-        int boneLinks = 0, transformLinks = 0, roots = 0, treeLinks = 0, shared = 0, unmatchedRoots = 0;
+        // Where a skin's root points once the copy is made. Clone() already points a copied skin at the copy's
+        // own nodes, which is safe; only a root left on the live actor, or on anything outside both, ties the
+        // copy to something it doesn't own.
+        std::unordered_set<const RE::NiAVObject*> copyObjects, liveObjects;
+        RE::BSVisit::TraverseScenegraphObjects(a_copy, [&](RE::NiAVObject* a_object) {
+            copyObjects.insert(a_object);
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        RE::BSVisit::TraverseScenegraphObjects(a_live, [&](RE::NiAVObject* a_object) {
+            liveObjects.insert(a_object);
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        int boneLinks = 0, transformLinks = 0, roots = 0, treeLinks = 0, shared = 0, ownRoots = 0, liveRoots = 0, otherRoots = 0;
         for (auto* tree : trees) {
             auto& data = tree->GetRuntimeData();
             for (std::uint32_t i = 0; i < data.numBones; ++i) {
@@ -82,9 +94,12 @@ namespace DovahHub
             if (const auto it = nodes.find(skin->rootParent); it != nodes.end()) {
                 skin->rootParent = it->second;
                 ++roots;
-            } else if (skin->rootParent) {
-                // A root outside the copy keeps this skin tied to something the copy doesn't own.
-                ++unmatchedRoots;
+            } else if (!skin->rootParent || copyObjects.contains(skin->rootParent)) {
+                ++ownRoots;
+            } else if (liveObjects.contains(skin->rootParent)) {
+                ++liveRoots;
+            } else {
+                ++otherRoots;
             }
             const bool ownBones = skin->bones && !liveArrays.contains(skin->bones);
             const bool ownTransforms = skin->boneWorldTransforms && !liveArrays.contains(skin->boneWorldTransforms);
@@ -108,8 +123,8 @@ namespace DovahHub
             return RE::BSVisit::BSVisitControl::kContinue;
         });
         logger::info("DovahHub: person {:08X} body skin: {} bone, {} transform, {} root and {} flattened-node link(s) rebound; "
-                     "{} shared skin/array(s) left untouched, {} skin root(s) outside the copy", a_formId, boneLinks, transformLinks, roots, treeLinks,
-                     shared, unmatchedRoots);
-        return shared + unmatchedRoots;
+                     "{} shared skin/array(s) left untouched; skin roots: {} in the copy, {} on the live actor, {} elsewhere",
+                     a_formId, boneLinks, transformLinks, roots, treeLinks, shared, ownRoots, liveRoots, otherRoots);
+        return shared + liveRoots + otherRoots;
     }
 }

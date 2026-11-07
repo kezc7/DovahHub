@@ -7739,7 +7739,8 @@ namespace
         LogHairDetails(a_actor ? a_actor->GetFormID() : 0, a_live, a_copy);
     }
 
-    void LoadPersonBody(std::uint32_t a_formId)
+    // False when this person's copies are used up: the caller shows the head instead.
+    bool LoadPersonBody(std::uint32_t a_formId)
     {
         RemovePerson(false);
         g_personStatus.store(static_cast<int>(PersonStatus::Loading));
@@ -7750,7 +7751,7 @@ namespace
         if (!live) {
             logger::info("DovahHub: person {:08X} isn't loaded nearby; no full body", a_formId);
             g_personStatus.store(static_cast<int>(PersonStatus::Failed));
-            return;
+            return true;
         }
         const auto key = PreviewAppearanceFor(actor, live);
         // Reuse retained skeleton copies. Evicting one here can free flattened-bone
@@ -7762,10 +7763,9 @@ namespace
             logger::info("DovahHub: person {:08X}: reusing the full-body copy for the same look ({} of {} copies made for this person)",
                          a_formId, g_previewCopies.Made(a_formId), DovahHub::kPreviewCopiesPerPerson);
         } else if (g_previewCopies.Full(a_formId)) {
-            logger::warn("DovahHub: person {:08X}: {} preview copies already made this session (the most kept per person); no new full body",
+            logger::warn("DovahHub: person {:08X}: {} preview copies already made this session (the most kept per person); showing the head",
                          a_formId, DovahHub::kPreviewCopiesPerPerson);
-            g_personStatus.store(static_cast<int>(PersonStatus::Failed));
-            return;
+            return false;
         } else {
             // Logged first, so a crash in the copy names the person.
             logger::info("DovahHub: person {:08X}: copying the live 3D for the full body", a_formId);
@@ -7774,7 +7774,7 @@ namespace
             if (!node) {
                 logger::warn("DovahHub: person {:08X} body failed: cloned 3D has no root node", a_formId);
                 g_personStatus.store(static_cast<int>(PersonStatus::Failed));
-                return;
+                return true;
             }
             body = RE::NiPointer<RE::NiNode>(node);
             g_previewCopies.Add(a_formId);
@@ -7792,6 +7792,7 @@ namespace
                          DovahHub::kPreviewCopiesPerPerson, reusable ? "reused for the same look" : "shares the live actor's skin, so made again next time");
         }
         BeginPerson(std::move(body), true, a_formId);
+        return true;
     }
 
     // Keep the copied skeleton so FaceGen's skin links stay valid, but show only the face
@@ -8594,13 +8595,12 @@ namespace
                 g_personStatus.store(static_cast<int>(PersonStatus::Failed));
                 return;
             }
-            // LiveBodyPreviews=0: no live 3D is copied this session; the head shows instead.
+            // LiveBodyPreviews=0: no live 3D is copied this session; the head shows instead, as it does for a
+            // person whose copies are used up.
             if (fullBody && !g_liveBodyPreviews.load()) {
                 logger::info("DovahHub: person {:08X}: live body previews are off (LiveBodyPreviews=0); showing the head", formId);
             }
-            if (fullBody && g_liveBodyPreviews.load()) {
-                LoadPersonBody(formId);
-            } else {
+            if (!(fullBody && g_liveBodyPreviews.load() && LoadPersonBody(formId))) {
                 LoadPersonHead(formId);
             }
         });

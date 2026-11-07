@@ -12,7 +12,7 @@ for (const line of ['hair detail live {}: alpha {}; shader flags {}; diffuse {};
                     'hair detail copy {}: alpha {}; shader flags {}; diffuse {}; normal {}; tint {}; skin {}; renderer data {}',
                     'hair differences {}: {}', 'hair differences {}: missing from the copy'])
   assert(details.includes(line), 'logs: ' + line);
-const body = main.slice(main.indexOf('    void LogBodyHair('), main.indexOf('    void LoadPersonBody('));
+const body = main.slice(main.indexOf('    void LogBodyHair('), main.indexOf('    bool LoadPersonBody('));
 assert(body.includes('LogHairDetails(a_actor ? a_actor->GetFormID() : 0, a_live, a_copy);'), 'every new body copy logs the hair details');
 assert(!/->(?:SetAppCulled|SetTexture|SetFlags|alphaFlags\s*=)/.test(details), 'read only: nothing is changed');
 console.log('PASS hair details: live and copied hair shapes compared field by field in the log, read only');

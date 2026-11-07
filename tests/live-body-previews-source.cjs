@@ -7,8 +7,8 @@ assert(main.includes('bool liveBodyPreviews = true;') && main.includes('std::ato
 assert(/key == "LiveBodyPreviews"\) \{\s*if \(value == "true" \|\| value == "1" \|\| value == "false" \|\| value == "0"\)/.test(main), 'read from the ini, 1/0 or true/false');
 assert(main.includes('<< "LiveBodyPreviews=" << (g_settings.liveBodyPreviews ? "1" : "0")'), 'written back, so saving settings keeps it');
 assert(main.includes('logger::info("DovahHub: live body previews {} (DovahHub.ini [Preview] LiveBodyPreviews={})"'), 'logged at startup');
-assert(/if \(fullBody && g_liveBodyPreviews\.load\(\)\) \{\s*LoadPersonBody\(formId\);\s*\} else \{\s*LoadPersonHead\(formId\);/.test(main), 'no body copy when off; the head instead');
-assert.equal((main.match(/\bLoadPersonBody\([a-z_A-Z]+\);/g) || []).length, 1, 'the one caller checks the switch');
+assert(/if \(!\(fullBody && g_liveBodyPreviews\.load\(\) && LoadPersonBody\(formId\)\)\) \{\s*LoadPersonHead\(formId\);/.test(main), 'no body copy when off; the head instead');
+assert.equal((main.match(/\bLoadPersonBody\(formId\)/g) || []).length, 1, 'the one caller checks the switch');
 assert(main.includes('live body previews are off (LiveBodyPreviews=0); showing the head'));
 const head = main.slice(main.indexOf('    RE::NiPointer<RE::NiNode> LoadLivePersonHead('), main.indexOf('    bool PlayerOutfitInventoryBusy();'));
 assert(head.indexOf('if (!g_liveBodyPreviews.load())') < head.indexOf('live->Clone()'), 'no loaded-head copy when off');
