@@ -89,7 +89,10 @@ namespace DovahHub::PlayerOutfits
             bool keepProtected=false;
             bool cancelled=false;
             std::string done;
+            std::uint32_t preset=0;  // the outfit it puts on, for kMsgOutfitChanged
+            std::string presetName;
         };
+        Worn lastWorn;  // under mutex
         constexpr std::uint32_t kAutomaticRetryLimit=3;
         AutomaticProgress automaticProgress;
         std::shared_ptr<Operation> activeOperation;
@@ -142,6 +145,7 @@ namespace DovahHub::PlayerOutfits
         {
             working=false;
             if(activeOperation.get()==op.get()) activeOperation.reset();
+            if(ok){const std::lock_guard lock{mutex};lastWorn={op->preset,op->presetName,op->kind==OperationKind::Automatic};}
             if(op->kind==OperationKind::Automatic) {
                 if(ok) {
                     {
@@ -262,10 +266,11 @@ namespace DovahHub::PlayerOutfits
         logger::info("DovahHub: player outfit (automatic): situation {} -> {}",situation,name);
         working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->settings=settings;op->situation=situation;
         op->kind=OperationKind::Automatic;op->targetWearing=situational;op->wanted=std::move(wanted);op->busy=busy;op->notify=announce;
-        op->keepProtected=true;op->done=DovahHub::Ui("Changed into {0}.",name);automaticProgress.BeginAttempt();activeOperation=op;
+        op->keepProtected=true;op->done=DovahHub::Ui("Changed into {0}.",name);op->preset=id;op->presetName=name;automaticProgress.BeginAttempt();activeOperation=op;
         SKSE::GetTaskInterface()->AddTask([op](){Step(op);});
     }
     std::uint64_t Epoch(){return epoch.load();}
+    Worn LastWorn(){const std::lock_guard lock{mutex};return lastWorn;}
     Json Presets()
     {
         const std::lock_guard lock{mutex};
@@ -328,7 +333,7 @@ namespace DovahHub::PlayerOutfits
                 if(!preset.id){notify(false,"That player outfit no longer exists.");return;}
                 auto inventory=ReadInventory(player);const auto plan=MakePlan(preset.pieces,inventory.pieces);
                 if(!plan.error.empty()){notify(false,DovahHub::Ui("{0} Nothing was changed.",plan.error));return;}
-                working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;activeOperation=op;
+                working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->preset=preset.id;op->presetName=preset.name;op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;activeOperation=op;
                 SKSE::GetTaskInterface()->AddTask([op](){Step(op);});return;
             }
             std::string error;

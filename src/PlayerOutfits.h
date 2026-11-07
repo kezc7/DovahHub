@@ -13,6 +13,10 @@ namespace DovahHub::PlayerOutfits
     // into it. announce reports the result (a HUD line).
     void Tick(int situation,BusyCheck busy,Notify announce);
     std::uint64_t Epoch();
+    // The player's outfit the last finished change put on: its id (0 = what they had on before an
+    // automatic change), name, and whether the automatic changes did it.
+    struct Worn { std::uint32_t id=0; std::string name; bool automatic=false; };
+    Worn LastWorn();
     // The saved outfits ({id, name}) and the automatic slots, without reading the inventory.
     nlohmann::json Presets();
     // Any case; 0 when there's none.

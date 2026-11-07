@@ -9,6 +9,8 @@
 // hostVersionNumber before using them (Has095 below does), so a module still runs on 0.92 to 0.94.
 // DovahHub 0.95.17 appends GetLanguage (HasLanguage), and the "settings" and "section" requests carry
 // "language"; a module built before then never sees either and works as it did.
+// DovahHub 0.96.3 sends kMsgStoryEvent, and the player's kMsgOutfitChanged names the outfit
+// (HasStoryMessages). Nothing in the table changes; a module that doesn't listen sees no difference.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -157,6 +159,7 @@ namespace DOVAHHUB_API
 
     inline constexpr std::uint32_t kHostWith095 = 9500;  // PackVersion(0, 95, 0): Close to SetSettingStatus
     inline constexpr std::uint32_t kHostWithLanguage = 9517;  // PackVersion(0, 95, 17): GetLanguage
+    inline constexpr std::uint32_t kHostWithStoryMessages = 9603;  // PackVersion(0, 96, 3): kMsgStoryEvent
 
     // Only RegisterModule, UnregisterModule and AddSettings (and from 0.95.0 AddStoryEvent, AddSection and
     // SetSettingStatus) may be called off the game thread (some loaders send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
@@ -330,6 +333,12 @@ namespace DOVAHHUB_API
         return api && api->hostVersionNumber >= kHostWithLanguage;
     }
 
+    // True when the host sends kMsgStoryEvent and the player's outfit fields in kMsgOutfitChanged.
+    inline bool HasStoryMessages(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithStoryMessages;
+    }
+
     inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)
     {
         return major * 10000 + minor * 100 + patch;
@@ -365,7 +374,21 @@ namespace DOVAHHUB_API
     // 'DHB' 3   {"actor":"<FormKey>"|"player","outfit":3,"situation":"town"}: Wardrobe re-dressed someone,
     // whichever path did it (the Wardrobe tab, the situation tick, a load, a cell attach, this API).
     // outfit 0 = their own outfit (or, for the player, the outfit isn't known).
+    // From 0.96.3 the player's also says which of the player's outfits went on (a different list from
+    // Wardrobe's): {"actor":"player","outfit":0,"situation":"home","playerOutfit":2,"name":"Home clothes",
+    // "how":"automatic"|"manual"}. playerOutfit 0 = what they had on before an automatic change.
     inline constexpr std::uint32_t kMsgOutfitChanged = 0x44484203;
     // 'DHB' 4   reserved for "DovahHub's per-character state is ready"; not sent by API version 1.
     inline constexpr std::uint32_t kMsgSaveLoaded = 0x44484204;
+    // 'DHB' 5   from 0.96.3: Your Story recorded an event (only while it's recording that event's category,
+    // as the story itself does). One per event, on the game thread, after it's saved:
+    //   {"id":417,"kind":"joined","module":"stable","key":"horse:Skyrim.esm|0x109C5","subject":"Frost",
+    //    "subjectId":"","detail":"","value":0,"location":"Whiterun Stables","date":"Morndas, 17th of Last Seed",
+    //    "days":12.5,"text":"Frost joined me."}
+    // kind is DovahHub's own ("companion", "marriage", "milestone", "quest-complete", "discovery", "level",
+    // "skill", "dragon", "soul", "home", ...) with module "", or, for an event a module sent with
+    // AddStoryEvent, that module's kind ("joined", "lost", "achieved", ...) and its id in module. A milestone
+    // tier is kind "milestone" with the milestone in subject and the tier in value. text is the story's English
+    // sentence; dates are the game's English. Ids only grow within a save.
+    inline constexpr std::uint32_t kMsgStoryEvent = 0x44484205;
 }

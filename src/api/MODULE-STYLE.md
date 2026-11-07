@@ -68,6 +68,14 @@ These are a supported part of the module API. Their names stay as they are; if o
 | `DovahHubI18n.getLanguage()` | DovahHub's interface language, one of the suite's codes: `en`, `fr`, `de`, `it`, `es`, `pl`, `tr`, `zh-CN`, `ja`, `ko` |
 | `dovahhubLanguageChanged` | A `window` event when the player changes DovahHub's language; `event.detail.language` is the new code |
 
+**Messages to your DLL** (SKSE messaging: `RegisterListener("DovahHub", ...)`, a JSON string, on the game thread; see `DovahHub_API.h` for every field):
+
+| Message | When |
+|---|---|
+| `kMsgOpened`, `kMsgClosed` | DovahHub opened or closed |
+| `kMsgOutfitChanged` | Wardrobe re-dressed someone. From 0.96.3 the player's also has `playerOutfit`, `name` and `how` (`"automatic"` or `"manual"`) |
+| `kMsgStoryEvent` | From 0.96.3: Your Story recorded an event (DovahHub's own, or one a module sent with `AddStoryEvent`): `kind`, `module`, `subject`, `value`, `text` and more. Only while the story records that event's category. Check `DOVAHHUB_API::HasStoryMessages(hub)` |
+
 ## Language
 
 The suite's default for a module's own Language setting is **Follow DovahHub**: show your page in DovahHub's language unless the player picks another. DovahHub tells you its language three ways, so a module needs no Language setting of its own to start with:

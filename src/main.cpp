@@ -17846,6 +17846,16 @@ namespace
         DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump());
     }
 
+    // The player's: the same message, with which of the player's own outfits went on.
+    void DispatchPlayerOutfitChanged(int a_situation)
+    {
+        static constexpr const char* kNames[] = { "everyday", "town", "home", "bed" };
+        const auto worn = DovahHub::PlayerOutfits::LastWorn();
+        const nlohmann::json message{ { "actor", "player" }, { "outfit", 0 }, { "situation", kNames[std::clamp(a_situation, 0, 3)] },
+                                      { "playerOutfit", worn.id }, { "name", worn.name }, { "how", worn.automatic ? "automatic" : "manual" } };
+        DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+    }
+
     bool WardrobeApplyAssigned(RE::Actor* a_actor, bool a_now)
     {
         const int situation = WardrobeSituationOf(a_actor);
@@ -18009,7 +18019,7 @@ namespace
     void PlayerAutoOutfitAnnounce(bool ok, const std::string& message)
     {
         if (auto* player = ok ? RE::PlayerCharacter::GetSingleton() : nullptr) {
-            DispatchOutfitChanged("player", 0, WardrobeSituationOf(player));
+            DispatchPlayerOutfitChanged(WardrobeSituationOf(player));
         }
         RE::SendHUDMessage::ShowHUDMessage(DovahHub::NativeText::Text(message).c_str());
         if (!ok) logger::info("DovahHub: {}", message);
@@ -18229,7 +18239,7 @@ namespace
     // An equip that finished: the player was re-dressed.
     void PlayerOutfitEquipResult(bool ok,const std::string& message)
     {
-        if(auto* player=ok ? RE::PlayerCharacter::GetSingleton() : nullptr) DispatchOutfitChanged("player",0,WardrobeSituationOf(player));
+        if(auto* player=ok ? RE::PlayerCharacter::GetSingleton() : nullptr) DispatchPlayerOutfitChanged(WardrobeSituationOf(player));
         PlayerOutfitResult(ok,message);
     }
     void OnWebPlayerOutfitChange(const char* payload)

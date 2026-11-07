@@ -2,6 +2,7 @@
 #include "Biography.h"
 #include "UiText.h"
 #include "NativeText.h"
+#include "ModuleHost.h"
 #include <atomic>
 #include <algorithm>
 #include <cctype>
@@ -76,6 +77,15 @@ namespace DovahHub::Biography
             { const std::lock_guard lock{mutex}; told=store.Notice(facts); }
             for (auto& event:told) Record(std::move(event));
         }
+        // kMsgStoryEvent's JSON (DovahHub_API.h): the event as the story keeps it, with its sentence.
+        Json StoryMessage(const Event& e, std::string_view perspective) {
+            const bool module=IsModuleEvent(e);
+            auto* player=RE::PlayerCharacter::GetSingleton();
+            const char* name=player ? player->GetName() : nullptr;
+            return {{"id",e.id},{"kind",module ? ModuleKindOf(e) : e.kind},{"module",module ? ModuleIdOf(e) : std::string()},{"key",e.key},
+                {"subject",e.subject},{"subjectId",e.subjectId},{"detail",e.detail},{"value",e.value},{"location",e.location},{"date",e.date},
+                {"days",e.days},{"text",Narrate(e,perspective,name ? name : "")}};
+        }
         void Record(Event event, unsigned category, bool photo) {
             if (!Recording(event.kind=="begin" ? All : category ? category : CategoryOf(event.kind))) return;
             if (CategoryOf(event.kind)==Life && !event.date.empty()) {
@@ -83,15 +93,18 @@ namespace DovahHub::Biography
                 const auto days=event.days; auto date=event.date; auto place=event.location;
                 Stamp(event); event.days=days; event.date=std::move(date); event.location=std::move(place); event.locationId.clear(); event.region.clear();
             } else Stamp(event);
-            std::uint64_t id=0; std::string kind;
+            std::uint64_t id=0; std::string kind, message;
             {
                 const std::lock_guard lock{mutex};
                 BeginIfNeeded();
                 if (store.Record(std::move(event))) {
                     if (store.options.notifications) RE::SendHUDMessage::ShowHUDMessage(NativeText::Phrase("Your Story: a new event was recorded.").c_str());
                     id=store.events.back().id; kind=store.events.back().kind;
+                    message=StoryMessage(store.events.back(),store.options.perspective).dump(-1,' ',false,Json::error_handler_t::replace);
                 }
             }
+            // Other mods hear it on the game thread, after the story kept it.
+            if (!message.empty()) SKSE::GetTaskInterface()->AddTask([message=std::move(message)]() { ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message); });
             if (id && recorded) recorded(id,photo ? std::string("module-photo") : kind);  // outside the lock
             if (id && CategoryOf(kind)!=Life) LifeCheck();
         }
