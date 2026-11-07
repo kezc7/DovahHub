@@ -4,6 +4,7 @@
 #include "NativeText.h"
 #include "ModuleHost.h"
 #include <atomic>
+#include <charconv>
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -80,11 +81,26 @@ namespace DovahHub::Biography
         // kMsgStoryEvent's JSON (DovahHub_API.h): the event as the story keeps it, with its sentence.
         Json StoryMessage(const Event& e, std::string_view perspective) {
             const bool module=IsModuleEvent(e);
+            const auto kind=module ? ModuleKindOf(e) : e.kind;
+            const unsigned category=module ? ModuleCategory(kind) : CategoryOf(kind);
+            const char* categoryName=category==Life ? "life" : category==Progress ? "progress" : category==Quests ? "quests" :
+                category==Exploration ? "exploration" : category==Combat ? "combat" : "";
             auto* player=RE::PlayerCharacter::GetSingleton();
             const char* name=player ? player->GetName() : nullptr;
-            return {{"id",e.id},{"kind",module ? ModuleKindOf(e) : e.kind},{"module",module ? ModuleIdOf(e) : std::string()},{"key",e.key},
-                {"subject",e.subject},{"subjectId",e.subjectId},{"detail",e.detail},{"value",e.value},{"location",e.location},{"date",e.date},
-                {"days",e.days},{"text",Narrate(e,perspective,name ? name : "")}};
+            Json out{{"id",e.id},{"kind",kind},{"category",categoryName},{"source",module ? ModuleIdOf(e) : std::string("dovahhub")},
+                {"module",module ? ModuleIdOf(e) : std::string()},{"key",e.key},{"subject",e.subject},{"subjectId",e.subjectId},
+                {"detail",e.detail},{"value",e.value},{"location",e.location},{"date",e.date},{"days",e.days},
+                {"text",Narrate(e,perspective,name ? name : "")}};
+            // A milestone tier ("milestone:<title>:<tier>"): the tier, and its name in DovahHub's language.
+            if (!module && e.kind=="milestone" && e.key.starts_with("milestone:")) {
+                const auto at=e.key.rfind(':');
+                const auto title=e.key.substr(10,at>10 ? at-10 : 0);
+                int tier=0;
+                if (at!=std::string::npos) std::from_chars(e.key.data()+at+1,e.key.data()+e.key.size(),tier);
+                static constexpr const char* kNumerals[]={"I","II","III","IV","V"};
+                if (tier>=1 && tier<=5 && !title.empty()) { out["tier"]=tier; out["title"]=NativeText::Phrase(title)+" "+kNumerals[tier-1]; }
+            }
+            return out;
         }
         void Record(Event event, unsigned category, bool photo) {
             if (!Recording(event.kind=="begin" ? All : category ? category : CategoryOf(event.kind))) return;

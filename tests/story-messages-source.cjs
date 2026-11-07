@@ -1,19 +1,26 @@
 // DHUB-67: Your Story's events go out to other mods as kMsgStoryEvent (game thread, after the story kept
-// them), and the player's kMsgOutfitChanged names which of the player's outfits went on. The table is
-// unchanged; the version constant tells a module the messages exist.
+// them), with the fields agreed with Minipets (DMP-10): kind, category, source, subject, and tier and title
+// for milestone tiers. Every kMsgOutfitChanged says why someone was dressed, and the player's names the
+// outfit. The table is unchanged; the version constant tells a module the messages exist.
 const fs = require('node:fs'), assert = require('node:assert/strict');
 const api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8'), bio = fs.readFileSync('src/Biography.cpp', 'utf8');
 const main = fs.readFileSync('src/main.cpp', 'utf8'), outfits = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
 assert(api.includes('inline constexpr std::uint32_t kMsgStoryEvent = 0x44484205;'), 'the next free DHB message');
 assert(api.includes('kHostWithStoryMessages = 9603;') && /inline bool HasStoryMessages\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithStoryMessages;/.test(api));
 assert(/Result \(\*SetSettingStatus\)[\s\S]*?const char\* \(\*GetLanguage\)\(\);\s*\};/.test(api), 'the table still ends with GetLanguage');
-// Every recorded event, the module's own kind and id for AddStoryEvent ones.
-assert(bio.includes('{"kind",module ? ModuleKindOf(e) : e.kind},{"module",module ? ModuleIdOf(e) : std::string()}'));
+// Story events.
+assert(bio.includes('const auto kind=module ? ModuleKindOf(e) : e.kind;') && bio.includes('{"kind",kind}'), 'a module event carries its own kind');
+assert(bio.includes('{"source",module ? ModuleIdOf(e) : std::string("dovahhub")}') && bio.includes('{"category",categoryName}'));
+assert(/if \(!module && e\.kind=="milestone" && e\.key\.starts_with\("milestone:"\)\)[\s\S]{0,500}out\["tier"\]=tier; out\["title"\]=NativeText::Phrase\(title\)\+" "\+kNumerals\[tier-1\];/.test(bio), 'tier and its name in the hub language');
 assert(/message=StoryMessage\(store\.events\.back\(\),store\.options\.perspective\)/.test(bio), 'built from the event the story kept');
 assert(/if \(!message\.empty\(\)\) SKSE::GetTaskInterface\(\)->AddTask\(\[message=std::move\(message\)\]\(\) \{ ModuleHost::Dispatch\(DOVAHHUB_API::kMsgStoryEvent,message\); \}\);/.test(bio), 'sent from a game-thread task, outside the story lock');
-// The player's outfit.
-assert(main.includes('{ "playerOutfit", worn.id }, { "name", worn.name }, { "how", worn.automatic ? "automatic" : "manual" }'));
-assert(!main.includes('DispatchOutfitChanged("player"') && (main.match(/DispatchPlayerOutfitChanged\(WardrobeSituationOf\(player\)\)/g) || []).length === 2, 'both player paths send the full message');
+// Outfits: why, and the player's own outfit.
+assert(main.includes('{ "situation", kNames[std::clamp(a_situation, 0, 3)] }, { "reason", a_reason } };'), 'reason on the Wardrobe message');
+assert(main.includes('{ "reason", a_reason }, { "playerOutfit", worn.id }, { "name", worn.name },') && main.includes('{ "how", worn.automatic ? "automatic" : "manual" }'), 'and on the player\'s, with the outfit');
+assert(main.includes('QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach");') && main.includes('QueueWardrobeReapply(actor, std::chrono::milliseconds(500) + NextWardrobeStagger(), "load");'), 'cell attach and load say so');
+assert(main.includes('WardrobeApplyAssigned(actor, false, "situation");') && main.includes('WardrobeApplyAssigned(actor.get(), true, "api");'), 'situation ticks and other mods say so');
+assert(!main.includes('DispatchOutfitChanged("player"'), 'the player goes through its own message');
+assert(main.includes('DispatchPlayerOutfitChanged(WardrobeSituationOf(player), "situation");') && main.includes('PlayerOutfitEquipResultFrom(a_ok, a_message, "api");') && main.includes('PlayerOutfitEquipResultFrom(ok,message,"wardrobe");'), 'the player\'s three paths');
 assert(outfits.includes('if(ok){const std::lock_guard lock{mutex};lastWorn={op->preset,op->presetName,op->kind==OperationKind::Automatic};}'));
 assert(outfits.includes('op->preset=preset.id;op->presetName=preset.name;') && outfits.includes('op->preset=id;op->presetName=name;'), 'manual and automatic changes say what they put on');
-console.log('PASS story messages: kMsgStoryEvent for every recorded event, player outfit named in kMsgOutfitChanged, table unchanged');
+console.log('PASS story messages: kMsgStoryEvent with source, category, tier and title; reason on every outfit message; table unchanged');

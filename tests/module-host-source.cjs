@@ -26,7 +26,7 @@ assert(main.includes('DovahHub::ModuleHost::LoadManifests();') && main.includes(
 assert(main.split('DovahHub::ModuleHost::ConnectDovahMenu();').length === 3);
 assert(main.includes('DovahHub::ModuleHost::SetMenuHotkey(DovahHub::Core::OpenKeyName());'));
 // Every wardrobe re-dress tells listeners.
-assert(main.includes('DispatchOutfitChanged(person, outfit ? id : 0, situation);') && main.includes('DOVAHHUB_API::kMsgOutfitChanged'));
+assert(main.includes('DispatchOutfitChanged(person, outfit ? id : 0, situation, a_reason);') && main.includes('DOVAHHUB_API::kMsgOutfitChanged'));
 // Chronicle when it answers, the subtitles otherwise; DovahWheel before Wheeler.
 assert(talk.includes('chat->Subscribe(&desc, &chronicle)') && talk.includes('reading the subtitles itself'));
 assert(main.includes('if (const auto* dovahWheel = DOVAHWHEEL_API::RequestApi())') && main.includes('const bool failed = statusCode ? result != 0 : result < 0;'));

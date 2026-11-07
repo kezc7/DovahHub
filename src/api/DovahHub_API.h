@@ -374,21 +374,27 @@ namespace DOVAHHUB_API
     // 'DHB' 3   {"actor":"<FormKey>"|"player","outfit":3,"situation":"town"}: Wardrobe re-dressed someone,
     // whichever path did it (the Wardrobe tab, the situation tick, a load, a cell attach, this API).
     // outfit 0 = their own outfit (or, for the player, the outfit isn't known).
-    // From 0.96.3 the player's also says which of the player's outfits went on (a different list from
-    // Wardrobe's): {"actor":"player","outfit":0,"situation":"home","playerOutfit":2,"name":"Home clothes",
-    // "how":"automatic"|"manual"}. playerOutfit 0 = what they had on before an automatic change.
+    // From 0.96.3 every one has "reason": what dressed them, "wardrobe" (the Wardrobe tab), "situation"
+    // (they moved, or the player's automatic outfits), "load" (a save loaded), "attach" (their cell loaded)
+    // or "api" (another mod). The player's also says which of the player's outfits went on (a different
+    // list from Wardrobe's): {"actor":"player","outfit":0,"situation":"home","reason":"situation",
+    // "playerOutfit":2,"name":"Home clothes","how":"automatic"|"manual"}. playerOutfit 0 = what they had on
+    // before an automatic change.
     inline constexpr std::uint32_t kMsgOutfitChanged = 0x44484203;
     // 'DHB' 4   reserved for "DovahHub's per-character state is ready"; not sent by API version 1.
     inline constexpr std::uint32_t kMsgSaveLoaded = 0x44484204;
     // 'DHB' 5   from 0.96.3: Your Story recorded an event (only while it's recording that event's category,
     // as the story itself does). One per event, on the game thread, after it's saved:
-    //   {"id":417,"kind":"joined","module":"stable","key":"horse:Skyrim.esm|0x109C5","subject":"Frost",
-    //    "subjectId":"","detail":"","value":0,"location":"Whiterun Stables","date":"Morndas, 17th of Last Seed",
-    //    "days":12.5,"text":"Frost joined me."}
-    // kind is DovahHub's own ("companion", "marriage", "milestone", "quest-complete", "discovery", "level",
-    // "skill", "dragon", "soul", "home", ...) with module "", or, for an event a module sent with
-    // AddStoryEvent, that module's kind ("joined", "lost", "achieved", ...) and its id in module. A milestone
-    // tier is kind "milestone" with the milestone in subject and the tier in value. text is the story's English
-    // sentence; dates are the game's English. Ids only grow within a save.
+    //   {"id":417,"kind":"joined","category":"life","source":"stable","module":"stable",
+    //    "key":"horse:Skyrim.esm|0x109C5:bought","subject":"Frost","subjectId":"","detail":"","value":0,
+    //    "location":"Whiterun Stables","date":"Morndas, 17th of Last Seed","days":12.5,"text":"Frost joined me."}
+    // For an event a module sent with AddStoryEvent: kind is that module's kind ("joined", "acquired", "lost",
+    // "built", "achieved", "found", "defeated", "note"), source and module its id. For DovahHub's own: source
+    // "dovahhub", module "", kind DovahHub's ("companion" when a follower joins, "marriage", "adoption", "home",
+    // "milestone", "quest-complete", "discovery", "level", "skill", "dragon", "soul", ...). category is
+    // "life", "progress", "quests", "exploration" or "combat". A milestone tier is kind "milestone" with
+    // "tier" (1 = the first) and "title" (the tier's name in DovahHub's language, "Wanderer II"); value is then
+    // the count it was earned at. subject is "" when there's none. text is the story's English sentence;
+    // dates are the game's English. Ids only grow within a save.
     inline constexpr std::uint32_t kMsgStoryEvent = 0x44484205;
 }

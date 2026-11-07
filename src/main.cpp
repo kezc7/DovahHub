@@ -17838,25 +17838,28 @@ namespace
     // What they should wear where they are now (their own outfit when the
     // wardrobe has nothing for them).
     // kMsgOutfitChanged to every plugin listening to "DovahHub".
-    void DispatchOutfitChanged(const std::string& a_actor, int a_outfit, int a_situation)
+    // a_reason: what dressed them, "wardrobe" (the Wardrobe tab), "situation" (they moved), "load", "attach"
+    // (their cell loaded) or "api" (another mod).
+    void DispatchOutfitChanged(const std::string& a_actor, int a_outfit, int a_situation, const char* a_reason)
     {
         static constexpr const char* kNames[] = { "everyday", "town", "home", "bed" };
         const nlohmann::json message{ { "actor", a_actor }, { "outfit", (std::max)(0, a_outfit) },
-                                      { "situation", kNames[std::clamp(a_situation, 0, 3)] } };
+                                      { "situation", kNames[std::clamp(a_situation, 0, 3)] }, { "reason", a_reason } };
         DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump());
     }
 
     // The player's: the same message, with which of the player's own outfits went on.
-    void DispatchPlayerOutfitChanged(int a_situation)
+    void DispatchPlayerOutfitChanged(int a_situation, const char* a_reason)
     {
         static constexpr const char* kNames[] = { "everyday", "town", "home", "bed" };
         const auto worn = DovahHub::PlayerOutfits::LastWorn();
         const nlohmann::json message{ { "actor", "player" }, { "outfit", 0 }, { "situation", kNames[std::clamp(a_situation, 0, 3)] },
-                                      { "playerOutfit", worn.id }, { "name", worn.name }, { "how", worn.automatic ? "automatic" : "manual" } };
+                                      { "reason", a_reason }, { "playerOutfit", worn.id }, { "name", worn.name },
+                                      { "how", worn.automatic ? "automatic" : "manual" } };
         DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     }
 
-    bool WardrobeApplyAssigned(RE::Actor* a_actor, bool a_now)
+    bool WardrobeApplyAssigned(RE::Actor* a_actor, bool a_now, const char* a_reason = "wardrobe")
     {
         const int situation = WardrobeSituationOf(a_actor);
         const int id = WardrobeResolve(FormKey(a_actor), situation);
@@ -17867,7 +17870,7 @@ namespace
             QueueHairRetint(a_actor, { 1, 5, 12 });
         }
         const auto* outfit = id > 0 ? WardrobeOutfitById(id) : nullptr;
-        DispatchOutfitChanged(person, outfit ? id : 0, situation);
+        DispatchOutfitChanged(person, outfit ? id : 0, situation, a_reason);
         if (!outfit) {
             return WardrobeDressOwn(a_actor);
         }
@@ -17896,11 +17899,11 @@ namespace
     }
 
     void ScheduleWardrobeReapply(RE::ActorHandle a_handle, RE::FormID a_id, std::chrono::milliseconds a_delay, int a_tries,
-                                 std::uint64_t a_generation)
+                                 std::uint64_t a_generation, const char* a_reason)
     {
-        std::thread([a_handle, a_id, a_delay, a_tries, a_generation]() {
+        std::thread([a_handle, a_id, a_delay, a_tries, a_generation, a_reason]() {
             std::this_thread::sleep_for(a_delay);
-            SKSE::GetTaskInterface()->AddTask([a_handle, a_id, a_tries, a_generation]() {
+            SKSE::GetTaskInterface()->AddTask([a_handle, a_id, a_tries, a_generation, a_reason]() {
                 if (a_generation != g_wardrobeGeneration.load()) {
                     return;  // a load since: the set was cleared
                 }
@@ -17915,14 +17918,14 @@ namespace
                 }
                 if (!actor->Is3DLoaded()) {
                     if (a_tries > 0) {
-                        ScheduleWardrobeReapply(a_handle, a_id, std::chrono::milliseconds(100), a_tries - 1, a_generation);
+                        ScheduleWardrobeReapply(a_handle, a_id, std::chrono::milliseconds(100), a_tries - 1, a_generation, a_reason);
                     } else {
                         done();
                     }
                     return;
                 }
                 done();
-                WardrobeApplyAssigned(actor.get(), false);
+                WardrobeApplyAssigned(actor.get(), false, a_reason);
             });
         }).detach();
     }
@@ -17930,7 +17933,8 @@ namespace
     // Re-dresses an assigned actor once their 3D is loaded: a_delay first, then every 100 ms for
     // up to 20 s. Real time, since a task queued from a task can run in the same frame. Nothing
     // is queued if one is already on its way.
-    void QueueWardrobeReapply(RE::Actor* a_actor, std::chrono::milliseconds a_delay, int a_tries = 200)
+    // a_reason is a string literal ("load", "attach"): it outlives the queued task.
+    void QueueWardrobeReapply(RE::Actor* a_actor, std::chrono::milliseconds a_delay, const char* a_reason, int a_tries = 200)
     {
         if (!a_actor) {
             return;
@@ -17942,7 +17946,7 @@ namespace
                 return;
             }
         }
-        ScheduleWardrobeReapply(a_actor->GetHandle(), id, a_delay, a_tries, g_wardrobeGeneration.load());
+        ScheduleWardrobeReapply(a_actor->GetHandle(), id, a_delay, a_tries, g_wardrobeGeneration.load(), a_reason);
     }
 
     std::atomic<int> g_wardrobeStagger{ 0 };
@@ -17976,7 +17980,7 @@ namespace
                 assigned = g_wardrobeAssigned.contains(actor->GetFormID());
             }
             if (assigned) {
-                QueueWardrobeReapply(actor, NextWardrobeStagger());
+                QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach");
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -18008,7 +18012,7 @@ namespace
             const char* name = actor->GetDisplayFullName();
             logger::info("DovahHub: wardrobe: {} ({:08X}) is now {}; dressing them in {}", name ? name : "?", id,
                          kWardrobeSituationNames[situation], outfit > 0 ? WardrobeOutfitById(outfit)->name : std::string("their own outfit"));
-            WardrobeApplyAssigned(actor, false);
+            WardrobeApplyAssigned(actor, false, "situation");
             SendWardrobeState();
             return;
         }
@@ -18019,7 +18023,7 @@ namespace
     void PlayerAutoOutfitAnnounce(bool ok, const std::string& message)
     {
         if (auto* player = ok ? RE::PlayerCharacter::GetSingleton() : nullptr) {
-            DispatchPlayerOutfitChanged(WardrobeSituationOf(player));
+            DispatchPlayerOutfitChanged(WardrobeSituationOf(player), "situation");
         }
         RE::SendHUDMessage::ShowHUDMessage(DovahHub::NativeText::Text(message).c_str());
         if (!ok) logger::info("DovahHub: {}", message);
@@ -18114,7 +18118,7 @@ namespace
             auto* form = FormFromKey(person);
             auto* actor = form ? form->As<RE::Actor>() : nullptr;
             if (actor && actor->Is3DLoaded()) {
-                QueueWardrobeReapply(actor, std::chrono::milliseconds(500) + NextWardrobeStagger());
+                QueueWardrobeReapply(actor, std::chrono::milliseconds(500) + NextWardrobeStagger(), "load");
                 ++queued;
             }
         }
@@ -18237,11 +18241,12 @@ namespace
         SKSE::GetTaskInterface()->AddTask([](){SendPlayerOutfitState();});
     }
     // An equip that finished: the player was re-dressed.
-    void PlayerOutfitEquipResult(bool ok,const std::string& message)
+    void PlayerOutfitEquipResultFrom(bool ok,const std::string& message,const char* reason)
     {
-        if(auto* player=ok ? RE::PlayerCharacter::GetSingleton() : nullptr) DispatchPlayerOutfitChanged(WardrobeSituationOf(player));
+        if(auto* player=ok ? RE::PlayerCharacter::GetSingleton() : nullptr) DispatchPlayerOutfitChanged(WardrobeSituationOf(player),reason);
         PlayerOutfitResult(ok,message);
     }
+    void PlayerOutfitEquipResult(bool ok,const std::string& message){PlayerOutfitEquipResultFrom(ok,message,"wardrobe");}
     void OnWebPlayerOutfitChange(const char* payload)
     {
         const std::string request=payload ? payload : "";
@@ -19841,7 +19846,7 @@ namespace DovahHub::Core
         {
             g_playerReply = { true, a_ok, a_message };
             logger::info("DovahHub: player outfit (module API): {}", a_message);
-            PlayerOutfitEquipResult(a_ok, a_message);
+            PlayerOutfitEquipResultFrom(a_ok, a_message, "api");
         }
 
         PlayerReply PlayerChange(nlohmann::json a_request, DovahHub::PlayerOutfits::Notify a_notify)
@@ -20097,7 +20102,7 @@ namespace DovahHub::Core
             if (!actor) {
                 return;
             }
-            WardrobeApplyAssigned(actor.get(), true);
+            WardrobeApplyAssigned(actor.get(), true, "api");
             if (g_isOpen) {
                 NotifyWhenDressed(handle);
             }
