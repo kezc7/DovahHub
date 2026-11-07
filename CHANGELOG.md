@@ -1,3 +1,7 @@
+# 0.96.4-beta
+Release candidate.
+- For mod authors: the story and outfit messages carry the fields agreed with Minipets: where a story event came from, its category, and a milestone tier's number and name; and why someone was dressed (the Wardrobe tab, moving somewhere, a load, a cell loading, or another mod). The messages start with this version (HasStoryMessages).
+
 # 0.96.3-beta
 Release candidate.
 - For mod authors: other mods hear what Your Story records (kMsgStoryEvent), and the player's outfit message says which outfit went on. See DovahHub_API.h and MODULE-STYLE.md.
