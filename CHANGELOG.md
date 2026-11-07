@@ -1,3 +1,7 @@
+# 0.96.3-beta
+Release candidate.
+- For mod authors: other mods hear what Your Story records (kMsgStoryEvent), and the player's outfit message says which outfit went on. See DovahHub_API.h and MODULE-STYLE.md.
+
 # 0.96.2-beta
 Release candidate.
 - Body previews of custom followers (and the player) are reused again for the same look; 0.96.1 made a new copy every time, so a follower could run out of previews. A person whose previews are used up now shows their head instead of nothing.
