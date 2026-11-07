@@ -32,4 +32,7 @@ namespace DovahHub::Scrapbook
     void Save(SKSE::SerializationInterface* intfc);
     void Load(SKSE::SerializationInterface* intfc, std::uint32_t version, std::uint32_t length);
     void Revert();
+    // This playthrough's own 16-hex token, made on first use and kept in the co-save: names files that
+    // belong to one character (its story pictures, the player's card picture). Any thread.
+    std::string PlaythroughToken();
 }

@@ -339,6 +339,16 @@ namespace DovahHub::Scrapbook
         }
     }
 
+    std::string PlaythroughToken()
+    {
+        const std::lock_guard lock{ mutex };
+        if (token.empty()) {
+            std::random_device random;
+            token = std::format("{:08x}{:08x}", random(), random());
+        }
+        return token;
+    }
+
     void Revert()
     {
         ready = false;

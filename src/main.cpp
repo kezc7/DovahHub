@@ -8411,6 +8411,12 @@ namespace
 
     void SendPortraitSaved(std::uint32_t a_formId, std::string_view a_name, std::string_view a_reason);
 
+    // The player's card picture, one per playthrough: a new character never shows another's face.
+    std::string CardPictureName()
+    {
+        return "card-" + DovahHub::Scrapbook::PlaythroughToken() + ".png";
+    }
+
     // A card picture goes back to the card, never into a portrait.
     void SendCardPicture(std::string_view a_name, std::string_view a_reason)
     {
@@ -8645,7 +8651,7 @@ namespace
             if (g_portraitRequest.pending) {
                 ReplyPortrait(g_portraitRequest, {}, "failed");
             }
-            g_portraitRequest = PortraitRequest{ true, 0x14, "card-player.png", 0, true, g_characterGeneration.load() };
+            g_portraitRequest = PortraitRequest{ true, 0x14, CardPictureName(), 0, true, g_characterGeneration.load() };
         });
     }
 
@@ -10162,6 +10168,9 @@ namespace
                 if(result.contains("coverPhoto") && result["coverPhoto"].is_object())
                     result["coverPhoto"]["entry"]=DovahHub::Biography::Entry(result["coverPhoto"].value("id",std::uint64_t{0}));
                 result["photos"]=DovahHub::Scrapbook::Enabled();
+                // This playthrough's card picture, for the cover, when there is one.
+                { std::error_code error; const auto card=CardPictureName();
+                  result["cardPicture"]=std::filesystem::is_regular_file(GetPortraitDirectory()/card,error) ? "portraits/"+card : std::string(); }
                 result["generation"]=data["generation"]; result["message"]=message;
                 const auto script="window.dovahhubSetStory && window.dovahhubSetStory("+result.dump(-1,' ',false,nlohmann::json::error_handler_t::replace)+");";
                 g_viewApi->ExecuteJavaScript(g_view,script.c_str());
@@ -18213,6 +18222,14 @@ namespace
     std::vector<ArmorIndexEntry> g_armorIndex;
     std::map<std::string, std::uint32_t> g_wardrobeNaturalHair;  // main thread
 
+    // The page drops what it keeps of the last save (Together, Talk, Homes, Family, outfits, the story...).
+    void TellPageSaveChanging()
+    {
+        if (g_viewApi && g_viewApi->IsValid(g_view)) {
+            g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubSaveChanging && window.dovahhubSaveChanging();");
+        }
+    }
+
     void ClearCharacterFileState()
     {
         g_portraitMap.clear();
@@ -19605,9 +19622,7 @@ namespace
             g_saveReady = false;
             ++g_characterGeneration;
             ClearCharacterFileState();
-            if (g_viewApi && g_viewApi->IsValid(g_view)) {
-                g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubSaveChanging && window.dovahhubSaveChanging();");
-            }
+            TellPageSaveChanging();
             ++g_storyUiRequest;
             DovahHub::Biography::SetReady(false);
             DovahHub::Together::SetReady(false);
@@ -19754,6 +19769,8 @@ namespace
             g_saveReady = true;
             ++g_characterGeneration;
             ClearCharacterFileState();
+            // No kPreLoadGame comes before a new game: the page forgets the last character here.
+            TellPageSaveChanging();
             DovahHub::Biography::SetReady(true);
             DovahHub::Together::SetReady(true);
             DovahHub::Scrapbook::SetReady(true);
@@ -20443,7 +20460,7 @@ namespace DovahHub::Core
         std::filesystem::path file;
         std::string kind;
         if (target.player) {
-            file = folder / "card-player.png";
+            file = folder / CardPictureName();
             kind = "card";
         } else if (const auto chosen = g_portraitMap.find(target.key); chosen != g_portraitMap.end()) {
             file = folder / chosen->second;

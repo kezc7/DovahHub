@@ -462,6 +462,7 @@ namespace DovahHub::Homes
         visits.clear();
         hidden.clear();
         confirmed.clear();
+        verdicts.clear();
         loadedRecord = false;
     }
 }

@@ -142,8 +142,10 @@
     }
     const text = el('div', 'wf-story-cover-text');
     const head = el('div', 'wf-story-cover-head');
+    // This playthrough's card picture only (native names it per playthrough); none until one is made.
     const face = document.createElement('img');
-    face.className = 'wf-story-cover-face'; face.alt = ''; face.src = 'portraits/card-player.png';
+    face.className = 'wf-story-cover-face'; face.alt = '';
+    if (typeof state.cardPicture === 'string' && /^portraits\/card-[0-9a-f]{16}\.png$/.test(state.cardPicture)) face.src = state.cardPicture + '?t=' + Date.now();
     face.addEventListener('error', function () { face.remove(); });
     const names = el('div');
     names.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_888994356d2f")), el('h3', 'wf-story-cover-name', (c.name || DovahHubI18n.message("s_ba1c4c9750b8"))));

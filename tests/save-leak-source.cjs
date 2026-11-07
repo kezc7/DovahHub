@@ -1,0 +1,37 @@
+// SAVE-LEAK (The player: "I don't want stuff leaking through saves"): nothing about one playthrough shows in another
+// save or a new game. Every co-save record is cleared on Revert; the page forgets the last save's views on a
+// new game as on a load; the player's card picture is named per playthrough; the last logged home verdicts
+// and the player's last outfit change are cleared with their save.
+const fs = require('node:fs'), assert = require('node:assert/strict');
+const main = fs.readFileSync('src/main.cpp', 'utf8'), story = fs.readFileSync('web/story.js', 'utf8');
+const homes = fs.readFileSync('src/Homes.cpp', 'utf8'), outfits = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
+const scrap = fs.readFileSync('src/Scrapbook.cpp', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8');
+const body = (src, head) => { const a = src.indexOf(head); assert(a >= 0, head); return src.slice(a, src.indexOf('\n    }\n', a)); };
+// Every record the save writes has its Revert.
+const save = body(main, 'void OnCosaveSave(SKSE::SerializationInterface* a_intfc)');
+const revert = body(main, 'void OnCosaveRevert(SKSE::SerializationInterface*)');
+const pairs = { 'SaveBestiary(': 'g_bestiary.clear();', 'SaveJourney(': 'g_journey.clear();', 'SaveModuleLibrary(': 'g_moduleLibrary.clear();',
+  'SaveEncounters(': 'g_encounters.clear();', 'SaveSeenPeople(': 'g_seenPeople.clear();', 'Family::Save(': 'Family::Revert();',
+  'PlayerOutfits::Save(': 'PlayerOutfits::Revert();', 'Biography::Save(': 'Biography::Revert();', 'Together::Save(': 'Together::Revert();',
+  'Scrapbook::Save(': 'Scrapbook::Revert();', 'Talk::Save(': 'Talk::Revert();', 'Homes::Save(': 'Homes::Revert();', 'kChoicesRecord': 'g_saveRanks.clear();' };
+for (const [written, cleared] of Object.entries(pairs)) {
+  assert(save.includes(written), 'saved: ' + written);
+  assert(revert.includes(cleared), written + ' is cleared on Revert by ' + cleared);
+}
+assert.equal((save.match(/Save\w*\(a_intfc\)|::Save\(a_intfc\)/g) || []).length, Object.keys(pairs).length - 1, 'a new record needs its line here and in Revert');
+assert(revert.includes('ClearCharacterFileState();'));
+// The page forgets the last save on a load and on a new game.
+const pre = main.slice(main.indexOf('case SKSE::MessagingInterface::kPreLoadGame:'), main.indexOf('case SKSE::MessagingInterface::kPreLoadGame:') + 600);
+const fresh = main.slice(main.indexOf('case SKSE::MessagingInterface::kNewGame:'), main.indexOf('case SKSE::MessagingInterface::kNewGame:') + 600);
+assert(pre.includes('TellPageSaveChanging();') && fresh.includes('TellPageSaveChanging();'), 'both clear the page');
+assert(fresh.includes('ClearCharacterFileState();') && fresh.includes('++g_characterGeneration;'));
+assert(/window\.dovahhubSaveChanging = function \(\) \{[\s\S]{0,700}dovahhubTogetherReset[\s\S]{0,400}dovahhubStoryClosed/.test(page), 'the page drops its per-save views');
+// The card picture is this playthrough's.
+assert(!main.includes('"card-player.png"') && !story.includes('card-player.png'), 'no shared card picture');
+assert(main.includes('return "card-" + DovahHub::Scrapbook::PlaythroughToken() + ".png";'));
+assert(scrap.includes('std::string PlaythroughToken()') && /void Revert\(\)[\s\S]{0,200}token\.clear\(\);/.test(scrap), 'the token goes with its save');
+assert(story.includes("/^portraits\\/card-[0-9a-f]{16}\\.png$/.test(state.cardPicture)"), 'the cover shows only the picture native names');
+// State that belonged to the last save.
+assert(/void Revert\(\)[\s\S]{0,400}verdicts\.clear\(\);/.test(homes), 'home verdicts');
+assert(outfits.includes('state={};lastWorn={};'), 'the player\'s last outfit change');
+console.log('PASS save leak: every co-save record reverted, the page reset on load and new game, card picture per playthrough, last verdicts and outfit change cleared');

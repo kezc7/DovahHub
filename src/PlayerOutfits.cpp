@@ -412,7 +412,7 @@ namespace DovahHub::PlayerOutfits
     void Revert()
     {
         {
-            const std::lock_guard lock{mutex};state={};
+            const std::lock_guard lock{mutex};state={};lastWorn={};
         }
         epoch.fetch_add(1);
         working=false;

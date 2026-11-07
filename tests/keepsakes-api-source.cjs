@@ -30,7 +30,7 @@ assert(main.includes('if (!row.excluded) items.push_back(PersonItem(row));') && 
 assert(homes.includes('if (a_cells && helpers.key) (*a_cells)[house].push_back(helpers.key(cell));') && homes.includes('(*a_why)[house] = std::string(Storage::OwnershipCode(evidence));'));
 // Portraits: files only.
 const portrait = main.slice(main.indexOf('    std::string PortraitJson(const char* a_key)'), main.indexOf('    Result AddLibraryEntry('));
-assert(portrait.includes('"card-player.png"') && portrait.includes('g_portraitMap.find(target.key)') && portrait.includes('AutoPortraitName(*face)'));
+assert(portrait.includes('CardPictureName()') && portrait.includes('g_portraitMap.find(target.key)') && portrait.includes('AutoPortraitName(*face)'));
 assert(!/Clone\(|LoadPerson|PortraitRequest/.test(portrait), 'never renders or copies');
 // Library: kept per save, shown on the Keepsakes shelf, opened on the module's tab.
 assert(main.includes("constexpr std::uint32_t kModuleLibraryRecord = 'MLIB';") && main.includes('SaveModuleLibrary(a_intfc);') && main.includes('LoadModuleLibrary(a_intfc, version);'));
