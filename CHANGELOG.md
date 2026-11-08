@@ -1,3 +1,8 @@
+# 0.97.3-beta
+Release candidate.
+- All of DovahHub's game work now runs on the game's main thread, also in load orders where SKSE runs tasks elsewhere (before, it could run at the same time as the game's own update: a crash and freeze risk).
+- Work that waits for the game (moving items in a container, changing a player outfit piece by piece, charging, checking a follower is dressed, scrapbook shots) now lets the game draw between tries.
+
 # 0.97.2-beta
 Release candidate.
 - In load orders where SKSE runs tasks off the game's main thread, other mods now hear DovahHub's messages and requests on the main thread, as promised. DovahHub.log says when a task ran elsewhere.
