@@ -1,3 +1,8 @@
+# 0.97.4-beta
+Release candidate.
+- DovahHub's game work now runs from the game's own frame update, the one place sure to be the game's main thread. In some load orders SKSE runs both of its task queues on other threads, and 0.97.3's work could still end up there. DovahHub.log says which thread the first frame ran on.
+- For mod authors: DovahHub shares this with other mods (RunOnGameThread, IsGameThread and GameThreadId, HasPump), and DovahGameThread.h beside DovahHub_API.h uses it, or hooks the frame itself when DovahHub isn't installed.
+
 # 0.97.3-beta
 Release candidate.
 - All of DovahHub's game work now runs on the game's main thread, also in load orders where SKSE runs tasks elsewhere (before, it could run at the same time as the game's own update: a crash and freeze risk).
