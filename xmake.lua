@@ -75,6 +75,16 @@ target('DovahHubPrismaProbe')
     add_includedirs('tools/DovahHubPrismaProbe/src')
     set_pcxxheader('tools/DovahHubPrismaProbe/src/pch.h')
 
+-- The game-thread pump's queue (src/api/DovahGameThread.h). Built with DovahHub and run after every build: a
+-- failed check fails the build.
+target('dhub-pump-tests')
+    set_kind('binary')
+    add_files('tests/game-thread-pump.cpp')
+    add_includedirs('src')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
+
 -- Save-isolation regression, independent of the game runtime.
 target('dhub-choice-tests')
     set_kind('binary')

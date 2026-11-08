@@ -20,6 +20,12 @@ try {
     }
     git checkout -- xmake-requires.lock 2>$null
 
+    # The build runs it too; run it again here so a release never ships past a failed pump check.
+    xmake run dhub-pump-tests
+    if ($LASTEXITCODE -ne 0) {
+        throw "the game-thread pump's queue test failed ($LASTEXITCODE)"
+    }
+
     $stage = Join-Path $root "dist\DovahHub-v$version"
     if (Test-Path -LiteralPath $stage) {
         Remove-Item -LiteralPath $stage -Recurse -Force
