@@ -16,7 +16,9 @@ num('kLoopIdSE'); num('kUpdateIdSE'); num('kCallOffsetSE');
 assert(/const auto found = HasIds\(\{ loopId, updateId \}\);/.test(header), 'both IDs checked first');
 assert(!/REL::ID\(|RELOCATION_ID\(|REL::Relocation</.test(header), 'no failing lookup');
 assert((header.match(/id2offset\(/g) || []).length === 2, 'id2offset only after the check');
-assert(/if \(code\[0\] != 0xE8\)/.test(header) && /target != base \+ REL::IDDB::get\(\)\.id2offset\(updateId\)/.test(header), 'the call and its target are checked');
+assert(/#if __has_include\(<REL\/IDDB\.h>\)\s*using AddressLibrary = REL::IDDB;\s*using IdsByOffset = REL::Offset2ID;\s*#else\s*using AddressLibrary = REL::IDDatabase;\s*using IdsByOffset = REL::IDDatabase::Offset2ID;\s*#endif/.test(header), 'builds on older and newer CommonLibSSE-NG');
+assert(!/REL::IDDB::|REL::Offset2ID ids/.test(header), 'only through the aliases');
+assert(/if \(code\[0\] != 0xE8\)/.test(header) && /target != base \+ AddressLibrary::get\(\)\.id2offset\(updateId\)/.test(header), 'the call and its target are checked');
 
 const library = process.env.DOVAH_ADDRESS_LIBRARY ||
   '<modlist>/mods/Address Library for SKSE Plugins/SKSE/Plugins/versionlib-1-6-1170-0.bin';

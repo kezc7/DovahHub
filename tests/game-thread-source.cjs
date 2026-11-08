@@ -114,7 +114,7 @@ assert(outfits.includes('DovahHub::GameThread::After(DovahHub::GameThread::kFram
 const scrapbook = read('src/Scrapbook.cpp');
 assert(/void Later\(std::uint64_t eventId, std::uint64_t boundary, int tries, int delayMs\)\s*\{\s*DovahHub::GameThread::After\(std::chrono::milliseconds\(delayMs\), \[eventId, boundary, tries\]\(\) \{ Attempt\(eventId, boundary, tries\); \}\);/.test(scrapbook), 'a scrapbook shot tries again on a timer');
 // The rule modules follow, in the header.
-assert(api.includes('"The game thread" is the game\'s main thread, RE::Main::GetSingleton()->threadID.') && api.includes('AddUITask (UI tasks run on the game thread)'));
+assert(api.includes('"The game thread" is the thread the game\'s frame update runs on, as DovahHub\'s pump sees it') && api.includes('RunOnGameThread (after HasPump), or with DovahGameThread.h') && !api.includes('AddUITask (UI tasks run on the game thread)'));
 // Diagnostics where game work could still find itself off the game thread.
 assert(bio.includes('GameThread::Note("a Your Story event task");') && main.includes('GameThread::Note("Journey\'s load check");'));
 // The milestone tier's title from its life-fact key.
