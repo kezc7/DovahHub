@@ -7,7 +7,7 @@ assert(library.includes('AddUITask([formId, token]')&&library.includes('g_librar
 assert(library.includes('LibraryBookFor(formId)')&&library.includes('RE::BookMenu::OpenMenuFromBaseForm(book)'));
 const sinkStart=source.indexOf('class CraftingMenuSink');
 const sink=source.slice(sinkStart,source.indexOf('void SendCraftResult',sinkStart));
-assert(sink.includes('RE::BookMenu::GetTargetForm()')&&sink.includes('AddTask([token, opening, formId]'));
+assert(sink.includes('RE::BookMenu::GetTargetForm()')&&sink.includes('GameThread::Defer([token, opening, formId]'));
 assert(sink.includes('g_libraryBookReturn.OnMenu(opening, formId)')&&sink.includes('OpenView();'));
 for(const menu of ['MainMenu','LoadingMenu','BookMenu'])assert(sink.includes('ui->IsMenuOpen(RE::'+menu+'::MENU_NAME)'));
 assert(source.slice(source.indexOf('void OnCosaveRevert('),source.indexOf('void RefreshSettings(Host')).includes('g_libraryBookReturn.Cancel()'));

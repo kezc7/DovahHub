@@ -17,7 +17,7 @@ assert(feature.includes('FormKey(actor) != id'));
 assert(feature.includes('token != g_obodyPresetRequest.load() || !PageShowing() || g_closePending'));
 assert(feature.includes('EscapeJavaScriptString(preset)'));
 const callback=part('class OBodyPresetReply','void OnWebGetOBodyPreset');
-assert(callback.includes('value.IsString()')&&callback.includes('SKSE::GetTaskInterface()->AddTask'));
+assert(callback.includes('value.IsString()')&&callback.includes('DovahHub::GameThread::Defer('));
 assert(!callback.includes('RE::Actor*'));
 assert(part('void OnCosaveRevert(','void RefreshSettings(Host::View::ViewHandle view, const char* outcome);').includes('++g_obodyPresetRequest'));
 assert(part('void CloseView()','bool OpenView()').includes('++g_obodyPresetRequest'));

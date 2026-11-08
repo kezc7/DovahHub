@@ -16,7 +16,7 @@ assert(native.includes('helpers.known(actor)')&&native.includes('IsPlayerTeammat
 // Resident identity and role are separate, including for unloaded actor forms.
 assert(native.includes('"refId", actor->GetFormID()')&&native.includes('"name", Name(actor)')&&native.includes('"role"'));
 // Visits come from the game thread under a save epoch; the form map is read under its lock.
-assert(native.includes('boundary != epoch.load()')&&native.includes('SKSE::GetTaskInterface()->AddTask')&&native.includes('RE::BSReadLockGuard guard{ mapLock }'));
+assert(native.includes('boundary != epoch.load()')&&native.includes('DovahHub::GameThread::Defer(')&&native.includes('RE::BSReadLockGuard guard{ mapLock }'));
 assert(native.includes('visits.size() < 64')&&native.includes('Storage::kMaxCoSaveBytes'));
 assert(header.includes('kVersion = 3')&&native.includes('hidden')&&header.includes('std::string Change'));
 assert(native.includes('Storage::Decode')&&native.includes('existing state was preserved')&&!/visits\.clear\(\).*hidden\.clear\(\)/s.test(native.slice(native.indexOf('void Load('),native.indexOf('void Revert('))));

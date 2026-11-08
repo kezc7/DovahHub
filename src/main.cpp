@@ -1071,7 +1071,7 @@ namespace
 
     void OnWebGetMuseum(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() { SendMuseum(); });
+        DovahHub::GameThread::Defer([]() { SendMuseum(); });
     }
 
     // Page: {send, page}: the next page of that send, or one that didn't arrive.
@@ -1080,7 +1080,7 @@ namespace
         logger::info("DovahHub: museum page request received: {}", a_payload ? a_payload : "");
         const auto send = static_cast<std::uint32_t>(ExtractJsonNumberField(a_payload, "send").value_or(0.0));
         const auto page = static_cast<std::size_t>((std::max)(0.0, ExtractJsonNumberField(a_payload, "page").value_or(0.0)));
-        SKSE::GetTaskInterface()->AddTask([send, page]() {
+        DovahHub::GameThread::Defer([send, page]() {
             if (send != g_museumSend || page >= g_museumPages.size() || !g_viewApi || !g_viewApi->IsValid(g_museumView)) {
                 logger::info("DovahHub: museum page {} of send {} not sent (current send {}, {} page(s))", page + 1, send, g_museumSend, g_museumPages.size());
                 return;
@@ -2256,7 +2256,7 @@ namespace
             return;
         }
         shown = true;
-        SKSE::GetTaskInterface()->AddTask([]() {
+        DovahHub::GameThread::Defer([]() {
             const char* ok = "OK";
             if (auto* settings = RE::GameSettingCollection::GetSingleton()) {
                 if (auto* setting = settings->GetSetting("sOk")) {
@@ -2669,8 +2669,8 @@ namespace
             std::string script = "window.dovahhubImageData({\"path\":" + EscapeJavaScriptString(path) + ",\"dataUrl\":";
             script += dataUrl.empty() ? std::string("null") : "\"" + dataUrl + "\"";
             script += "});";
-            if (auto* tasks = SKSE::GetTaskInterface()) {
-                tasks->AddTask([script = std::move(script), generation]() {
+            if (SKSE::GetTaskInterface()) {
+                DovahHub::GameThread::Defer([script = std::move(script), generation]() {
                     if (generation != g_characterGeneration.load()) return;
                     if (g_viewApi && g_viewApi->IsValid(g_view)) {
                         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
@@ -3562,7 +3562,7 @@ namespace
         }
 
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([id, note, generation]() {
+        DovahHub::GameThread::Defer([id, note, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             LoadNotes();
             if (note.empty()) {
@@ -3680,7 +3680,7 @@ namespace
             return;
         }
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([id, hasRank, rank, hasExcluded, excluded, generation]() {
+        DovahHub::GameThread::Defer([id, hasRank, rank, hasExcluded, excluded, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             LoadPersonPrefs();
             if (hasRank && !rank.empty() && !IsKnownRank(rank)) {
@@ -3728,7 +3728,7 @@ namespace
             }
         }
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([names, order, generation]() {
+        DovahHub::GameThread::Defer([names, order, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             LoadPersonPrefs();
             g_customRanks = names;
@@ -3870,7 +3870,7 @@ namespace
                 }
             }
 
-            SKSE::GetTaskInterface()->AddTask([companionId = std::move(companionId), chosenPath, generation]() {
+            DovahHub::GameThread::Defer([companionId = std::move(companionId), chosenPath, generation]() {
                 g_portraitPickerOpen.store(false);
                 if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
                 ImportPortrait(companionId, chosenPath);
@@ -3897,7 +3897,7 @@ namespace
             return;
         }
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([id, generation]() {
+        DovahHub::GameThread::Defer([id, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             RemovePortrait(id);
         });
@@ -4659,7 +4659,7 @@ namespace
         // No 3D view on screen. The game's 3D session keeps running while DovahHub is open, so
         // without this the last box stayed shaded on every other tab. A person on screen keeps theirs.
         if (ExtractJsonBoolField(a_payload, "hide", false)) {
-            SKSE::GetTaskInterface()->AddTask([]() {
+            DovahHub::GameThread::Defer([]() {
                 if (!(PersonShown() && g_personBoxVisible.load())) {
                     g_item3DBox.valid = false;
                 }
@@ -4680,7 +4680,7 @@ namespace
             box.shade = static_cast<float>(std::clamp(*shade, 0.0, 0.95));
         }
         ReadBackdropColour(a_payload, box);
-        SKSE::GetTaskInterface()->AddTask([box]() {
+        DovahHub::GameThread::Defer([box]() {
             // The page sends the item box only while an item view shows, so a person still shown gives way.
             if (PersonShown()) {
                 RemovePerson(true);
@@ -4701,7 +4701,7 @@ namespace
         if (!std::isfinite(yaw) || !std::isfinite(pitch) || (yaw == 0.0f && pitch == 0.0f)) {
             return;
         }
-        SKSE::GetTaskInterface()->AddTask([yaw, pitch]() {
+        DovahHub::GameThread::Defer([yaw, pitch]() {
             auto* manager = RE::Inventory3DManager::GetSingleton();
             if (!g_item3DActive.load() || !manager) {
                 return;
@@ -4734,7 +4734,7 @@ namespace
             ExtractJsonNumberField(a_payload, "viewW").value_or(0.0), ExtractJsonNumberField(a_payload, "viewH").value_or(0.0));
         const RE::NiPoint3 position{ static_cast<float>(*x), static_cast<float>(*y), static_cast<float>(*z) };
         const float size = static_cast<float>(std::clamp(*scale, 0.05, 20.0));
-        SKSE::GetTaskInterface()->AddTask([position, size, box]() {
+        DovahHub::GameThread::Defer([position, size, box]() {
             auto* manager = RE::Inventory3DManager::GetSingleton();
             if (!g_item3DActive.load() || !manager) {
                 return;
@@ -4753,7 +4753,7 @@ namespace
             std::uint32_t formValue = 0;
             const auto [end, error] = std::from_chars(formId.data(), formId.data() + formId.size(), formValue);
             const std::uint32_t id = error == std::errc{} && end == formId.data() + formId.size() ? formValue : 0;
-            SKSE::GetTaskInterface()->AddTask([id]() { LoadNativeItem3D(id); });
+            DovahHub::GameThread::Defer([id]() { LoadNativeItem3D(id); });
             return;
         }
         if (!g_nifViewApi || g_previewSurface == Meridian::UI::RenderLayer::INVALID_SURFACE_HANDLE) {
@@ -5814,12 +5814,11 @@ namespace
         if (g_mapResendQueued.exchange(true)) {
             return;
         }
-        auto* tasks = SKSE::GetTaskInterface();
-        if (!tasks) {
+        if (!SKSE::GetTaskInterface()) {
             g_mapResendQueued = false;
             return;
         }
-        tasks->AddTask([]() {
+        DovahHub::GameThread::Defer([]() {
             g_mapResendQueued = false;
             if (g_isOpen && g_viewApi && g_viewApi->IsValid(g_view)) {
                 RefreshMap(g_view);
@@ -5972,7 +5971,7 @@ namespace
         {
             const bool valid = value.IsString();
             const std::string preset = valid ? std::string(value.GetString()) : std::string();
-            SKSE::GetTaskInterface()->AddTask([token = token, id = id, refId = refId, generation = generation, valid, preset]() {
+            DovahHub::GameThread::Defer([token = token, id = id, refId = refId, generation = generation, valid, preset]() {
                 SendOBodyPreset(token, id, refId, generation, valid ? "ready" : "failed", preset);
             });
         }
@@ -5992,7 +5991,7 @@ namespace
         if (id.empty() || id.size() > 512 || !std::isfinite(ref) || ref < 1 || ref > 4294967295.0 || ref != std::floor(ref) ||
             !std::isfinite(generation) || generation < 1 || generation > 9007199254740991.0 || generation != std::floor(generation)) return;
         const auto token = ++g_obodyPresetRequest;
-        SKSE::GetTaskInterface()->AddTask([token, id, refId = static_cast<RE::FormID>(ref), generation = static_cast<std::uint64_t>(generation)]() {
+        DovahHub::GameThread::Defer([token, id, refId = static_cast<RE::FormID>(ref), generation = static_cast<std::uint64_t>(generation)]() {
             if (token != g_obodyPresetRequest.load() || !PageShowing() || g_closePending) return;
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(refId);
@@ -6218,7 +6217,7 @@ namespace
             if (actorIds.empty()) {
                 return;
             }
-            SKSE::GetTaskInterface()->AddTask([actorIds]() { CountOStimEncounter(actorIds); });
+            DovahHub::GameThread::Defer([actorIds]() { CountOStimEncounter(actorIds); });
         }
     };
 
@@ -7460,12 +7459,12 @@ namespace
 
     void OnWebFamilyGet(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([](){ RefreshFamily(g_view); });
+        DovahHub::GameThread::Defer([](){ RefreshFamily(g_view); });
     }
     void OnWebFamilySearch(const char* payload)
     {
         const auto query=ExtractJsonStringField(payload,"query");
-        SKSE::GetTaskInterface()->AddTask([query](){
+        DovahHub::GameThread::Defer([query](){
             if (!g_viewApi || !g_viewApi->IsValid(g_view)) return;
             const auto result=DovahHub::Family::Search(query);
             const std::string script="window.dovahhubFamilyCandidates("+result.dump(-1,' ',false,nlohmann::json::error_handler_t::replace)+");";
@@ -7475,7 +7474,7 @@ namespace
     void OnWebFamilyChange(const char* payload)
     {
         const std::string request=payload ? payload : "";
-        SKSE::GetTaskInterface()->AddTask([request](){
+        DovahHub::GameThread::Defer([request](){
             if (!g_viewApi || !g_viewApi->IsValid(g_view)) return;
             const auto error=DovahHub::Family::Change(request);
             const auto submitted=nlohmann::json::parse(request,nullptr,false);
@@ -8558,7 +8557,7 @@ namespace
                 ok = file.good();
                 mz_free(png);
             }
-            SKSE::GetTaskInterface()->AddTask([ok, formId, name, request]() {
+            DovahHub::GameThread::Defer([ok, formId, name, request]() {
                 if (request.generation != g_characterGeneration.load()) return;
                 if (!ok) {
                     logger::warn("DovahHub: portrait of {:08X} not written", formId);
@@ -8597,7 +8596,7 @@ namespace
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         if (!(refId >= 1.0 && refId <= 4294967295.0) || refId != std::floor(refId)) {
-            SKSE::GetTaskInterface()->AddTask([]() { RemovePerson(true); });
+            DovahHub::GameThread::Defer([]() { RemovePerson(true); });
             return;
         }
         // "head" (the default): their FaceGen head file, for anyone. "body":
@@ -8607,7 +8606,7 @@ namespace
         g_peopleNoHead = false;
         g_personStatus.store(static_cast<int>(PersonStatus::Loading));  // at once, for the page's polls
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([formId, fullBody, generation]() {
+        DovahHub::GameThread::Defer([formId, fullBody, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             logger::info("DovahHub: person {:08X} {} request: game 3D active {}", formId,
                          fullBody ? "body" : "head", g_item3DActive.load());
@@ -8644,7 +8643,7 @@ namespace
     // saved as portraits/card-player.png.
     void OnWebCardPicture(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() {
+        DovahHub::GameThread::Defer([]() {
             if (!PersonShown()) {
                 SendCardPicture({}, "nomodel");
                 return;
@@ -8701,7 +8700,7 @@ namespace
         const std::string payload = a_payload ? a_payload : "";
         if (payload.size() > 600 * 1024) return;
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([payload, generation]() {
+        DovahHub::GameThread::Defer([payload, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             const auto data = nlohmann::json::parse(payload, nullptr, false);
             if (!data.is_object()) return;
@@ -8764,7 +8763,7 @@ namespace
                     }
                 }
                 const auto shown = target.u8string();
-                SKSE::GetTaskInterface()->AddTask([ok, text = std::string(shown.begin(), shown.end()), generation]() {
+                DovahHub::GameThread::Defer([ok, text = std::string(shown.begin(), shown.end()), generation]() {
                     if (generation != g_characterGeneration.load()) return;
                     logger::info("DovahHub: character card {} {}", ok ? "saved to" : "not saved:", text);
                     SendCardSaved(ok, ok ? text : std::string("The card could not be saved."));
@@ -8783,7 +8782,7 @@ namespace
         }
         const auto formId = static_cast<std::uint32_t>(refId);
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([formId, generation]() {
+        DovahHub::GameThread::Defer([formId, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             const auto key = FaceGenKeyFor(RE::TESForm::LookupByID<RE::Actor>(formId));
             if (!key) {
@@ -8837,7 +8836,7 @@ namespace
         if (visible && box.valid) {
             g_peopleSurfaceSize.store((std::min)(box.w, box.h));
         }
-        SKSE::GetTaskInterface()->AddTask([box, visible]() {
+        DovahHub::GameThread::Defer([box, visible]() {
             g_personBox = box;
             g_personBoxVisible.store(visible && box.valid);
             if (PersonShown() && visible && box.valid) {
@@ -10119,7 +10118,7 @@ namespace
 
     void OnWebGetStats(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() { RefreshStats(g_view); });
+        DovahHub::GameThread::Defer([]() { RefreshStats(g_view); });
     }
 
     void StoryRequest(const char* raw,bool action)
@@ -10129,7 +10128,7 @@ namespace
         if(payload.size()>(action ? DovahHub::Biography::kMaxBytes+65536 : 4096)) return;
         const auto request=++g_storyUiRequest;
         const auto boundary=DovahHub::Biography::Epoch();
-        SKSE::GetTaskInterface()->AddTask([payload,request,boundary,action]() {
+        DovahHub::GameThread::Defer([payload,request,boundary,action]() {
             if(request!=g_storyUiRequest.load() || boundary!=DovahHub::Biography::Epoch() || !PageShowing() || g_closePending || !ModuleOn(Module::Story)) return;
             try {
                 const auto data=nlohmann::json::parse(payload);
@@ -10356,7 +10355,7 @@ namespace
                 return RE::BSEventNotifyControl::kContinue;
             }
             const auto formId = a_event->formID;
-            SKSE::GetTaskInterface()->AddTask([formId]() {
+            DovahHub::GameThread::Defer([formId]() {
                 auto* quest = RE::TESForm::LookupByID<RE::TESQuest>(formId);
                 // Only quests the journal shows, as Your Story counts them: not scripted scenes.
                 if (!quest || !quest->IsCompleted() || quest->GetType() == RE::QUEST_DATA::Type::kNone ||
@@ -11039,7 +11038,7 @@ namespace
             }
             logger::info("DovahHub: Mods tab: reading {}", paged ? "MCM super SEEDED's ten pages" : "SkyUI's list");
 
-            SKSE::GetTaskInterface()->AddTask([configs = std::move(configs), names = std::move(names)]() mutable {
+            DovahHub::GameThread::Defer([configs = std::move(configs), names = std::move(names)]() mutable {
                 g_mcmConfigs = std::move(configs);
                 g_mcmNames = std::move(names);
 
@@ -11083,7 +11082,7 @@ namespace
         auto object = g_mcmOpen;
         const bool started = start(object, [object, slot, generation]() {
             auto page = ReadMcmPage(object);
-            SKSE::GetTaskInterface()->AddTask([page = std::move(page), slot, generation]() {
+            DovahHub::GameThread::Defer([page = std::move(page), slot, generation]() {
                 if (generation != g_mcmGeneration || slot != g_mcmOpenSlot) {
                     return;
                 }
@@ -11140,7 +11139,7 @@ namespace
             // Wait for the previous menu to close before opening the next,
             // as SkyUI's OnModSelect does in one script function.
             return CallMcm(previous, "CloseConfig", [object, read = std::move(read)]() {
-                SKSE::GetTaskInterface()->AddTask([object, read]() {
+                DovahHub::GameThread::Defer([object, read]() {
                     if (object == g_mcmOpen && !CallMcm(object, "OpenConfig", read)) {
                         SendMcmResult(false, "This mod's menu didn't respond (OpenConfig).");
                     }
@@ -11173,7 +11172,7 @@ namespace
         CallMcm(object, "HighlightOption", [object, slot, index, generation]() {
             const auto* info = McmVariable(object, "_infoText");
             std::string text = info ? McmString(*info) : std::string();
-            SKSE::GetTaskInterface()->AddTask([text = std::move(text), slot, index, generation]() {
+            DovahHub::GameThread::Defer([text = std::move(text), slot, index, generation]() {
                 if (generation != g_mcmGeneration || slot != g_mcmOpenSlot) {
                     return;
                 }
@@ -11213,7 +11212,7 @@ namespace
     // game thread.
     void OnWebGetMods(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() { RequestMcmMods(); });
+        DovahHub::GameThread::Defer([]() { RequestMcmMods(); });
     }
 
     void OnWebOpenMod(const char* a_payload)
@@ -11223,7 +11222,7 @@ namespace
             logger::warn("DovahHub: MCM open rejected because the payload was malformed");
             return;
         }
-        SKSE::GetTaskInterface()->AddTask([slot = *id]() { OpenMcmMod(slot); });
+        DovahHub::GameThread::Defer([slot = *id]() { OpenMcmMod(slot); });
     }
 
     void OnWebOpenModPage(const char* a_payload)
@@ -11234,7 +11233,7 @@ namespace
             logger::warn("DovahHub: MCM page request rejected because the payload was malformed");
             return;
         }
-        SKSE::GetTaskInterface()->AddTask([slot = *id, page = *page]() { OpenMcmPage(slot, page); });
+        DovahHub::GameThread::Defer([slot = *id, page = *page]() { OpenMcmPage(slot, page); });
     }
 
     void OnWebHighlightModOption(const char* a_payload)
@@ -11244,12 +11243,12 @@ namespace
         if (!id || !index) {
             return;
         }
-        SKSE::GetTaskInterface()->AddTask([slot = *id, index = *index]() { HighlightMcmOption(slot, index); });
+        DovahHub::GameThread::Defer([slot = *id, index = *index]() { HighlightMcmOption(slot, index); });
     }
 
     void OnWebCloseMod(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() { CloseMcmMod("left the Mods tab"); });
+        DovahHub::GameThread::Defer([]() { CloseMcmMod("left the Mods tab"); });
     }
 
     // --- Changing MCM options. SkyUI's menu calls these on the mod's SKI_ConfigBase:
@@ -11274,7 +11273,7 @@ namespace
     {
         std::thread([a_object, a_done]() {
             std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-            SKSE::GetTaskInterface()->AddTask([a_object, a_done]() {
+            DovahHub::GameThread::Defer([a_object, a_done]() {
                 if (a_done->load()) {
                     return;
                 }
@@ -11314,7 +11313,7 @@ namespace
         if (text.size() > 1024) {
             text.resize(1024);
         }
-        SKSE::GetTaskInterface()->AddTask([slot, index, action, kind, value, text]() {
+        DovahHub::GameThread::Defer([slot, index, action, kind, value, text]() {
             if (!g_mcmOpen || slot != g_mcmOpenSlot || index < 0 || index >= kMcmSlots) {
                 SendMcmResult(false, "That menu isn't open any more.");
                 return;
@@ -11324,7 +11323,7 @@ namespace
             const auto done = std::make_shared<std::atomic<bool>>(false);
             const auto thenRefresh = [slot, generation, done]() {
                 done->store(true);
-                SKSE::GetTaskInterface()->AddTask([slot, generation]() {
+                DovahHub::GameThread::Defer([slot, generation]() {
                     if (generation == g_mcmGeneration && slot == g_mcmOpenSlot) {
                         RefreshMcmPage(slot);
                     }
@@ -11385,7 +11384,7 @@ namespace
                         const auto* start = McmVariable(object, "_inputStartText");
                         dialog["textRaw"] = start ? McmString(*start) : std::string();
                     }
-                    SKSE::GetTaskInterface()->AddTask([dialog, slot, index, generation]() mutable {
+                    DovahHub::GameThread::Defer([dialog, slot, index, generation]() mutable {
                         if (generation != g_mcmGeneration || slot != g_mcmOpenSlot) {
                             return;
                         }
@@ -11876,7 +11875,7 @@ namespace
         for (const auto& key : kViewStateKeys) {
             values.emplace_back(key.field, CleanViewStateValue(ExtractJsonStringField(a_payload, key.field)));
         }
-        SKSE::GetTaskInterface()->AddTask([values]() {
+        DovahHub::GameThread::Defer([values]() {
             for (const auto& [field, value] : values) {
                 auto& slot = g_viewState[field];
                 if (slot != value) {
@@ -11963,7 +11962,7 @@ namespace
         RestoreImproveMenu();
         RestoreGiftMenu();
         SetHudHiddenForDovahHub(false);
-        SKSE::GetTaskInterface()->AddTask([gameMenuStays]() { StopNativeItem3D(!gameMenuStays); });
+        DovahHub::GameThread::Defer([gameMenuStays]() { StopNativeItem3D(!gameMenuStays); });
 
         // The open mod menu closes with us.
         CloseMcmMod("DovahHub closed");
@@ -12341,7 +12340,7 @@ namespace
                     break;
                 }
             }
-            SKSE::GetTaskInterface()->AddTask([]() {
+            DovahHub::GameThread::Defer([]() {
                 if (g_isOpen) {
                     StartNativeItem3D();
                 }
@@ -12443,30 +12442,27 @@ namespace
 
     void RunChargeRequest(ChargeRequest a_request, int a_tries)
     {
-        std::thread([a_request, a_tries]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
-            SKSE::GetTaskInterface()->AddUITask([a_request, a_tries]() {
-                auto* ui = RE::UI::GetSingleton();
-                const auto menu = ui ? ui->GetMenu<RE::InventoryMenu>() : RE::GPtr<RE::InventoryMenu>{};
-                const bool ready = menu && menu->uiMovie && menu->fxDelegate && menu->GetRuntimeData().itemList &&
-                                   !menu->GetRuntimeData().itemList->items.empty();
-                if (menu && menu->uiMovie) {
-                    menu->uiMovie->SetVisible(false);  // never shown over DovahHub
-                }
-                if (!ready) {
-                    if (a_tries > 0) {
-                        RunChargeRequest(a_request, a_tries - 1);
-                        return;
-                    }
-                    logger::warn("DovahHub: charge: the game's inventory menu didn't open");
-                    SendChargeResult({ { "formId", std::to_string(a_request.formId) }, { "ok", false }, { "message", "The game's inventory didn't open." } });
-                    FinishChargeMenu();
+        DovahHub::GameThread::After(std::chrono::milliseconds(50), [a_request, a_tries]() {
+            auto* ui = RE::UI::GetSingleton();
+            const auto menu = ui ? ui->GetMenu<RE::InventoryMenu>() : RE::GPtr<RE::InventoryMenu>{};
+            const bool ready = menu && menu->uiMovie && menu->fxDelegate && menu->GetRuntimeData().itemList &&
+                               !menu->GetRuntimeData().itemList->items.empty();
+            if (menu && menu->uiMovie) {
+                menu->uiMovie->SetVisible(false);  // never shown over DovahHub
+            }
+            if (!ready) {
+                if (a_tries > 0) {
+                    RunChargeRequest(a_request, a_tries - 1);
                     return;
                 }
-                ChargeWithMenu(menu.get(), a_request);
+                logger::warn("DovahHub: charge: the game's inventory menu didn't open");
+                SendChargeResult({ { "formId", std::to_string(a_request.formId) }, { "ok", false }, { "message", "The game's inventory didn't open." } });
                 FinishChargeMenu();
-            });
-        }).detach();
+                return;
+            }
+            ChargeWithMenu(menu.get(), a_request);
+            FinishChargeMenu();
+        });
     }
 
     // Page: {formId, gem (index, -1 = list the gems), gemText}.
@@ -12488,7 +12484,7 @@ namespace
             SendChargeResult({ { "formId", text }, { "ok", false }, { "message", "Still busy with the last one." } });
             return;
         }
-        SKSE::GetTaskInterface()->AddTask([charge]() {
+        DovahHub::GameThread::Defer([charge]() {
             auto* ui = RE::UI::GetSingleton();
             auto* queue = RE::UIMessageQueue::GetSingleton();
             if (!ui || !queue || ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME)) {
@@ -12692,7 +12688,7 @@ namespace
                                        ? static_cast<std::int32_t>(*requested)
                                        : 1;
 
-        SKSE::GetTaskInterface()->AddTask([formId, action, count]() {
+        DovahHub::GameThread::Defer([formId, action, count]() {
             const auto outcome = PerformInventoryAction(formId, action, count);
             logger::info("DovahHub: inventory action {} on {:08X} -> {} ({})", action, formId, outcome.ok ? "ok" : "refused", outcome.message);
 
@@ -12716,7 +12712,7 @@ namespace
             // Refresh on the next task so the change has applied, then say
             // how it went (the refreshed inventory arrives first).
             const auto finish = [](bool ok, std::string message) {
-                SKSE::GetTaskInterface()->AddTask([ok, message = std::move(message)]() {
+                DovahHub::GameThread::Defer([ok, message = std::move(message)]() {
                     LogPlayerExtraLock("inventory action");
                     std::optional<InventoryMap> inventory;
                     if (auto* player = RE::PlayerCharacter::GetSingleton()) {
@@ -12736,7 +12732,7 @@ namespace
             if (outcome.ok && !outcome.followUp.empty()) {
                 // Hand move: the unequip is done; equip into the other hand
                 // on the next task, re-validated from scratch.
-                SKSE::GetTaskInterface()->AddTask([formId, followUp = outcome.followUp, finish]() {
+                DovahHub::GameThread::Defer([formId, followUp = outcome.followUp, finish]() {
                     const auto second = PerformInventoryAction(formId, followUp, 1);
                     logger::info("DovahHub: inventory action {} on {:08X} -> {} ({})", followUp, formId, second.ok ? "ok" : "refused", second.message);
                     finish(second.ok, second.message);
@@ -12884,12 +12880,12 @@ namespace
             return;
         }
 
-        SKSE::GetTaskInterface()->AddTask([formId, action]() {
+        DovahHub::GameThread::Defer([formId, action]() {
             const auto outcome = PerformMagicAction(formId, action);
             logger::info("DovahHub: magic action {} on {:08X} -> {} ({})", action, formId, outcome.ok ? "ok" : "refused", outcome.message);
             const bool ok = outcome.ok;
             const std::string message = outcome.message;
-            SKSE::GetTaskInterface()->AddTask([ok, message]() {
+            DovahHub::GameThread::Defer([ok, message]() {
                 LogPlayerExtraLock("magic action");
                 RefreshSpells(g_view);
                 RefreshCharacter(g_view);
@@ -12910,7 +12906,7 @@ namespace
     // hotkey would.
     void OnWebOpenWorldMap(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() {
+        DovahHub::GameThread::Defer([]() {
             logger::info("DovahHub: open world map requested");
             CloseView();
             if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
@@ -12925,7 +12921,7 @@ namespace
     // Fallback: the game's Journal, where the player picks System, then Mod Configuration.
     void OnWebOpenGameMenu(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() {
+        DovahHub::GameThread::Defer([]() {
             logger::info("DovahHub: game menu requested from the Mods tab");
             CloseView();
             // Ask for the Journal only once our focus menu has really closed; asking in the same frame
@@ -12939,7 +12935,7 @@ namespace
                     }
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                SKSE::GetTaskInterface()->AddTask([]() {
+                DovahHub::GameThread::Defer([]() {
                     if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
                         queue->AddMessage(RE::JournalMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kShow, nullptr);
                         logger::info("DovahHub: Journal menu show queued (after DovahHub's focus closed)");
@@ -13140,7 +13136,7 @@ namespace
             return;
         }
 
-        SKSE::GetTaskInterface()->AddTask([formId, action]() {
+        DovahHub::GameThread::Defer([formId, action]() {
             auto* book = LibraryBookFor(formId);
             if (!book) {
                 logger::warn("DovahHub: library {} on {:08X} refused because it is not a read book", action, formId);
@@ -13170,7 +13166,7 @@ namespace
                 auto* ui = RE::UI::GetSingleton();
                 if (!book || !ui || ui->IsMenuOpen(RE::BookMenu::MENU_NAME)) {
                     logger::warn("DovahHub: library read {:08X} skipped because the book/menu was unavailable", formId);
-                    SKSE::GetTaskInterface()->AddTask([token]() {
+                    DovahHub::GameThread::Defer([token]() {
                         if (g_libraryBookReturn.Matches(token)) g_libraryBookReturn.Cancel();
                     });
                     return;
@@ -13301,13 +13297,13 @@ namespace
             DovahHub::ModuleHost::SetOpen(true);
             g_viewApi->ExecuteJavaScript(g_view,"window.dovahhubStoryResume && window.dovahhubStoryResume();");
             logger::info("DovahHub: TEST view open");
-            SKSE::GetTaskInterface()->AddTask([]() { DovahHub::Together::Checkpoint(); });
+            DovahHub::GameThread::Defer([]() { DovahHub::Together::Checkpoint(); });
             SetHudHiddenForDovahHub(true);
-            SKSE::GetTaskInterface()->AddTask([]() { StartNativeItem3D(); });
+            DovahHub::GameThread::Defer([]() { StartNativeItem3D(); });
             const auto view = g_view;
             const auto generation = g_characterGeneration.load();
             if (!a_screen.empty()) {
-                SKSE::GetTaskInterface()->AddTask([view, first = std::move(a_first), screen = std::string(a_screen), generation]() {
+                DovahHub::GameThread::Defer([view, first = std::move(a_first), screen = std::string(a_screen), generation]() {
                     if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
                     if (first) {
                         first(view);
@@ -13318,7 +13314,7 @@ namespace
                 });
                 return true;
             }
-            SKSE::GetTaskInterface()->AddTask([view, generation]() {
+            DovahHub::GameThread::Defer([view, generation]() {
                 if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
                 RefreshEverything(view);
             });
@@ -13971,7 +13967,7 @@ namespace
         const auto button = ControlFromName(ExtractJsonStringField(a_payload, "openButton"));
         const auto key = ExtractJsonNumberField(a_payload, "openKey");
 
-        SKSE::GetTaskInterface()->AddTask([controllerEnabled, modifier, button, key]() {
+        DovahHub::GameThread::Defer([controllerEnabled, modifier, button, key]() {
             const bool keyValid = key && std::isfinite(*key) && *key >= 0.0 && *key <= 255.0 &&
                                   *key == std::floor(*key) && IsAllowedOpenScanCode(static_cast<std::uint32_t>(*key));
             if (!modifier || !button || !IsValidOpenChord(*modifier, *button) || !keyValid) {
@@ -14012,7 +14008,7 @@ namespace
     void OnWebSetTheme(const char* a_payload)
     {
         const std::string theme = ExtractJsonStringField(a_payload, "theme");
-        SKSE::GetTaskInterface()->AddTask([theme]() {
+        DovahHub::GameThread::Defer([theme]() {
             if (!IsKnownTheme(theme)) {
                 logger::warn("DovahHub: theme save rejected ({})", theme);
                 RefreshSettings(g_view, "invalid");
@@ -14028,7 +14024,7 @@ namespace
     void OnWebSetLanguage(const char* a_payload)
     {
         const auto language = ExtractJsonStringField(a_payload, "language");
-        SKSE::GetTaskInterface()->AddTask([language]() {
+        DovahHub::GameThread::Defer([language]() {
             if (!IsKnownLanguage(language)) {
                 RefreshSettings(g_view, "invalid");
                 return;
@@ -14045,7 +14041,7 @@ namespace
     void OnWebSetRelationshipsLayout(const char* a_payload)
     {
         const std::string layout = ExtractJsonStringField(a_payload, "layout");
-        SKSE::GetTaskInterface()->AddTask([layout]() {
+        DovahHub::GameThread::Defer([layout]() {
             if (!IsKnownRelationshipsLayout(layout)) {
                 logger::warn("DovahHub: relationships layout save rejected ({})", layout);
                 RefreshSettings(g_view, "invalid");
@@ -14065,7 +14061,7 @@ namespace
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         const bool hasStations = std::string_view(a_payload ? a_payload : "").find("\"stations\"") != std::string_view::npos;
         const std::string stations = TakeoverStationList(TakeoverStationMask(ExtractJsonStringField(a_payload, "stations")));
-        SKSE::GetTaskInterface()->AddTask([on, hasStations, stations]() {
+        DovahHub::GameThread::Defer([on, hasStations, stations]() {
             g_settings.craftingTakeover = on;
             g_craftingTakeover.store(on);
             if (hasStations) {
@@ -14085,7 +14081,7 @@ namespace
     void OnWebSetAlchemyProbe(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.alchemyProbe = on;
             g_alchemyProbe.store(on);
             const bool saved = SaveSettings();
@@ -14099,7 +14095,7 @@ namespace
     void OnWebSetMuseumMarkers(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.museumMarkers = on;
             g_museumMarkers = on;
             const bool saved = SaveSettings();
@@ -14125,7 +14121,7 @@ namespace
         // Always on under PrismaUI (the only renderer).
         const bool on = true;
         (void)a_payload;
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.nativeItem3D = on;
             g_nativeItem3D.store(on);
             if (on && g_isOpen) {
@@ -14143,7 +14139,7 @@ namespace
     void OnWebSetMuseumTab(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.museumTab = on;
             const bool saved = SaveSettings();
             logger::info("DovahHub: Museum tab set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
@@ -14164,7 +14160,7 @@ namespace
         if (!request.is_object()) {
             return;
         }
-        SKSE::GetTaskInterface()->AddTask([request]() {
+        DovahHub::GameThread::Defer([request]() {
             if (request.contains("enabled") && request["enabled"].is_boolean()) {
                 g_settings.webAccess = request["enabled"].get<bool>();
             }
@@ -14191,7 +14187,7 @@ namespace
     void OnWebSetAutoPortraits(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", true);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.autoPortraits = on;
             g_autoPortraitsOn.store(on);
             const bool saved = SaveSettings();
@@ -14219,13 +14215,13 @@ namespace
             }
             return ids;
         };
-        SKSE::GetTaskInterface()->AddTask([ids = list("refIds"), failed = list("failed")]() { MarkPortraitKnown(ids, failed); });
+        DovahHub::GameThread::Defer([ids = list("refIds"), failed = list("failed")]() { MarkPortraitKnown(ids, failed); });
     }
 
     // Remake all: every saved head goes, here and in the backup, and the page's studio makes them again.
     void OnWebClearAutoPortraits(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() {
+        DovahHub::GameThread::Defer([]() {
             std::size_t removed = 0;
             for (const auto& folder : { GetPortraitDirectory(), GetPortraitStore() }) {
                 std::error_code ec;
@@ -14257,7 +14253,7 @@ namespace
     void OnWebSetHideEncounterCounts(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.hideEncounterCounts = on;
             const bool saved = SaveSettings();
             logger::info("DovahHub: OStim encounter counts {} on Relationships{}", on ? "hidden" : "shown", saved ? "" : " (save failed)");
@@ -14268,7 +14264,7 @@ namespace
     void OnWebSetOStimEncounters(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", true);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.ostimEncounters = on;
             g_ostimEncounters.store(on);
             const bool saved = SaveSettings();
@@ -14924,9 +14920,12 @@ namespace
 
     void RunWhenContainerSettled(std::function<void()> a_task)
     {
-        SKSE::GetTaskInterface()->AddUITask([a_task = std::move(a_task)]() mutable {
-            if (std::chrono::steady_clock::now() < g_containerSettleAt) {
-                RunWhenContainerSettled(std::move(a_task));
+        DovahHub::GameThread::Defer([a_task = std::move(a_task)]() mutable {
+            const auto now = std::chrono::steady_clock::now();
+            if (now < g_containerSettleAt) {
+                // Waits on a timer: queued again straight away, it would run again in the same pass.
+                DovahHub::GameThread::After(std::chrono::duration_cast<std::chrono::milliseconds>(g_containerSettleAt - now),
+                                            [a_task = std::move(a_task)]() mutable { RunWhenContainerSettled(std::move(a_task)); });
                 return;
             }
             a_task();
@@ -15058,7 +15057,7 @@ namespace
     void OnWebSetContainerTest(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.containerTest = on;
             g_containerTest.store(on);
             const bool saved = SaveSettings();
@@ -15465,7 +15464,7 @@ namespace
     void OnWebSetBarterTest(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.barterTest = on;
             g_barterTest.store(on);
             const bool saved = SaveSettings();
@@ -15949,7 +15948,7 @@ namespace
     void OnWebSetImproveTest(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.improveTest = on;
             g_improveTest.store(on);
             const bool saved = SaveSettings();
@@ -16172,7 +16171,7 @@ namespace
     void OnWebSetAlchemyScreen(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.alchemyScreen = on;
             g_alchemyScreen.store(on);
             const bool saved = SaveSettings();
@@ -16612,7 +16611,7 @@ namespace
     void OnWebSetEnchantTest(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.enchantTest = on;
             g_enchantTest.store(on);
             const bool saved = SaveSettings();
@@ -16827,7 +16826,7 @@ namespace
     void OnWebSetGiftTest(const char* a_payload)
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
-        SKSE::GetTaskInterface()->AddTask([on]() {
+        DovahHub::GameThread::Defer([on]() {
             g_settings.giftTest = on;
             g_giftTest.store(on);
             const bool saved = SaveSettings();
@@ -16848,7 +16847,7 @@ namespace
                 const bool opening = a_event->opening;
                 const auto* target = opening ? RE::BookMenu::GetTargetForm() : nullptr;
                 const RE::FormID formId = target ? target->GetFormID() : 0;
-                SKSE::GetTaskInterface()->AddTask([token, opening, formId]() {
+                DovahHub::GameThread::Defer([token, opening, formId]() {
                     if (!g_libraryBookReturn.Matches(token)) return;
                     if (!g_libraryBookReturn.OnMenu(opening, formId)) return;
                     g_libraryBookReturn.Cancel();
@@ -16870,7 +16869,7 @@ namespace
                 if(a_event->menuName==RE::MainMenu::MENU_NAME) { ++g_storyUiRequest; DovahHub::Biography::SetReady(false); DovahHub::Together::SetReady(false); DovahHub::Scrapbook::SetReady(false); DovahHub::Talk::SetReady(false); DovahHub::Homes::SetReady(false); }
                 const auto token = g_libraryBookReturn.epoch.load();
                 const bool mainMenu = a_event->menuName == RE::MainMenu::MENU_NAME;
-                SKSE::GetTaskInterface()->AddTask([token, mainMenu]() {
+                DovahHub::GameThread::Defer([token, mainMenu]() {
                     if (g_libraryBookReturn.Matches(token)) g_libraryBookReturn.Cancel();
                     // Nothing of ours stays over the main menu or a load screen.
                     if (g_isOpen) {
@@ -16880,7 +16879,7 @@ namespace
                 });
             }
             if (a_event && a_event->opening && a_event->menuName == RE::SleepWaitMenu::MENU_NAME) {
-                SKSE::GetTaskInterface()->AddTask([]() {
+                DovahHub::GameThread::Defer([]() {
                     // The menu can open before the lie-down finishes, so any bed state counts (waiting with T
                     // leaves it normal).
                     auto* player = RE::PlayerCharacter::GetSingleton();
@@ -16891,19 +16890,19 @@ namespace
             }
             if (a_event && a_event->menuName == RE::GiftMenu::MENU_NAME) {
                 if (a_event->opening && g_giftTest.load()) {
-                    SKSE::GetTaskInterface()->AddTask([]() { BeginGiftTest(); });
+                    DovahHub::GameThread::Defer([]() { BeginGiftTest(); });
                 } else if (!a_event->opening) {
                     // Closed by the game while we stood in for it (a failed pickpocket, a script ending a gift):
                     // close with it, as the vanilla menu would. If we closed first, Restore* already cleared the flag.
                     if (g_giftHidden.exchange(false)) {
-                        SKSE::GetTaskInterface()->AddTask([]() {
+                        DovahHub::GameThread::Defer([]() {
                             if (g_isOpen) {
                                 logger::info("DovahHub: the game closed its gift menu; closing DovahHub too");
                                 CloseView();
                             }
                         });
                     }
-                    SKSE::GetTaskInterface()->AddTask([]() {
+                    DovahHub::GameThread::Defer([]() {
                         if (g_viewApi && g_viewApi->IsValid(g_view)) {
                             g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubSetContainer && window.dovahhubSetContainer(null);");
                         }
@@ -16913,19 +16912,19 @@ namespace
             }
             if (a_event && a_event->menuName == RE::BarterMenu::MENU_NAME) {
                 if (a_event->opening && g_barterTest.load()) {
-                    SKSE::GetTaskInterface()->AddTask([]() { BeginBarterTest(); });
+                    DovahHub::GameThread::Defer([]() { BeginBarterTest(); });
                 } else if (!a_event->opening) {
                     // Closed by the game while we stood in for it: close with it. If we closed first, Restore*
                     // already cleared the flag.
                     if (g_barterHidden.exchange(false)) {
-                        SKSE::GetTaskInterface()->AddTask([]() {
+                        DovahHub::GameThread::Defer([]() {
                             if (g_isOpen) {
                                 logger::info("DovahHub: the game closed its trading menu; closing DovahHub too");
                                 CloseView();
                             }
                         });
                     }
-                    SKSE::GetTaskInterface()->AddTask([]() {
+                    DovahHub::GameThread::Defer([]() {
                         if (g_viewApi && g_viewApi->IsValid(g_view)) {
                             g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubSetContainer && window.dovahhubSetContainer(null);");
                         }
@@ -16935,12 +16934,12 @@ namespace
             }
             if (a_event && a_event->menuName == RE::ContainerMenu::MENU_NAME) {
                 if (a_event->opening && g_containerTest.load()) {
-                    SKSE::GetTaskInterface()->AddTask([]() { BeginContainerTest(); });
+                    DovahHub::GameThread::Defer([]() { BeginContainerTest(); });
                 } else if (!a_event->opening) {
                     // Closed by the game while we stood in for it: close with it. If we closed first, Restore*
                     // already cleared the flag.
                     if (g_containerHidden.exchange(false)) {
-                        SKSE::GetTaskInterface()->AddTask([]() {
+                        DovahHub::GameThread::Defer([]() {
                             if (g_isOpen) {
                                 logger::info("DovahHub: the game closed its container menu; closing DovahHub too");
                                 CloseView();
@@ -16949,7 +16948,7 @@ namespace
                     }
                     // Always: Escape closes us first (g_isOpen false), then the container; skipping the page here
                     // left it on the container screen for the next open.
-                    SKSE::GetTaskInterface()->AddTask([]() {
+                    DovahHub::GameThread::Defer([]() {
                         if (g_viewApi && g_viewApi->IsValid(g_view)) {
                             g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubSetContainer && window.dovahhubSetContainer(null);");
                         }
@@ -16967,16 +16966,16 @@ namespace
                         return;
                     }
                     if (g_craftingTakeover.load()) {
-                        SKSE::GetTaskInterface()->AddTask([]() { BeginCraftingTakeover(); });
+                        DovahHub::GameThread::Defer([]() { BeginCraftingTakeover(); });
                     }
                     if (g_alchemyProbe.load()) {
-                        SKSE::GetTaskInterface()->AddTask([]() { BeginAlchemyProbe(); });
+                        DovahHub::GameThread::Defer([]() { BeginAlchemyProbe(); });
                     }
                 });
             } else {
                 g_improveHidden = false;
                 if (g_improveVisit.exchange(false)) {
-                    SKSE::GetTaskInterface()->AddTask([]() {
+                    DovahHub::GameThread::Defer([]() {
                         if (g_viewApi && g_viewApi->IsValid(g_view)) {
                             g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubSetCrafting({\"station\":null,\"recipes\":[]});");
                         }
@@ -16985,7 +16984,7 @@ namespace
                         }
                     });
                 }
-                SKSE::GetTaskInterface()->AddTask([]() { FinishCraftingTakeover(); });
+                DovahHub::GameThread::Defer([]() { FinishCraftingTakeover(); });
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -17015,14 +17014,14 @@ namespace
             return;
         }
 
-        SKSE::GetTaskInterface()->AddTask([formId]() {
+        DovahHub::GameThread::Defer([formId]() {
             const auto outcome = CraftRecipe(formId);
             if (!outcome.ok) {
                 logger::info("DovahHub: craft {:08X} refused ({})", formId, outcome.message);
             }
             // Refresh on the next task so the change has applied, then say
             // how it went (the refreshed lists arrive first).
-            SKSE::GetTaskInterface()->AddTask([ok = outcome.ok, message = outcome.message]() {
+            DovahHub::GameThread::Defer([ok = outcome.ok, message = outcome.message]() {
                 std::optional<InventoryMap> inventory;
                 if (auto* player = RE::PlayerCharacter::GetSingleton()) {
                     inventory.emplace(player->GetInventory());
@@ -17237,7 +17236,7 @@ namespace
     void OnDOMReady(Host::View::ViewHandle view)
     {
         logger::info("DovahHub: DOM ready for view {}", view);
-        SKSE::GetTaskInterface()->AddTask([view]() {
+        DovahHub::GameThread::Defer([view]() {
             // The view starts hidden, so no gamepad polling until the first open.
             if (!g_isOpen && g_viewApi) {
                 g_viewApi->ExecuteJavaScript(view, "window.dovahhubClosed && window.dovahhubClosed();");
@@ -17260,7 +17259,7 @@ namespace
     void OnHostFocusLost(Host::View::ViewHandle)
     {
         logger::info("DovahHub: the UI host took focus away");
-        SKSE::GetTaskInterface()->AddTask([]() {
+        DovahHub::GameThread::Defer([]() {
             if (g_isOpen && !g_closePending) {
                 CloseView();
             }
@@ -17270,7 +17269,7 @@ namespace
     void OnWebClose(const char*)
     {
         logger::info("DovahHub: Escape/close request from Meridian page");
-        SKSE::GetTaskInterface()->AddTask([]() { CloseView(); });
+        DovahHub::GameThread::Defer([]() { CloseView(); });
     }
 
     void OnWebPing(const char* a_payload)
@@ -17854,7 +17853,7 @@ namespace
         for (const int seconds : a_seconds) {
             std::thread([handle, id, generation, loadGeneration, seconds]() {
                 std::this_thread::sleep_for(std::chrono::seconds(seconds));
-                SKSE::GetTaskInterface()->AddTask([handle, id, generation, loadGeneration]() {
+                DovahHub::GameThread::Defer([handle, id, generation, loadGeneration]() {
                     if (loadGeneration != g_wardrobeGeneration.load() || g_hairRetintGeneration[id] != generation) {
                         return;
                     }
@@ -17992,7 +17991,7 @@ namespace
     {
         std::thread([a_handle, a_id, a_delay, a_tries, a_generation, a_reason]() {
             std::this_thread::sleep_for(a_delay);
-            SKSE::GetTaskInterface()->AddTask([a_handle, a_id, a_tries, a_generation, a_reason]() {
+            DovahHub::GameThread::Defer([a_handle, a_id, a_tries, a_generation, a_reason]() {
                 if (a_generation != g_wardrobeGeneration.load()) {
                     return;  // a load since: the set was cleared
                 }
@@ -18142,7 +18141,7 @@ namespace
                 if (pending.exchange(true)) {
                     continue;
                 }
-                SKSE::GetTaskInterface()->AddTask([]() {
+                DovahHub::GameThread::Defer([]() {
                     pending = false;
                     WardrobePollSituations();
                     PlayerAutoOutfitTick(false);
@@ -18262,7 +18261,7 @@ namespace
     void OnWebImportLegacyChoices(const char*)
     {
         const auto generation = g_characterGeneration.load();
-        SKSE::GetTaskInterface()->AddTask([generation] {
+        DovahHub::GameThread::Defer([generation] {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             const auto read = [](const std::filesystem::path& path) {
                 std::ifstream file(path, std::ios::binary);
@@ -18319,7 +18318,7 @@ namespace
         static std::atomic<int> retries{ 0 };
         if (data.value("available", false)) retries = 0;
         else if (data.value("reason", std::string{}) == "lock" && retries.fetch_add(1) < 4) {
-            std::thread([]() { std::this_thread::sleep_for(std::chrono::milliseconds(400)); SKSE::GetTaskInterface()->AddTask([]() { SendPlayerOutfitState(); }); }).detach();
+            DovahHub::GameThread::After(std::chrono::milliseconds(400), []() { SendPlayerOutfitState(); });
         }
         const auto script="window.dovahhubSetPlayerOutfits && window.dovahhubSetPlayerOutfits("+data.dump(-1,' ',false,nlohmann::json::error_handler_t::replace)+");";
         g_viewApi->ExecuteJavaScript(g_view,script.c_str());
@@ -18335,7 +18334,7 @@ namespace
     }
     void OnWebPlayerOutfitsGet(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([](){SendPlayerOutfitState();});
+        DovahHub::GameThread::Defer([](){SendPlayerOutfitState();});
     }
     // An equip that finished: the player was re-dressed.
     void PlayerOutfitEquipResultFrom(bool ok,const std::string& message,const char* reason)
@@ -18348,7 +18347,7 @@ namespace
     {
         const std::string request=payload ? payload : "";
         const bool equip=ExtractJsonStringField(payload,"action")=="equip";
-        SKSE::GetTaskInterface()->AddTask([request,equip](){DovahHub::PlayerOutfits::Change(request,PlayerOutfitInventoryBusy,equip ? PlayerOutfitEquipResult : PlayerOutfitResult);});
+        DovahHub::GameThread::Defer([request,equip](){DovahHub::PlayerOutfits::Change(request,PlayerOutfitInventoryBusy,equip ? PlayerOutfitEquipResult : PlayerOutfitResult);});
     }
 
     void SendWardrobeState(Host::View::ViewHandle a_view)
@@ -18429,24 +18428,21 @@ namespace
 
     void NotifyWhenDressed(RE::ActorHandle a_handle, int a_tries = 34)
     {
-        std::thread([a_handle, a_tries]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(150));
-            SKSE::GetTaskInterface()->AddTask([a_handle, a_tries]() {
-                auto actor = a_handle.get();
-                if (!actor) {
-                    return;
-                }
-                if (!WardrobeDressSettled(actor.get()) && a_tries > 0) {
-                    NotifyWhenDressed(a_handle, a_tries - 1);
-                    return;
-                }
-                if (g_isOpen && g_viewApi && g_viewApi->IsValid(g_view)) {
-                    const std::string script = std::format("window.dovahhubWardrobeDressed && window.dovahhubWardrobeDressed({{\"refId\":{}}});",
-                                                           actor->GetFormID());
-                    g_viewApi->ExecuteJavaScript(g_view, script.c_str());
-                }
-            });
-        }).detach();
+        DovahHub::GameThread::After(std::chrono::milliseconds(150), [a_handle, a_tries]() {
+            auto actor = a_handle.get();
+            if (!actor) {
+                return;
+            }
+            if (!WardrobeDressSettled(actor.get()) && a_tries > 0) {
+                NotifyWhenDressed(a_handle, a_tries - 1);
+                return;
+            }
+            if (g_isOpen && g_viewApi && g_viewApi->IsValid(g_view)) {
+                const std::string script = std::format("window.dovahhubWardrobeDressed && window.dovahhubWardrobeDressed({{\"refId\":{}}});",
+                                                       actor->GetFormID());
+                g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+            }
+        });
     }
 
     void SendWardrobeResult(bool a_ok, const std::string& a_message)
@@ -18463,7 +18459,7 @@ namespace
     void OnWebWardrobeGet(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        SKSE::GetTaskInterface()->AddTask([refId]() {
+        DovahHub::GameThread::Defer([refId]() {
             if (!g_wardrobeLoaded) {
                 LoadWardrobe();
             }
@@ -18486,7 +18482,7 @@ namespace
         const bool wigs = request.is_object() && request.value("wigs", false);
         std::string query = ExtractJsonStringField(a_payload, "q");
         std::transform(query.begin(), query.end(), query.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        SKSE::GetTaskInterface()->AddTask([query, wigs]() {
+        DovahHub::GameThread::Defer([query, wigs]() {
             if (g_armorIndex.empty()) {
                 if (auto* data = RE::TESDataHandler::GetSingleton()) {
                     for (auto* armor : data->GetFormArray<RE::TESObjectARMO>()) {
@@ -18561,7 +18557,7 @@ namespace
                 }
             }
         }
-        SKSE::GetTaskInterface()->AddTask([outfit]() mutable {
+        DovahHub::GameThread::Defer([outfit]() mutable {
             if (!g_wardrobeLoaded) {
                 LoadWardrobe();
             }
@@ -18617,7 +18613,7 @@ namespace
                 }
             }
         }
-        SKSE::GetTaskInterface()->AddTask([refId, keys]() {
+        DovahHub::GameThread::Defer([refId, keys]() {
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -18639,7 +18635,7 @@ namespace
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const bool force = ExtractJsonBoolField(a_payload, "force", false);
-        SKSE::GetTaskInterface()->AddTask([refId, force]() {
+        DovahHub::GameThread::Defer([refId, force]() {
             auto* actor = refId >= 1.0 ? RE::TESForm::LookupByID<RE::Actor>(static_cast<RE::FormID>(refId)) : nullptr;
             nlohmann::json result;
             if (!actor || actor->IsPlayerRef()) {
@@ -18656,7 +18652,7 @@ namespace
             }
             std::thread([]() {
                 std::this_thread::sleep_for(std::chrono::milliseconds(2500));
-                SKSE::GetTaskInterface()->AddTask([]() {
+                DovahHub::GameThread::Defer([]() {
                     if (g_isOpen) {
                         RefreshCompanions(g_view);
                     }
@@ -18668,7 +18664,7 @@ namespace
     void OnWebWardrobeCancel(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        SKSE::GetTaskInterface()->AddTask([refId]() {
+        DovahHub::GameThread::Defer([refId]() {
             std::string why;
             if (auto* actor = WardrobeTarget(refId, &why)) {
                 WardrobeApplyAssigned(actor, true);
@@ -18684,7 +18680,7 @@ namespace
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
-        SKSE::GetTaskInterface()->AddTask([refId, id]() {
+        DovahHub::GameThread::Defer([refId, id]() {
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -18730,7 +18726,7 @@ namespace
         if (name.size() > 80) {
             name.resize(80);
         }
-        SKSE::GetTaskInterface()->AddTask([refId, key, name]() {
+        DovahHub::GameThread::Defer([refId, key, name]() {
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -18776,7 +18772,7 @@ namespace
                 colour = value;
             }
         }
-        SKSE::GetTaskInterface()->AddTask([refId, colour]() {
+        DovahHub::GameThread::Defer([refId, colour]() {
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -18804,7 +18800,7 @@ namespace
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
         const std::string which = ExtractJsonStringField(a_payload, "situation");
-        SKSE::GetTaskInterface()->AddTask([refId, id, which]() {
+        DovahHub::GameThread::Defer([refId, id, which]() {
             const auto found = std::find(kWardrobeSituationNames.begin(), kWardrobeSituationNames.end(), which);
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
@@ -18847,7 +18843,7 @@ namespace
     void OnWebWardrobeDelete(const char* a_payload)
     {
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
-        SKSE::GetTaskInterface()->AddTask([id]() {
+        DovahHub::GameThread::Defer([id]() {
             std::erase_if(g_wardrobe.outfits, [id](const WardrobeOutfit& o) { return o.id == id; });
             std::vector<std::string> undressed;
             for (auto it = g_wardrobe.assignments.begin(); it != g_wardrobe.assignments.end();) {
@@ -19126,7 +19122,7 @@ namespace
 
     void OnWebWheelGet(const char*)
     {
-        SKSE::GetTaskInterface()->AddTask([]() { SendWheelState(); });
+        DovahHub::GameThread::Defer([]() { SendWheelState(); });
     }
 
     // The ExtraUniqueID Wheeler tags a carried weapon or armour with, so the
@@ -19179,7 +19175,7 @@ namespace
         const std::string text = request.value("name", std::string()).substr(0, 48);
         const std::string layout = request.value("layout", std::string());
         const std::string action = request.value("action", std::string());
-        SKSE::GetTaskInterface()->AddTask([op, wheel, entry, item, formId, text, layout, action]() {
+        DovahHub::GameThread::Defer([op, wheel, entry, item, formId, text, layout, action]() {
             std::string why;
             auto* api = WheelerApi::Get(&why);
             if (api && WheelerApi::g_dovahWheel && DovahHub::ModuleHost::HasModuleTab("wheel")) {
@@ -19200,7 +19196,7 @@ namespace
                 CloseView();
                 std::thread([]() {
                     std::this_thread::sleep_for(std::chrono::milliseconds(400));
-                    SKSE::GetTaskInterface()->AddTask([]() {
+                    DovahHub::GameThread::Defer([]() {
                         const auto* wheelApi = DOVAHWHEEL_API::RequestApi();
                         const auto result = wheelApi && wheelApi->Open ? wheelApi->Open() : DOVAHWHEEL_API::Result::HostAbsent;
                         logger::info("DovahHub: wheel: try it -> {}", static_cast<int>(result));
@@ -19473,7 +19469,7 @@ namespace
             { "dovahhubGetStats", OnWebGetStats },
             { "dovahhubGetStory", [](const char* raw){ StoryRequest(raw,false); } },
             { "dovahhubGetHomes", [](const char*) {
-                SKSE::GetTaskInterface()->AddTask([]() {
+                DovahHub::GameThread::Defer([]() {
                     if (!PageShowing() || !g_viewApi || !g_viewApi->IsValid(g_view)) return;
                     const auto data = DovahHub::Homes::Snapshot();
                     const auto script = "window.dovahhubSetHomes && window.dovahhubSetHomes(" +
@@ -19483,7 +19479,7 @@ namespace
             } },
             { "dovahhubHomesAction", [](const char* raw) {
                 const std::string request = raw ? raw : "";
-                SKSE::GetTaskInterface()->AddTask([request]() {
+                DovahHub::GameThread::Defer([request]() {
                     if (!PageShowing() || !g_viewApi || !g_viewApi->IsValid(g_view)) return;
                     const auto error = DovahHub::Homes::Change(request);
                     const auto submitted = nlohmann::json::parse(request, nullptr, false);
@@ -19502,7 +19498,7 @@ namespace
             } },
             { "dovahhubGetTalk", [](const char* raw) {
                 const std::string key = ExtractJsonStringField(raw, "id");
-                SKSE::GetTaskInterface()->AddTask([key]() {
+                DovahHub::GameThread::Defer([key]() {
                     if (!PageShowing() || !g_viewApi || !g_viewApi->IsValid(g_view)) return;
                     const auto data = DovahHub::Talk::Snapshot(key);
                     const auto script = "window.dovahhubSetTalk && window.dovahhubSetTalk(" +
@@ -19512,7 +19508,7 @@ namespace
             } },
             { "dovahhubGetTogether", [](const char* raw) {
                 const std::string key = ExtractJsonStringField(raw, "id");
-                SKSE::GetTaskInterface()->AddTask([key]() {
+                DovahHub::GameThread::Defer([key]() {
                     if (!PageShowing() || !g_viewApi || !g_viewApi->IsValid(g_view)) return;
                     const auto data = DovahHub::Together::Snapshot(key);
                     const auto script = "window.dovahhubSetTogether && window.dovahhubSetTogether(" +
@@ -19542,7 +19538,7 @@ namespace
         ApplyControllerSettings();
         // Web access: the page files, and everything sent fresh when a browser connects.
         DovahHub::Web::Configure({ GetWritableWebDirectory, []() {
-            SKSE::GetTaskInterface()->AddTask([]() {
+            DovahHub::GameThread::Defer([]() {
                 if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
                     return;
                 }
@@ -19642,9 +19638,9 @@ namespace
             break;
         case SKSE::MessagingInterface::kDataLoaded:
             logger::info("DovahHub: received kDataLoaded");
-            // Some loaders send this on a loading thread; a task always runs on the game's own.
             // The game's main thread is RE::Main's; in some setups AddTask's tasks run on other threads too,
-            // so a task can't be what marks it. Logged once a task has run, beside the thread it ran on.
+            // so a task can't be what marks it. The one AddTask left in DovahHub: it only logs, so DovahHub.log
+            // shows which thread SKSE's AddTask ran on beside the game's. All game work goes by UI task.
             SKSE::GetTaskInterface()->AddTask([]() {
                 logger::info("DovahHub: game thread is {} (RE::Main); this AddTask task ran on {}", DovahHub::GameThread::Id(), ::GetCurrentThreadId());
             });
@@ -19757,7 +19753,7 @@ namespace
             DovahHub::Scrapbook::SetReady(g_saveReady.load());
             DovahHub::Talk::SetReady(g_saveReady.load());
             DovahHub::Homes::SetReady(g_saveReady.load());
-            if (g_saveReady.load()) SKSE::GetTaskInterface()->AddTask([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
+            if (g_saveReady.load()) DovahHub::GameThread::Defer([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("save loaded");
@@ -20195,7 +20191,7 @@ namespace DovahHub::Core
         }
         SaveWardrobe();
         const auto handle = target.actor->GetHandle();
-        SKSE::GetTaskInterface()->AddTask([handle]() {
+        DovahHub::GameThread::Defer([handle]() {
             const auto actor = handle.get();
             if (!actor) {
                 return;

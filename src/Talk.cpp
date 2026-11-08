@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "GameThread.h"
 #include "Talk.h"
 #include "api/Chronicle_API.h"
 #include <atomic>
@@ -139,7 +140,7 @@ namespace DovahHub::Talk
                 for (;;) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(150));
                     if (!following.load() || pending.exchange(true)) continue;
-                    SKSE::GetTaskInterface()->AddTask([]() { pending = false; PollAll(); });
+                    DovahHub::GameThread::Defer([]() { pending = false; PollAll(); });
                 }
             }).detach();
         }
@@ -219,7 +220,7 @@ namespace DovahHub::Talk
                     const auto info = e->topicInfoFormID;
                     const bool begin = e->type.get() == RE::TESTopicInfoEvent::TopicInfoEventType::kTopicBegin;
                     const auto boundary = epoch.load();
-                    SKSE::GetTaskInterface()->AddTask([speaker, info, begin, boundary]() {
+                    DovahHub::GameThread::Defer([speaker, info, begin, boundary]() {
                         if (!ready.load() || boundary != epoch.load()) return;
                         if (begin) {
                             Begin(speaker, info);

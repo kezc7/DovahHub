@@ -4,7 +4,7 @@ const native=fs.readFileSync('src/Talk.cpp','utf8'),main=fs.readFileSync('src/ma
 const html=fs.readFileSync('web/index.html','utf8'),pack=fs.readFileSync('scripts/package.ps1','utf8');
 // Named people only; the text from the subtitles, under their lock; work on the game thread under a save epoch.
 assert(native.includes('base->IsUnique()')&&native.includes('RE::BSSpinLockGuard locker(manager->lock);'));
-assert(native.includes('boundary != epoch.load()')&&native.includes('SKSE::GetTaskInterface()->AddTask'));
+assert(native.includes('boundary != epoch.load()')&&native.includes('DovahHub::GameThread::Defer('));
 // Combat, detection and crime lines are not kept: only listed subtypes map to a kind.
 for(const kept of ['kRumors','kHello','kIdle','kCustom','kScene','kForceGreet'])assert(native.includes('case S::'+kept),kept);
 for(const dropped of ['kAttack','kHit','kMurder','kAlertIdle','kCombatGrunt'])assert(!native.includes('case S::'+dropped),dropped);

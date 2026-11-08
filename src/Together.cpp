@@ -66,7 +66,7 @@ namespace DovahHub::Together
             if (!ready.load()) return;
             if (pending.fetch_add(1) >= 256) { --pending; return; }
             const auto boundary = epoch.load();
-            SKSE::GetTaskInterface()->AddTask([boundary, action = std::move(action)]() {
+            DovahHub::GameThread::Defer([boundary, action = std::move(action)]() {
                 --pending;
                 if (!ready.load() || epoch.load() != boundary) return;
                 try { action(); } catch (const std::exception& e) { logger::warn("DovahHub: Together event skipped: {}", e.what()); }
@@ -236,7 +236,7 @@ namespace DovahHub::Together
     void SetReady(bool value)
     {
         ready = value;
-        if (value) SKSE::GetTaskInterface()->AddTask([]() { GameThread::Note("Together's load check"); if (ready.load()) { DropBackgroundQuests(); Tick(); } });
+        if (value) DovahHub::GameThread::Defer([]() { GameThread::Note("Together's load check"); if (ready.load()) { DropBackgroundQuests(); Tick(); } });
     }
 
     void Checkpoint()

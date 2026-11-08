@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "GameThread.h"
 #include "Scrapbook.h"
 #include "ScrapbookImage.h"
 #include <d3d11_1.h>
@@ -46,7 +47,7 @@ namespace DovahHub::Scrapbook
 
         void HideMenu()
         {
-            SKSE::GetTaskInterface()->AddTask([]() {
+            DovahHub::GameThread::Defer([]() {
                 if (auto* queue = RE::UIMessageQueue::GetSingleton()) queue->AddMessage(kMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
             });
         }
@@ -68,7 +69,7 @@ namespace DovahHub::Scrapbook
                 std::error_code error;
                 std::filesystem::create_directories(folder, error);
                 const bool ok = !folder.empty() && WriteJpeg(folder / taken.file, bgr, width, height);
-                SKSE::GetTaskInterface()->AddTask([ok, taken, width, height]() {
+                DovahHub::GameThread::Defer([ok, taken, width, height]() {
                     if (!ok) { logger::warn("DovahHub: scrapbook picture {} not written", taken.file); return; }
                     if (taken.epoch != epoch.load()) return;  // another save was loaded meanwhile
                     const std::lock_guard lock{ mutex };
@@ -224,10 +225,7 @@ namespace DovahHub::Scrapbook
 
         void Later(std::uint64_t eventId, std::uint64_t boundary, int tries, int delayMs)
         {
-            std::thread([eventId, boundary, tries, delayMs]() {
-                std::this_thread::sleep_for(std::chrono::milliseconds(delayMs));
-                SKSE::GetTaskInterface()->AddTask([eventId, boundary, tries]() { Attempt(eventId, boundary, tries); });
-            }).detach();
+            DovahHub::GameThread::After(std::chrono::milliseconds(delayMs), [eventId, boundary, tries]() { Attempt(eventId, boundary, tries); });
         }
     }
 

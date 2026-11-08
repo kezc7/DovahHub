@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "GameThread.h"
 #include "PlayerOutfits.h"
 #include "UiText.h"
 #include <algorithm>
@@ -204,8 +205,9 @@ namespace DovahHub::PlayerOutfits
             else manager->EquipObject(player,item.object,item.extra,1,nullptr,false,false,false,true);
             ++appearanceRevision;
             if(op->kind==OperationKind::Automatic) automaticProgress.Verify();
-            // Fresh inventory on the next step: no raw extra-data pointers cross a mutation.
-            SKSE::GetTaskInterface()->AddTask([op](){Step(op);});
+            // Fresh inventory on the next step: no raw extra-data pointers cross a mutation. A frame later, so
+            // the pieces don't all change in one pass of the game's task queue.
+            DovahHub::GameThread::After(DovahHub::GameThread::kFrame,[op](){Step(op);});
         }
     }
     void Tick(int situation,BusyCheck busy,Notify announce)
@@ -267,7 +269,7 @@ namespace DovahHub::PlayerOutfits
         working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->settings=settings;op->situation=situation;
         op->kind=OperationKind::Automatic;op->targetWearing=situational;op->wanted=std::move(wanted);op->busy=busy;op->notify=announce;
         op->keepProtected=true;op->done=DovahHub::Ui("Changed into {0}.",name);op->preset=id;op->presetName=name;automaticProgress.BeginAttempt();activeOperation=op;
-        SKSE::GetTaskInterface()->AddTask([op](){Step(op);});
+        DovahHub::GameThread::Defer([op](){Step(op);});
     }
     std::uint64_t Epoch(){return epoch.load();}
     Worn LastWorn(){const std::lock_guard lock{mutex};return lastWorn;}
@@ -334,7 +336,7 @@ namespace DovahHub::PlayerOutfits
                 auto inventory=ReadInventory(player);const auto plan=MakePlan(preset.pieces,inventory.pieces);
                 if(!plan.error.empty()){notify(false,DovahHub::Ui("{0} Nothing was changed.",plan.error));return;}
                 working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->preset=preset.id;op->presetName=preset.name;op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;activeOperation=op;
-                SKSE::GetTaskInterface()->AddTask([op](){Step(op);});return;
+                DovahHub::GameThread::Defer([op](){Step(op);});return;
             }
             std::string error;
             if(action=="auto") {

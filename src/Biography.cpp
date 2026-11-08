@@ -132,7 +132,7 @@ namespace DovahHub::Biography
             if (!Recording(category)) return;
             if(pending.fetch_add(1)>=256) { --pending; ++queueDropped; return; }
             const auto boundary=epoch.load(), request=token.load();
-            SKSE::GetTaskInterface()->AddTask([category,boundary,request,action=std::move(action)]() {
+            DovahHub::GameThread::Defer([category,boundary,request,action=std::move(action)]() {
                 GameThread::Note("a Your Story event task");
                 --pending;
                 if (!Recording(category) || epoch.load()!=boundary || token.load()!=request) return;
@@ -306,7 +306,7 @@ namespace DovahHub::Biography
     void SetReady(bool value) {
         if(value) { const std::lock_guard lock{mutex}; enabled=store.options.enabled; categories=store.options.categories|Life; }
         ready=value; ++token;
-        SKSE::GetTaskInterface()->AddTask([](){ Reconcile(); });
+        DovahHub::GameThread::Defer([](){ Reconcile(); });
     }
     std::uint64_t Epoch() { return epoch.load(); }
     // Quest lines recorded before only the journal counted: a quest the journal never showed, of no
@@ -487,6 +487,6 @@ namespace DovahHub::Biography
         ready=false; enabled=false; ++epoch; ++token; queueDropped=0;
         {const std::lock_guard lock{mutex}; store.Clear(); book.Clear(); loadedRecord=false;}
         pendingStarts.clear();
-        SKSE::GetTaskInterface()->AddTask([](){ Reconcile(); });
+        DovahHub::GameThread::Defer([](){ Reconcile(); });
     }
 }

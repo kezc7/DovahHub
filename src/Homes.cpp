@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "GameThread.h"
 #include "Homes.h"
 #include "Biography.h"
 #include <atomic>
@@ -71,7 +72,7 @@ namespace DovahHub::Homes
                 if (e && e->actor && e->actor->IsPlayerRef() && ready.load()) {
                     const auto id = e->newLoc ? e->newLoc->GetFormID() : 0;
                     const auto boundary = epoch.load();
-                    SKSE::GetTaskInterface()->AddTask([id, boundary]() {
+                    DovahHub::GameThread::Defer([id, boundary]() {
                         if (!ready.load() || boundary != epoch.load()) return;
                         const auto* house = HouseOf(RE::TESForm::LookupByID<RE::BGSLocation>(id));
                         if (!house || !helpers.key) return;

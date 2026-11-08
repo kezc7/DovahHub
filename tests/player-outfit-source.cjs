@@ -10,8 +10,8 @@ assert(native.includes('inventoryVersion.load()') && native.includes('op->epoch!
 assert(native.includes('ResolveFormID') && native.includes('x.unresolved=true'));
 assert(native.includes('!player->IsInCombat()') && native.includes('!busy()'));
 assert(native.includes('false,false,false,true'));  // no equip sounds, apply now
-assert(native.includes('SKSE::GetTaskInterface()->AddTask([op](){Step(op);})'));
-assert(!/AddTask\(\[[^\]]*(item|extra|inventory)/.test(native));
+assert(native.includes('DovahHub::GameThread::After(DovahHub::GameThread::kFrame,[op](){Step(op);})'));
+assert(!/(Defer|After)\([^\[]*\[[^\]]*(item|extra|inventory)/.test(native));
 for (const fn of ['Save', 'Load', 'Revert']) assert(main.includes('DovahHub::PlayerOutfits::' + fn + '('));
 assert(main.includes('OnWebPlayerOutfitChange') && main.includes('ReadPlayerExtraLock'));
 assert(main.includes('DovahHub::PlayerOutfits::Revision()'));
