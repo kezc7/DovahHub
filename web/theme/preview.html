@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en" class="dv-scale" data-meridian-input="gamepad">
+<head>
+  <meta charset="utf-8">
+  <title>Dovah theme preview</title>
+  <link rel="stylesheet" href="dovah-theme.css">
+  <style>
+    /* Preview layout only; nothing here is part of the kit. */
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      padding: 2rem 2.4rem 3rem;
+      background:
+        linear-gradient(90deg, rgba(0, 0, 0, .78), rgba(0, 0, 0, .45) 50%, rgba(0, 0, 0, .78)),
+        #0b0d0f url("../art/landscape.svg") center / cover no-repeat fixed;
+    }
+    .pv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem; align-items: start; }
+    .pv-wide { grid-column: span 2; }
+    .pv-full { grid-column: 1 / -1; }
+    .pv-line { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.2rem; margin: .7rem 0 1.1rem; }
+    .pv-note { margin: .2rem 0 0; color: var(--dv-muted); font-size: .85rem; letter-spacing: .04em; }
+    .pv-state { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; }
+    .pv-state > small { color: var(--dv-dim); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; }
+    .pv-swatch { width: 6.4rem; }
+    .pv-swatch i { display: block; height: 2.2rem; border: 1px solid var(--dv-line-soft); }
+    .pv-swatch b { display: block; margin-top: .3rem; font-size: .78rem; font-weight: 500; letter-spacing: .06em; }
+    .pv-swatch small { color: var(--dv-muted); font-size: .72rem; }
+    .pv-list { width: 100%; max-height: 17rem; }
+    .pv-stats { width: 100%; }
+  </style>
+</head>
+<body class="dv-page">
+  <header class="pv-line" style="justify-content: space-between; margin-top: 0;">
+    <div>
+      <p class="dv-kicker">Dovah suite</p>
+      <h1 class="dv-heading">Theme kit</h1>
+      <p class="pv-note">dovah-theme.css: every part in every state. The ring shows on parts marked focused, as with a pad (html data-meridian-input="gamepad").</p>
+    </div>
+    <div class="dv-prompts">
+      <span class="dv-prompt"><span class="dv-keycap">LB RB</span>Tabs</span>
+      <button type="button" class="dv-prompt"><span class="dv-keycap">B</span>Close</button>
+    </div>
+  </header>
+
+  <div class="pv-grid">
+    <!-- Tokens -->
+    <section class="dv-panel pv-full">
+      <p class="dv-kicker">Tokens</p>
+      <div class="pv-line">
+        <div class="pv-swatch"><i style="background: var(--dv-ink)"></i><b>--dv-ink</b><small>#ece6da</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-ink-soft)"></i><b>--dv-ink-soft</b><small>ink 82%</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-muted)"></i><b>--dv-muted</b><small>#a4a6a3</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-dim)"></i><b>--dv-dim</b><small>#74797c</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-accent)"></i><b>--dv-accent</b><small>#d8b46b</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-accent-bright)"></i><b>--dv-accent-bright</b><small>#f0d596</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-line)"></i><b>--dv-line</b><small>gold 42%</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-line-strong)"></i><b>--dv-line-strong</b><small>gold 72%</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-panel-fill)"></i><b>--dv-panel-fill</b><small>dark, 88-90%</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-select)"></i><b>--dv-select</b><small>selection</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-good)"></i><b>--dv-good</b><small>#86d68f</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-warn)"></i><b>--dv-warn</b><small>#e3a05b</small></div>
+        <div class="pv-swatch"><i style="background: var(--dv-bad)"></i><b>--dv-bad</b><small>#e0735f</small></div>
+      </div>
+      <div class="dv-rule"></div>
+      <p class="pv-note">Type: Barlow Condensed 400 / 500 / 600. Sizes in rem; html.dv-scale gives DovahHub's sizing (16.3px at 1920x1080).</p>
+    </section>
+
+    <!-- Panel, heading -->
+    <section class="dv-panel">
+      <p class="dv-kicker">Chronicle</p>
+      <h2 class="dv-heading">Settings</h2>
+      <div class="dv-rule"></div>
+      <h3 class="dv-heading dv-heading--small">Small heading</h3>
+      <p class="pv-note">.dv-panel with the four corners, .dv-kicker, .dv-heading, .dv-heading--small and .dv-rule.</p>
+      <div class="dv-panel dv-panel--plain" style="margin-top: 1rem; padding: 1rem;">
+        <p class="dv-kicker">Plain panel</p>
+        <p class="pv-note">.dv-panel--plain: a card inside a panel, without the corners.</p>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="dv-panel">
+      <p class="dv-kicker">Tabs</p>
+      <div class="dv-tabs" role="tablist" style="margin-top: .7rem;">
+        <button type="button" class="dv-tab is-active" role="tab" aria-selected="true">General</button>
+        <button type="button" class="dv-tab" role="tab">Window</button>
+        <button type="button" class="dv-tab is-hover" role="tab">Channels</button>
+        <button type="button" class="dv-tab" role="tab" data-meridian-focused>Focused</button>
+        <button type="button" class="dv-tab" role="tab" disabled>Disabled</button>
+      </div>
+      <p class="pv-note">Active, normal, hover, controller focus, disabled.</p>
+      <div class="dv-rule"></div>
+      <p class="dv-kicker">Chips</p>
+      <div class="pv-line">
+        <span class="dv-chip">Active</span>
+        <span class="dv-chip">In foal</span>
+        <span class="dv-chip dv-chip--muted">Muted</span>
+        <button type="button" class="dv-chip">Filter</button>
+        <button type="button" class="dv-chip is-hover">Hover</button>
+        <button type="button" class="dv-chip is-selected" aria-pressed="true">Selected</button>
+        <button type="button" class="dv-chip" data-meridian-focused>Focused</button>
+      </div>
+    </section>
+
+    <!-- Toggles, selects -->
+    <section class="dv-panel">
+      <p class="dv-kicker">Toggles</p>
+      <div class="pv-line">
+        <div class="pv-state"><small>Off</small><button type="button" class="dv-toggle" role="switch" aria-checked="false"><span class="dv-toggle__track"><i></i></span><span>Off</span></button></div>
+        <div class="pv-state"><small>On</small><button type="button" class="dv-toggle" role="switch" aria-checked="true"><span class="dv-toggle__track"><i></i></span><span>On</span></button></div>
+        <div class="pv-state"><small>Focused</small><button type="button" class="dv-toggle" role="switch" aria-checked="true" data-meridian-focused><span class="dv-toggle__track"><i></i></span><span>On</span></button></div>
+        <div class="pv-state"><small>Disabled</small><button type="button" class="dv-toggle" role="switch" aria-checked="false" disabled><span class="dv-toggle__track"><i></i></span><span>Off</span></button></div>
+      </div>
+      <div class="dv-rule"></div>
+      <p class="dv-kicker">Selects</p>
+      <div class="pv-line">
+        <div class="pv-state"><small>Normal</small><select class="dv-select"><option>Everyday</option><option>Town</option></select></div>
+        <div class="pv-state"><small>Hover</small><select class="dv-select is-hover"><option>Town</option></select></div>
+        <div class="pv-state"><small>Focused</small><select class="dv-select" data-meridian-focused><option>Home</option></select></div>
+        <div class="pv-state"><small>Disabled</small><select class="dv-select" disabled><option>Bed</option></select></div>
+      </div>
+    </section>
+
+    <!-- Sliders, buttons -->
+    <section class="dv-panel">
+      <p class="dv-kicker">Sliders</p>
+      <div class="pv-line">
+        <div class="pv-state"><small>0%</small><input type="range" class="dv-slider" min="0" max="100" value="0" style="--dv-value: 0%"></div>
+        <div class="pv-state"><small>60%</small><input type="range" class="dv-slider" min="0" max="100" value="60" style="--dv-value: 60%"></div>
+        <div class="pv-state"><small>100%, hover</small><input type="range" class="dv-slider is-hover" min="0" max="100" value="100" style="--dv-value: 100%"></div>
+        <div class="pv-state"><small>Focused</small><input type="range" class="dv-slider" min="0" max="100" value="35" style="--dv-value: 35%" data-meridian-focused></div>
+        <div class="pv-state"><small>Disabled</small><input type="range" class="dv-slider" min="0" max="100" value="50" style="--dv-value: 50%" disabled></div>
+      </div>
+      <div class="dv-rule"></div>
+      <p class="dv-kicker">Buttons</p>
+      <div class="pv-line">
+        <button type="button" class="dv-button">Reset defaults</button>
+        <button type="button" class="dv-button is-hover">Hover</button>
+        <button type="button" class="dv-button dv-button--primary">Apply</button>
+        <button type="button" class="dv-button dv-button--primary is-hover">Primary hover</button>
+      </div>
+      <div class="pv-line">
+        <button type="button" class="dv-button dv-button--danger">Release</button>
+        <button type="button" class="dv-button" data-meridian-focused>Focused</button>
+        <button type="button" class="dv-button" disabled>Disabled</button>
+      </div>
+    </section>
+
+    <!-- Rows, stats -->
+    <section class="dv-panel">
+      <p class="dv-kicker">List rows</p>
+      <div class="dv-list pv-list" style="margin-top: .7rem;">
+        <div class="dv-row">Chronicle</div>
+        <div class="dv-row is-hover">DovahDamage (hover)</div>
+        <div class="dv-row is-selected" aria-selected="true">DovahStable (selected)</div>
+        <div class="dv-row" data-meridian-focused>DovahWheel (focused)</div>
+        <div class="dv-row is-muted">DovahWorks (muted)</div>
+        <div class="dv-row">MiniPets</div>
+      </div>
+    </section>
+
+    <section class="dv-panel">
+      <p class="dv-kicker">Stat bars</p>
+      <div class="pv-stats">
+        <div class="dv-stat"><span class="dv-stat__label">Trust</span><b class="dv-stat__value">52.5</b><span class="dv-stat__bar"><i style="width: 52.5%"></i></span></div>
+        <div class="dv-stat dv-stat--health"><span class="dv-stat__label">Health</span><b class="dv-stat__value">310 / 400</b><span class="dv-stat__bar"><i style="width: 77.5%"></i></span></div>
+        <div class="dv-stat dv-stat--magicka"><span class="dv-stat__label">Magicka</span><b class="dv-stat__value">120 / 250</b><span class="dv-stat__bar"><i style="width: 48%"></i></span></div>
+        <div class="dv-stat dv-stat--stamina"><span class="dv-stat__label">Stamina</span><b class="dv-stat__value">200 / 200</b><span class="dv-stat__bar"><i style="width: 100%"></i></span></div>
+        <div class="dv-stat"><span class="dv-stat__label">Empty</span><b class="dv-stat__value">0</b><span class="dv-stat__bar"><i style="width: 0"></i></span></div>
+      </div>
+    </section>
+
+    <!-- Setting rows -->
+    <section class="dv-panel pv-wide">
+      <p class="dv-kicker">Behaviour</p>
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b>Enabled</b><small>Master on/off switch</small></div>
+        <div class="dv-setting-row__control"><button type="button" class="dv-toggle" role="switch" aria-checked="true"><span class="dv-toggle__track"><i></i></span><span>On</span></button></div>
+      </div>
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b>Hide in Photo Mode</b><small>Hide when Photo Mode is active</small></div>
+        <div class="dv-setting-row__control"><button type="button" class="dv-toggle" role="switch" aria-checked="false" data-meridian-focused><span class="dv-toggle__track"><i></i></span><span>Off</span></button></div>
+      </div>
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b>Input hotkey</b><small>Key to open the chat input (default: Enter)</small></div>
+        <div class="dv-setting-row__control"><span class="dv-keycap">Enter</span><button type="button" class="dv-button">Change</button></div>
+      </div>
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b>Max messages</b><small>Lines kept in scroll-back (1-500)</small></div>
+        <div class="dv-setting-row__control"><input type="range" class="dv-slider" min="1" max="500" value="200" style="--dv-value: 40%" data-pv-slider><span class="dv-setting-row__value">200</span></div>
+      </div>
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b>Outfit</b><small>Which outfit goes on in town</small></div>
+        <div class="dv-setting-row__control"><select class="dv-select"><option>Town clothes</option><option>Armour</option></select></div>
+      </div>
+      <div class="pv-line" style="justify-content: space-between; margin-bottom: 0;">
+        <div class="dv-prompts">
+          <span class="dv-prompt"><span class="dv-keycap">LB RB</span>Tabs</span>
+          <span class="dv-prompt is-hover"><span class="dv-keycap">B</span>Close (hover)</span>
+        </div>
+        <div class="pv-line" style="margin: 0;">
+          <button type="button" class="dv-button">Reset defaults</button>
+          <button type="button" class="dv-button dv-button--primary">Apply</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="dv-panel">
+      <p class="dv-kicker">Prompts and keycaps</p>
+      <div class="pv-line">
+        <span class="dv-keycap">A</span>
+        <span class="dv-keycap">Esc</span>
+        <span class="dv-keycap">Enter</span>
+        <span class="dv-keycap">LB RB</span>
+      </div>
+      <div class="dv-prompts" style="flex-wrap: wrap; gap: 1rem 1.8rem;">
+        <span class="dv-prompt"><span class="dv-keycap">A</span>Open</span>
+        <span class="dv-prompt"><span class="dv-keycap">X</span>Ride</span>
+        <button type="button" class="dv-prompt"><span class="dv-keycap">B</span>Close</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // The slider fill follows the value: the one line of script a page adds.
+    for (const slider of document.querySelectorAll('.dv-slider')) {
+      slider.addEventListener('input', () => {
+        const pct = (slider.value - slider.min) / (slider.max - slider.min) * 100;
+        slider.style.setProperty('--dv-value', pct + '%');
+        const value = slider.parentElement.querySelector('.dv-setting-row__value');
+        if (value) value.textContent = slider.value;
+      });
+    }
+  </script>
+</body>
+</html>

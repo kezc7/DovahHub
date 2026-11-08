@@ -6,31 +6,32 @@
    at 1440p/4K. At a 1760x894 frame, 1rem is about 14.3px. */
 
 :root {
+  /* The suite's values come from theme/dovah-theme.css (the kit every Dovah mod copies). */
   color-scheme: dark;
-  --ink: #ece6da;
-  --ink-soft: rgba(236, 230, 218, .82);
-  --muted: #a4a6a3;
-  --dim: #74797c;
-  --accent: #d8b46b;
-  --accent-bright: #f0d596;
+  --ink: var(--dv-ink);
+  --ink-soft: var(--dv-ink-soft);
+  --muted: var(--dv-muted);
+  --dim: var(--dv-dim);
+  --accent: var(--dv-accent);
+  --accent-bright: var(--dv-accent-bright);
   /* Themes swap these two RGB triplets, the accents above, the corner ornaments and the backdrop
      tint (see "themes" below). */
-  --accent-rgb: 216, 180, 107;
-  --line-rgb: 196, 170, 118;
+  --accent-rgb: var(--dv-accent-rgb);
+  --line-rgb: var(--dv-line-rgb);
   --backdrop-tint: rgba(0, 0, 0, 0);
-  --green: #86d68f;
+  --green: var(--dv-good);
   --line: rgba(var(--line-rgb), .42);
   --line-strong: rgba(var(--accent-rgb), .72);
-  --line-soft: rgba(176, 168, 150, .15);
-  --panel-fill: linear-gradient(180deg, rgba(10, 14, 18, .88), rgba(8, 11, 14, .9));
+  --line-soft: var(--dv-line-soft);
+  --panel-fill: var(--dv-panel-fill);
   --select: linear-gradient(90deg, rgba(var(--accent-rgb), .27), rgba(var(--accent-rgb), .08) 70%, rgba(var(--accent-rgb), .02));
   --font-display: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --font-body: "Segoe UI", system-ui, sans-serif;
 
-  --corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 20V.5H20' fill='none' stroke='%23d8b46b' stroke-opacity='.8'/%3E%3Cpath d='M5 1 9 5 5 9 1 5Z' fill='%23090c0f' stroke='%23d8b46b'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8b46b'/%3E%3C/svg%3E");
-  --corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 20V.5H4' fill='none' stroke='%23d8b46b' stroke-opacity='.8'/%3E%3Cpath d='M19 1 23 5 19 9 15 5Z' fill='%23090c0f' stroke='%23d8b46b'/%3E%3Cpath d='M19 3.4 20.6 5 19 6.6 17.4 5Z' fill='%23d8b46b'/%3E%3C/svg%3E");
-  --corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 4V23.5H20' fill='none' stroke='%23d8b46b' stroke-opacity='.8'/%3E%3Cpath d='M5 15 9 19 5 23 1 19Z' fill='%23090c0f' stroke='%23d8b46b'/%3E%3Cpath d='M5 17.4 6.6 19 5 20.6 3.4 19Z' fill='%23d8b46b'/%3E%3C/svg%3E");
-  --corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 4V23.5H4' fill='none' stroke='%23d8b46b' stroke-opacity='.8'/%3E%3Cpath d='M19 15 23 19 19 23 15 19Z' fill='%23090c0f' stroke='%23d8b46b'/%3E%3Cpath d='M19 17.4 20.6 19 19 20.6 17.4 19Z' fill='%23d8b46b'/%3E%3C/svg%3E");
+  --corner-tl: var(--dv-corner-tl);
+  --corner-tr: var(--dv-corner-tr);
+  --corner-bl: var(--dv-corner-bl);
+  --corner-br: var(--dv-corner-br);
 }
 
 html {
@@ -837,10 +838,6 @@ button.hearth-gear-tile:hover span { color: #fff; }
 .hearth-workspace--settings { grid-template-columns: minmax(0, 1fr) 30rem; }
 .hearth-settings-panel code, .hearth-detail-panel code { font: .9em Consolas, monospace; color: var(--accent-bright); }
 .hearth-settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: .4rem 2.4rem 1.6rem; }
-.hearth-setting-row { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 1rem 0; border-bottom: 1px solid var(--line-soft); }
-.hearth-setting-label { display: flex; flex-direction: column; gap: .3rem; min-width: 0; max-width: 38rem; }
-.hearth-setting-label b { font-weight: 400; font-size: 1.05rem; color: var(--ink); }
-.hearth-setting-label small { color: var(--muted); font-size: .82rem; line-height: 1.45; }
 .hearth-setting-chord { display: flex; align-items: center; gap: .7rem; flex: 0 0 auto; color: var(--accent); font: 1.2rem var(--font-display); }
 .hearth-select {
   --wf-select-arrow-left: linear-gradient(45deg, transparent 50%, var(--ink) 50%);
@@ -849,7 +846,7 @@ button.hearth-gear-tile:hover span { color: #fff; }
   height: 2.5rem;
   padding: 0 2.2rem 0 .9rem;
   border: 1px solid rgba(190, 172, 132, .42);
-  background: rgba(0, 0, 0, .38) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6Z' fill='%23d8b46b'/%3E%3C/svg%3E") right .85rem center / .6rem no-repeat;
+  background: rgba(0, 0, 0, .38) var(--dv-select-arrow) right .85rem center / .6rem no-repeat;
   color: var(--ink);
   font: .95rem var(--font-body);
   appearance: none;
@@ -879,12 +876,6 @@ html .hearth-carousel__button:not(:disabled):active { border-color: var(--accent
 .hearth-proof-button:disabled, .hearth-filter-chip:disabled { cursor: default; opacity: .45; }
 .wf-family-field input:not(:disabled):not([readonly]):hover,
 .hearth-notes:not(:disabled):hover { border-color: var(--accent-bright); }
-.hearth-toggle { display: flex; align-items: center; gap: .8rem; flex: 0 0 auto; padding: .3rem; border: 0; background: none; color: var(--ink); font-size: .9rem; letter-spacing: .14em; text-transform: uppercase; }
-.hearth-toggle__track { position: relative; width: 3.3rem; height: 1.7rem; border: 1px solid rgba(190, 172, 132, .5); background: rgba(0, 0, 0, .45); }
-.hearth-toggle__track i { position: absolute; top: .2rem; left: .2rem; width: 1.2rem; height: 1.2rem; background: var(--dim); transition: left .15s ease, background-color .15s ease; }
-.hearth-toggle[aria-checked="true"] .hearth-toggle__track { border-color: var(--accent); background: rgba(var(--accent-rgb), .2); }
-.hearth-toggle[aria-checked="true"] .hearth-toggle__track i { left: 1.8rem; background: var(--accent-bright); }
-.hearth-toggle:disabled { opacity: .45; cursor: default; }
 .hearth-setting-status { margin: .8rem 0 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
 .hearth-setting-status.is-ok, .hearth-setting-outcome.is-ok { color: var(--green); }
 .hearth-setting-status.is-warning, .hearth-setting-outcome.is-warning { color: #e3a05b; }
@@ -896,7 +887,6 @@ html .hearth-carousel__button:not(:disabled):active { border-color: var(--accent
 
 /* Controller selection. The input helper marks the selected element with data-meridian-focused
    (it also follows mouse focus), so the ring only shows while a gamepad is the active input. */
-html[data-meridian-input="gamepad"] [data-meridian-focused] { outline: 2px solid var(--accent-bright); outline-offset: -2px; box-shadow: 0 0 .9rem rgba(var(--accent-rgb), .35); }
 html[data-meridian-input="gamepad"] .hearth-route-tab[data-meridian-focused] { outline-offset: -4px; }
 
 /* ------------------------------------------------------------ status bar -- */

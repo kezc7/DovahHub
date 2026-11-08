@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DovahHub</title>
+  <link rel="stylesheet" href="theme/dovah-theme.css">
   <link rel="stylesheet" href="hearth-shell.css">
   <link rel="stylesheet" href="nordic.css">
   <link rel="stylesheet" href="themes.css">
@@ -1864,21 +1865,21 @@
 
             <div class="hearth-settings-body">
               <div class="hearth-detail-kicker"><span data-i18n="s_89b86ab0e66f">Language</span></div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label"><b><span data-i18n="s_9407e9ca65ce">Interface language</span></b><small><span data-i18n="s_a2ff0ff67dc5">Applies immediately. Game and mod text keeps its own language.</span></small><small id="setting-language-machine"><span data-i18n="s_d37eceb525ea">Translations other than English are machine translations; corrections welcome.</span></small></div>
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label"><b><span data-i18n="s_9407e9ca65ce">Interface language</span></b><small><span data-i18n="s_a2ff0ff67dc5">Applies immediately. Game and mod text keeps its own language.</span></small><small id="setting-language-machine"><span data-i18n="s_d37eceb525ea">Translations other than English are machine translations; corrections welcome.</span></small></div>
                 <select class="hearth-select" id="setting-language" aria-label="Interface language" data-i18n-aria-label="s_9407e9ca65ce"></select>
               </div>
               <div class="hearth-rule"></div>
               <div class="hearth-detail-kicker"><span data-i18n="s_a36a5ffa6e0d">Controller</span></div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_784ba2bd6730">Controller support</span></b>
                   <small><span data-i18n="s_c1c1c4edba8e">Move through DovahHub with a gamepad.</span></small>
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-controller-enabled" role="checkbox" aria-checked="true" aria-label="Controller support" data-i18n-aria-label="s_784ba2bd6730"></button>
               </div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_df0d63dbf724">Open DovahHub</span></b>
                   <small><span data-i18n="s_ecd04653dbee">Hold the first button, then press the second. The second press is absorbed; the first still does its normal in-game action.</span></small>
                 </div>
@@ -1893,8 +1894,8 @@
               <div class="hearth-rule"></div>
 
               <div class="hearth-detail-kicker"><span data-i18n="s_6662c40bac78">Keyboard</span></div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_df0d63dbf724">Open DovahHub</span></b>
                   <small><span data-i18n="s_53d22c9ab550">Letters, number keys and F1&ndash;F12.</span></small>
                   <small class="wf-key-owner" id="setting-open-key-owner" hidden></small>
@@ -1902,8 +1903,8 @@
                 </div>
                 <select class="hearth-select" id="setting-open-key" aria-label="Keyboard key that opens DovahHub" data-i18n-aria-label="s_b1de2ed847f9"></select>
               </div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_d7ced260ca91">Close DovahHub</span></b>
                   <small><span data-i18n="s_70a00552d97c">Always Esc on the keyboard, or</span> <span id="setting-close-label">B</span> <span data-i18n="s_163f34784a8b">on a controller.</span></small>
                 </div>
@@ -1913,8 +1914,8 @@
               <div class="hearth-rule"></div>
 
               <div class="hearth-detail-kicker"><span data-i18n="s_b37554f695b1">People</span></div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_ecc78b462215">Portraits of new people</span></b>
                   <small><span data-i18n="s_d3b410af3158">When you open People, anyone you've met since last time gets a portrait, then it goes back to who you were looking at. Press anything to stop it.</span></small>
                 </div>
@@ -1924,29 +1925,29 @@
               <div class="hearth-rule"></div>
 
               <div class="hearth-detail-kicker"><span data-i18n="s_abe77d2b2c2f">Web browser</span></div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_b4aaf018d8bd">Open DovahHub in a web browser</span></b>
                   <small><span data-i18n="s_256e7b33f389">Use DovahHub on a second screen while you play. The game keeps running; 3D views stay in the game.</span></small>
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-web-enabled" role="checkbox" aria-checked="false" aria-label="Open DovahHub in a web browser" data-i18n-aria-label="s_b4aaf018d8bd"></button>
               </div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_fe035157cda2">Port</span></b>
                   <small><span data-i18n="s_919c9161021f">1024&ndash;65535. Change it if another program already uses this one.</span></small>
                 </div>
                 <input type="number" class="wf-web-port" id="setting-web-port" min="1024" max="65535" step="1" value="8710" aria-label="Port" data-i18n-aria-label="s_fe035157cda2">
               </div>
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_56b1aac31809">Phones and tablets</span></b>
                   <small><span data-i18n="s_39d0f26a522d">Let devices on your home network connect with the access code. Windows may ask to let Skyrim through its firewall the first time.</span></small>
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-web-network" role="checkbox" aria-checked="false" aria-label="Phones and tablets" data-i18n-aria-label="s_56b1aac31809"></button>
               </div>
-              <div class="hearth-setting-row" id="setting-web-code-row" hidden>
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row" id="setting-web-code-row" hidden>
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_dea26a0d5384">Access code</span></b>
                   <small><span data-i18n="s_d02e08e1fb88">Enter it once on each phone or tablet. A new code signs the others out.</span></small>
                 </div>
@@ -1961,8 +1962,8 @@
 
               <div class="hearth-detail-kicker"><span data-i18n="s_41def7a0febe">Appearance</span></div>
               <!-- The theme is a dropdown. -->
-              <div class="hearth-setting-row">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_a797e30923ac">Theme</span></b>
                   <small><span data-i18n="s_718ae8cf0253">The highlight colour of the whole of DovahHub. Applies straight away.</span></small>
                 </div>
@@ -1982,8 +1983,8 @@
 
               <!-- One setting for the screens we take over, with a tick for each. -->
               <div class="hearth-detail-kicker" data-module="crafting containers"><span data-i18n="s_aecf681c2af8">DovahHub screens</span></div>
-              <div class="hearth-setting-row wf-screens-row" data-module="crafting containers">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row wf-screens-row" data-module="crafting containers">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_4f1bf6527078">Use DovahHub's screens for</span></b>
                   <small><span data-i18n="s_57587fd917f0">Ticked ones open in DovahHub instead of the game's menu. They use the game's own controls underneath, so skills, perks, materials, stealing and prices work as normal. Untick one to get the game's own menu back.</span></small>
                 </div>
@@ -2016,8 +2017,8 @@
 
               <!-- Under PrismaUI the game draws every preview, so there's no renderer to choose. -->
               <div class="hearth-detail-kicker" hidden><span data-i18n="s_4cc5cbc025df">Item preview</span></div>
-              <div class="hearth-setting-row" hidden>
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row" hidden>
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_7278a9a88ca2">Game renderer (experimental)</span></b>
                   <small><span data-i18n="s_d3b00ccdd0e0">Draws the Inventory preview with Skyrim's own inventory 3D -- real lighting and enchantment glows -- instead of the UI's own renderer. A test: it may not show anything yet. Turn it off if the preview disappears.</span></small>
                 </div>
@@ -2056,7 +2057,7 @@
 
               <div class="hearth-detail-kicker"><span data-i18n="s_3af2279f9e30">Diagnostics</span></div>
               <div class="wf-suite">
-                <div class="hearth-setting-label">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_db9a6e373c1b">Dovah suite</span></b>
                   <small><span data-i18n="s_d797d9666602">Which of the suite's mods are installed, and whether they answer DovahHub. The same list is written to DovahHub.log when the game starts.</span></small>
                 </div>
@@ -2065,8 +2066,8 @@
                   <tbody id="suite-rows"><tr><td colspan="3"><span data-i18n="s_0f57331f6c9c">Shown in the game.</span></td></tr></tbody>
                 </table>
               </div>
-              <div class="hearth-setting-row" data-module="crafting">
-                <div class="hearth-setting-label">
+              <div class="hearth-setting-row dv-setting-row" data-module="crafting">
+                <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_a41a54640c20">Station test</span></b>
                   <small><span data-i18n="s_2f5322b37b50">For tracking down problems, not for play. At an alchemy lab, grindstone, armour workbench or arcane enchanter, DovahHub opens over the game's menu and writes what it finds to DovahHub.log. It changes nothing in the game; press Escape to get the normal menu back.</span></small>
                 </div>
@@ -10938,23 +10939,23 @@
         return header;
       }
       const row = document.createElement('div');
-      row.className = 'hearth-setting-row hearth-mod-option' +
+      row.className = 'hearth-setting-row dv-setting-row hearth-mod-option' +
         (option.flags & MCM_FLAG_DISABLED ? ' is-muted' : '') +
         (selectedModOption === option.index ? ' is-selected' : '');
       row.tabIndex = 0;
       row.dataset.meridianId = 'mod-option-' + option.index;
       const label = document.createElement('div');
-      label.className = 'hearth-setting-label';
+      label.className = 'hearth-setting-label dv-setting-row__label';
       const b = document.createElement('b');
       DovahHubI18n.setText(b, option.text);
       label.appendChild(b);
       row.appendChild(label);
       if (option.type === MCM_TYPE.toggle) {
         const toggle = document.createElement('span');
-        toggle.className = 'hearth-toggle';
+        toggle.className = 'hearth-toggle dv-toggle';
         toggle.setAttribute('aria-checked', option.number !== 0 ? 'true' : 'false');
         const track = document.createElement('span');
-        track.className = 'hearth-toggle__track';
+        track.className = 'hearth-toggle__track dv-toggle__track';
         track.appendChild(document.createElement('i'));
         const text = document.createElement('span');
         text.className = 'hearth-toggle__text';

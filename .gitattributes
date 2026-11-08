@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# The suite theme kit is copied byte for byte and pinned by hash: never converted on checkout.
+web/theme/dovah-theme.css -text
+web/theme/fonts/** -text

@@ -2,6 +2,25 @@
    Every page has data-theme="skyrim" or one of its colours (skyrim-red, -pink, -green,
    -blue); index.html sets it on <html> so the first frame is right. */
 
+/* ------------------------------------------------- the suite kit's parts -- */
+/* DovahHub's own parts from the kit (theme/dovah-theme.css: setting rows, toggles, the controller ring) wear
+   the open theme: below <html>, the kit's tokens take the theme's values. */
+body {
+  --dv-ink: var(--ink);
+  --dv-ink-soft: var(--ink-soft);
+  --dv-muted: var(--muted);
+  --dv-dim: var(--dim);
+  --dv-accent: var(--accent);
+  --dv-accent-bright: var(--accent-bright);
+  --dv-accent-rgb: var(--accent-rgb);
+  --dv-line-rgb: var(--line-rgb);
+  --dv-line: var(--line);
+  --dv-line-strong: var(--line-strong);
+  --dv-line-soft: var(--line-soft);
+  --dv-select: var(--select);
+  --dv-font: var(--font-body);
+}
+
 /* ------------------------------------------------- shared theme pieces -- */
 /* What nordic.css hard-codes in iron and grey, the theme takes from its
    --wf-* values. */

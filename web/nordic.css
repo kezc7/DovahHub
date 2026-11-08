@@ -1,10 +1,6 @@
-/* Shared base look, layered after hearth-shell.css: Barlow Condensed (SIL OFL, licence in
-   web/fonts/), type sizes, list and bar layout, and the world left visible behind the menu.
-   themes.css draws the Skyrim menu look on top. */
-
-@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Regular.ttf") format("truetype"); font-weight: 400; }
-@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-Medium.ttf") format("truetype"); font-weight: 500; }
-@font-face { font-family: "Barlow Condensed"; src: url("fonts/BarlowCondensed-SemiBold.ttf") format("truetype"); font-weight: 600; }
+/* Shared base look, layered after hearth-shell.css: type sizes, list and bar layout, and the world left
+   visible behind the menu. Barlow Condensed comes from theme/dovah-theme.css (SIL OFL, licence in
+   web/theme/fonts/). themes.css draws the Skyrim menu look on top. */
 
 :root {
   /* Ember is the default highlight; the milestone-24 themes still override
@@ -22,9 +18,9 @@
   --wf-plate-hover: linear-gradient(180deg, #575c60, #33373a 55%, #26292b);
   /* hearth-shell.css used its display face for body copy too. Cinzel is capitals-only, so
      body copy gets the body face and Cinzel is applied to titles explicitly below. */
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-carve: "Barlow Condensed", "Arial Narrow", sans-serif;
-  --font-body: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-display: var(--dv-font);
+  --font-carve: var(--dv-font);
+  --font-body: var(--dv-font);
   --grain: none;
   --cracks: none;
   --knot: none;

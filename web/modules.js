@@ -357,9 +357,9 @@
 
   function settingRow(entry, setting) {
     const row = document.createElement('div');
-    row.className = 'hearth-setting-row';
+    row.className = 'hearth-setting-row dv-setting-row';
     const label = document.createElement('div');
-    label.className = 'hearth-setting-label';
+    label.className = 'hearth-setting-label dv-setting-row__label';
     const name = document.createElement('b');
     DovahHubI18n.setText(name, String(setting.label || setting.key));
     label.appendChild(name);

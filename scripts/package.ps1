@@ -58,6 +58,10 @@ New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules\story.module') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\story.module') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
+# The suite's theme kit (web/theme): DovahHub's own pages load it first.
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\theme\fonts') | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\theme\dovah-theme.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\theme\dovah-theme.css') -Force
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\theme\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\theme\fonts') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\*.svg') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
 
