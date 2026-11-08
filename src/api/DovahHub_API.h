@@ -13,6 +13,8 @@
 // (HasStoryMessages). Nothing in the table changes; a module that doesn't listen sees no difference.
 // DovahHub 0.97.0 appends the reads (GetBestiaryJson to RemoveLibraryEntry, HasKeepsakes), the "people"
 // section tab and the "libraryOpen" request.
+// DovahHub 0.97.4 appends the game-thread pump: RunOnGameThread, IsGameThread and GameThreadId (HasPump).
+// DovahGameThread.h, beside this header, uses it when it's there and hooks the frame itself when it isn't.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -163,6 +165,7 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWithLanguage = 9517;  // PackVersion(0, 95, 17): GetLanguage
     inline constexpr std::uint32_t kHostWithStoryMessages = 9604;  // PackVersion(0, 96, 4): kMsgStoryEvent
     inline constexpr std::uint32_t kHostWithKeepsakes = 9700;  // PackVersion(0, 97, 0): GetBestiaryJson to RemoveLibraryEntry
+    inline constexpr std::uint32_t kHostWithPump = 9704;  // PackVersion(0, 97, 4): RunOnGameThread, IsGameThread, GameThreadId
 
     // Only RegisterModule, UnregisterModule and AddSettings (and from 0.95.0 AddStoryEvent, AddSection and
     // SetSettingStatus) may be called off the game thread (some loaders send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
@@ -174,6 +177,9 @@ namespace DOVAHHUB_API
     // your onRequest, onEvent and every SKSE message on the game thread (from 0.97.2 also in those load orders).
     // To call DovahHub from your own code: call it from those callbacks, or queue the work with SKSE's
     // AddUITask (UI tasks run on the game thread), or check RE::Main's threadID yourself; not from AddTask.
+    // From 0.97.4: in some load orders UI tasks run on worker threads too, so the game thread is the thread the
+    // game's frame update runs on, as DovahHub's pump sees it (GameThreadId). Queue work with RunOnGameThread,
+    // or with DovahGameThread.h, which does that for you; never with SKSE's AddTask or AddUITask.
     struct DovahHubApi1
     {
         std::uint32_t apiVersion;        // = kApiVersion1
@@ -189,8 +195,8 @@ namespace DOVAHHUB_API
         // Any thread. The tab goes the next time DovahHub opens.
         Result (*UnregisterModule)(ModuleId module);
 
-        // ANY thread. Queued to the UI thread through SKSE's task interface (DovahHub's OBody rule), so it is
-        // safe from a worker or from inside a game event. The page receives it as
+        // ANY thread. Queued to the game thread (from 0.97.4 by DovahHub's pump; before, SKSE's task
+        // interface), so it is safe from a worker or from inside a game event. The page receives it as
         // window.dovahhubModulePush("<id>", json) once the view exists; before that it is dropped (NotReady).
         // The JSON is copied and checked; over 1 MiB, or not JSON, is InvalidArgument.
         Result (*PushJson)(ModuleId module, const char* json);
@@ -360,6 +366,23 @@ namespace DOVAHHUB_API
         // Ok, InvalidArgument, InvalidModule, NoSave, Refused (2000 entries already).
         Result (*AddLibraryEntry)(ModuleId module, const char* entryJson);
         Result (*RemoveLibraryEntry)(ModuleId module, const char* key);
+
+        // ---- appended in 0.97.4: check HasPump(api) first -------------------------------------------------
+        // DovahHub hooks the game's main loop where it calls the frame update (Main::Update), and runs queued
+        // work there, at the start of each frame. That is the one place sure to be the game's main thread,
+        // whatever SKSE's task queues do in a load order.
+        //
+        // Any thread. fn(ctx) runs once, on the game thread, at the start of the next frame, in posting order
+        // with everything else posted there. Each frame runs what was queued when it started: work posted from
+        // inside fn waits for the next frame, so nothing chains within one. Work posted before the first frame
+        // (at kDataLoaded, during the first load) waits for it. fn is a plain function pointer: box what it needs
+        // on the heap, pass it as ctx and free it in fn; it must not throw. If DovahHub couldn't install its hook
+        // (the log says why), the work goes to SKSE's UI tasks instead. Ok; InvalidArgument for a null fn.
+        Result (*RunOnGameThread)(void (*fn)(void* ctx), void* ctx);
+        // Any thread. True only on the thread the frame update runs on; false everywhere before the first frame.
+        bool (*IsGameThread)();
+        // That thread's id; 0 before the first frame, or when the hook couldn't be installed.
+        std::uint32_t (*GameThreadId)();
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -379,6 +402,12 @@ namespace DOVAHHUB_API
     inline bool HasKeepsakes(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithKeepsakes;
+    }
+
+    // True when the host serves RunOnGameThread, IsGameThread and GameThreadId.
+    inline bool HasPump(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithPump && api->RunOnGameThread && api->IsGameThread && api->GameThreadId;
     }
 
     // True when the host sends kMsgStoryEvent and the player's outfit fields in kMsgOutfitChanged.

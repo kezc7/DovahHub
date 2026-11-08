@@ -18,25 +18,55 @@ function sources(dir) {
   });
 }
 const all = sources('src').map(f => ({ f: f.replace(/\\/g, '/'), s: read(f) }));
-// The game thread is RE::Main's, the thread SKSE loaded the plugin on until it has one.
-assert(gt.includes('const auto* main = RE::Main::GetSingleton();') && gt.includes('return main ? main->threadID : 0;'));
-assert(host.includes('return GameThread::Here(g_gameThread.load());'), 'OnGameThread asks RE::Main');
-assert(!/AddTask\(\[\]\(\) \{\s*DovahHub::ModuleHost::MarkGameThread\(\);/.test(main), 'no task marks the game thread any more');
-assert(main.includes('logger::info("DovahHub: game thread is {} (RE::Main); this AddTask task ran on {}"'), 'the log line at load');
-// Moving work there: a UI task, checked again when it runs; never lost, and never tried again in the same pass.
-assert(gt.includes('SKSE::GetTaskInterface()->AddUITask([work = std::move(a_work), a_fallback, a_tries]() mutable {'));
-assert(/if \(Here\(a_fallback\) \|\| a_tries <= 0\)/.test(gt), 'bounded: after a few tries it runs anyway, with a warning');
-assert(/std::thread\(\[work = std::move\(work\), a_fallback, a_tries\]\(\) mutable \{\s*std::this_thread::sleep_for\(kFrame\);\s*Post\(std::move\(work\), a_fallback, a_tries - 1\);/.test(gt), 'a retry waits a frame on its own thread');
-assert(/inline void Defer\(std::function<void\(\)> a_work, std::uint32_t a_fallback = 0\)\s*\{\s*Post\(std::move\(a_work\), a_fallback\);/.test(gt), 'Defer is a UI task');
-assert(/inline void After\(std::chrono::milliseconds a_delay[\s\S]{0,200}\(std::max\)\(a_delay, kFrame\)[\s\S]{0,200}std::this_thread::sleep_for\(delay\);\s*Post\(std::move\(work\), a_fallback\);/.test(gt), 'After waits at least a frame off the game thread, then posts');
-// No game work uses AddTask: the one call left is the load-time log line.
-const addTasks = all.flatMap(({ f, s }) => [...s.matchAll(/->AddTask\(/g)].map(m => ({ f, at: m.index, s })));
+// PUMP: neither SKSE queue reaches the game thread in every load order (session 5: UI tasks on worker threads
+// all session). The game thread is the thread the frame update runs on; DovahHub hooks the main loop's call
+// to it and runs queued work there (api/DovahGameThread.h, shared with the suite).
+const pump = read('src/api/DovahGameThread.h'), magelight = read('src/host/MagelightView.cpp');
+assert(gt.includes('#include "api/DovahGameThread.h"'));
+assert(/inline std::uint32_t Id\(\)\s*\{\s*const auto pump = DovahGameThread::Id\(\);\s*return pump \? pump : MainId\(\);/.test(gt), 'the frame\'s thread once seen, RE::Main\'s before');
+assert(host.includes('return GameThread::Here(g_gameThread.load());'), 'OnGameThread asks the game thread');
+assert(!/AddTask\(\[\]\(\) \{\s*DovahHub::ModuleHost::MarkGameThread\(\);/.test(main), 'no task marks the game thread');
+assert(main.includes('logger::info("DovahHub: game thread is {} (RE::Main {}, pump {}); this AddTask task ran on {}"'), 'the log line at load');
+// Installed first thing, before anything queues game work.
+assert(/SKSE::Init\(a_skse\);\s*DovahHub::ModuleHost::MarkGameThread\(\);\s*logger::info\("DovahHub: plugin load"\);\s*\/\/[^\n]*\n\s*DovahGameThread::Install\("DovahHub", true\);/.test(main), 'the pump is installed at plugin load');
+// DovahHub's own helpers all post to it.
+assert(/inline void Defer\([^\n]*\)\s*\{\s*DovahGameThread::Post\(Place\(a_where\), std::move\(a_work\)\);/.test(gt), 'Defer posts to the pump');
+assert(/inline void Run\([^\n]*\)\s*\{\s*if \(Here\(a_fallback\)\) \{\s*a_work\(\);\s*return;\s*\}\s*Defer\(/.test(gt), 'Run runs in place on the game thread');
+assert(/inline void After\([\s\S]{0,300}\(std::max\)\(a_delay, kFrame\)[\s\S]{0,200}std::this_thread::sleep_for\(delay\);\s*Defer\(std::move\(work\), a_fallback, a_where\);/.test(gt), 'After waits at least a frame off the game thread, then posts');
+// The pump: one snapshot a frame, before the frame update, which it then calls.
+assert(/const auto batch = Take\(\);/.test(pump) && /for \(const auto& job : batch\)/.test(pump), 'a frame runs a snapshot');
+assert(/const auto drained = s\.queue\.Drain\(\);[\s\S]{0,400}reinterpret_cast<void \(\*\)\(void\*\)>\(s\.original\)\(a_main\);/.test(pump), 'work runs, then the frame update');
+assert(pump.includes('game-thread pump: first frame on thread {}; RE::Main\'s threadID is {}, plugins loaded on thread {}{}'), 'the first frame\'s thread is logged');
+assert(/drained\.ms > kSlowMs && !s\.slowTold\.exchange\(true\)/.test(pump), 'a slow frame is logged once');
+// The hook never stops the game: no CommonLib trampoline or ID lookup that fails hard, every check before writing.
+assert(!/write_call|write_branch|GetTrampoline|AllocTrampoline|REL::ID\(|RELOCATION_ID\(/.test(pump), 'patched by hand, IDs looked up safely');
+assert(/if \(!found\[0\]\)[\s\S]{0,4000}std::memcpy\(reinterpret_cast<void\*>\(site \+ 1\), &rel, sizeof\(rel\)\);/.test(pump), 'checks come before the write');
+assert(/if \(DovahGameThread::detail::InstallHook|if \(detail::InstallHook\(why\)\)[\s\S]{0,300}s\.mode = detail::kFallback;\s*SKSE::log::warn\("\{\}: game-thread pump not installed: \{\}; SKSE's UI tasks run the work instead"/.test(pump), 'a hook that can\'t be installed falls back, with the reason');
+assert(/inline void Watch\(\)[\s\S]{0,800}ToFallback\("no frame has reached the hook for a minute"\)/.test(pump), 'frames stopping falls back');
+// Other mods: DovahHub's pump when it serves one, otherwise their own chained hook.
+assert(/const auto\* hub = detail::FindHub\(\);\s*if \(DOVAHHUB_API::HasPump\(hub\)\)/.test(pump), 'a mod uses DovahHub\'s pump when there is one');
+assert(/case kHub:\s*if \(s\.hub->RunOnGameThread\(a_job\.fn, a_job\.ctx\) != DOVAHHUB_API::Result::Ok\) Fallback\(a_job\);/.test(pump));
+// The API.
+assert(api.includes('inline constexpr std::uint32_t kHostWithPump = 9704;'));
+assert(/Result \(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);[\s\S]{0,2200}Result \(\*RunOnGameThread\)\(void \(\*fn\)\(void\* ctx\), void\* ctx\);[\s\S]{0,200}bool \(\*IsGameThread\)\(\);[\s\S]{0,200}std::uint32_t \(\*GameThreadId\)\(\);\s*\};/.test(api), 'appended at the end of the table');
+assert(api.includes('return api && api->hostVersionNumber >= kHostWithPump && api->RunOnGameThread'), 'version first, then the fields');
+assert(host.includes('g_api.RunOnGameThread = &ApiRunOnGameThread;') && host.includes('g_api.IsGameThread = &ApiIsGameThread;') && host.includes('g_api.GameThreadId = &ApiGameThreadId;'));
+assert(/Result ApiRunOnGameThread\(void \(\*a_fn\)\(void\*\), void\* a_ctx\)\s*\{\s*if \(!a_fn\) return Result::InvalidArgument;\s*DovahGameThread::detail::Send\(\{ a_fn, a_ctx, nullptr \}\);/.test(host));
+// Magelight's page calls come in by the pump (a queue: safe inside a frame); its PostGameTask only without one.
+assert(/if \(DovahGameThread::Pumping\(\)\) \{\s*DovahGameThread::detail::Send\(\{ &RunOnGameThread, call, "a Magelight page call" \}\);\s*return;\s*\}\s*if \(g_api->PostGameTask/.test(magelight));
+// Nothing posts game work through SKSE's queues: the one AddUITask is the header's fallback, the one AddTask the
+// load-time log line.
+const queues = all.flatMap(({ f, s }) => [...s.matchAll(/->AddTask\(|->AddUITask\(|\bAddUITask\(\[/g)].map(m => ({ f, at: m.index, s, what: m[0] })));
+const uiTasks = queues.filter(q => q.what.includes('UITask'));
+assert.deepEqual(uiTasks.map(q => q.f), ['src/api/DovahGameThread.h'], 'UI tasks only in the fallback');
+assert(/inline void Fallback\(const Job& a_job, int a_tries = 8\)[\s\S]{0,400}tasks->AddUITask\(/.test(pump));
+const addTasks = queues.filter(q => q.what.includes('->AddTask('));
 assert.equal(addTasks.length, 1, 'one AddTask left in DovahHub: ' + addTasks.map(a => a.f).join(', '));
 {
   const { f, at, s } = addTasks[0];
   assert.equal(f, 'src/main.cpp');
-  const body = s.slice(at, s.indexOf('});', at));
-  assert(/^->AddTask\(\[\]\(\) \{\s*logger::info\("DovahHub: game thread is \{\} \(RE::Main\); this AddTask task ran on \{\}", DovahHub::GameThread::Id\(\), ::GetCurrentThreadId\(\)\);\s*$/.test(body), 'the AddTask left only logs');
+  const body = s.slice(at, at + s.slice(at).search(/\}\);\r?\n/));
+  assert(/^->AddTask\(\[\]\(\) \{\s*logger::info\("DovahHub: game thread is \{\} \(RE::Main \{\}, pump \{\}\); this AddTask task ran on \{\}", DovahHub::GameThread::Id\(\),\s*DovahHub::GameThread::MainId\(\), DovahGameThread::Id\(\), ::GetCurrentThreadId\(\)\);\s*$/.test(body), 'the AddTask left only logs');
 }
 assert(!all.some(({ s }) => /tasks->AddTask|task->AddTask/.test(s)), 'no AddTask through a saved interface either');
 // Everything module-facing goes through it.
@@ -62,7 +92,7 @@ for (const { f, s } of all) {
     }
     off += t.length + 1;
   }
-  for (const m of s.matchAll(/(?:AddUITask|GameThread::Defer|GameThread::Run|\bDefer)\(/g)) {
+  for (const m of s.matchAll(/(?:GameThread::Defer|GameThread::Run|\bDefer)\(/g)) {
     const fn = defs.filter(x => x.j < m.index && m.index < x.k).sort((a, b) => b.j - a.j)[0];
     if (!fn) continue;
     const j = s.indexOf('{', m.index);
@@ -89,4 +119,4 @@ assert(api.includes('"The game thread" is the game\'s main thread, RE::Main::Get
 assert(bio.includes('GameThread::Note("a Your Story event task");') && main.includes('GameThread::Note("Journey\'s load check");'));
 // The milestone tier's title from its life-fact key.
 assert(bio.includes('std::string_view(e.key).starts_with("life:") ? std::string_view(e.key).substr(5)') && bio.includes('if (!module && e.kind=="milestone" && milestone.starts_with("milestone:")) {'));
-console.log('PASS game thread: RE::Main is the game thread; no game work uses AddTask (one log-only task left); nothing queues itself again in the same pass, waits go on a timer; messages, onRequest and onEvent reach the game thread by UI task; milestone titles from life-fact keys');
+console.log('PASS game thread: the pump runs DovahHub\'s game work at the start of each frame, on the frame\'s thread; its hook is checked before it is written and falls back, never stops the game; the API serves it to other mods; no game work uses SKSE\'s queues (one log-only AddTask, the fallback\'s UI task); nothing queues itself again in the same pass, waits go on a timer; messages, onRequest and onEvent reach the game thread; milestone titles from life-fact keys');

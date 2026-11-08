@@ -1,18 +1,21 @@
 #pragma once
-// The game's main thread. SKSE's AddTask runs its tasks there in most setups but not in all: some load orders
-// also run them on worker threads, so the thread a task happened to run on proves nothing. RE::Main records
-// the real one. UI tasks run on it (the game draws its menus there), so work that must be on the game
-// thread is moved there with a UI task, and checked again when it runs.
+// The game's main thread. Neither of SKSE's task queues is sure to reach it: in some load orders AddTask runs
+// its tasks on worker threads, in others UI tasks do. What always runs on it is the game's frame update, so
+// DovahHub hooks that (api/DovahGameThread.h, the pump the suite's mods share) and runs its game work there,
+// at the start of a frame.
 //
-// The game runs every UI task in its queue, including ones queued while it runs them, before it goes on. A
-// task that queues itself again straight away would run again in the same pass, and never let the game
-// draw a frame. Anything that waits for the game goes through After, whose wait is on a thread of its own.
+// The pump runs, each frame, only what was queued when the frame started: work queued from inside it waits
+// for the next frame, so nothing chains within one. Work that waits for the game tries again through After,
+// whose wait is on a thread of its own.
+#include "api/DovahGameThread.h"
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
 #include <mutex>
 #include <set>
+#include <source_location>
 #include <string>
 #include <thread>
 
@@ -21,76 +24,76 @@ namespace DovahHub::GameThread
     // About one frame: the shortest wait for a task that is waiting for the game.
     inline constexpr std::chrono::milliseconds kFrame{ 16 };
 
-    // 0 until the game has started its main loop.
-    inline std::uint32_t Id()
+    // RE::Main's threadID; 0 until the game has started its main loop.
+    inline std::uint32_t MainId()
     {
         const auto* main = RE::Main::GetSingleton();
         return main ? main->threadID : 0;
     }
 
-    // a_fallback: the thread SKSE loaded the plugin on (the main thread), for the moments before RE::Main has one.
+    // The thread the frame update runs on, once the pump has seen a frame; before that, RE::Main's.
+    inline std::uint32_t Id()
+    {
+        const auto pump = DovahGameThread::Id();
+        return pump ? pump : MainId();
+    }
+
+    // a_fallback: the thread SKSE loaded the plugin on (the main thread), for the moments before either is known.
     inline bool Here(std::uint32_t a_fallback = 0)
     {
         const auto id = Id();
         return (id ? id : a_fallback) == ::GetCurrentThreadId();
     }
 
-    // Queues a_work as a UI task. Should a UI task ever run off the game thread, it is queued again a frame
-    // later, a few times, then run with a warning, so nothing is lost.
-    inline void Post(std::function<void()> a_work, std::uint32_t a_fallback = 0, int a_tries = 8)
+    // "main.cpp:1234": where work was queued, for the pump's slow-frame line. Kept for the session.
+    inline const char* Place(const std::source_location& a_where)
     {
-        SKSE::GetTaskInterface()->AddUITask([work = std::move(a_work), a_fallback, a_tries]() mutable {
-            if (Here(a_fallback) || a_tries <= 0) {
-                if (!Here(a_fallback)) {
-                    logger::warn("DovahHub: game-thread work ran on thread {} (the game's is {}): no UI task reached it", ::GetCurrentThreadId(), Id());
-                }
-                work();
-                return;
-            }
-            std::thread([work = std::move(work), a_fallback, a_tries]() mutable {
-                std::this_thread::sleep_for(kFrame);
-                Post(std::move(work), a_fallback, a_tries - 1);
-            }).detach();
-        });
+        static std::mutex mutex;
+        static std::set<std::string> places;
+        std::string file = a_where.file_name();
+        if (const auto slash = file.find_last_of("\\/"); slash != std::string::npos) file.erase(0, slash + 1);
+        const std::lock_guard lock{ mutex };
+        return places.insert(file + ":" + std::to_string(a_where.line())).first->c_str();
     }
 
-    // Runs a_work now if this is the game thread, otherwise from a UI task on it.
-    inline void Run(std::function<void()> a_work, std::uint32_t a_fallback = 0)
+    // Always later, as AddTask is, but on the game thread: at the next frame.
+    inline void Defer(std::function<void()> a_work, std::uint32_t = 0, std::source_location a_where = std::source_location::current())
+    {
+        DovahGameThread::Post(Place(a_where), std::move(a_work));
+    }
+
+    // Now if this is the game thread, otherwise at the next frame.
+    inline void Run(std::function<void()> a_work, std::uint32_t a_fallback = 0, std::source_location a_where = std::source_location::current())
     {
         if (Here(a_fallback)) {
             a_work();
             return;
         }
-        Post(std::move(a_work), a_fallback);
-    }
-
-    // Always later, as AddTask is, but on the game thread.
-    inline void Defer(std::function<void()> a_work, std::uint32_t a_fallback = 0)
-    {
-        Post(std::move(a_work), a_fallback);
+        Defer(std::move(a_work), a_fallback, a_where);
     }
 
     // On the game thread once a_delay has passed (at least about a frame). For work that waits for the game:
     // a task that tries again this way lets the game run between tries.
-    inline void After(std::chrono::milliseconds a_delay, std::function<void()> a_work, std::uint32_t a_fallback = 0)
+    inline void After(std::chrono::milliseconds a_delay, std::function<void()> a_work, std::uint32_t a_fallback = 0,
+                      std::source_location a_where = std::source_location::current())
     {
         const auto delay = (std::max)(a_delay, kFrame);
-        std::thread([delay, work = std::move(a_work), a_fallback]() mutable {
+        std::thread([delay, work = std::move(a_work), a_fallback, a_where]() mutable {
             std::this_thread::sleep_for(delay);
-            Post(std::move(work), a_fallback);
+            Defer(std::move(work), a_fallback, a_where);
         }).detach();
     }
 
-    // Logs once per name when a task meant for the game thread runs on another one, so a load order where
-    // tasks reach DovahHub off the game thread shows in DovahHub.log.
+    // Logs once per name when work meant for the game thread runs on another one, so DovahHub.log shows it.
     inline void Note(const char* a_what)
     {
-        if (Here()) return;
+        const auto id = Id();
+        if (id == 0 || id == ::GetCurrentThreadId()) return;
         static std::mutex mutex;
         static std::set<std::string> told;
         const std::lock_guard lock{ mutex };
         if (told.size() < 64 && told.insert(a_what).second) {
-            logger::warn("DovahHub: {} ran on thread {}, not the game's main thread {}: SKSE ran a task off the game thread", a_what, ::GetCurrentThreadId(), Id());
+            logger::warn("DovahHub: {} ran on thread {}, not the game thread {}", a_what, ::GetCurrentThreadId(), id);
         }
     }
 }

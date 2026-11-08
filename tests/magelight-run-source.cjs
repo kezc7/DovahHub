@@ -80,7 +80,7 @@ const unregister = host.slice(host.indexOf('        Result ApiUnregister('), hos
 assert(!unregister.includes('GameThreadOnly(') && unregister.includes('SyncMenuOnGameThread(gameThread, id);'));
 assert(host.includes('DovahMenu entries synced on the game thread for module {}'));
 // DHUB-69: the game thread is RE::Main's; the kDataLoaded task only logs it beside the thread it ran on.
-assert(/kDataLoaded:[\s\S]{0,500}AddTask\(\[\]\(\) \{\s*logger::info\("DovahHub: game thread is \{\} \(RE::Main\)/.test(main));
+assert(/kDataLoaded:[\s\S]{0,500}AddTask\(\[\]\(\) \{\s*logger::info\("DovahHub: game thread is \{\} \(RE::Main \{\}, pump \{\}\)/.test(main));
 console.log('PASS module unregistration from any thread, game thread marked from a task');
 // AddSettings is taken from any thread too; the header says which calls may be.
 const addSettings = host.slice(host.indexOf('        Result ApiAddSettings('), host.indexOf('        bool ApiIsOpen()'));

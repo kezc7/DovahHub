@@ -13,7 +13,7 @@ for (const name of order) {
   assert(i > at, name + ' in order');
   at = i;
 }
-assert(/\(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);\s*\};/.test(api), 'RemoveLibraryEntry is the last entry');
+assert(/\(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);\s*\/\/ ---- appended in 0\.97\.4/.test(api), 'RemoveLibraryEntry was the last 0.97.0 entry; 0.97.4 appends after it');
 assert(api.includes('kHostWithKeepsakes = 9700;') && /inline bool HasKeepsakes\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithKeepsakes;/.test(api));
 for (const name of order.slice(1)) assert(host.includes('g_api.' + name + ' = &Api' + name + ';'), name + ' filled in');
 // Game thread only for the reads; "" off it.

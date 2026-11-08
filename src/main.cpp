@@ -11899,7 +11899,7 @@ namespace
             return;
         }
         g_alchemyProbeHidden = false;
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             if (!menu || !menu->uiMovie) {
@@ -11917,7 +11917,7 @@ namespace
 
     void SetHudHiddenForDovahHub(bool a_hide)
     {
-        SKSE::GetTaskInterface()->AddUITask([a_hide]() {
+        DovahHub::GameThread::Defer([a_hide]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu(RE::HUDMenu::MENU_NAME) : RE::GPtr<RE::IMenu>{};
             if (!menu || !menu->uiMovie) {
@@ -11994,7 +11994,7 @@ namespace
         g_viewApi->Unfocus(g_view);
         logger::info("DovahHub: deferred hide queued");
 
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             if (!g_closePending) {
                 return;
             }
@@ -12516,7 +12516,7 @@ namespace
             return;
         }
         // UI task: the game's item card is built on the HUD movie.
-        SKSE::GetTaskInterface()->AddUITask([formId, formIdText, owner]() {
+        DovahHub::GameThread::Defer([formId, formIdText, owner]() {
             if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
                 return;
             }
@@ -12697,7 +12697,7 @@ namespace
                 // BookMenu for the carried book instead (no "Take" button), from a UI task queued after
                 // CloseView so we're gone first.
                 CloseView();
-                SKSE::GetTaskInterface()->AddUITask([formId]() {
+                DovahHub::GameThread::Defer([formId]() {
                     auto* book = RE::TESForm::LookupByID<RE::TESObjectBOOK>(formId);
                     if (!book) {
                         logger::warn("DovahHub: read book {:08X} skipped because the book was not found", formId);
@@ -13160,7 +13160,7 @@ namespace
             logger::info("DovahHub: library read requested for {:08X}", formId);
             CloseView();
             const auto token = g_libraryBookReturn.Begin(formId);
-            SKSE::GetTaskInterface()->AddUITask([formId, token]() {
+            DovahHub::GameThread::Defer([formId, token]() {
                 if (!g_libraryBookReturn.Matches(token)) return;
                 auto* book = LibraryBookFor(formId);
                 auto* ui = RE::UI::GetSingleton();
@@ -14341,7 +14341,7 @@ namespace
         g_craftStation = std::move(station);
         g_craftTakeoverPending = true;
 
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             RE::CraftingMenu::QuitMenu();
             logger::info("DovahHub: vanilla crafting menu quit requested");
         });
@@ -14600,7 +14600,7 @@ namespace
         }
 
         g_alchemyProbeHidden = true;
-        SKSE::GetTaskInterface()->AddUITask([alchemyBench]() {
+        DovahHub::GameThread::Defer([alchemyBench]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             if (menu && menu->uiMovie) {
@@ -14844,7 +14844,7 @@ namespace
         if (!g_containerHidden.exchange(false)) {
             return;
         }
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::ContainerMenu>() : RE::GPtr<RE::ContainerMenu>{};
             if (!menu) {
@@ -14883,7 +14883,7 @@ namespace
             logger::info("DovahHub: container test: controls: {}", names);
         }
         g_containerHidden = true;
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::ContainerMenu>() : RE::GPtr<RE::ContainerMenu>{};
             if (menu && menu->uiMovie) {
@@ -14951,7 +14951,7 @@ namespace
             // The list is rebuilt a frame after a change, so the page's view
             // is re-sent on the next UI tick, not straight away.
             const auto resendLater = []() {
-                SKSE::GetTaskInterface()->AddUITask([]() {
+                DovahHub::GameThread::Defer([]() {
                     auto* ui = RE::UI::GetSingleton();
                     const auto menu = ui ? ui->GetMenu<RE::ContainerMenu>() : RE::GPtr<RE::ContainerMenu>{};
                     SendContainerSnapshot(menu.get(), "after change");
@@ -15242,7 +15242,7 @@ namespace
         if (!g_barterHidden.exchange(false)) {
             return;
         }
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::BarterMenu>() : RE::GPtr<RE::BarterMenu>{};
             if (!menu) {
@@ -15281,7 +15281,7 @@ namespace
         }
         g_barterHidden = true;
         g_barterTraded.clear();
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::BarterMenu>() : RE::GPtr<RE::BarterMenu>{};
             if (menu && menu->uiMovie) {
@@ -15518,7 +15518,7 @@ namespace
     void OnWebAnswerGameQuestion(const char* a_payload)
     {
         const int index = static_cast<int>(ExtractJsonNumberField(a_payload, "index").value_or(-1.0));
-        SKSE::GetTaskInterface()->AddUITask([index]() {
+        DovahHub::GameThread::Defer([index]() {
             auto followUp = std::move(g_questionFollowUp);
             g_questionFollowUp = nullptr;
             auto* data = RE::MessageBoxMenu::GetCurrentMessageBoxData();
@@ -15547,7 +15547,7 @@ namespace
             }
             if (followUp) {
                 // On a later UI task, so the game's callback has run.
-                SKSE::GetTaskInterface()->AddUITask(std::move(followUp));
+                DovahHub::GameThread::Defer(std::move(followUp));
             }
         });
     }
@@ -15787,7 +15787,7 @@ namespace
         if (!g_improveHidden.exchange(false)) {
             return;
         }
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             if (!menu) {
@@ -15932,7 +15932,7 @@ namespace
                 // Again once the game has rebuilt its list.
                 std::thread([]() {
                     std::this_thread::sleep_for(std::chrono::milliseconds(700));
-                    SKSE::GetTaskInterface()->AddUITask([]() { SendImproveSnapshot("after rebuild"); });
+                    DovahHub::GameThread::Defer([]() { SendImproveSnapshot("after rebuild"); });
                 }).detach();
                 SendCraftResult(true, after.empty() || after == before
                     ? Ui("Improved {0}.", before) : Ui("{0} is now {1}.", before, after));
@@ -16103,7 +16103,7 @@ namespace
     void OnWebAlchemyPick(const char* a_payload)
     {
         const int index = static_cast<int>(ExtractJsonNumberField(a_payload, "index").value_or(-1.0));
-        SKSE::GetTaskInterface()->AddUITask([index]() {
+        DovahHub::GameThread::Defer([index]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             auto* alchemy = AlchemyScreenSubMenu(menu.get());
@@ -16121,7 +16121,7 @@ namespace
     // Page: {}. Brews what is picked with the game's own craft button.
     void OnWebAlchemyBrew(const char*)
     {
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             auto* alchemy = AlchemyScreenSubMenu(menu.get());
@@ -16160,7 +16160,7 @@ namespace
                 SendAlchemyScreenSnapshot("after brew");
                 SendCraftResult(true, Ui("Brewed {0}.", brewed));
             };
-            SKSE::GetTaskInterface()->AddUITask([finish]() {
+            DovahHub::GameThread::Defer([finish]() {
                 if (!OfferGameQuestion(finish)) {
                     finish();
                 }
@@ -16332,7 +16332,7 @@ namespace
     void OnWebEnchantPick(const char* a_payload)
     {
         const int index = static_cast<int>(ExtractJsonNumberField(a_payload, "index").value_or(-1.0));
-        SKSE::GetTaskInterface()->AddUITask([index]() {
+        DovahHub::GameThread::Defer([index]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             auto* enchant = EnchantScreenSubMenu(menu.get());
@@ -16385,7 +16385,7 @@ namespace
     {
         const double value = ExtractJsonNumberField(a_payload, "value").value_or(-1.0);
         const std::string name = ExtractJsonStringField(a_payload, "name");
-        SKSE::GetTaskInterface()->AddUITask([value, name]() {
+        DovahHub::GameThread::Defer([value, name]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             auto* enchant = EnchantScreenSubMenu(menu.get());
@@ -16445,7 +16445,7 @@ namespace
         if (name.size() > 64) {
             name.resize(64);
         }
-        SKSE::GetTaskInterface()->AddUITask([name]() {
+        DovahHub::GameThread::Defer([name]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             auto* enchant = EnchantScreenSubMenu(menu.get());
@@ -16514,7 +16514,7 @@ namespace
     // its question is looked for once the menu has settled.
     void OnWebEnchantCraft(const char*)
     {
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
             auto* enchant = EnchantScreenSubMenu(menu.get());
@@ -16699,7 +16699,7 @@ namespace
         if (!g_giftHidden.exchange(false)) {
             return;
         }
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::GiftMenu>() : RE::GPtr<RE::GiftMenu>{};
             if (!menu) {
@@ -16736,7 +16736,7 @@ namespace
             logger::info("DovahHub: gift test: GiftMenu opened; controls: {}", names);
         }
         g_giftHidden = true;
-        SKSE::GetTaskInterface()->AddUITask([]() {
+        DovahHub::GameThread::Defer([]() {
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu<RE::GiftMenu>() : RE::GPtr<RE::GiftMenu>{};
             if (menu && menu->uiMovie) {
@@ -16961,7 +16961,7 @@ namespace
             }
             if (a_event->opening) {
                 // The improve test takes grindstones and armour workbenches; anything else goes on as before.
-                SKSE::GetTaskInterface()->AddUITask([]() {
+                DovahHub::GameThread::Defer([]() {
                     if (BeginImproveTest() || BeginAlchemyScreen() || BeginEnchantTest()) {
                         return;
                     }
@@ -19638,11 +19638,11 @@ namespace
             break;
         case SKSE::MessagingInterface::kDataLoaded:
             logger::info("DovahHub: received kDataLoaded");
-            // The game's main thread is RE::Main's; in some setups AddTask's tasks run on other threads too,
-            // so a task can't be what marks it. The one AddTask left in DovahHub: it only logs, so DovahHub.log
-            // shows which thread SKSE's AddTask ran on beside the game's. All game work goes by UI task.
+            // The one AddTask left in DovahHub: it only logs, so DovahHub.log shows which thread SKSE's AddTask
+            // ran on beside RE::Main's and the pump's. All game work goes through the pump.
             SKSE::GetTaskInterface()->AddTask([]() {
-                logger::info("DovahHub: game thread is {} (RE::Main); this AddTask task ran on {}", DovahHub::GameThread::Id(), ::GetCurrentThreadId());
+                logger::info("DovahHub: game thread is {} (RE::Main {}, pump {}); this AddTask task ran on {}", DovahHub::GameThread::Id(),
+                             DovahHub::GameThread::MainId(), DovahGameThread::Id(), ::GetCurrentThreadId());
             });
             StartPlayerLockWatch();
             CheckServedWebDirectory();
@@ -20526,6 +20526,8 @@ extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_s
     SKSE::Init(a_skse);
     DovahHub::ModuleHost::MarkGameThread();
     logger::info("DovahHub: plugin load");
+    // The game-thread pump, before anything queues game work. The suite's other mods use it too.
+    DovahGameThread::Install("DovahHub", true);
     CarryOverFromWayframe();
     logger::info("DovahHub: SKSE initialized");
     InstallLockTracer();

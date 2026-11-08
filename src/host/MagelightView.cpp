@@ -2,6 +2,7 @@
 
 #include "host/HostView.h"
 #include "host/magelight/MagelightUI_API.h"
+#include "api/DovahGameThread.h"
 
 #include <atomic>
 #include <cstring>
@@ -12,8 +13,9 @@
 
 // DovahHub on Magelight UI. The page and every listener are the same as on PrismaUI; this maps
 // the view interface onto Magelight's v4 API. Magelight calls page listeners on its render
-// thread, so each one is forwarded to the game thread with the host's own PostGameTask before
-// our code runs (SKSE's AddTask from inside a frame can hang Skyrim VR).
+// thread, so each one is forwarded to the game thread before our code runs: by DovahHub's pump
+// (a queue, safe inside a frame), or, without it, by the host's own PostGameTask (SKSE's AddTask
+// from inside a frame can hang Skyrim VR).
 namespace Host::View
 {
     namespace
@@ -56,6 +58,10 @@ namespace Host::View
         {
             auto* listener = static_cast<Listener*>(a_user);
             auto* call = new Call{ listener->callback, a_argument ? a_argument : "" };
+            if (DovahGameThread::Pumping()) {
+                DovahGameThread::detail::Send({ &RunOnGameThread, call, "a Magelight page call" });
+                return;
+            }
             if (g_api->PostGameTask(&RunOnGameThread, call) != ML::Result::Ok) {
                 delete call;
             }

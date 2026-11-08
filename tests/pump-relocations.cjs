@@ -1,0 +1,82 @@
+// The game-thread pump's relocations (api/DovahGameThread.h) are in the 1.6.1170 address library the player's game
+// loads, so the hook can't meet a missing ID (DST-38 stopped the game on one). The library is read and decoded
+// here the way CommonLib does it (format 2). DOVAH_ADDRESS_LIBRARY names another file.
+// When crash logs from that game are on this machine, they also show the call: a return address at the main
+// loop's ID +0x165 is the instruction after a 5-byte call at +0x160.
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), assert = require('node:assert/strict');
+const header = fs.readFileSync('src/api/DovahGameThread.h', 'utf8');
+const num = (name) => {
+  const m = new RegExp(name + String.raw`\s*=\s*(0x[0-9A-Fa-f]+|\d+)`).exec(header);
+  assert(m, name + ' in the header');
+  return Number(m[1]);
+};
+const loopAE = num('kLoopIdAE'), updateAE = num('kUpdateIdAE'), offsetAE = num('kCallOffsetAE');
+num('kLoopIdSE'); num('kUpdateIdSE'); num('kCallOffsetSE');
+// The header asks for both IDs before it uses either, and never with the lookup that stops the game.
+assert(/const auto found = HasIds\(\{ loopId, updateId \}\);/.test(header), 'both IDs checked first');
+assert(!/REL::ID\(|RELOCATION_ID\(|REL::Relocation</.test(header), 'no failing lookup');
+assert((header.match(/id2offset\(/g) || []).length === 2, 'id2offset only after the check');
+assert(/if \(code\[0\] != 0xE8\)/.test(header) && /target != base \+ REL::IDDB::get\(\)\.id2offset\(updateId\)/.test(header), 'the call and its target are checked');
+
+const library = process.env.DOVAH_ADDRESS_LIBRARY ||
+  '<modlist>/mods/Address Library for SKSE Plugins/SKSE/Plugins/versionlib-1-6-1170-0.bin';
+if (!fs.existsSync(library)) {
+  console.log('SKIP pump relocations: no address library at ' + library + ' (set DOVAH_ADDRESS_LIBRARY)');
+  process.exit(0);
+}
+function load(file) {
+  const b = fs.readFileSync(file);
+  let p = 0;
+  const i32 = () => { const v = b.readInt32LE(p); p += 4; return v; };
+  const u8 = () => b[p++];
+  const u16 = () => { const v = b.readUInt16LE(p); p += 2; return v; };
+  const u32 = () => { const v = b.readUInt32LE(p); p += 4; return v; };
+  const u64 = () => { const v = Number(b.readBigUInt64LE(p)); p += 8; return v; };
+  const format = i32();
+  assert.equal(format, 2, 'an address library in format 2');
+  const version = [i32(), i32(), i32(), i32()];
+  const nameLength = i32();
+  p += nameLength;
+  const pointerSize = i32(), count = i32();
+  const ids = new Map();
+  let prevId = 0, prevOffset = 0;
+  for (let n = 0; n < count; ++n) {
+    const type = u8(), lo = type & 0xF, hi = type >> 4;
+    let id, offset;
+    switch (lo) {
+      case 0: id = u64(); break; case 1: id = prevId + 1; break; case 2: id = prevId + u8(); break; case 3: id = prevId - u8(); break;
+      case 4: id = prevId + u16(); break; case 5: id = prevId - u16(); break; case 6: id = u16(); break; case 7: id = u32(); break;
+      default: throw new Error('bad id type ' + lo);
+    }
+    const base = (hi & 8) ? Math.floor(prevOffset / pointerSize) : prevOffset;
+    switch (hi & 7) {
+      case 0: offset = u64(); break; case 1: offset = base + 1; break; case 2: offset = base + u8(); break; case 3: offset = base - u8(); break;
+      case 4: offset = base + u16(); break; case 5: offset = base - u16(); break; case 6: offset = u16(); break; case 7: offset = u32(); break;
+    }
+    if (hi & 8) offset *= pointerSize;
+    ids.set(id, offset);
+    prevId = id;
+    prevOffset = offset;
+  }
+  return { version: version.join('.'), ids };
+}
+const lib = load(library);
+assert.equal(lib.version, '1.6.1170.0', 'the 1.6.1170 library');
+assert(lib.ids.has(loopAE), `ID ${loopAE} (the main loop) is in the library`);
+assert(lib.ids.has(updateAE), `ID ${updateAE} (Main::Update) is in the library`);
+const loop = lib.ids.get(loopAE), update = lib.ids.get(updateAE);
+let evidence = 'no crash logs here';
+const logs = path.join(os.homedir(), 'Documents/My Games/Skyrim Special Edition/SKSE');
+if (fs.existsSync(logs)) {
+  const returnAt = `${loopAE}+0x${(offsetAE + 5).toString(16).toUpperCase()}`;
+  const files = fs.readdirSync(logs).filter(f => /^crash-.*\.log$/.test(f));
+  const seen = files.filter(f => fs.readFileSync(path.join(logs, f), 'utf8').includes(' -> ' + returnAt + '\t'));
+  if (files.length) evidence = `${seen.length} of ${files.length} crash logs return to ${returnAt}`;
+  if (seen.length) {
+    const text = fs.readFileSync(path.join(logs, seen[0]), 'utf8');
+    assert(text.includes('Skyrim SSE v1.6.1170'), 'from 1.6.1170');
+    const rva = (loop + offsetAE + 5).toString(16).toUpperCase().padStart(7, '0');
+    assert(text.includes('SkyrimSE.exe+' + rva + ' -> ' + returnAt), 'the library and the crash log agree on the address');
+  }
+}
+console.log(`PASS pump relocations: IDs ${loopAE} (main loop, SkyrimSE.exe+0x${loop.toString(16)}, call at +0x${offsetAE.toString(16)}) and ${updateAE} (Main::Update, +0x${update.toString(16)}) are in the ${lib.version} address library (${lib.ids.size} IDs); ${evidence}`);

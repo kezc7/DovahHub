@@ -32,8 +32,7 @@ namespace DovahHub::ModuleHost
 
         std::atomic<std::uint32_t> g_gameThread{ 0 };  // the thread SKSE loaded us on, until RE::Main has one
 
-        // Work for the game thread (module requests, DovahMenu, the page): later, as AddTask is, but always
-        // on the game's main thread, which AddTask isn't in every setup.
+        // Work for the game thread (module requests, DovahMenu, the page): at the next frame, from the pump.
         void Later(std::function<void()> a_work)
         {
             GameThread::Defer(std::move(a_work), g_gameThread.load());
@@ -546,6 +545,18 @@ namespace DovahHub::ModuleHost
             return Core::GetOutfitsJson(a_actor);
         }
 
+        // The pump (api/DovahGameThread.h), for every mod: DovahHub's own hook on the frame update.
+        Result ApiRunOnGameThread(void (*a_fn)(void*), void* a_ctx)
+        {
+            if (!a_fn) return Result::InvalidArgument;
+            DovahGameThread::detail::Send({ a_fn, a_ctx, nullptr });
+            return Result::Ok;
+        }
+
+        bool ApiIsGameThread() { return DovahGameThread::IsGameThread(); }
+
+        std::uint32_t ApiGameThreadId() { return DovahGameThread::Id(); }
+
         std::string g_hostVersion;
         DOVAHHUB_API::DovahHubApi1 g_api{};
 
@@ -580,6 +591,9 @@ namespace DovahHub::ModuleHost
                 g_api.GetPortraitJson = &ApiGetPortraitJson;
                 g_api.AddLibraryEntry = &ApiAddLibraryEntry;
                 g_api.RemoveLibraryEntry = &ApiRemoveLibraryEntry;
+                g_api.RunOnGameThread = &ApiRunOnGameThread;
+                g_api.IsGameThread = &ApiIsGameThread;
+                g_api.GameThreadId = &ApiGameThreadId;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();
