@@ -1,3 +1,8 @@
+# Unreleased
+- Family and Character show the player's current DovahHeraldry design; Companions shows the selected follower's arms beside their name. Designs refresh after edits and clear when changing saves. Without DovahHeraldry these badges stay hidden.
+- Module pages can show a nearby actor's actual copied model through `previewActor`, with loading status, a fallback and automatic positioning inside the host panel. DovahStable uses it on the selected horse's detail page.
+- Checked in the browser with simulated game data and built in Release. In-game rendering remains to be tested.
+
 # 0.97.4-beta
 Release candidate.
 - DovahHub's game work now runs from the game's own frame update, the one place sure to be the game's main thread. In some load orders SKSE runs both of its task queues on other threads, and 0.97.3's work could still end up there. DovahHub.log says which thread the first frame ran on.

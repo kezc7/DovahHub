@@ -140,6 +140,9 @@
       const playerFace = player.querySelector('.wf-family-portrait');
       playerFace.id = 'family-player-portrait';
       playerFace.replaceChildren(el('span', '', (snapshot.player.name || '?').charAt(0)));
+      const arms = el('img', 'wf-coat-of-arms wf-coat-of-arms--family');
+      arms.alt = ''; arms.hidden = true; player.appendChild(arms);
+      if (window.dovahhubShowArms) window.dovahhubShowArms(arms, 'player');
       couple.appendChild(player);
       canvas.appendChild(couple);
       const children = snapshot.members.filter(function (m) { return m.role === 'child'; });

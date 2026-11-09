@@ -48,7 +48,13 @@
       },
       onPush: function (fn) { if (typeof fn === 'function') entry.pushHandlers.push(fn); },
       onEvent: function (fn) { if (typeof fn === 'function') entry.eventHandlers.push(fn); },
-      confirm: confirmBox
+      confirm: confirmBox,
+      // previewActor(frame, refId, {yawDegrees, onStatus}): one nearby actor on the shared native surface.
+      // Returns a disposer; call it before redrawing the frame or leaving the tab. onStatus receives
+      // "Ready" or "Failed"; keep a fallback image until Ready. No change to the live actor.
+      previewActor: function (frame, refId, options) {
+        return window.dovahhubPreviewActor(entry.panel, frame, refId, options);
+      }
     });
   }
 

@@ -34,6 +34,7 @@ using DovahHub::Ui;
 #include "WebAccess.h"
 #include "ModuleHost.h"
 #include "api/DovahWheel_API.h"
+#include "api/DovahHeraldry_API.h"
 #include "WorldMap.h"
 #include "plugin.h"
 #include "third_party/miniz/miniz.h"
@@ -8590,8 +8591,35 @@ namespace
         CapturePortraitIfAsked();
     }
 
-    // People, Companions and Wardrobe draw with the game (see the game-3D section above); the
-    // page's calls stay the same.
+    // An optional design for one actor, read on the game thread and discarded if the save changes.
+    void OnWebGetArms(const char* a_payload)
+    {
+        const auto token = ExtractJsonStringField(a_payload, "token");
+        if (token.empty() || token.size() > 80) return;
+        const bool player = ExtractJsonBoolField(a_payload, "player", false);
+        const double ref = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
+        const auto refId = ref >= 1.0 && ref <= 4294967295.0 && ref == std::floor(ref) ? static_cast<std::uint32_t>(ref) : 0;
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([token, player, refId, generation]() {
+            if (generation != g_characterGeneration.load()) return;
+            std::string svg;
+            if (g_saveReady.load()) {
+                const auto key = player ? std::string("player") : DovahHub::ApiKey(DovahHub::Core::ActorKey(refId));
+                if (!key.empty()) {
+                    if (const auto* api = DOVAHHERALDRY_API::RequestApi(); api && api->GetArmsSvg) {
+                        if (const char* raw = api->GetArmsSvg(key.c_str(), "shield")) {
+                            const auto size = strnlen(raw, 256 * 1024 + 1);
+                            if (size <= 256 * 1024) svg.assign(raw, size);
+                        }
+                    }
+                }
+            }
+            DovahHub::Core::RunScript("window.dovahhubArmsReply && window.dovahhubArmsReply(" +
+                                      EscapeJavaScriptString(token) + "," + EscapeJavaScriptString(svg) + ");");
+        });
+    }
+
+    // People, Companions, Wardrobe and module previews draw with the game's copied-actor surface.
     void OnWebLoadPersonPortrait(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
@@ -19408,6 +19436,7 @@ namespace
             { "dovahhubModAction", OnWebModAction },
             { "dovahhubWheelEdit", OnWebWheelEdit },
             { "dovahhubLoadPersonPortrait", OnWebLoadPersonPortrait },
+            { "dovahhubGetArms", OnWebGetArms },
             { "dovahhubSavePersonPortrait", OnWebSavePersonPortrait },
             { "dovahhubCardPicture", OnWebCardPicture },
             { "dovahhubSaveCard", OnWebSaveCard },
@@ -19630,6 +19659,14 @@ namespace
         case SKSE::MessagingInterface::kPostPostLoad:
             logger::info("DovahHub: received kPostPostLoad");
             ConnectOStim();
+            if (DOVAHHERALDRY_API::RequestApi()) {
+                const bool connected = SKSE::GetMessagingInterface()->RegisterListener("DovahHeraldry", [](SKSE::MessagingInterface::Message* message) {
+                    if (message && message->type == DOVAHHERALDRY_API::kMsgArmsChanged) {
+                        DovahHub::Core::RunScript("window.dovahhubRefreshArms && window.dovahhubRefreshArms();");
+                    }
+                });
+                logger::info("DovahHub: coat of arms updates from DovahHeraldry {}", connected ? "connected" : "unavailable");
+            }
             DovahHub::ModuleHost::ConnectDovahMenu();
             break;
         case SKSE::MessagingInterface::kInputLoaded:

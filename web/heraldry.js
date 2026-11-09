@@ -1,0 +1,67 @@
+/* Optional coats of arms supplied by DovahHeraldry. Each image owns its request, so a late reply
+   cannot put the previous companion's arms beside a new name. SVGs stay isolated in image documents. */
+(function () {
+  'use strict';
+  let next = 0;
+  const pending = new Map();
+
+  function clear(image) {
+    image.hidden = true;
+    image.removeAttribute('src');
+  }
+
+  window.dovahhubShowArms = function (image, actor) {
+    if (!image) return;
+    const key = actor === 'player' ? 'player' : Number.isInteger(actor) && actor > 0 ? String(actor) : '';
+    if (image.dataset.heraldryActor !== key) clear(image);
+    image.dataset.heraldryActor = key;
+    const token = String(++next);
+    image.dataset.heraldryToken = token;
+    if (!key || typeof window.dovahhubGetArms !== 'function') { clear(image); return; }
+    // Redrawing the same card must not retain requests for its previous render.
+    for (const [old, request] of pending) {
+      if (request.image === image) { clearTimeout(request.timer); pending.delete(old); }
+    }
+    const timer = setTimeout(function () {
+      pending.delete(token);
+      if (image.dataset.heraldryToken === token) clear(image);
+    }, 3000);
+    pending.set(token, { image: image, timer: timer });
+    window.dovahhubGetArms(JSON.stringify({ token: token, player: key === 'player', refId: key === 'player' ? 0 : Number(key) }));
+  };
+
+  window.dovahhubArmsReply = function (token, svg) {
+    const request = pending.get(String(token));
+    if (!request) return;
+    clearTimeout(request.timer);
+    pending.delete(String(token));
+    const image = request.image;
+    if (!image.isConnected || image.dataset.heraldryToken !== String(token)) return;
+    if (typeof svg !== 'string' || !svg.startsWith('<svg')) { clear(image); return; }
+    image.onerror = function () { clear(image); };
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    image.hidden = false;
+  };
+
+  window.dovahhubRefreshArms = function () {
+    document.querySelectorAll('img[data-heraldry-actor]').forEach(function (image) {
+      const actor = image.dataset.heraldryActor;
+      if (actor) window.dovahhubShowArms(image, actor === 'player' ? actor : Number(actor));
+    });
+  };
+
+  const opening = window.dovahhubOpening;
+  window.dovahhubOpening = function (screen) {
+    if (opening) opening(screen);
+    window.dovahhubRefreshArms();
+  };
+  const changing = window.dovahhubSaveChanging;
+  window.dovahhubSaveChanging = function () {
+    for (const request of pending.values()) clearTimeout(request.timer);
+    pending.clear();
+    document.querySelectorAll('img[data-heraldry-actor]').forEach(function (image) {
+      image.dataset.heraldryActor = ''; image.dataset.heraldryToken = ''; clear(image);
+    });
+    if (changing) changing();
+  };
+})();

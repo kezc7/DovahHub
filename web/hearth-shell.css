@@ -996,6 +996,15 @@ html[data-meridian-input="gamepad"] .hearth-route-tab[data-meridian-focused] { o
 .hearth-character-model-controls button { flex: 0 0 auto; }
 .hearth-detail-panel h2.hearth-character-name { margin-top: .2rem; }
 .hearth-level-progress { margin-top: 1.1rem; }
+.wf-arms-heading { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.wf-arms-heading h2 { min-width: 0; overflow-wrap: anywhere; }
+.wf-character-identity { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.wf-character-identity > div { min-width: 0; }
+.wf-coat-of-arms { display: block; object-fit: contain; flex: none; }
+.wf-coat-of-arms[hidden] { display: none; }
+.wf-coat-of-arms--character { width: 4.5rem; height: 5.4rem; }
+.wf-coat-of-arms--companion { width: 2.8rem; height: 3.4rem; }
+.wf-coat-of-arms--family { width: 2.8rem; height: 3.4rem; margin-top: .4rem; align-self: center; }
 .hearth-level-progress__text { display: flex; justify-content: space-between; gap: 1rem; color: var(--ink-soft); font-size: .88rem; }
 .hearth-level-progress__text strong { font-weight: 400; color: var(--accent-bright); }
 .hearth-level-progress .hearth-stat-bar { display: block; height: 4px; }

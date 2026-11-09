@@ -655,7 +655,7 @@
               <div class="hearth-companion-copy">
                 <!-- Hidden: everyone listed is following you. -->
                 <div class="hearth-quest-kicker" id="companion-detail-kicker" hidden>&mdash;</div>
-                <h2 id="companion-detail-name"><span data-i18n="s_f5538ad5d572">Select a companion</span></h2>
+                <div class="wf-arms-heading"><h2 id="companion-detail-name"><span data-i18n="s_f5538ad5d572">Select a companion</span></h2><img id="companion-arms" class="wf-coat-of-arms wf-coat-of-arms--companion" alt="" hidden></div>
                 <div class="hearth-ornament" aria-hidden="true"><span></span><i></i><span></span></div>
                 <!-- Together: your history with this companion (together.js). -->
                 <div class="hearth-companion-filters wf-together-switch" role="group" aria-label="Companion view" data-i18n-aria-label="s_170e311bd428">
@@ -1750,9 +1750,11 @@
         <div class="hearth-workspace hearth-workspace--character">
           <section class="hearth-panel hearth-detail-panel" aria-label="Core stats" data-i18n-aria-label="s_a6a70ebc3706">
             <div class="hearth-detail-kicker"><span data-i18n="s_ee9946c82d4a">Character</span></div>
+            <div class="wf-character-identity"><div>
             <h2 class="hearth-character-name" id="character-name">&mdash;</h2>
             <div class="hearth-detail-label" id="character-sub">&mdash;</div>
             <button type="button" class="hearth-proof-button wf-card-open" id="character-card-open"><span data-i18n="s_4d324fe2d6a8">Share card</span></button>
+            </div><img id="character-arms" class="wf-coat-of-arms wf-coat-of-arms--character" alt="" hidden></div>
             <div class="hearth-level-progress" id="character-level-progress">
               <div class="hearth-level-progress__text"><span id="character-level-label"><span data-i18n="s_f19d88281ad4">Level progress</span></span><strong id="character-level-xp">&mdash;</strong></div>
               <i class="hearth-stat-bar"><b id="character-bar-level"></b></i>
@@ -5722,6 +5724,7 @@
     // Which page holds the shared People surface ('wardrobe' too, for trying on), and the companion
     // it shows there.
     let peopleSurfaceOwner = 'people';
+    let moduleActorPreview = null;
     let companionLiveRefId = 0;
     const characterModelFrame = document.getElementById('character-model-frame');
     const characterModelPanel = document.getElementById('character-model-panel');
@@ -6052,6 +6055,7 @@
       if (!companion) {
         DovahHubI18n.setText(companionDetailKicker, '—');
         DovahHubI18n.setText(companionDetailName, DovahHubI18n.message("s_f5538ad5d572"));
+        if (window.dovahhubShowArms) window.dovahhubShowArms(document.getElementById('companion-arms'), null);
         DovahHubI18n.setText(companionFactRace, '—');
         DovahHubI18n.setText(companionFactLevel, '—');
         DovahHubI18n.setText(companionFactLocation, '—');
@@ -6076,6 +6080,7 @@
       showWardrobeSummary(companion);
       DovahHubI18n.setText(companionDetailKicker, (companion.following ? DovahHubI18n.message("s_90eeb1008380") : (companion.recruitable ? DovahHubI18n.message("s_068fcc1f203d") : DovahHubI18n.message("s_dc7a4ca91615"))));
       DovahHubI18n.setText(companionDetailName, companion.name.toUpperCase());
+      if (window.dovahhubShowArms) window.dovahhubShowArms(document.getElementById('companion-arms'), companion.refId);
       DovahHubI18n.setText(companionFactRace, ((companion.race || '—')));
       DovahHubI18n.setText(companionFactLevel, (Number.isFinite(companion.level) ? String(companion.level) : '—'));
       DovahHubI18n.setText(companionFactLocation, ((companion.location || '—')));
@@ -6352,7 +6357,57 @@
 
     // Never shows the surface while the People tab itself is hidden (the
     // snapshot can arrive while another tab is open).
+    // Modules share the same copied-actor surface as Companions. Ownership and the disposer keep a
+    // late redraw from hiding a newer preview, and normal status polling controls the page cutout.
+    window.dovahhubPreviewActor = function (route, frame, refId, options) {
+      options = options || {};
+      if (!route || route.hidden || !frame || !route.contains(frame) || !frame.isConnected ||
+          !Number.isInteger(refId) || refId < 1 || refId > 4294967295 ||
+          typeof window.dovahhubLoadPersonPortrait !== 'function') return function () {};
+      if (moduleActorPreview) stopModuleActorPreview();
+      stopLivePortrait();
+      const preview = { frame: frame, route: route, panel: frame.closest('.wf-module-panel') || route, onStatus: options.onStatus };
+      moduleActorPreview = preview;
+      peopleSurfaceOwner = 'module';
+      frame.classList.add('is-live', 'is-body', 'is-loading');
+      const sync = function () {
+        if (moduleActorPreview === preview && peopleSurfaceOwner === 'module' && frame.classList.contains('is-live')) sendPeopleRect(true);
+      };
+      route.addEventListener('scroll', sync, true);
+      window.addEventListener('resize', sync);
+      const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
+      if (observer) observer.observe(frame);
+      preview.dispose = function () {
+        route.removeEventListener('scroll', sync, true);
+        window.removeEventListener('resize', sync);
+        if (observer) observer.disconnect();
+        frame.classList.remove('is-live', 'is-body', 'is-loading');
+      };
+      peopleGeneration += 1;
+      const generation = peopleGeneration;
+      peopleCamera = { yawDegrees: Number.isFinite(options.yawDegrees) ? options.yawDegrees : PEOPLE_FRONT_YAW, pitchDegrees: 0, distanceScale: 1.0 };
+      sendPeopleRect(true); sendPeopleCameraNow();
+      window.dovahhubLoadPersonPortrait(JSON.stringify({ refId: refId, mode: 'body' }));
+      peoplePollAttemptsLeft = PREVIEW_POLL_MAX_ATTEMPTS;
+      setTimeout(function () { pollPeopleStatus(generation); }, PREVIEW_POLL_INTERVAL_MS);
+      return function () {
+        if (moduleActorPreview !== preview) return;
+        if (peopleSurfaceOwner === 'module') { stopLivePortrait(); peopleSurfaceOwner = 'people'; }
+        preview.dispose();
+        moduleActorPreview = null;
+      };
+    };
+    function stopModuleActorPreview() {
+      if (peopleSurfaceOwner === 'module') { stopLivePortrait(); peopleSurfaceOwner = 'people'; }
+      if (moduleActorPreview) moduleActorPreview.dispose();
+      moduleActorPreview = null;
+    }
+    function modulePreviewStatus(status) {
+      if (moduleActorPreview && typeof moduleActorPreview.onStatus === 'function') moduleActorPreview.onStatus(status);
+    }
+
     function surfaceParts() {
+      if (peopleSurfaceOwner === 'module' && moduleActorPreview) return moduleActorPreview;
       if (peopleSurfaceOwner === 'family') return { frame: familyPlayerFrame, panel: familyTreePanel, route: familyRoutePanel };
       if (peopleSurfaceOwner === 'character') return { frame: characterModelFrame, panel: characterModelPanel, route: characterRoutePanel };
       if (peopleSurfaceOwner === 'wardrobe') return { frame: wardrobeTryFrame, panel: wardrobeTryPanel, route: wardrobeRoutePanel };
@@ -6450,6 +6505,12 @@
 
     function failLivePortrait(generation, reason) {
       if (generation !== peopleGeneration) return;
+      if (peopleSurfaceOwner === 'module') {
+        const frame = moduleActorPreview.frame;
+        frame.classList.remove('is-live', 'is-loading');
+        sendPeopleRect(false); modulePreviewStatus('Failed');
+        return;
+      }
       if (peopleSurfaceOwner === 'family') {
         familyPlayerState = 'Failed';
         familyPlayerFrame.classList.remove('is-live'); sendPeopleRect(false);
@@ -6491,6 +6552,12 @@
       if (!payload || payload.generation !== peopleGeneration) return;
       if (payload.status === 'Ready') {
         noteNifRender(true);
+        if (peopleSurfaceOwner === 'module') {
+          moduleActorPreview.frame.classList.remove('is-loading');
+          modulePreviewStatus('Ready');
+          updateNative3DHole();
+          return;
+        }
         if (peopleSurfaceOwner === 'family') {
           familyPlayerState = 'Ready';
           if (familyPlayerFrame.firstElementChild) familyPlayerFrame.firstElementChild.hidden = true;
@@ -9295,6 +9362,7 @@
       showCharacterModel(true);
 
       DovahHubI18n.setText(characterName, (available ? (text(data.name) || DovahHubI18n.message("s_bc7819b34ff8")) : '—'));
+      if (window.dovahhubShowArms) window.dovahhubShowArms(document.getElementById('character-arms'), available ? 'player' : null);
       characterSub.dataset.cardRace = available ? text(data.race) : '';
       DovahHubI18n.setText(characterSub, available ? DovahHubI18n.join([
         DovahHubI18n.phrase('Level {0}', [Number.isFinite(data.level) ? data.level : '—']),
@@ -12286,6 +12354,7 @@
     window.dovahhubSetModules = applyModules;
 
     window.dovahhubClosed = function () {
+      stopModuleActorPreview();
       if (window.dovahhubTogetherReset) window.dovahhubTogetherReset();
       if (window.dovahhubTalkReset) window.dovahhubTalkReset();
       if (window.dovahhubCardClosed) window.dovahhubCardClosed();
@@ -12297,6 +12366,7 @@
     };
     // The page stays loaded across saves: clear the last character's data before the next loads.
     window.dovahhubSaveChanging = function () {
+      stopModuleActorPreview();
       if (window.dovahhubTogetherReset) window.dovahhubTogetherReset();
       if (window.dovahhubTalkReset) window.dovahhubTalkReset();
       if (window.dovahhubHomesReset) window.dovahhubHomesReset();
@@ -14019,6 +14089,7 @@
       if (window.dovahhubClose) window.dovahhubClose('escape');
     }, true);
   </script>
+  <script src="heraldry.js"></script>
   <script src="family.js"></script>
   <script src="player-outfits.js"></script>
   <script src="story.js"></script>
