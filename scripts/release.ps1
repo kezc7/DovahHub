@@ -14,14 +14,14 @@ try {
     # xmake writes the version resource only when the generated .rc is missing, so an old one keeps an
     # old FileVersion through rebuilds.
     Get-ChildItem -Path 'build\.gens' -Recurse -Filter 'commonlib-plugin.rc' -ErrorAction SilentlyContinue | Remove-Item -Force
-    xmake build -y
+    xmake build -P $root -y -j 6
     if ($LASTEXITCODE -ne 0) {
         throw "xmake build failed ($LASTEXITCODE)"
     }
     git checkout -- xmake-requires.lock 2>$null
 
     # The build runs it too; run it again here so a release never ships past a failed pump check.
-    xmake run dhub-pump-tests
+    xmake run -P $root dhub-pump-tests
     if ($LASTEXITCODE -ne 0) {
         throw "the game-thread pump's queue test failed ($LASTEXITCODE)"
     }

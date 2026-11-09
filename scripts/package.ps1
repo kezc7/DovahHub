@@ -33,6 +33,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\hearth-shell.css') -Dest
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\nordic.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\nordic.css') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\themes.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\themes.css') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\controller.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\controller.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\heraldry.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\heraldry.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\family.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\family.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\player-outfits.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\player-outfits.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\family.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\family.css') -Force
@@ -62,6 +63,8 @@ Copy-Item -Path (Join-Path $PSScriptRoot '..\web\fonts\*') -Destination (Join-Pa
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\theme\fonts') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\theme\dovah-theme.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\theme\dovah-theme.css') -Force
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\theme\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\theme\fonts') -Force
+# Keep the previous font paths available to pages and custom themes that still use them.
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\theme\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\*.svg') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
 

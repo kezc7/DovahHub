@@ -1,4 +1,5 @@
-# Unreleased
+# 0.97.5-beta
+Release candidate.
 - Family and Character show the player's current DovahHeraldry design; Companions shows the selected follower's arms beside their name. Designs refresh after edits and clear when changing saves. Without DovahHeraldry these badges stay hidden.
 - Module pages can show a nearby actor's actual copied model through `previewActor`, with loading status, a fallback and automatic positioning inside the host panel. DovahStable uses it on the selected horse's detail page.
 - Checked in the browser with simulated game data and built in Release. In-game rendering remains to be tested.
