@@ -35,6 +35,7 @@ using DovahHub::Ui;
 #include "WebAccess.h"
 #include "ModuleHost.h"
 #include "SelfTestHost.h"
+#include "DebugSettings.h"
 #include "api/DovahWheel_API.h"
 #include "api/DovahHeraldry_API.h"
 #include "WorldMap.h"
@@ -9349,24 +9350,18 @@ namespace
         g_lockForReadGateway(a_lock);
     }
 
+    // Read at startup, before the rest of the settings (DovahHub.ini [Debug] LockTracer; an older file may have it
+    // under another heading).
     bool LockTracerWanted()
     {
         std::ifstream file(GetSettingsPath());
-        std::string line;
-        while (std::getline(file, line)) {
-            line.erase(std::remove_if(line.begin(), line.end(), [](unsigned char c) { return std::isspace(c); }), line.end());
-            std::transform(line.begin(), line.end(), line.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            if (line == "locktracer=true" || line == "locktracer=1") {
-                return true;
-            }
-        }
-        return false;
+        return DovahHub::DebugSettings::ReadFile(file).lockTracer;
     }
 
     void InstallLockTracer()
     {
         if (!LockTracerWanted()) {
-            logger::info("DovahHub: lock tracer off (LockTracer=true in DovahHub.ini turns it on)");
+            logger::info("DovahHub: lock tracer off (DovahHub.ini [Debug] LockTracer=1 turns it on)");
             return;
         }
         static constexpr std::uint8_t kPrologue[] = { 0x40, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xF9 };
@@ -13768,8 +13763,9 @@ namespace
         // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
         // and portraits only, so a session can run with no live copies at all.
         bool liveBodyPreviews = true;
-        // DHUB-74: Settings > Diagnostics > Run self-test. Off by default, so players never see it.
-        bool selfTest = false;
+        // DHUB-74 / DHUB-76: [Debug] bSelfTest (Settings > Diagnostics > Run self-test) and LockTracer. Both off by
+        // default, so players never see them; written back under [Debug] so saving settings keeps them.
+        DovahHub::DebugSettings::Values debug;
         // DovahHub in a web browser while the game runs. Off by default; the home network too.
         bool webAccess = false;
         std::uint16_t webPort = 8710;
@@ -14061,11 +14057,10 @@ namespace
                     } else {
                         logger::warn("DovahHub: DovahHub.ini LiveBodyPreviews is not 1 or 0; using 1");
                     }
-                } else if (key == "bSelfTest") {
-                    if (value == "true" || value == "1" || value == "false" || value == "0") {
-                        loaded.selfTest = value == "true" || value == "1";
-                    } else {
-                        logger::warn("DovahHub: DovahHub.ini bSelfTest is not 1 or 0; using 0");
+                } else if (const auto debug = DovahHub::DebugSettings::ReadKey(key, value, loaded.debug);
+                           debug != DovahHub::DebugSettings::Read::NotOurs) {
+                    if (debug == DovahHub::DebugSettings::Read::BadValue) {
+                        logger::warn("DovahHub: DovahHub.ini {} is not 1 or 0; using 0", key);
                     }
                 } else if (key == "AutoPortraits") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
@@ -14141,9 +14136,9 @@ namespace
         g_liveBodyPreviews.store(g_settings.liveBodyPreviews);
         logger::info("DovahHub: live body previews {} (DovahHub.ini [Preview] LiveBodyPreviews={})", g_settings.liveBodyPreviews ? "on" : "off",
                      g_settings.liveBodyPreviews ? 1 : 0);
-        DovahHub::SelfTestHost::SetEnabled(g_settings.selfTest);
-        logger::info("DovahHub: suite self-test {} (DovahHub.ini [Debug] bSelfTest={})", g_settings.selfTest ? "shown under Settings > Diagnostics" : "hidden",
-                     g_settings.selfTest ? 1 : 0);
+        DovahHub::SelfTestHost::SetEnabled(g_settings.debug.selfTest);
+        logger::info("DovahHub: suite self-test {} (DovahHub.ini [Debug] bSelfTest={})", g_settings.debug.selfTest ? "shown under Settings > Diagnostics" : "hidden",
+                     g_settings.debug.selfTest ? 1 : 0);
         // Under PrismaUI the game draws every preview.
         g_settings.nativeItem3D = true;
         g_nativeItem3D.store(true);
@@ -14220,9 +14215,7 @@ namespace
              << "; let phones and tablets on your home network connect, with this code\n"
              << "WebNetwork=" << (g_settings.webNetwork ? "true" : "false") << '\n'
              << "WebCode=" << g_settings.webCode << '\n'
-             << "[Debug]\n"
-             << "; 1: Settings > Diagnostics shows Run self-test, which changes the save it runs on. For testing only\n"
-             << "bSelfTest=" << (g_settings.selfTest ? "1" : "0") << '\n'
+             << DovahHub::DebugSettings::Section(g_settings.debug)
              << "[Session]\n"
              << "; where DovahHub was when it last closed\n";
         for (const auto& key : kViewStateKeys) {

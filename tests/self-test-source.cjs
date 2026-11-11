@@ -40,9 +40,12 @@ assert(/std::string Start\(\)\s*\{\s*if \(!g_enabled\.load\(\)\) return "off";/.
 assert(/while \(g_ticking\.load\(\)\) \{\s*std::this_thread::sleep_for\(std::chrono::milliseconds\(100\)\);\s*if \(g_ticking\.load\(\)\) GameThread::Defer/.test(run), 'the ticker posts each tick to the game thread');
 
 // The INI switch: off by default, read from [Debug] bSelfTest, written back so saving settings keeps it.
-assert(main.includes('bool selfTest = false;') && main.includes('key == "bSelfTest"'));
-assert(main.includes('<< "[Debug]\\n"') && main.includes('<< "bSelfTest=" << (g_settings.selfTest ? "1" : "0") << \'\\n\''));
-assert(main.includes('DovahHub::SelfTestHost::SetEnabled(g_settings.selfTest);'));
+// (DHUB-76 moved the [Debug] keys to src/DebugSettings.h; tests/debug-settings.cpp checks the round trip.)
+const debug = read('src/DebugSettings.h');
+assert(debug.includes('bool selfTest = false;') && debug.includes('key == "bselftest" ? &a_out.selfTest'));
+assert(debug.includes('"bSelfTest=" + (a_values.selfTest ? "1" : "0")') && main.includes('<< DovahHub::DebugSettings::Section(g_settings.debug)'));
+assert(main.includes('DovahHub::DebugSettings::ReadKey(key, value, loaded.debug)'));
+assert(main.includes('DovahHub::SelfTestHost::SetEnabled(g_settings.debug.selfTest);'));
 assert(main.includes('script += ",\\"selfTest\\":";'), 'Settings gets the run\'s state');
 for (const name of ['dovahhubSelfTestRun', 'dovahhubSelfTestPage']) {
   assert(main.includes('{ "' + name + '", OnWeb' + name.replace('dovahhub', '') + ' },'), name + ' is a page listener');

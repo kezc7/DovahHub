@@ -127,6 +127,16 @@ target('dhub-self-test-tests')
         os.execv(target:targetfile())
     end)
 
+-- DHUB-76: DovahHub.ini's [Debug] section (src/DebugSettings.h): read anywhere, written back under [Debug].
+target('dhub-debug-settings-tests')
+    set_kind('binary')
+    add_files('tests/debug-settings.cpp')
+    add_includedirs('src')
+    add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
+
 target('dhub-preview-tests')
     set_kind('binary')
     add_files('tests/preview-appearance.cpp')
