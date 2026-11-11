@@ -1,7 +1,9 @@
 #include "pch.h"
 #include "CreaturePreview.h"
+#include "ModulePreviews.h"
 
 #include <algorithm>
+#include <limits>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -56,6 +58,148 @@ namespace DovahHub
         }
     }
 
+    RE::NiPointer<RE::NiNode> LoadCreatureFromRecords(RE::TESRace* a_race, bool a_female, RE::TESObjectARMO* a_skin,
+                                                      const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_logId)
+    {
+        auto* race = a_race;
+        if (!race || !a_skin) {
+            return {};
+        }
+        const auto sex = a_female ? RE::SEXES::kFemale : RE::SEXES::kMale;
+        const auto otherSex = sex == RE::SEXES::kFemale ? RE::SEXES::kMale : RE::SEXES::kFemale;
+        const char* skeletonPath = race->skeletonModels[sex].GetModel();
+        if (!skeletonPath || !*skeletonPath) {
+            skeletonPath = race->skeletonModels[otherSex].GetModel();
+        }
+        auto skeleton = LoadCopy(skeletonPath);
+        auto* fadeOwner = skeleton ? skeleton->AsFadeNode() : nullptr;
+        if (!fadeOwner) {
+            logger::info("DovahHub: creature {:08X}: no usable skeleton fade node at {}", a_logId, skeletonPath ? skeletonPath : "(none)");
+            return {};
+        }
+
+        std::vector<std::string> paths;
+        std::size_t shapes = 0;
+        // The skin first: every one of its models must load. Then each armour (a saddle): a model that won't
+        // load is left off, so a missing saddle never hides the horse.
+        std::vector<RE::TESObjectARMO*> pieces{ a_skin };
+        for (auto* armor : a_armor) {
+            if (armor && armor != a_skin) pieces.push_back(armor);
+        }
+        for (std::size_t piece = 0; piece < pieces.size(); ++piece) {
+            const bool skin = piece == 0;
+            for (auto* addon : pieces[piece]->armorAddons) {
+                if (!addon || !addon->IsValidRace(race)) {
+                    continue;
+                }
+                const char* modelPath = addon->bipedModels[sex].GetModel();
+                if (!modelPath || !*modelPath) {
+                    modelPath = addon->bipedModels[otherSex].GetModel();
+                }
+                if (!modelPath || !*modelPath || std::find(paths.begin(), paths.end(), modelPath) != paths.end()) {
+                    continue;
+                }
+                auto model = LoadCopy(modelPath);
+                if (!model) {
+                    if (skin) {
+                        logger::warn("DovahHub: creature {:08X}: skin model did not load: {}", a_logId, modelPath);
+                        return {};  // do not present a partially assembled creature
+                    }
+                    logger::warn("DovahHub: creature {:08X}: armour {:08X} model did not load, left off: {}", a_logId,
+                                 pieces[piece]->GetFormID(), modelPath);
+                    continue;
+                }
+                std::size_t modelShapes = 0;
+                RE::BSVisit::TraverseScenegraphGeometries(model.get(), [&](RE::BSGeometry* a_geometry) {
+                    if (auto* shader = a_geometry->GetGeometryRuntimeData().shaderProperty.get()) {
+                        // The raw skin mesh has no live actor to supply its fade
+                        // owner. Use the private skeleton's real BSFadeNode.
+                        shader->fadeNode = fadeOwner;
+                    }
+                    ++modelShapes;
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                });
+                if (modelShapes == 0) {
+                    continue;
+                }
+                skeleton->AttachChild(model.get(), true);
+                paths.emplace_back(modelPath);
+                shapes += modelShapes;
+                logger::info("DovahHub: creature {:08X}: {} model {}", a_logId, skin ? "skin" : "armour", modelPath);
+            }
+            if (skin && shapes == 0) {
+                logger::info("DovahHub: creature {:08X}: skin {:08X} has no drawable models for race {:08X}", a_logId, a_skin->GetFormID(),
+                             race->GetFormID());
+                return {};
+            }
+        }
+        logger::info("DovahHub: creature {:08X}: {} model(s), {} shape(s), skeleton {} (base appearance, default pose)", a_logId,
+                     paths.size(), shapes, skeletonPath);
+        return skeleton;
+    }
+
+    int ApplyDiffuseOverrides(RE::NiNode* a_copy, const std::vector<std::pair<std::string, std::string>>& a_overrides, std::uint32_t a_logId)
+    {
+        if (!a_copy || a_overrides.empty()) {
+            return 0;
+        }
+        std::vector<int> hits(a_overrides.size(), 0);
+        int changed = 0;
+        RE::BSVisit::TraverseScenegraphGeometries(a_copy, [&](RE::BSGeometry* a_geometry) {
+            auto* lighting = a_geometry ? a_geometry->lightingShaderProp_cast() : nullptr;
+            auto* material = lighting && lighting->material ? static_cast<RE::BSLightingShaderMaterialBase*>(lighting->material) : nullptr;
+            if (!material || material->GetFeature() == RE::BSShaderMaterial::Feature::kFaceGen) {
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
+            const auto textureSet = material->GetTextureSet();
+            if (!textureSet) {
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
+            const char* diffuse = textureSet->GetTexturePath(RE::BSTextureSet::Texture::kDiffuse);
+            const char* rawName = a_geometry->name.c_str();
+            const std::string name = rawName ? rawName : "";
+            for (std::size_t i = 0; i < a_overrides.size(); ++i) {
+                if (!ModulePreviews::OverrideMatches(a_overrides[i].first, name, diffuse ? diffuse : "")) {
+                    continue;
+                }
+                // As RepairMissingFaceTint does: a new material on the copy's own shader property, from a copy of
+                // the old one with a new texture set. The model database's material is never touched.
+                auto* replacement = static_cast<RE::BSLightingShaderMaterialBase*>(material->Create());
+                auto* replacementSet = RE::BSShaderTextureSet::Create();
+                if (!replacement || !replacementSet) {
+                    delete replacement;
+                    delete replacementSet;
+                    break;
+                }
+                RE::NiPointer<RE::BSTextureSet> replacementSetPointer(replacementSet);
+                for (std::uint32_t slot = 0; slot < RE::BSTextureSet::Texture::kTotal; ++slot) {
+                    const auto texture = static_cast<RE::BSTextureSet::Texture>(slot);
+                    const char* path = textureSet->GetTexturePath(texture);
+                    replacementSet->SetTexturePath(texture, texture == RE::BSTextureSet::Texture::kDiffuse ? a_overrides[i].second.c_str() : (path ? path : ""));
+                }
+                replacement->CopyMembers(material);
+                replacement->ClearTextures();
+                replacement->OnLoadTextureSet(0, replacementSet);
+                replacement->hashKey = (std::numeric_limits<std::uint32_t>::max)();
+                lighting->SetMaterial(replacement, false);
+                if (lighting->material != replacement) {
+                    delete replacement;  // SetMaterial may reuse an equivalent cached material
+                }
+                lighting->SetupGeometry(a_geometry);
+                lighting->FinishSetupGeometry(a_geometry);
+                ++hits[i];
+                ++changed;
+                logger::info("DovahHub: creature {:08X}: shape {} diffuse {} -> {}", a_logId, name, diffuse ? diffuse : "(none)", a_overrides[i].second);
+                break;  // the first override that matches a shape wins
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        for (std::size_t i = 0; i < a_overrides.size(); ++i) {
+            if (!hits[i]) logger::info("DovahHub: creature {:08X}: override \"{}\" matched no shape", a_logId, a_overrides[i].first);
+        }
+        return changed;
+    }
+
     // An NPC skin override may belong to its original humanoid race even
     // while the actor is transformed. Do not let that hide the race skin.
     std::vector<RE::TESObjectARMO*> CreatureSkins(RE::TESNPC* a_base, RE::TESRace* a_race)
@@ -69,65 +213,7 @@ namespace DovahHub
     RE::NiPointer<RE::NiNode> LoadCreatureSkin(RE::Actor* a_actor, RE::TESObjectARMO* a_skin)
     {
         auto* base = a_actor->GetActorBase();
-        auto* race = a_actor->GetRace();
-        const auto sex = base->GetSex() == RE::SEXES::kFemale ? RE::SEXES::kFemale : RE::SEXES::kMale;
-        const auto otherSex = sex == RE::SEXES::kFemale ? RE::SEXES::kMale : RE::SEXES::kFemale;
-        const char* skeletonPath = race->skeletonModels[sex].GetModel();
-        if (!skeletonPath || !*skeletonPath) {
-            skeletonPath = race->skeletonModels[otherSex].GetModel();
-        }
-        auto skeleton = LoadCopy(skeletonPath);
-        auto* fadeOwner = skeleton ? skeleton->AsFadeNode() : nullptr;
-        if (!fadeOwner) {
-            logger::info("DovahHub: creature {:08X}: no usable skeleton fade node at {}", a_actor->GetFormID(),
-                         skeletonPath ? skeletonPath : "(none)");
-            return {};
-        }
-
-        std::vector<std::string> paths;
-        std::size_t shapes = 0;
-        for (auto* addon : a_skin->armorAddons) {
-            if (!addon || !addon->IsValidRace(race)) {
-                continue;
-            }
-            const char* modelPath = addon->bipedModels[sex].GetModel();
-            if (!modelPath || !*modelPath) {
-                modelPath = addon->bipedModels[otherSex].GetModel();
-            }
-            if (!modelPath || !*modelPath || std::find(paths.begin(), paths.end(), modelPath) != paths.end()) {
-                continue;
-            }
-            auto model = LoadCopy(modelPath);
-            if (!model) {
-                logger::warn("DovahHub: creature {:08X}: skin model did not load: {}", a_actor->GetFormID(), modelPath);
-                return {};  // do not present a partially assembled creature
-            }
-            std::size_t modelShapes = 0;
-            RE::BSVisit::TraverseScenegraphGeometries(model.get(), [&](RE::BSGeometry* a_geometry) {
-                if (auto* shader = a_geometry->GetGeometryRuntimeData().shaderProperty.get()) {
-                    // The raw skin mesh has no live actor to supply its fade
-                    // owner. Use the private skeleton's real BSFadeNode.
-                    shader->fadeNode = fadeOwner;
-                }
-                ++modelShapes;
-                return RE::BSVisit::BSVisitControl::kContinue;
-            });
-            if (modelShapes == 0) {
-                continue;
-            }
-            skeleton->AttachChild(model.get(), true);
-            paths.emplace_back(modelPath);
-            shapes += modelShapes;
-            logger::info("DovahHub: creature {:08X}: skin model {}", a_actor->GetFormID(), modelPath);
-        }
-        if (shapes == 0) {
-            logger::info("DovahHub: creature {:08X}: skin {:08X} has no drawable models for race {:08X}",
-                         a_actor->GetFormID(), a_skin->GetFormID(), race->GetFormID());
-            return {};
-        }
-        logger::info("DovahHub: creature {:08X}: {} model(s), {} shape(s), skeleton {} (base appearance, default pose)",
-                     a_actor->GetFormID(), paths.size(), shapes, skeletonPath);
-        return skeleton;
+        return LoadCreatureFromRecords(a_actor->GetRace(), base->GetSex() == RE::SEXES::kFemale, a_skin, {}, a_actor->GetFormID());
     }
 
     RE::NiPointer<RE::NiNode> LoadCreaturePreview(RE::Actor* a_actor)

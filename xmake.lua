@@ -98,6 +98,17 @@ target('dhub-homes-tests')
     add_includedirs('src')
     add_undefines('NDEBUG')
 
+-- DHUB-51: the module creature previews' rules (src/ModulePreviews.h). Built with DovahHub and run after every
+-- build: a failed check fails the build.
+target('dhub-module-preview-tests')
+    set_kind('binary')
+    add_files('tests/module-previews.cpp')
+    add_includedirs('src')
+    add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
+
 target('dhub-preview-tests')
     set_kind('binary')
     add_files('tests/preview-appearance.cpp')
