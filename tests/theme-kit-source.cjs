@@ -59,14 +59,55 @@ assert(!/%23d8b46b/.test(hearth), 'no gold art copied into hearth-shell.css');
 assert(hearth.includes('background: rgba(0, 0, 0, .38) var(--dv-select-arrow) right .85rem center / .6rem no-repeat;'), 'the select arrow from the kit');
 assert(!/^\.hearth-setting-row \{|^\.hearth-toggle \{|^\.hearth-toggle__track \{|^html\[data-meridian-input="gamepad"\] \[data-meridian-focused\] \{/m.test(hearth), 'no second copy of the kit\'s parts');
 // The kit's parts wear DovahHub's theme: the kit's tokens take the theme's values below <html>.
-assert(/body \{\s*--dv-ink: var\(--ink\);[\s\S]{0,600}--dv-accent: var\(--accent\);[\s\S]{0,400}--dv-font: var\(--font-body\);\s*\}/.test(themes), 'the bridge');
+assert(/body \{\s*--dv-ink: var\(--ink\);[\s\S]{0,600}--dv-accent: var\(--accent\);[\s\S]{0,400}--dv-font: var\(--font-body\);[^}]{0,200}\}/.test(themes), 'the bridge');
 assert((index.match(/<div class="hearth-setting-row dv-setting-row/g) || []).length >= 14 && !/<div class="hearth-setting-row(?! dv-setting-row)/.test(index), 'setting rows are the kit\'s');
 assert(!/<div class="hearth-setting-label">/.test(index) && index.includes("label.className = 'hearth-setting-label dv-setting-row__label';"));
 assert(index.includes("toggle.className = 'hearth-toggle dv-toggle';") && index.includes("track.className = 'hearth-toggle__track dv-toggle__track';"));
 assert(modules.includes("row.className = 'hearth-setting-row dv-setting-row';") && modules.includes("label.className = 'hearth-setting-label dv-setting-row__label';"));
+// DHUB-70: the kit's art and fixed colours wear the theme too. SVG data can't read a var(), so each of DovahHub's
+// themes carries its own corners and select arrow: the kit's shapes, Skyrim's off-white hairline and hollow diamond,
+// and the theme's accent on the solid diamond and the arrow. Nothing gold is left for a module's tab.
+assert(/body \{[\s\S]*?--dv-ring: 0 0 \.9rem rgba\(var\(--dv-accent-rgb\), \.35\);[\s\S]*?\}/.test(themes), 'the pad ring is composed again from the theme\'s accent');
+assert(themes.includes('body .dv-select { border-color: rgba(var(--dv-line-rgb), .42); }'), 'the select\'s edge takes the theme\'s line');
+assert(/\n\.dv-select:hover, \.dv-select\.is-hover, \.dv-select:focus \{[^}]*border-color: var\(--dv-accent-bright\)/.test(kit), 'the kit\'s hover and focus edge (0,2,0) still outrank body .dv-select (0,1,1)');
+const svgPaths = (token) => {
+  const svg = decodeURIComponent(token.replace(/^url\("data:image\/svg\+xml,/, '').replace(/"\)$/, ''));
+  return Array.from(svg.matchAll(/<path d='([^']+)'([^>]*)\/>/g)).map((m) => ({ d: m[1], attrs: m[2] }));
+};
+const tokenIn = (css, name) => { const m = css.match(new RegExp('--dv-' + name + ': (url\\("[^"]+"\\));')); return m && m[1]; };
+const accentOf = (theme) => {
+  const block = theme === 'skyrim' ? themes.match(/:root\[data-theme\^="skyrim"\] \{([\s\S]*?)\n\}/)[1] : themes.match(new RegExp(':root\\[data-theme="' + theme + '"\\] \\{ ([^}]*)\\}'))[1];
+  return block.match(/--accent: #([0-9a-f]{6});/)[1];
+};
+const THEMES = JSON.parse(index.match(/const THEMES = (\[[^\]]*\]);/)[1].replace(/'/g, '"'));
+assert.deepEqual(THEMES, ['skyrim', 'skyrim-red', 'skyrim-pink', 'skyrim-green', 'skyrim-blue'], 'DovahHub\'s themes');
+assert.equal(accentOf('skyrim'), 'f4f1ea', 'Skyrim\'s accent is its off-white');
+for (const theme of THEMES) {
+  const match = theme === 'skyrim' ? '^="skyrim"' : '="' + theme + '"';
+  const head = ':root[data-theme' + match + '] body {';
+  const at = themes.search(new RegExp(head.replace(/[[\]^$.*+?(){}|\\]/g, '\\$&') + '\\r?\\n  --dv-corner-tl: '));
+  assert(at >= 0, theme + ' has the kit\'s art');
+  const block = themes.slice(at, themes.indexOf('\n}', at));
+  const accent = accentOf(theme);
+  for (const corner of ['tl', 'tr', 'bl', 'br']) {
+    const ours = svgPaths(tokenIn(block, 'corner-' + corner)), kits = svgPaths(tokenIn(kit, 'corner-' + corner));
+    assert.deepEqual(ours.map((p) => p.d), kits.map((p) => p.d), theme + ' corner-' + corner + ' is the kit\'s shape');
+    assert.equal(ours[0].attrs, " fill='none' stroke='#f4f1ea' stroke-opacity='.42'", theme + ' corner-' + corner + ': the hairline is Skyrim\'s');
+    assert.equal(ours[1].attrs, " fill='#08080a' stroke='#f4f1ea' stroke-opacity='.55'", theme + ' corner-' + corner + ': the hollow diamond is Skyrim\'s');
+    assert.equal(ours[2].attrs, " fill='#" + accent + "'", theme + ' corner-' + corner + ': the solid diamond is the accent');
+  }
+  const arrow = svgPaths(tokenIn(block, 'select-arrow')), kitArrow = svgPaths(tokenIn(kit, 'select-arrow'));
+  assert.deepEqual(arrow.map((p) => p.d), kitArrow.map((p) => p.d), theme + ' select arrow is the kit\'s shape');
+  assert.equal(arrow[0].attrs, " fill='#" + accent + "'", theme + ' select arrow is the accent');
+}
+assert(!/%23d8b46b|#d8b46b/i.test(themes), 'no gold art in themes.css');
+// The preview shows the kit in each of DovahHub's themes (?hub=), with DovahHub's stylesheets after the kit.
+assert(/\['skyrim', 'skyrim-red', 'skyrim-pink', 'skyrim-green', 'skyrim-blue'\]\.indexOf\(hub\)/.test(preview) && preview.includes("['hearth-shell.css', 'nordic.css', 'themes.css']"), 'the preview\'s DovahHub themes');
+for (const theme of THEMES) assert(preview.includes('<option value="' + theme + '">'), theme + ' in the preview\'s picker');
+
 // Shipped, and kept byte for byte.
 const pack = read('scripts/package.ps1');
 assert(pack.includes("'..\\web\\theme\\dovah-theme.css'") && pack.includes("'..\\web\\theme\\fonts\\*'"), 'packaged');
 const attributes = read('.gitattributes');
 assert(attributes.includes('web/theme/dovah-theme.css -text') && attributes.includes('web/theme/fonts/** -text'), 'never converted on checkout');
-console.log('PASS theme kit: dovah-theme.css and its fonts are the pinned kit; self-contained; every token, part and the ring; the preview shows them all; DovahHub takes its tokens, fonts, art and shared parts from it');
+console.log('PASS theme kit: dovah-theme.css and its fonts are the pinned kit; self-contained; every token, part and the ring; the preview shows them all; DovahHub takes its tokens, fonts, art and shared parts from it; each DovahHub theme recolours the kit\'s corners, select arrow, select edge and pad ring');

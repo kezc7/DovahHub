@@ -4,9 +4,21 @@
   <meta charset="utf-8">
   <title>Dovah theme preview</title>
   <link rel="stylesheet" href="dovah-theme.css">
+  <script>
+    // ?hub=skyrim (or skyrim-red, -pink, -green, -blue): the kit inside DovahHub, as a module's tab sits there.
+    // DovahHub's own stylesheets follow the kit in DovahHub's order, with that theme on <html>; themes.css maps the
+    // kit's tokens and art to the theme. Without ?hub the page wears the plain gold kit.
+    (function () {
+      var hub = new URLSearchParams(location.search).get('hub');
+      if (['skyrim', 'skyrim-red', 'skyrim-pink', 'skyrim-green', 'skyrim-blue'].indexOf(hub) < 0) return;
+      document.documentElement.setAttribute('data-theme', hub);
+      document.documentElement.classList.add('is-preview');
+      ['hearth-shell.css', 'nordic.css', 'themes.css'].forEach(function (file) { document.write('<link rel="stylesheet" href="../' + file + '">'); });
+    })();
+  </script>
   <style>
     /* Preview layout only; nothing here is part of the kit. */
-    html, body { margin: 0; min-height: 100%; }
+    html, body { margin: 0; min-height: 100%; height: auto; overflow: visible; }
     body {
       padding: 2rem 2.4rem 3rem;
       background:
@@ -35,6 +47,21 @@
       <h1 class="dv-heading">Theme kit</h1>
       <p class="pv-note">dovah-theme.css: every part in every state. The ring shows on parts marked focused, as with a pad (html data-meridian-input="gamepad").</p>
     </div>
+    <select class="dv-select" id="pv-hub" aria-label="Theme">
+      <option value="">The kit (gold)</option>
+      <option value="skyrim">In DovahHub: Skyrim menus</option>
+      <option value="skyrim-red">In DovahHub: red</option>
+      <option value="skyrim-pink">In DovahHub: pink</option>
+      <option value="skyrim-green">In DovahHub: green</option>
+      <option value="skyrim-blue">In DovahHub: blue</option>
+    </select>
+    <script>
+      (function () {
+        var picker = document.getElementById('pv-hub');
+        picker.value = document.documentElement.getAttribute('data-theme') || '';
+        picker.addEventListener('change', function () { location.search = picker.value ? '?hub=' + picker.value : ''; });
+      })();
+    </script>
     <div class="dv-prompts">
       <span class="dv-prompt"><span class="dv-keycap">LB RB</span>Tabs</span>
       <button type="button" class="dv-prompt"><span class="dv-keycap">B</span>Close</button>

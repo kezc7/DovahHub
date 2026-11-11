@@ -19,7 +19,14 @@ body {
   --dv-line-soft: var(--line-soft);
   --dv-select: var(--select);
   --dv-font: var(--font-body);
+  /* The kit composes the pad ring from the accent on :root, so it is composed again here, from the theme's. */
+  --dv-ring: 0 0 .9rem rgba(var(--dv-accent-rgb), .35);
 }
+/* The kit's select has a fixed gold edge; here it takes the theme's line, as the kit's own inputs do. Its hover
+   and focus rules (.dv-select:hover) outrank this one, so they still light the edge. */
+body .dv-select { border-color: rgba(var(--dv-line-rgb), .42); }
+/* The kit's art (panel corners, select arrow) is SVG data, which can't read a var(): each theme has its own copy
+   at the end of this file. */
 
 /* ------------------------------------------------- shared theme pieces -- */
 /* What nordic.css hard-codes in iron and grey, the theme takes from its
@@ -334,3 +341,42 @@ html.is-native-3d[data-theme^="skyrim"].is-preview .hearth-shell { background: v
 :root[data-theme="skyrim-pink"] { --accent: #e86aa6; --accent-bright: #ffb0d4; --accent-rgb: 232, 106, 166; }
 :root[data-theme="skyrim-green"] { --accent: #5fbf6a; --accent-bright: #a8e6ae; --accent-rgb: 95, 191, 106; }
 :root[data-theme="skyrim-blue"] { --accent: #4f9be0; --accent-bright: #a6d0f6; --accent-rgb: 79, 155, 224; }
+
+/* The kit's art in each theme: its four panel corners and its select arrow, the kit's own shapes. The hairline and
+   the hollow diamond are Skyrim's off-white, as its own panel diamonds; the solid diamond and the arrow are the
+   theme's accent. The colour variants change only those, as they change only the highlight. */
+:root[data-theme^="skyrim"] body {
+  --dv-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 20V.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 1 9 5 5 9 1 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23f4f1ea'/%3E%3C/svg%3E");
+  --dv-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 20V.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 1 23 5 19 9 15 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 3.4 20.6 5 19 6.6 17.4 5Z' fill='%23f4f1ea'/%3E%3C/svg%3E");
+  --dv-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 4V23.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 15 9 19 5 23 1 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 17.4 6.6 19 5 20.6 3.4 19Z' fill='%23f4f1ea'/%3E%3C/svg%3E");
+  --dv-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 4V23.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 15 23 19 19 23 15 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 17.4 20.6 19 19 20.6 17.4 19Z' fill='%23f4f1ea'/%3E%3C/svg%3E");
+  --dv-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6Z' fill='%23f4f1ea'/%3E%3C/svg%3E");
+}
+:root[data-theme="skyrim-red"] body {
+  --dv-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 20V.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 1 9 5 5 9 1 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23d8433a'/%3E%3C/svg%3E");
+  --dv-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 20V.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 1 23 5 19 9 15 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 3.4 20.6 5 19 6.6 17.4 5Z' fill='%23d8433a'/%3E%3C/svg%3E");
+  --dv-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 4V23.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 15 9 19 5 23 1 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 17.4 6.6 19 5 20.6 3.4 19Z' fill='%23d8433a'/%3E%3C/svg%3E");
+  --dv-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 4V23.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 15 23 19 19 23 15 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 17.4 20.6 19 19 20.6 17.4 19Z' fill='%23d8433a'/%3E%3C/svg%3E");
+  --dv-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6Z' fill='%23d8433a'/%3E%3C/svg%3E");
+}
+:root[data-theme="skyrim-pink"] body {
+  --dv-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 20V.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 1 9 5 5 9 1 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%23e86aa6'/%3E%3C/svg%3E");
+  --dv-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 20V.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 1 23 5 19 9 15 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 3.4 20.6 5 19 6.6 17.4 5Z' fill='%23e86aa6'/%3E%3C/svg%3E");
+  --dv-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 4V23.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 15 9 19 5 23 1 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 17.4 6.6 19 5 20.6 3.4 19Z' fill='%23e86aa6'/%3E%3C/svg%3E");
+  --dv-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 4V23.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 15 23 19 19 23 15 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 17.4 20.6 19 19 20.6 17.4 19Z' fill='%23e86aa6'/%3E%3C/svg%3E");
+  --dv-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6Z' fill='%23e86aa6'/%3E%3C/svg%3E");
+}
+:root[data-theme="skyrim-green"] body {
+  --dv-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 20V.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 1 9 5 5 9 1 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%235fbf6a'/%3E%3C/svg%3E");
+  --dv-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 20V.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 1 23 5 19 9 15 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 3.4 20.6 5 19 6.6 17.4 5Z' fill='%235fbf6a'/%3E%3C/svg%3E");
+  --dv-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 4V23.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 15 9 19 5 23 1 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 17.4 6.6 19 5 20.6 3.4 19Z' fill='%235fbf6a'/%3E%3C/svg%3E");
+  --dv-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 4V23.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 15 23 19 19 23 15 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 17.4 20.6 19 19 20.6 17.4 19Z' fill='%235fbf6a'/%3E%3C/svg%3E");
+  --dv-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6Z' fill='%235fbf6a'/%3E%3C/svg%3E");
+}
+:root[data-theme="skyrim-blue"] body {
+  --dv-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 20V.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 1 9 5 5 9 1 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 3.4 6.6 5 5 6.6 3.4 5Z' fill='%234f9be0'/%3E%3C/svg%3E");
+  --dv-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 20V.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 1 23 5 19 9 15 5Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 3.4 20.6 5 19 6.6 17.4 5Z' fill='%234f9be0'/%3E%3C/svg%3E");
+  --dv-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M.5 4V23.5H20' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M5 15 9 19 5 23 1 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M5 17.4 6.6 19 5 20.6 3.4 19Z' fill='%234f9be0'/%3E%3C/svg%3E");
+  --dv-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 4V23.5H4' fill='none' stroke='%23f4f1ea' stroke-opacity='.42'/%3E%3Cpath d='M19 15 23 19 19 23 15 19Z' fill='%2308080a' stroke='%23f4f1ea' stroke-opacity='.55'/%3E%3Cpath d='M19 17.4 20.6 19 19 20.6 17.4 19Z' fill='%234f9be0'/%3E%3C/svg%3E");
+  --dv-select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6Z' fill='%234f9be0'/%3E%3C/svg%3E");
+}
