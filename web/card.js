@@ -12,6 +12,8 @@
   let hideLevel = false;
   let saving = false;
   let pictureTimer = 0;
+  let withArms = true;   // DHR-16: off only for a save this engine couldn't make with them
+  let armsDrawn = false;
 
   function say(text) { DovahHubI18n.setText(status, ((text || ''))); }
   function text(id) { const node = $(id); const value = node ? node.textContent.trim() : ''; return value === '—' ? '' : value; }
@@ -162,6 +164,15 @@
       });
     }
 
+    // DHR-16: the player's coat of arms from DovahHeraldry in the bottom corner, the one the Character page shows
+    // (refreshed when the arms change). Without DovahHeraldry, or with no arms, the corner stays empty.
+    armsDrawn = false;
+    const armsSource = $('character-arms');
+    if (withArms && armsSource && !armsSource.hidden && armsSource.getAttribute('src')) {
+      const arms = await loadImage(armsSource.getAttribute('src'));
+      if (arms) { ctx.drawImage(arms, WIDTH - 156, HEIGHT - 202, 100, 120); armsDrawn = true; }
+    }
+
     ctx.fillStyle = 'rgba(244,241,234,.45)';
     ctx.font = font(600, 14);
     spaced('◇ DOVAHHUB', left, HEIGHT - 44, 4);
@@ -194,9 +205,7 @@
     return btoa(binary);
   }
 
-  function save() {
-    if (saving) return;
-    if (typeof window.dovahhubSaveCard !== 'function') { say(DovahHubI18n.message("s_bec2e3e295c7")); return; }
+  function cardData() {
     let format = 'png', data = '';
     try {
       const url = canvas.toDataURL('image/png');
@@ -207,8 +216,24 @@
       try {
         data = toBase64(canvas.getContext('2d').getImageData(0, 0, WIDTH, HEIGHT).data);
         format = 'rgba';
-      } catch (error) { say(DovahHubI18n.message("s_990335a90c3c")); return; }
+      } catch (error) { return null; }
     }
+    return { format: format, data: data };
+  }
+
+  async function save() {
+    if (saving) return;
+    if (typeof window.dovahhubSaveCard !== 'function') { say(DovahHubI18n.message("s_bec2e3e295c7")); return; }
+    let made = cardData();
+    if (!made && armsDrawn) {
+      // An engine that won't read back a canvas with a drawn SVG: the card is saved without the arms.
+      withArms = false;
+      await draw();
+      withArms = true;
+      made = cardData();
+    }
+    if (!made) { say(DovahHubI18n.message("s_990335a90c3c")); return; }
+    const format = made.format, data = made.data;
     saving = true;
     say(DovahHubI18n.message("s_56a2285c5b11"));
     const id = String(Date.now());
@@ -247,4 +272,7 @@
   });
   window.dovahhubCardClosed = close;
   window.addEventListener('dovahhubLanguageChanged', function () { if (!modal.hidden) draw(); });
+  // New arms (or the first reply) while the card is open.
+  const characterArms = $('character-arms');
+  if (characterArms) characterArms.addEventListener('load', function () { if (!modal.hidden) draw(); });
 }());
