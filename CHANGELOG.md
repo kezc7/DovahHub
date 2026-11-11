@@ -1,3 +1,9 @@
+# 0.98.3-beta
+Release candidate.
+- With DovahDamage 0.4.5 or later, the Bestiary shows its record for the selected foe's race: how many of that race you've killed, the damage you've dealt them and taken from them, your biggest hit and your first kill. Without DovahDamage the Bestiary looks as before.
+- Other mods can read your character's family from DovahHub's Family tab: your spouse and children, with their life stage and, where Fertility Mode records it, birth order. DovahHeraldry uses it for family arms. For mod authors: GetFamilyJson and kMsgFamilyChanged in DovahHub_API.h (`HasFamily`).
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.98.2-beta
 Release candidate.
 - 3D previews built from a creature's records (a mod showing a horse that isn't nearby, or in a different coat) are now let go when they're no longer used, instead of staying in memory for the whole session. Each mod keeps its 8 most recent for quick reuse, so mods can show as many horses and coats as they like. Copies of people and creatures standing nearby are still kept for the session, as before.
