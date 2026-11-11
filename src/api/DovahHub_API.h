@@ -17,6 +17,8 @@
 // DovahGameThread.h, beside this header, uses it when it's there and hooks the frame itself when it isn't.
 // DovahHub 0.97.7 appends creature previews for module tabs: RequestPreview to ReleasePreview (HasPreviews),
 // and the page's mod.requestPreview, mod.showPreview and mod.capturePreview.
+// DovahHub 0.98.0 appends the suite self-test: RegisterSelfTest, ReportSelfTestStep and FinishSelfTest
+// (HasSelfTest), run from Settings > Diagnostics > Run self-test when DovahHub.ini [Debug] bSelfTest=1.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -169,6 +171,16 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWithKeepsakes = 9700;  // PackVersion(0, 97, 0): GetBestiaryJson to RemoveLibraryEntry
     inline constexpr std::uint32_t kHostWithPump = 9704;  // PackVersion(0, 97, 4): RunOnGameThread, IsGameThread, GameThreadId
     inline constexpr std::uint32_t kHostWithPreviews = 9707;  // PackVersion(0, 97, 7): RequestPreview to ReleasePreview
+    inline constexpr std::uint32_t kHostWithSelfTest = 9800;  // PackVersion(0, 98, 0): RegisterSelfTest, ReportSelfTestStep, FinishSelfTest
+
+    // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
+    inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;
+    // Game thread. DovahHub's self-test run reached your module. runJson is
+    //   {"runId":"20261112-101500","lang":"en","host":"0.98.0","hubOpen":true}
+    // runId names the run (and its log file), lang is DovahHub's language, hubOpen says whether DovahHub's page
+    // is on screen. Later versions may add keys: ignore the ones you don't know. Return quickly: start your
+    // steps (through the pump) and report them as they finish, from any thread. It must not throw.
+    using SelfTestStartFn = void (*)(const char* runJson, void* user);
 
     using PreviewHandle = std::uint32_t;  // 0 = none
     // A capture's state (GetCaptureStatus). Unknown: no such ticket.
@@ -449,6 +461,38 @@ namespace DOVAHHUB_API
         const char* (*GetCapturePath)(std::uint64_t ticket);
         // Hides it if it's shown and drops the handle. The copy stays with DovahHub for the session.
         Result (*ReleasePreview)(PreviewHandle handle);
+
+        // ---- appended in 0.98.0: check HasSelfTest(api) first ---------------------------------------------
+        // The suite self-test. Settings > Diagnostics shows "Run self-test" only when DovahHub.ini [Debug]
+        // bSelfTest=1, and asks before it runs ("This changes the current save. Use a save you can throw away.").
+        // A run starts DovahHub's own checks first, with its page open, then every registered module's, one at a
+        // time, in alphabetical order of module id. Each module gets kSelfTestTimeoutSeconds from its start to
+        // call FinishSelfTest; after that DovahHub records one FAIL "timed out" and moves on, and the module's
+        // later reports answer NotReady. A module that needs the screen to itself (another menu) may Close()
+        // DovahHub during its turn and OpenTab("settings") after it: the run carries on while DovahHub is closed.
+        //
+        // Every step becomes one line, in the shared format, in <SKSE log folder>/DovahSuite-SelfTest-<runId>.log
+        // (its own file, so it survives the next start) and in DovahHub.log:
+        //   SELFTEST <module id> <step> PASS|FAIL|SKIP <detail>
+        //   SELFTEST <module id> DONE pass=N fail=N skip=N ms=N
+        // DovahHub writes the DONE line for you from your reports. When your mod runs its self-test on its own
+        // (its INI flag or command), write the same lines to your own log; ReportSelfTestStep then answers
+        // NotReady and records nothing, so calling it either way is safe.
+        //
+        // Any thread, once per module, after RegisterModule (a module with no tab can register one too).
+        // Ok; InvalidArgument (null start); InvalidModule; Duplicate (that module already has one; the first is
+        // kept).
+        Result (*RegisterSelfTest)(ModuleId module, SelfTestStartFn start, void* user);
+        // Any thread. One step's result, while it's your module's turn:
+        //   {"step":"recruit","result":"pass"|"fail"|"skip","detail":"short reason"}
+        // step: 1 to 48 letters, digits, '-', '_' or '.'. detail is optional, kept to 200 characters on one line.
+        // A step that can't run here (nothing to test, a feature switched off) is "skip" with the reason.
+        // Ok; InvalidArgument (bad JSON, step or result; the log says why); InvalidModule; NotReady (no run is on
+        // your module: a run of your own, not your turn, or after FinishSelfTest or the time-out).
+        Result (*ReportSelfTestStep)(ModuleId module, const char* stepJson);
+        // Any thread. Your module's run is over; DovahHub writes its DONE line and moves on to the next module.
+        // Ok; InvalidModule; NotReady (no run is on your module).
+        Result (*FinishSelfTest)(ModuleId module);
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -481,6 +525,14 @@ namespace DOVAHHUB_API
     inline bool HasPreviews(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithPreviews && api->RequestPreview && api->ReleasePreview;
+    }
+
+    // True when the host serves RegisterSelfTest, ReportSelfTestStep and FinishSelfTest.
+    //   if (DOVAHHUB_API::HasSelfTest(hub)) hub->RegisterSelfTest(g_module, &StartSelfTest, nullptr);
+    inline bool HasSelfTest(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithSelfTest && api->RegisterSelfTest && api->ReportSelfTestStep &&
+               api->FinishSelfTest;
     }
 
     // True when the host sends kMsgStoryEvent and the player's outfit fields in kMsgOutfitChanged.
