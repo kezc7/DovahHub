@@ -1,3 +1,11 @@
+# 0.98.0-beta
+Release candidate.
+- A self-test for the Dovah suite, for testing only. With `bSelfTest=1` under `[Debug]` in DovahHub.ini, Settings > Diagnostics gets Run self-test. After asking first (it changes the save it runs on), it runs DovahHub's own checks, then every installed mod's self-test one at a time. It shows each step's PASS, FAIL or SKIP as it goes, and writes them all to DovahSuite-SelfTest-<date>-<time>.log in the SKSE log folder, and to DovahHub.log.
+- DovahHub's own checks: the game-thread pump, the theme and language a mod's page gets, a vanilla horse built from its records with a swapped coat (shown, saved as a picture and released), and every tab with a 3D preview.
+- For mod authors: RegisterSelfTest, ReportSelfTestStep and FinishSelfTest in DovahHub_API.h (HasSelfTest). A mod gets 180 seconds to finish.
+- Saving settings now keeps a `[Debug]` section in DovahHub.ini.
+- Checked in the browser with simulated game data, and built in Release with the native tests. Nothing has run in the game yet.
+
 # 0.97.7-beta
 Release candidate.
 - Mods with a tab in DovahHub can show a creature in 3D on their own page and save a picture of it. A creature can be one nearby, or one built from its records with a saddle and a different coat, so horses stabled far away can be shown too. You can turn it with the mouse, the wheel or the right stick, and zoom with the triggers. For mod authors: RequestPreview to ReleasePreview in DovahHub_API.h, and mod.requestPreview, showPreview and capturePreview on the page.
