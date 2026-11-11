@@ -2,7 +2,7 @@
 // never freed; copies built from records go through the cache, only when the build found nothing shared with the model
 // database, from a timer on the game thread, while the cache is the copy's last holder. The header only appends.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
 const main = read('src/main.cpp'), life = read('src/PreviewLifetime.h'), creature = read('src/CreaturePreview.cpp');
 const header = read('src/api/DovahHub_API.h'), previews = read('src/ModulePreviews.h'), checks = read('src/SelfTestChecks.cpp');
 

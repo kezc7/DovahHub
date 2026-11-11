@@ -2,7 +2,7 @@
 // (DovahHub's own checks first, a turn at a time, the time-out, its own log file in the SKSE folder, every line also in
 // DovahHub.log), the INI switch that hides it from players, the question before it runs, and the page's checks.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
 const header = read('src/api/DovahHub_API.h'), host = read('src/ModuleHost.cpp'), main = read('src/main.cpp'), web = read('src/WebAccess.cpp');
 const runner = read('src/SelfTest.h'), run = read('src/SelfTestHost.cpp'), checks = read('src/SelfTestChecks.cpp');
 const page = read('web/index.html'), modules = read('web/modules.js'), xmake = read('xmake.lua');

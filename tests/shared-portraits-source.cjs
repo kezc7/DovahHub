@@ -1,6 +1,6 @@
 // Portraits, heads, notes, ranks and the wardrobe live in one shared folder for every save.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const main=fs.readFileSync('src/main.cpp','utf8'),page=fs.readFileSync('web/index.html','utf8');
+const main=require('./lib/source.cjs').readSource('src/main.cpp'),page=fs.readFileSync('web/index.html','utf8');
 const body=(name)=>{const at=main.indexOf('std::filesystem::path '+name+'()');assert(at>0,name);return main.slice(at,main.indexOf('\n    }',at));};
 for(const name of ['GetPortraitDirectory','GetPortraitStore','GetCharacterCardDirectory'])assert(!body(name).includes('CharacterScope'),name+' is not per save');
 // Per-save folders left by earlier builds are folded back in once, at data load, before the carry-over.

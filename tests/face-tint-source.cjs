@@ -1,7 +1,7 @@
 // Compile the actual production repair against a small renderer/cache model.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const source = fs.readFileSync('src/main.cpp', 'utf8');
+const source = require('./lib/source.cjs').readSource('src/main.cpp');
 const start = source.indexOf('    int RepairMissingFaceTint(');
 const end = source.indexOf('\n    void RefreshFamily(', start);
 assert(start > 0 && end > start);

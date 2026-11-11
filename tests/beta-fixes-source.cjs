@@ -2,7 +2,7 @@
 // outfits, gear lists); the game-3D menu sits under the UI host's pages; the museum goes in small pages.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const header = fs.readFileSync('src/BodyArmor.h', 'utf8');
 
 // One rule, from the record's flags and data; never a name match.

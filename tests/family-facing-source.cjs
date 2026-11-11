@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const start = main.indexOf('    RE::NiMatrix3 PlayerHeadPortraitRotation(');
 const end = main.indexOf('    void LoadPersonHead(', start);
 assert(start > 0 && end > start);

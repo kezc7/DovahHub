@@ -3,7 +3,7 @@
 // fields that differ. Diagnostics only: the cause is to be read from the playtest log before any fix.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const details = main.slice(main.indexOf('    std::map<std::string, HairDetail> HairDetails('), main.indexOf('    void LogBodyHair('));
 for (const field of ['alphaProperty', 'alphaFlags', 'alphaThreshold', 'lighting->flags.underlying()', 'Texture::kDiffuse', 'Texture::kNormal', 'tintColor', 'skinInstance', 'rendererData'])
   assert(details.includes(field), 'reads ' + field);

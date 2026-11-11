@@ -1,6 +1,6 @@
 // Together: wiring and safety checks on the real sources.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const native=fs.readFileSync('src/Together.cpp','utf8'),main=fs.readFileSync('src/main.cpp','utf8'),page=fs.readFileSync('web/together.js','utf8');
+const native=fs.readFileSync('src/Together.cpp','utf8'),main=require('./lib/source.cjs').readSource('src/main.cpp'),page=fs.readFileSync('web/together.js','utf8');
 const html=fs.readFileSync('web/index.html','utf8'),pack=fs.readFileSync('scripts/package.ps1','utf8');
 // Events hand plain IDs to the game thread under a save epoch.
 assert(native.includes('epoch.load() != boundary')&&native.includes('DovahHub::GameThread::Defer('));

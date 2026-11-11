@@ -3,7 +3,7 @@
 // the end of the table behind a version check, and the module docs list getLanguage().
 const fs = require('node:fs'), assert = require('node:assert/strict');
 const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8'), hostH = fs.readFileSync('src/ModuleHost.h', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8'), api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp'), api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8');
 const style = fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8'), page = fs.readFileSync('web/modules.js', 'utf8');
 // Settings: inside the game-thread task, so a language change queued before it is already applied.
 assert(/Later\(\[token, module, request, sent\]\(\) \{[\s\S]{0,400}if \(request == "settings"\) \{[\s\S]{0,200}values\["language"\] = Core::LanguageCode\(\);/.test(host), 'settings carry the language');

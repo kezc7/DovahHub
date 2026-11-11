@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const dismiss = fs.readFileSync('src/Dismiss.cpp', 'utf8');
 const page = fs.readFileSync('web/index.html', 'utf8');
 const api = fs.readFileSync('src/api/DFC_API.h', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 
 assert(api.includes('// Game thread. kFollower* for a reference') && main.includes('result = DovahHub::Dismiss::Companion(actor, force);'));
 assert(api.includes('kApiVersion2 = 2') && api.includes('std::int32_t (*GetFollowerKind)(std::uint32_t formID);') && api.includes('Result (*Dismiss)(std::uint32_t formID);'));

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const handler = main.slice(main.indexOf('    void SKSEMessageHandler('));
 const postLoad = handler.match(/case SKSE::MessagingInterface::kPostLoadGame:\s*(?:\/\/[^\n]*\n\s*)*g_saveReady = ([^;]+);/);
 assert(postLoad, 'Extract the actual post-load readiness expression');

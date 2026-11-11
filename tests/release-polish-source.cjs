@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const xmake = fs.readFileSync('xmake.lua', 'utf8');
 const plugin = fs.readFileSync('src/plugin.h', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const page = fs.readFileSync('web/index.html', 'utf8');
 
 // One version in three places, and native sends set_version's text to the corner.

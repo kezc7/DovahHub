@@ -1,6 +1,6 @@
 // Scrapbook: wiring and safety checks on the real sources.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const native=fs.readFileSync('src/Scrapbook.cpp','utf8'),bio=fs.readFileSync('src/Biography.cpp','utf8'),main=fs.readFileSync('src/main.cpp','utf8');
+const native=fs.readFileSync('src/Scrapbook.cpp','utf8'),bio=fs.readFileSync('src/Biography.cpp','utf8'),main=require('./lib/source.cjs').readSource('src/main.cpp');
 const page=fs.readFileSync('web/story.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),xmake=fs.readFileSync('xmake.lua','utf8');
 // Only the big moments; one at a time; never while paused, loading, in dialogue or with DovahHub open.
 assert(native.includes('kind == "dragon" || kind == "quest-complete" || kind == "discovery" || kind == "level"'));

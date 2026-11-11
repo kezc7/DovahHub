@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const main=fs.readFileSync('src/main.cpp','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/hearth-shell.css','utf8');
+const main=require('./lib/source.cjs').readSource('src/main.cpp'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/hearth-shell.css','utf8');
 const native=main.slice(main.indexOf('void LoadNativeItem3D('),main.indexOf('void OnWebSetItem3DBox('));
 assert(native.indexOf('PersonShown() && g_personBoxVisible.load()')<native.indexOf('RemovePerson(false)'));
 assert(native.indexOf('g_lastItemRequest = a_formId')<native.indexOf('PersonShown() && g_personBoxVisible.load()'));

@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const main=fs.readFileSync('src/main.cpp','utf8');
+const main=require('./lib/source.cjs').readSource('src/main.cpp');
 const html=fs.readFileSync('web/index.html','utf8');
 const family=fs.readFileSync('web/family.js','utf8');
 const native=fs.readFileSync('src/Family.cpp','utf8');

@@ -2,7 +2,7 @@
 // them, Magelight cuts the 3D hole itself, and module tabs without a DovahMenu entry get one.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const page = fs.readFileSync('web/index.html', 'utf8');
 const css = fs.readFileSync('web/hearth-shell.css', 'utf8');
 const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8');
@@ -47,7 +47,7 @@ assert((dismiss.match(/: none, /g) || []).length === 4);
 // Names: the reference's own name wherever a person is named.
 assert(fs.readFileSync('src/pch.h', 'utf8').includes('inline const char* PersonName(RE::TESObjectREFR* a_ref)'));
 for (const file of ['src/main.cpp', 'src/Together.cpp', 'src/Talk.cpp', 'src/Biography.cpp', 'src/Family.cpp']) {
-  assert(!/\bactor->GetName\(\)/.test(fs.readFileSync(file, 'utf8')), file);
+  assert(!/\bactor->GetName\(\)/.test(require('./lib/source.cjs').readSource(file)), file);
 }
 // A Fertility child without an actor slot binds to the one loaded Fertility Mode actor of that shown name.
 assert(family.includes('std::string_view(file->GetFilename())=="Fertility Mode.esm"') && family.includes('if (!added) it->second=0;'));
@@ -120,7 +120,7 @@ console.log('PASS module settings from any thread');
 {
   const mlApi = fs.readFileSync('src/host/magelight/MagelightUI_API.h', 'utf8');
   assert(mlApi.includes('Result (*SetViewMainMenu)(ViewId view, bool on);') && mlApi.includes('Result (*SetViewGamepad)(ViewId view, const GamepadConfig* config);'));
-  const sources = fs.readdirSync('src', { recursive: true }).filter((f) => /\.(cpp|h)$/.test(f) && !f.endsWith('MagelightUI_API.h'));
+  const sources = fs.readdirSync('src', { recursive: true }).filter((f) => /\.(cpp|h|inc)$/.test(f) && !f.endsWith('MagelightUI_API.h'));
   for (const f of sources) assert(!fs.readFileSync('src/' + f, 'utf8').includes('SetViewMainMenu'), f);
   assert(!fs.readdirSync('web').some((f) => /magelight\.json$/i.test(f) && fs.readFileSync('web/' + f, 'utf8').includes('mainMenu')));
   console.log('PASS Magelight 1.7.1 header; no main-menu page');

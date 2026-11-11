@@ -2,7 +2,7 @@
 // DovahHub's own pages never ask through window.confirm, which the game's web view doesn't show.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const page = fs.readFileSync('web/index.html', 'utf8');
 const modules = fs.readFileSync('web/modules.js', 'utf8');
 const homes = fs.readFileSync('web/homes.js', 'utf8');

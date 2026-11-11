@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const source=fs.readFileSync('src/main.cpp','utf8');
+const source=require('./lib/source.cjs').readSource('src/main.cpp');
 const library=source.slice(source.indexOf('void OnWebLibraryAction('),source.indexOf('// a_screen: "container"'));
 assert(library.includes('!g_isOpen || g_closePending')&&library.includes('g_libraryBookReturn.Begin(formId)'));
 assert(library.indexOf('CloseView();')<library.indexOf('g_libraryBookReturn.Begin(formId)'));

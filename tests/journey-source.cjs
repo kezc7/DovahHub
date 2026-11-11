@@ -1,7 +1,7 @@
 // DHUB-60: native records a Journey entry as what it is about and the page words it in its language;
 // only quests the journal shows count, and ones recorded before that rule are dropped after a load.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp'), page = fs.readFileSync('web/index.html', 'utf8');
 // No English sentence is stored any more.
 for (const old of ['Ui("Slew {0}"', 'Ui("Reached level {0}"', '"Discovered ") + name', '" reached " + level', '"Completed " + ResolveQuestText', '"Absorbed a dragon soul"']) {
   assert(!main.includes(old), 'native no longer builds ' + old);

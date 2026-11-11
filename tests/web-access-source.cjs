@@ -2,7 +2,7 @@
 // the settings are in the ini and on the Settings tab, and the bridge ships.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const server = fs.readFileSync('src/WebAccess.cpp', 'utf8');
 const page = fs.readFileSync('web/index.html', 'utf8');
 const pack = fs.readFileSync('scripts/package.ps1', 'utf8');
@@ -34,7 +34,7 @@ console.log('PASS web access: the pad is ignored while the browser is not the ac
   const server = fs.readFileSync('src/WebAccess.cpp', 'utf8');
   const bridge = fs.readFileSync('web/web-bridge.js', 'utf8');
   const page = fs.readFileSync('web/index.html', 'utf8');
-  const main = fs.readFileSync('src/main.cpp', 'utf8');
+  const main = require('./lib/source.cjs').readSource('src/main.cpp');
   assert(!server.includes('std::thread serverThread') && server.includes('}).detach();') && server.includes('delete server;'));
   assert(server.includes('GetAdaptersAddresses') && !server.includes('getaddrinfo'));
   assert(server.includes('using Frame = std::shared_ptr<const std::string>;') && server.includes('kMaxClients'));

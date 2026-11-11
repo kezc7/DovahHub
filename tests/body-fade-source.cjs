@@ -1,5 +1,5 @@
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const source = fs.readFileSync('src/main.cpp', 'utf8');
+const source = require('./lib/source.cjs').readSource('src/main.cpp');
 const start = source.indexOf('    void ClearPreviewCullCache(');
 const end = source.indexOf('    void UpdatePerson(', start);
 assert(start > 0 && end > start);

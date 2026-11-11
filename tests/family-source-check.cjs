@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8').replace(/\r\n/g, '\n');
+const main = require('./lib/source.cjs').readSource('src/main.cpp').replace(/\r\n/g, '\n');
 const native = fs.readFileSync('src/Family.cpp', 'utf8');
 const refresh = main.slice(main.indexOf('void RefreshFamily(Host::View::ViewHandle view)\n'), main.indexOf('void OnWebFamilyGet('));
 assert(refresh.includes('if (!actor) return;'));

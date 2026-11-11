@@ -3,7 +3,7 @@
 // new game as on a load; the player's card picture is named per playthrough; the last logged home verdicts
 // and the player's last outfit change are cleared with their save.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8'), story = fs.readFileSync('web/story.js', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp'), story = fs.readFileSync('web/story.js', 'utf8');
 const homes = fs.readFileSync('src/Homes.cpp', 'utf8'), outfits = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
 const scrap = fs.readFileSync('src/Scrapbook.cpp', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8');
 const body = (src, head) => { const a = src.indexOf(head); assert(a >= 0, head); return src.slice(a, src.indexOf('\n    }\n', a)); };

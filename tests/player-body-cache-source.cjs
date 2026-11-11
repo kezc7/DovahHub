@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert/strict');
-const source=fs.readFileSync('src/main.cpp','utf8');
+const source=require('./lib/source.cjs').readSource('src/main.cpp');
 const body=source.slice(source.indexOf('    bool LoadPersonBody('),source.indexOf('    // Keep the copied skeleton'));
 assert(body.includes('g_bodyCopies->find(key)'));
 assert(body.includes('it->second.reusable') && body.includes('body = it->second.node;'));

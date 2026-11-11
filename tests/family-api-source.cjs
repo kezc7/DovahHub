@@ -3,7 +3,7 @@
 // load), always after Family's lock is released, so a module that reads the family as soon as it hears can't deadlock.
 // tests/family-state.cpp checks the JSON and the change signature.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
 const header = read('src/api/DovahHub_API.h'), host = read('src/ModuleHost.cpp'), family = read('src/Family.cpp'), main = read('src/main.cpp');
 
 // The header: appended after the last call, behind 0.98.3; the message after kMsgStoryEvent.

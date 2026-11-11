@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const page = fs.readFileSync('web/index.html', 'utf8');
-const native = fs.readFileSync('src/main.cpp', 'utf8');
+const native = require('./lib/source.cjs').readSource('src/main.cpp');
 // Unique NPCs close by, in front of the player and in line of sight are noted a few times a second, and kept in the co-save.
 assert(native.includes('void SeenPeopleTick()') && native.includes('player->HasLineOfSight(actor, unused)'));
 assert(native.includes("kSeenRecord = 'SEEN'") && native.includes('SaveSeenPeople(a_intfc);') && native.includes('LoadSeenPeople(a_intfc, version);'));

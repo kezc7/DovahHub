@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const native = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const html = fs.readFileSync('web/index.html', 'utf8');
 const js = fs.readFileSync('web/player-outfits.js', 'utf8');
 assert(!/PlaceObjectAtMe|AddObjectToContainer|RemoveItem\(|InitOutfitItems|SetDefaultOutfit|SetSleepOutfit|CreateReference|SetRace/.test(native));

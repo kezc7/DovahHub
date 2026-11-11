@@ -2,7 +2,7 @@
 // actor's 3D: a full body shows the head instead and the loaded-head fallback isn't made. The setting is
 // logged at startup, so a split-test session shows which way it ran.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 assert(main.includes('bool liveBodyPreviews = true;') && main.includes('std::atomic_bool g_liveBodyPreviews{ true };'), 'on by default');
 assert(/key == "LiveBodyPreviews"\) \{\s*if \(value == "true" \|\| value == "1" \|\| value == "false" \|\| value == "0"\)/.test(main), 'read from the ini, 1/0 or true/false');
 assert(main.includes('<< "LiveBodyPreviews=" << (g_settings.liveBodyPreviews ? "1" : "0")'), 'written back, so saving settings keeps it');

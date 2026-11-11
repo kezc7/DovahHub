@@ -1,7 +1,7 @@
 // DHUB-49 fix A: the game's carrier model, its parent and the item fit's model are held (NiPointer), never
 // raw, and the carrier is checked against Inventory3DManager's shown model before the preview touches it.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const state = main.slice(main.indexOf('struct PersonState'), main.indexOf('PersonState g_person;'));
 assert(state.includes('RE::NiPointer<RE::NiNode> parent;') && state.includes('RE::NiPointer<RE::NiAVObject> carrier;'), 'carrier and parent held');
 assert(!/RE::NiNode\* parent = nullptr;|RE::NiAVObject\* carrier = nullptr;/.test(state), 'no raw carrier pointers');

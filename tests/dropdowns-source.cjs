@@ -13,5 +13,5 @@ const outfits=fs.readFileSync('src/PlayerOutfits.cpp','utf8');
 assert(outfits.includes('RE::PlayerCharacter* Reader(BusyCheck busy)')&&outfits.includes('if(action=="equip" && player->IsInCombat())')&&outfits.includes('player outfits unavailable (loaded {}'));
 assert(html.includes("if (peopleSurfaceOwner === 'wardrobe' && wardrobeTryLiveRefId) stopLivePortrait();"));
 // The player wardrobe is read on every open, not only when its tab is entered.
-{ const main=fs.readFileSync('src/main.cpp','utf8'), at=main.indexOf('LogPlayerExtraLock("RefreshSettings");'); assert(at>0 && main.slice(at, at+400).includes('SendPlayerOutfitState();')); }
+{ const main=require('./lib/source.cjs').readSource('src/main.cpp'), at=main.indexOf('LogPlayerExtraLock("RefreshSettings");'); assert(at>0 && main.slice(at, at+400).includes('SendPlayerOutfitState();')); }
 console.log('PASS dropdowns source: themed list on press, change events kept, Escape closes the list first, text only, packaged; player outfits saving vs equipping; mode switch stops the old 3D');

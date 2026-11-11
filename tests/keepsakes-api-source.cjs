@@ -3,7 +3,7 @@
 // ever a picture DovahHub already saved, never a render or a copy of live 3D (DHUB-49).
 const fs = require('node:fs'), assert = require('node:assert/strict');
 const api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8'), host = fs.readFileSync('src/ModuleHost.cpp', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8'), bio = fs.readFileSync('src/Biography.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp'), bio = fs.readFileSync('src/Biography.cpp', 'utf8');
 const homes = fs.readFileSync('src/Homes.cpp', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8'), modules = fs.readFileSync('web/modules.js', 'utf8');
 // The table: appended after GetLanguage, in the agreed order, and gated.
 const order = ['GetLanguage', 'GetBestiaryJson', 'GetPeopleJson', 'GetPersonJson', 'GetHomesJson', 'GetPortraitJson', 'AddLibraryEntry', 'RemoveLibraryEntry'];

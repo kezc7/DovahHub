@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8') + fs.readFileSync('src/ModuleRegistry.cpp', 'utf8');
 const talk = fs.readFileSync('src/Talk.cpp', 'utf8');
 const page = fs.readFileSync('web/index.html', 'utf8');

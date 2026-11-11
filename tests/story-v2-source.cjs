@@ -1,6 +1,6 @@
 // Your Story: on by default, life events, chapter titles, travel passages, quotes, cover, options.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const read=p=>fs.readFileSync(p,'utf8');
+const read=p=>require('./lib/source.cjs').readSource(p);
 const state=read('src/BiographyState.cpp'),narrative=read('src/BiographyNarrative.cpp'),bio=read('src/Biography.cpp'),main=read('src/main.cpp'),page=read('web/story.js'),html=read('web/index.html');
 // 1. On by default; a story you turned off stays off.
 assert(read('src/BiographyState.h').includes('bool enabled = true, chosen = false')&&state.includes('if (!next.options.chosen && !next.options.enabled) next.options.enabled=true;')&&bio.includes('next.chosen=true;'));

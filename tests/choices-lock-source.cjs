@@ -2,7 +2,7 @@
 // (which run on the thread the game saves or loads on), so every access holds g_saveChoicesMutex.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const lines = fs.readFileSync('src/main.cpp', 'utf8').split(/\r?\n/);
+const lines = require('./lib/source.cjs').readSource('src/main.cpp').split(/\r?\n/);
 const shared = /\b(g_saveWardrobe|g_saveRanks|g_lastGoodChoices)\b/;
 const lock = 'const std::lock_guard lock{ g_saveChoicesMutex };';
 let uses = 0;

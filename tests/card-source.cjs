@@ -1,6 +1,6 @@
 // Character card: wiring and safety checks on the real sources.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const main=fs.readFileSync('src/main.cpp','utf8'),page=fs.readFileSync('web/card.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),pack=fs.readFileSync('scripts/package.ps1','utf8');
+const main=require('./lib/source.cjs').readSource('src/main.cpp'),page=fs.readFileSync('web/card.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),pack=fs.readFileSync('scripts/package.ps1','utf8');
 // The card picture never becomes anyone's portrait.
 assert(main.includes('bool card = false;')&&main.includes('if (request.card) {')&&main.includes('ReplyPortrait('));
 const cardBranch=main.slice(main.indexOf('if (request.card) {'),main.indexOf('g_autoPortraits.insert(name);',main.indexOf('if (request.card) {')));

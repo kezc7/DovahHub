@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const source=fs.readFileSync('src/main.cpp','utf8');
+const source=require('./lib/source.cjs').readSource('src/main.cpp');
 const classification=source.slice(source.indexOf('    enum class PortraitHeadwear'),source.indexOf("    // Hair a FaceGen head file can't hold."));
 assert(classification.includes('HasKeywordByEditorID("ArmorHelmet")'));
 fs.writeFileSync('build/headwear-production.inc',classification);

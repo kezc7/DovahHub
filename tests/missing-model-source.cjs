@@ -1,5 +1,5 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const main=fs.readFileSync('src/main.cpp','utf8');
+const main=require('./lib/source.cjs').readSource('src/main.cpp');
 const creature=fs.readFileSync('src/CreaturePreview.cpp','utf8');
 function extract(source,start,end,file){
  const a=source.indexOf(start),b=source.indexOf(end,a);

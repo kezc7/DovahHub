@@ -2,7 +2,7 @@
 // points anywhere outside both trees, or when a shared material is faded by a node outside the copy. A root
 // Clone() already moved into the copy is the normal case (custom followers, the player) and doesn't count.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const skin = fs.readFileSync('src/BodySkin.cpp', 'utf8'), main = fs.readFileSync('src/main.cpp', 'utf8');
+const skin = fs.readFileSync('src/BodySkin.cpp', 'utf8'), main = require('./lib/source.cjs').readSource('src/main.cpp');
 assert(skin.includes('copyObjects.insert(a_object);') && skin.includes('liveObjects.insert(a_object);'), 'both trees are known');
 assert(/\} else if \(!skin->rootParent \|\| copyObjects\.contains\(skin->rootParent\)\) \{\s*\+\+ownRoots;\s*\} else if \(liveObjects\.contains\(skin->rootParent\)\) \{\s*\+\+liveRoots;\s*\} else \{\s*\+\+otherRoots;/.test(skin), 'roots sorted by where they point');
 assert(skin.includes('return shared + liveRoots + otherRoots;'), 'a root already in the copy is safe');

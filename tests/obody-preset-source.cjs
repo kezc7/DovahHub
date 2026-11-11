@@ -1,6 +1,6 @@
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
-const native=fs.readFileSync('src/main.cpp','utf8');
+const native=require('./lib/source.cjs').readSource('src/main.cpp');
 const web=fs.readFileSync('web/index.html','utf8');
 const part=(from,to)=>native.slice(native.indexOf(from),native.indexOf(to,native.indexOf(from)));
 const feature=part('bool OBodyPresetAvailable()','struct PersonRow');

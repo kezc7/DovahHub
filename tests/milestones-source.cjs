@@ -6,7 +6,7 @@ assert(page.includes('const previous = window.dovahhubSetStats')&&page.includes(
 assert(!/innerHTML|insertAdjacentHTML|localStorage|window\.dovahhub(?!SetStats|GetStats|Milestones)[A-Za-z]+\(/.test(page));
 // One table, in the DLL (checked by tests/milestone-table.cpp); the page only validates it.
 assert(!page.includes('const MILESTONES = [')&&page.includes('MILESTONES = readTable(payload && payload.milestones)'));
-assert(fs.readFileSync('src/main.cpp','utf8').includes('{ "milestones", std::move(milestones) }'));
+assert(require('./lib/source.cjs').readSource('src/main.cpp').includes('{ "milestones", std::move(milestones) }'));
 assert(html.includes('data-route="milestones"')&&html.includes('data-route-panel="milestones"')&&html.includes('<script src="milestones.js"></script>'));
 assert(html.indexOf('window.dovahhubSetStats = function')<html.indexOf('<script src="milestones.js"></script>'));
 assert(pack.includes('milestones.js')&&pack.includes('milestones.css'));

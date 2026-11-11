@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const page = fs.readFileSync('web/index.html', 'utf8');
-const native = fs.readFileSync('src/main.cpp', 'utf8');
+const native = require('./lib/source.cjs').readSource('src/main.cpp');
 // Start makes everyone missing; the automatic run only takes people new since last time, once per opening.
 assert(page.includes("portraitStudioStart.addEventListener('click', function () { startPortraitStudio(); });"));
 assert(page.includes('const queue = automatic ? newPeople : portraitStudioCandidates();'));

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const native = fs.readFileSync('src/main.cpp', 'utf8');
+const native = require('./lib/source.cjs').readSource('src/main.cpp');
 const html = fs.readFileSync('web/index.html', 'utf8');
 assert(native.includes('AllMakerPowerOf'));
 for (const name of ['Beast', 'Earth', 'Sun', 'Tree', 'Water', 'Wind']) assert(native.includes('"' + name + '"'));

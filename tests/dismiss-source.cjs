@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const dismiss = fs.readFileSync('src/Dismiss.cpp', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const web = fs.readFileSync('src/WebAccess.cpp', 'utf8');
 const page = fs.readFileSync('web/index.html', 'utf8');
 

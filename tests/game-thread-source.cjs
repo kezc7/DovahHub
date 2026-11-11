@@ -8,8 +8,8 @@
 // timer (GameThread::After), never by queueing itself straight away.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const gt = fs.readFileSync('src/GameThread.h', 'utf8'), host = fs.readFileSync('src/ModuleHost.cpp', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8'), bio = fs.readFileSync('src/Biography.cpp', 'utf8'), api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8');
-const read = f => fs.readFileSync(f, 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp'), bio = fs.readFileSync('src/Biography.cpp', 'utf8'), api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8');
+const read = f => require('./lib/source.cjs').readSource(f);
 function sources(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     const p = path.join(dir, e.name);

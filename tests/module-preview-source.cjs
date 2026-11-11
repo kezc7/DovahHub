@@ -2,7 +2,7 @@
 // page's mod.requestPreview / showPreview / capturePreview, and the rules that keep them safe (never freed, game
 // thread, one capture at a time, the module's own folder, overrides only on copies built from records).
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
 const header = read('src/api/DovahHub_API.h'), host = read('src/ModuleHost.cpp'), main = read('src/main.cpp'), creature = read('src/CreaturePreview.cpp');
 const page = read('web/index.html'), modules = read('web/modules.js'), style = read('src/api/MODULE-STYLE.md'), rules = read('src/ModulePreviews.h');
 

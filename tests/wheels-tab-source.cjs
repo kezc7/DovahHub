@@ -2,7 +2,7 @@
 // and the tab under Integrations only while a wheel host answers.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const page = fs.readFileSync('web/index.html', 'utf8');
 const tab = fs.readFileSync('web/wheels.js', 'utf8');
 const pack = fs.readFileSync('scripts/package.ps1', 'utf8');

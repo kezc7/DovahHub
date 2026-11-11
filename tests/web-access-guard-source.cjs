@@ -3,7 +3,7 @@
 // this test until it is put on one or the other, so nothing reaches browsers by accident. Anything that builds, draws
 // or captures a preview, or runs the self-test, must be in-game only: by its name, and by what its handler calls.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
 const main = read('src/main.cpp'), web = read('src/WebAccess.cpp');
 
 // Every listener: the page-listener table, and the ones registered one by one.

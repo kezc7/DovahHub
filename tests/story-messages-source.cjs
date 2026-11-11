@@ -4,7 +4,7 @@
 // outfit. The table is unchanged; the version constant tells a module the messages exist.
 const fs = require('node:fs'), assert = require('node:assert/strict');
 const api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8'), bio = fs.readFileSync('src/Biography.cpp', 'utf8');
-const main = fs.readFileSync('src/main.cpp', 'utf8'), outfits = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp'), outfits = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
 assert(api.includes('inline constexpr std::uint32_t kMsgStoryEvent = 0x44484205;'), 'the next free DHB message');
 assert(api.includes('kHostWithStoryMessages = 9604;') && /inline bool HasStoryMessages\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithStoryMessages;/.test(api));
 assert(/Result \(\*SetSettingStatus\)[\s\S]*?const char\* \(\*GetLanguage\)\(\);\s*\n\s*\/\/ ---- appended in 0\.97\.0/.test(api), 'no messages in the table: GetLanguage is still followed only by the 0.97.0 reads');

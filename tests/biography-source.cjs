@@ -1,5 +1,5 @@
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const read = path => fs.readFileSync(path, 'utf8');
+const read = path => require('./lib/source.cjs').readSource(path);
 const native = read('src/Biography.cpp'), state = read('src/BiographyState.cpp'), narrative = read('src/BiographyNarrative.cpp'), main = read('src/main.cpp'), web = read('web/story.js');
 for (const contract of ['pending.fetch_add(1)>=256', 'epoch.load()!=boundary', 'token.load()!=request',
   'installed.load() && ready.load() && enabled.load()', 'RemoveEventSink', 'AddEventSink',

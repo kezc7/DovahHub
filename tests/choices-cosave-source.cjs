@@ -2,7 +2,7 @@
 // failure, an OpenRecord failure and a write failure each log their own line.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
-const main = fs.readFileSync('src/main.cpp', 'utf8');
+const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const save = main.slice(main.indexOf('    void OnCosaveSave('), main.indexOf('    void OnCosaveLoad('));
 const load = main.slice(main.indexOf('    void OnCosaveLoad('), main.indexOf('    void OnCosaveRevert('));
 const revert = (() => { const at = main.indexOf('    void OnCosaveRevert('); return main.slice(at, main.indexOf('    void ', at + 10)); })();

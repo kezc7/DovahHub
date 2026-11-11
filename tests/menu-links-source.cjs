@@ -2,7 +2,7 @@
 // OpenTab, only while the tab is available and no module has that id; the row's and children's text is
 // re-sent with SetText in the page's language.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8'), main = fs.readFileSync('src/main.cpp', 'utf8');
+const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8'), main = require('./lib/source.cjs').readSource('src/main.cpp');
 const page = fs.readFileSync('web/modules.js', 'utf8');
 const links = host.slice(host.indexOf('void SyncLinks()'), host.indexOf('void RetextMenu()'));
 assert(links.includes('Core::CoreRouteAvailable(route) && !Modules::Modules().Find(route)'), 'available tabs only, a module keeps its own id');

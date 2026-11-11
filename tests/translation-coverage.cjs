@@ -12,7 +12,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
-const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const read = file => require('./lib/source.cjs').readSource(path.join(root, file));
 const LANGS = ['fr', 'de', 'it', 'es', 'pl', 'tr', 'zh-CN', 'ja', 'ko'];
 const CJK = new Set(['zh-CN', 'ja', 'ko']);
 const en = JSON.parse(read('web/locales/en.json'));

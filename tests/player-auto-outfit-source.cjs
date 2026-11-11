@@ -1,6 +1,6 @@
 // Player outfits that change by situation, as companions' do.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const native=fs.readFileSync('src/PlayerOutfits.cpp','utf8'),main=fs.readFileSync('src/main.cpp','utf8').replace(/\r\n/g,'\n'),page=fs.readFileSync('web/player-outfits.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
+const native=fs.readFileSync('src/PlayerOutfits.cpp','utf8'),main=require('./lib/source.cjs').readSource('src/main.cpp').replace(/\r\n/g,'\n'),page=fs.readFileSync('web/player-outfits.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
 // Off until you turn it on; only gear you carry; never in combat (Player()), with a weapon out, paused or with DovahHub open.
 assert(native.includes('if(!state.automatic.enabled){automaticProgress.Disable();return;}')&&native.includes('!player->IsInCombat()')&&native.includes('IsWeaponDrawn()'));
 assert(main.includes('if (!bedMenu && ui->GameIsPaused()) return;')&&main.includes('g_isOpen || g_closePending'));

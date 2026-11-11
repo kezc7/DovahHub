@@ -1,6 +1,6 @@
 // Homes: wiring and safety checks on the real sources.
 const fs=require('node:fs'),assert=require('node:assert/strict');
-const native=fs.readFileSync('src/Homes.cpp','utf8'),header=fs.readFileSync('src/Homes.h','utf8'),main=fs.readFileSync('src/main.cpp','utf8'),page=fs.readFileSync('web/homes.js','utf8');
+const native=fs.readFileSync('src/Homes.cpp','utf8'),header=fs.readFileSync('src/Homes.h','utf8'),main=require('./lib/source.cjs').readSource('src/main.cpp'),page=fs.readFileSync('web/homes.js','utf8');
 const html=fs.readFileSync('web/index.html','utf8'),pack=fs.readFileSync('scripts/package.ps1','utf8');
 // A home is a player-house location with corroborating ownership or registration; the hold is the LocTypeHold parent.
 assert(native.includes('HasKeywordString("LocTypePlayerHouse")')&&native.includes('HasKeywordString("LocTypeHold")'));

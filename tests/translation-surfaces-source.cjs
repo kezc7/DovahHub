@@ -2,7 +2,7 @@
 // catalogue natively (NativeText.h), the Markdown export is written by the page in its language, "The
 // Dragonborn" after a preposition has sentences of its own, and the game's clock reads as 24-hour outside English.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const web = fs.readFileSync('src/WebAccess.cpp', 'utf8'), main = fs.readFileSync('src/main.cpp', 'utf8');
+const web = fs.readFileSync('src/WebAccess.cpp', 'utf8'), main = require('./lib/source.cjs').readSource('src/main.cpp');
 const bio = fs.readFileSync('src/Biography.cpp', 'utf8'), narr = fs.readFileSync('src/BiographyNarrative.cpp', 'utf8');
 const story = fs.readFileSync('web/story.js', 'utf8'), i18n = fs.readFileSync('web/i18n.js', 'utf8');
 const en = new Set(Object.values(JSON.parse(fs.readFileSync('web/locales/en.json', 'utf8'))));

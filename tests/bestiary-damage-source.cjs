@@ -2,7 +2,7 @@
 // cf28cad (0.4.8-beta), unchanged; the records are read only through its v2 request (0.4.5 and later), only on the
 // game thread, and matched to entries by the race's name as the game gives it (src/BestiaryRaces.h).
 const fs = require('node:fs'), crypto = require('node:crypto'), assert = require('node:assert/strict');
-const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
 const main = read('src/main.cpp'), page = read('web/index.html');
 const header = read('src/api/DovahDamage_API.h');
 assert.equal(crypto.createHash('sha256').update(header).digest('hex'), '21ce781d0875325b0078a0e83ff03a0ce44dca5994340609e91a5d00d1b52b08', 'DovahDamage_API.h is DovahDamage cf28cad\'s, unchanged');

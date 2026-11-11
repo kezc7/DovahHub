@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const read = file => fs.readFileSync(file, 'utf8');
+const read = file => require('./lib/source.cjs').readSource(file);
 const codes = ['en', 'fr', 'de', 'it', 'es', 'pl', 'tr', 'zh-CN', 'ja', 'ko'];
 const context = {window:{}}; for (const code of codes) vm.runInNewContext(read('web/translations/' + code + '.js'), context);
 const catalog = context.window.DovahHubTranslations;
