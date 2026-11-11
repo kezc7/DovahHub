@@ -1,3 +1,10 @@
+# 0.98.1-beta
+Release candidate.
+- With web access on, a phone or browser can no longer ask the game to build, draw or capture a mod's 3D preview. Those calls now work only in game, as the self-test's already did. A test sorts every call DovahHub's page makes into "in game only" or "a browser may call", so a new call can't reach browsers by accident.
+- `LockTracer` in DovahHub.ini is kept when settings are saved, under `[Debug]` beside `bSelfTest`. A `LockTracer` under an older heading still counts and moves there on the next save.
+- Three of the native test programs that were built but never run now run after every build.
+- Checked with the build and source tests. Nothing in this version draws differently in game.
+
 # 0.98.0-beta
 Release candidate.
 - A self-test for the Dovah suite, for testing only. With `bSelfTest=1` under `[Debug]` in DovahHub.ini, Settings > Diagnostics gets Run self-test. After asking first (it changes the save it runs on), it runs DovahHub's own checks, then every installed mod's self-test one at a time. It shows each step's PASS, FAIL or SKIP as it goes, and writes them all to DovahSuite-SelfTest-<date>-<time>.log in the SKSE log folder, and to DovahHub.log.
