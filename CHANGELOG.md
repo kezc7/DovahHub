@@ -1,3 +1,8 @@
+# 0.98.4-beta
+Release candidate.
+- Nothing changes in the game. DovahHub's code is now in one file per part of the hub (People, the Bestiary, the wardrobe, previews, settings and so on) instead of one very large file, so later fixes are smaller and easier to check.
+- DovahHub.log names those files where it used to say main.cpp (for example in the game-thread pump's slowest-job lines).
+
 # 0.98.3-beta
 Release candidate.
 - With DovahDamage 0.4.5 or later, the Bestiary shows its record for the selected foe's race: how many of that race you've killed, the damage you've dealt them and taken from them, your biggest hit and your first kill. Without DovahDamage the Bestiary looks as before.
