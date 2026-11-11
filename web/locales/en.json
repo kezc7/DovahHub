@@ -2536,5 +2536,10 @@
   "s_f995cecc159a": "No self-test: {0}",
   "s_7c6f73d0fb0b": "A self-test is already running.",
   "s_6a44b5dc26c9": "The self-test is off: set bSelfTest=1 under [Debug] in DovahHub.ini.",
-  "s_0f3ed1920a9f": "This changes the current save. Use a save you can throw away."
+  "s_0f3ed1920a9f": "This changes the current save. Use a save you can throw away.",
+  "s_626aa889a111": "Against this race",
+  "s_eebaaf302778": "Kills of this race",
+  "s_bb3cee9ef2c3": "Damage dealt",
+  "s_b6f52c47b30a": "Damage taken",
+  "s_5aed6bf6837c": "Biggest hit"
 }

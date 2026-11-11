@@ -2536,5 +2536,10 @@
   "s_f995cecc159a": "Sin autoprueba: {0}",
   "s_7c6f73d0fb0b": "Ya hay una autoprueba en curso.",
   "s_6a44b5dc26c9": "La autoprueba está desactivada: pon bSelfTest=1 en [Debug] de DovahHub.ini.",
-  "s_0f3ed1920a9f": "Esto cambia la partida guardada actual. Usa una partida de la que puedas prescindir."
+  "s_0f3ed1920a9f": "Esto cambia la partida guardada actual. Usa una partida de la que puedas prescindir.",
+  "s_626aa889a111": "Contra esta raza",
+  "s_eebaaf302778": "Muertes de esta raza",
+  "s_bb3cee9ef2c3": "Daño infligido",
+  "s_b6f52c47b30a": "Daño recibido",
+  "s_5aed6bf6837c": "Golpe más fuerte"
 }

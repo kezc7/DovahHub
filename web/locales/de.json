@@ -2536,5 +2536,10 @@
   "s_f995cecc159a": "Ohne Selbsttest: {0}",
   "s_7c6f73d0fb0b": "Ein Selbsttest läuft bereits.",
   "s_6a44b5dc26c9": "Der Selbsttest ist aus: Setzen Sie bSelfTest=1 unter [Debug] in DovahHub.ini.",
-  "s_0f3ed1920a9f": "Das verändert den aktuellen Spielstand. Nehmen Sie einen Spielstand, auf den Sie verzichten können."
+  "s_0f3ed1920a9f": "Das verändert den aktuellen Spielstand. Nehmen Sie einen Spielstand, auf den Sie verzichten können.",
+  "s_626aa889a111": "Gegen dieses Volk",
+  "s_eebaaf302778": "Getötete dieses Volkes",
+  "s_bb3cee9ef2c3": "Verursachter Schaden",
+  "s_b6f52c47b30a": "Erlittener Schaden",
+  "s_5aed6bf6837c": "Stärkster Treffer"
 }

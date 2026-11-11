@@ -2536,5 +2536,10 @@
   "s_f995cecc159a": "Öz testi olmayan: {0}",
   "s_7c6f73d0fb0b": "Bir öz test zaten çalışıyor.",
   "s_6a44b5dc26c9": "Öz test kapalı: DovahHub.ini içinde [Debug] altına bSelfTest=1 yazın.",
-  "s_0f3ed1920a9f": "Bu, geçerli kaydı değiştirir. Gözden çıkarabileceğiniz bir kayıt kullanın."
+  "s_0f3ed1920a9f": "Bu, geçerli kaydı değiştirir. Gözden çıkarabileceğiniz bir kayıt kullanın.",
+  "s_626aa889a111": "Bu ırka karşı",
+  "s_eebaaf302778": "Bu ırktan öldürülen",
+  "s_bb3cee9ef2c3": "Verilen hasar",
+  "s_b6f52c47b30a": "Alınan hasar",
+  "s_5aed6bf6837c": "En büyük vuruş"
 }

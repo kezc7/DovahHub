@@ -2536,5 +2536,10 @@
   "s_f995cecc159a": "Senza autotest: {0}",
   "s_7c6f73d0fb0b": "Un autotest è già in corso.",
   "s_6a44b5dc26c9": "L'autotest è spento: imposta bSelfTest=1 sotto [Debug] in DovahHub.ini.",
-  "s_0f3ed1920a9f": "Questo modifica il salvataggio attuale. Usa un salvataggio di cui puoi fare a meno."
+  "s_0f3ed1920a9f": "Questo modifica il salvataggio attuale. Usa un salvataggio di cui puoi fare a meno.",
+  "s_626aa889a111": "Contro questa razza",
+  "s_eebaaf302778": "Uccisioni di questa razza",
+  "s_bb3cee9ef2c3": "Danni inflitti",
+  "s_b6f52c47b30a": "Danni subiti",
+  "s_5aed6bf6837c": "Colpo più forte"
 }

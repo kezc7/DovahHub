@@ -39,6 +39,8 @@ using DovahHub::Ui;
 #include "DebugSettings.h"
 #include "api/DovahWheel_API.h"
 #include "api/DovahHeraldry_API.h"
+#include "api/DovahDamage_API.h"
+#include "BestiaryRaces.h"
 #include "WorldMap.h"
 #include "plugin.h"
 #include "third_party/miniz/miniz.h"
@@ -10643,12 +10645,33 @@ namespace
         });
     }
 
+    // DHUB-72: DovahDamage 0.4.5+'s per-race records (its API v2), by the race's name as the Bestiary keeps it. Empty
+    // without DovahDamage, with an older one, or off the game thread (its calls are game thread only).
+    std::map<std::string, DovahHub::BestiaryRaces::Record> DovahDamageRaces()
+    {
+        static const DOVAHDAMAGE_API::DovahDamageApi2* api = nullptr;
+        static bool told = false;
+        if (!api) api = DOVAHDAMAGE_API::RequestApi2();
+        if (!api || !api->GetRacesJson || !DovahGameThread::IsGameThread()) return {};
+        const char* json = api->GetRacesJson(static_cast<std::uint32_t>(DovahHub::BestiaryRaces::kMaxRaces));
+        auto races = DovahHub::BestiaryRaces::ByName(DovahHub::BestiaryRaces::Parse(json ? json : "[]"), [](std::uint32_t a_formId) {
+            auto* race = RE::TESForm::LookupByID<RE::TESRace>(a_formId);
+            return race && race->GetName() ? std::string(race->GetName()) : std::string();
+        });
+        if (!told) {
+            told = true;
+            logger::info("DovahHub: bestiary: DovahDamage {} gives per-race records ({} races now)", api->hostVersion ? api->hostVersion : "?", races.size());
+        }
+        return races;
+    }
+
     void RefreshBestiary(Host::View::ViewHandle view)
     {
         if (!g_viewApi || !g_viewApi->IsValid(view)) {
             logger::error("DovahHub: bestiary send failed because the Meridian view is invalid");
             return;
         }
+        const auto damage = DovahDamageRaces();
 
         std::vector<BestiaryEntry> entries;
         std::uint32_t dropped = 0;
@@ -10675,6 +10698,9 @@ namespace
             script += ",\"lastDays\":" + FormatRecordValue(entry.lastDays);
             script += ",\"lastDate\":" + EscapeJavaScriptString(entry.lastDate);
             script += ",\"lastLocation\":" + EscapeJavaScriptString(entry.lastLocation);
+            if (const auto it = damage.find(entry.race); it != damage.end()) {
+                script += ",\"damage\":" + DovahHub::BestiaryRaces::ToJson(it->second).dump();
+            }
             script += '}';
         }
         script += "],\"dropped\":" + std::to_string(dropped) + "});";
