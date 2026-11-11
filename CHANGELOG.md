@@ -1,3 +1,11 @@
+# 0.98.2-beta
+Release candidate.
+- 3D previews built from a creature's records (a mod showing a horse that isn't nearby, or in a different coat) are now let go when they're no longer used, instead of staying in memory for the whole session. Each mod keeps its 8 most recent for quick reuse, so mods can show as many horses and coats as they like. Copies of people and creatures standing nearby are still kept for the session, as before.
+- The self-test gains a step that shows and puts away twelve previews in a row, and checks that the older ones were let go.
+- For mod authors: no looks limit on "base" previews from this version (DovahHub_API.h `HasFreedPreviews`). Nothing else in the API changed.
+- Every native test now runs with every build, so the release build fails if any of them fails.
+- Checked with the build, the native, source and browser tests. Freeing previews has not run in the game yet.
+
 # 0.98.1-beta
 Release candidate.
 - With web access on, a phone or browser can no longer ask the game to build, draw or capture a mod's 3D preview. Those calls now work only in game, as the self-test's already did. A test sorts every call DovahHub's page makes into "in game only" or "a browser may call", so a new call can't reach browsers by accident.
