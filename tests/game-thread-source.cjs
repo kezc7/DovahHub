@@ -48,7 +48,7 @@ assert(/const auto\* hub = detail::FindHub\(\);\s*if \(DOVAHHUB_API::HasPump\(hu
 assert(/case kHub:\s*if \(s\.hub->RunOnGameThread\(a_job\.fn, a_job\.ctx\) != DOVAHHUB_API::Result::Ok\) Fallback\(a_job\);/.test(pump));
 // The API.
 assert(api.includes('inline constexpr std::uint32_t kHostWithPump = 9704;'));
-assert(/Result \(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);[\s\S]{0,2200}Result \(\*RunOnGameThread\)\(void \(\*fn\)\(void\* ctx\), void\* ctx\);[\s\S]{0,200}bool \(\*IsGameThread\)\(\);[\s\S]{0,200}std::uint32_t \(\*GameThreadId\)\(\);\s*\};/.test(api), 'appended at the end of the table');
+assert(/Result \(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);[\s\S]{0,2200}Result \(\*RunOnGameThread\)\(void \(\*fn\)\(void\* ctx\), void\* ctx\);[\s\S]{0,200}bool \(\*IsGameThread\)\(\);[\s\S]{0,200}std::uint32_t \(\*GameThreadId\)\(\);/.test(api), 'appended after RemoveLibraryEntry (later versions append after it)');
 assert(api.includes('return api && api->hostVersionNumber >= kHostWithPump && api->RunOnGameThread'), 'version first, then the fields');
 assert(host.includes('g_api.RunOnGameThread = &ApiRunOnGameThread;') && host.includes('g_api.IsGameThread = &ApiIsGameThread;') && host.includes('g_api.GameThreadId = &ApiGameThreadId;'));
 assert(/Result ApiRunOnGameThread\(void \(\*a_fn\)\(void\*\), void\* a_ctx\)\s*\{\s*if \(!a_fn\) return Result::InvalidArgument;\s*DovahGameThread::detail::Send\(\{ a_fn, a_ctx, nullptr \}\);/.test(host));

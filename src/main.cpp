@@ -14,6 +14,7 @@ using DovahHub::Ui;
 #include "BodySkin.h"
 #include "PreviewAppearance.h"
 #include "CreaturePreview.h"
+#include "ModulePreviews.h"
 #include "Dismiss.h"
 #include "Family.h"
 #include "LibraryBookReturn.h"
@@ -7016,6 +7017,7 @@ namespace
         bool fadesFound = false;
     };
     PersonState g_person;  // game thread
+    std::uint32_t g_modulePreviewShown = 0;  // DHUB-51: the module preview on the person surface, 0 for none (game thread)
     Item3DBox g_personBox;  // game thread
     std::atomic<float> g_personYaw{ 90.0f };
     std::atomic<float> g_personPitch{ 0.0f };
@@ -7073,6 +7075,7 @@ namespace
             g_person.carrier->SetAppCulled(false);
         }
         g_person = PersonState{};
+        g_modulePreviewShown = 0;
         g_personStatus.store(static_cast<int>(PersonStatus::Empty));
         if (!wasShown) {
             return;
@@ -8405,8 +8408,33 @@ namespace
         int frames = 0;
         bool card = false;  // the Character card's picture, not a portrait
         std::uint64_t generation = 0;
+        // DHUB-51: a module's capture of its preview, cropped and scaled to outW x outH (0: as shown).
+        std::uint64_t moduleTicket = 0;
+        std::uint32_t moduleHandle = 0;
+        std::uint32_t outW = 0;
+        std::uint32_t outH = 0;
+        std::string module;
+        std::string moduleToken;  // the page's capture call to answer, when it came from the page
     };
     PortraitRequest g_portraitRequest;  // game thread
+    // Any thread: GetCaptureStatus and GetCapturePath read it.
+    DovahHub::ModulePreviews::Captures g_moduleCaptures{ static_cast<std::uint64_t>(std::time(nullptr)) };
+
+    // The page's capture call gets {status, path, reason}; the ticket's state is what the module's DLL reads.
+    void FinishModuleCapture(const PortraitRequest& a_request, bool a_ok, std::string_view a_reason)
+    {
+        g_moduleCaptures.Finish(a_request.moduleTicket, a_ok);
+        const auto path = g_moduleCaptures.PathOf(a_request.moduleTicket);
+        logger::info("DovahHub: module {}: preview {} capture {} {}{}", a_request.module, a_request.moduleHandle, a_request.moduleTicket,
+                     a_ok ? "saved as " : "failed: ", a_ok ? path : std::string(a_reason));
+        if (!a_request.moduleToken.empty()) {
+            nlohmann::json reply = { { "status", a_ok ? "saved" : "failed" }, { "ticket", std::to_string(a_request.moduleTicket) } };
+            if (a_ok) reply["path"] = path;
+            else reply["reason"] = std::string(a_reason);
+            DovahHub::Core::RunScript("window.dovahhubModuleCaptureReply && window.dovahhubModuleCaptureReply(" +
+                                      EscapeJavaScriptString(a_request.moduleToken) + "," + reply.dump() + ");");
+        }
+    }
 
     bool PortraitCapturePending() { return g_portraitRequest.pending; }
 
@@ -8432,6 +8460,10 @@ namespace
 
     void ReplyPortrait(const PortraitRequest& a_request, std::string_view a_name, std::string_view a_reason)
     {
+        if (a_request.moduleTicket) {
+            FinishModuleCapture(a_request, false, a_reason);
+            return;
+        }
         if (a_request.card) {
             SendCardPicture(a_name, a_reason);
         } else {
@@ -8445,7 +8477,15 @@ namespace
             return;
         }
         if (g_portraitRequest.generation != g_characterGeneration.load()) {
+            if (g_portraitRequest.moduleTicket) FinishModuleCapture(g_portraitRequest, false, "a save was loaded");
             g_portraitRequest = PortraitRequest{};
+            return;
+        }
+        // A module's preview that left the surface (its tab was left, or another preview took it).
+        if (g_portraitRequest.moduleTicket && g_modulePreviewShown != g_portraitRequest.moduleHandle) {
+            const auto gone = g_portraitRequest;
+            g_portraitRequest = PortraitRequest{};
+            ReplyPortrait(gone, {}, "the preview is no longer shown");
             return;
         }
         const bool ready = g_person.measured && g_personStatus.load() == static_cast<int>(PersonStatus::Ready) &&
@@ -8488,7 +8528,7 @@ namespace
         const UINT top = static_cast<UINT>(std::clamp(std::floor(g_item3DBox.y * sy), 0.0, desc.Height - 1.0));
         const UINT right = static_cast<UINT>(std::clamp(std::ceil((g_item3DBox.x + g_item3DBox.w) * sx), left + 1.0, static_cast<double>(desc.Width)));
         const UINT bottom = static_cast<UINT>(std::clamp(std::ceil((g_item3DBox.y + g_item3DBox.h) * sy), top + 1.0, static_cast<double>(desc.Height)));
-        const UINT width = right - left, height = bottom - top;
+        UINT width = right - left, height = bottom - top;
         ID3D11Device* device = nullptr;
         ID3D11Texture2D* staging = nullptr;
         if (desc.SampleDesc.Count == 1 && (rgba8 || bgra8 || rgb10)) {
@@ -8543,8 +8583,24 @@ namespace
             ReplyPortrait(request, {}, "failed");
             return;
         }
-        const auto path = GetPortraitDirectory() / request.name;
-        logger::info("DovahHub: portrait of {:08X}: {} x {} from the frame, writing {}", request.formId, width, height, request.name);
+        auto path = GetPortraitDirectory() / request.name;
+        if (request.moduleTicket) {
+            const auto outW = request.outW ? request.outW : width, outH = request.outH ? request.outH : height;
+            const auto crop = DovahHub::ModulePreviews::CropToAspect(width, height, outW, outH);
+            auto scaled = DovahHub::ModulePreviews::CropAndScale(rgba, width, height, crop, outW, outH);
+            if (scaled.empty()) {
+                logger::warn("DovahHub: module {}: capture {} x {} refused: the preview shows at {} x {} (never scaled up)", request.module,
+                             outW, outH, crop.w, crop.h);
+                ReplyPortrait(request, {}, "bigger than the preview on screen");
+                return;
+            }
+            rgba = std::move(scaled);
+            width = outW;
+            height = outH;
+            path = DovahHub::Core::ViewDirectory() / std::filesystem::path(g_moduleCaptures.PathOf(request.moduleTicket));
+        }
+        logger::info("DovahHub: portrait of {:08X}: {} x {} from the frame, writing {}", request.formId, width, height,
+                     request.moduleTicket ? path.filename().string() : request.name);
         std::thread([path, pixels = std::move(rgba), width, height, formId = request.formId, name = request.name, request]() {
             std::size_t length = 0;
             void* png = tdefl_write_image_to_png_file_in_memory_ex(pixels.data(), static_cast<int>(width), static_cast<int>(height), 4,
@@ -8559,6 +8615,10 @@ namespace
                 mz_free(png);
             }
             DovahHub::GameThread::Defer([ok, formId, name, request]() {
+                if (request.moduleTicket) {
+                    FinishModuleCapture(request, ok, ok ? "saved" : "not written");
+                    return;
+                }
                 if (request.generation != g_characterGeneration.load()) return;
                 if (!ok) {
                     logger::warn("DovahHub: portrait of {:08X} not written", formId);
@@ -8827,6 +8887,304 @@ namespace
                 SendPortraitSaved(g_portraitRequest.formId, {}, "failed");
             }
             g_portraitRequest = PortraitRequest{ true, formId, name, 0, false, generation };
+        });
+    }
+
+
+    // ---- DHUB-51: module creature previews (DovahHub_API.h RequestPreview to ReleasePreview) ------------------
+    // A module asks for a preview (a handle), shows it in an element of its tab on the person surface, captures it,
+    // and lets it go. Copies are never freed: live copies go through LoadPersonBody's retained copies, record
+    // copies stay in g_moduleRecordCopies, one per look. Handles are dropped on load and when DovahHub closes.
+    DovahHub::ModulePreviews::Registry g_modulePreviews;  // game thread
+    std::uint64_t g_modulePreviewsGeneration = 0;        // game thread
+    std::map<std::string, RE::NiPointer<RE::NiNode>>* g_moduleRecordCopies = new std::map<std::string, RE::NiPointer<RE::NiNode>>();
+
+    void SyncModulePreviews()
+    {
+        const auto generation = g_characterGeneration.load();
+        if (generation == g_modulePreviewsGeneration) return;
+        g_modulePreviewsGeneration = generation;
+        if (const auto dropped = g_modulePreviews.Clear()) logger::info("DovahHub: module previews: {} handle(s) dropped (a save was loaded)", dropped);
+    }
+
+    void DropModulePreviews(std::string_view a_why)
+    {
+        if (const auto dropped = g_modulePreviews.Clear()) logger::info("DovahHub: module previews: {} handle(s) dropped ({})", dropped, a_why);
+    }
+
+    template <class T>
+    T* PreviewRecord(const std::string& a_key)
+    {
+        if (a_key.empty()) return nullptr;
+        const auto id = ResolveFormRef(nlohmann::json(a_key));
+        return id ? RE::TESForm::LookupByID<T>(id) : nullptr;
+    }
+
+    struct PreviewRecords
+    {
+        RE::TESNPC* base = nullptr;
+        RE::TESRace* race = nullptr;
+        RE::TESObjectARMO* skin = nullptr;
+        std::vector<RE::TESObjectARMO*> armor;
+        std::string missing;  // the first key that isn't a record of the right kind
+    };
+
+    PreviewRecords ResolvePreviewRecords(const DovahHub::ModulePreviews::Spec& a_spec)
+    {
+        PreviewRecords out;
+        out.base = PreviewRecord<RE::TESNPC>(a_spec.base);
+        if (!out.base) {
+            out.missing = a_spec.base;
+            return out;
+        }
+        out.race = a_spec.race.empty() ? out.base->race : PreviewRecord<RE::TESRace>(a_spec.race);
+        if (!out.race) {
+            out.missing = a_spec.race.empty() ? a_spec.base + " (its race)" : a_spec.race;
+            return out;
+        }
+        out.skin = !a_spec.skin.empty() ? PreviewRecord<RE::TESObjectARMO>(a_spec.skin) : out.base->skin ? out.base->skin : out.race->skin;
+        if (!out.skin) {
+            out.missing = a_spec.skin.empty() ? a_spec.base + " (its skin)" : a_spec.skin;
+            return out;
+        }
+        for (const auto& key : a_spec.armor) {
+            auto* armor = PreviewRecord<RE::TESObjectARMO>(key);
+            if (!armor) {
+                out.missing = key;
+                return out;
+            }
+            out.armor.push_back(armor);
+        }
+        return out;
+    }
+
+    DOVAHHUB_API::Result RequestModulePreview(const std::string& a_module, std::string_view a_json, std::uint32_t& a_out)
+    {
+        using DOVAHHUB_API::Result;
+        a_out = 0;
+        SyncModulePreviews();
+        if (!g_saveReady.load()) return Result::NoSave;
+        std::string why;
+        const auto spec = DovahHub::ModulePreviews::ParseSpec(a_json, why);
+        if (!spec) {
+            logger::warn("DovahHub: module {}: preview refused (InvalidArgument): {}", a_module, why);
+            return Result::InvalidArgument;
+        }
+        bool live = false;
+        if (spec->kind == DovahHub::ModulePreviews::Spec::Kind::Actor) {
+            auto* actor = PreviewRecord<RE::Actor>(spec->actor);
+            if (!actor) {
+                logger::warn("DovahHub: module {}: preview refused (NotFound): {} isn't a placed actor", a_module, spec->actor);
+                return Result::NotFound;
+            }
+            live = g_liveBodyPreviews.load() && actor->Is3DLoaded() && actor->Get3D(false);
+        } else {
+            const auto records = ResolvePreviewRecords(*spec);
+            if (!records.missing.empty()) {
+                logger::warn("DovahHub: module {}: preview refused (NotFound): {} isn't in the load order, or isn't the right kind of record",
+                             a_module, records.missing);
+                return Result::NotFound;
+            }
+            if (records.race->data.flags.any(RE::RACE_DATA::Flag::kFaceGenHead)) {
+                logger::warn("DovahHub: module {}: preview refused (InvalidArgument): race {:08X} has a FaceGen head; copies built from records "
+                             "are for creatures", a_module, records.race->GetFormID());
+                return Result::InvalidArgument;
+            }
+        }
+        using Added = DovahHub::ModulePreviews::Registry::Added;
+        const auto added = g_modulePreviews.Add(a_module, *spec, live, a_out);
+        if (added != Added::Ok) {
+            logger::warn("DovahHub: module {}: preview refused (Refused): {}", a_module,
+                         added == Added::LiveLimit ? std::format("{} loaded actors copied already this session (the most per module); ask with \"base\"",
+                                                                 DovahHub::ModulePreviews::kLiveActorsPerModule)
+                                                   : std::format("{} looks built from records already this session (the most per module)",
+                                                                 DovahHub::ModulePreviews::kFileCopiesPerModule));
+            return Result::Refused;
+        }
+        logger::info("DovahHub: module {}: preview {} requested: {} ({})", a_module, a_out, spec->Key(),
+                     live ? "loaded: a copy of its live 3D" : spec->kind == DovahHub::ModulePreviews::Spec::Kind::Actor ? "not loaded: built from its records" : "built from records");
+        return Result::Ok;
+    }
+
+    DOVAHHUB_API::Result ShowModulePreview(std::uint32_t a_handle, std::string_view a_element)
+    {
+        using DOVAHHUB_API::Result;
+        SyncModulePreviews();
+        const auto* entry = g_modulePreviews.Find(a_handle);
+        if (!entry) return Result::NotFound;
+        if (!DovahHub::ModulePreviews::IsElementId(a_element)) return Result::InvalidArgument;
+        if (!g_isOpen || !g_viewApi || !g_viewApi->IsValid(g_view)) return Result::NotReady;
+        logger::info("DovahHub: module {}: preview {} shown in #{}", entry->module, a_handle, a_element);
+        DovahHub::Core::RunScript(std::format("window.dovahhubModulePreviewShow && window.dovahhubModulePreviewShow({},{},{},{});",
+                                              EscapeJavaScriptString(entry->module), a_handle, EscapeJavaScriptString(std::string(a_element)),
+                                              entry->spec.head ? "true" : "false"));
+        return Result::Ok;
+    }
+
+    DOVAHHUB_API::Result HideModulePreview(std::uint32_t a_handle)
+    {
+        using DOVAHHUB_API::Result;
+        SyncModulePreviews();
+        const auto* entry = g_modulePreviews.Find(a_handle);
+        if (!entry) return Result::NotFound;
+        DovahHub::Core::RunScript(std::format("window.dovahhubModulePreviewHide && window.dovahhubModulePreviewHide({},{});",
+                                              EscapeJavaScriptString(entry->module), a_handle));
+        return Result::Ok;
+    }
+
+    DOVAHHUB_API::Result ReleaseModulePreview(std::uint32_t a_handle)
+    {
+        using DOVAHHUB_API::Result;
+        SyncModulePreviews();
+        const auto* entry = g_modulePreviews.Find(a_handle);
+        if (!entry) return Result::NotFound;
+        HideModulePreview(a_handle);
+        logger::info("DovahHub: module {}: preview {} released (its copy is kept for the session)", entry->module, a_handle);
+        g_modulePreviews.Remove(a_handle);
+        return Result::Ok;
+    }
+
+    DOVAHHUB_API::Result CaptureModulePreview(std::uint32_t a_handle, std::uint32_t a_width, std::uint32_t a_height, std::uint64_t& a_ticket,
+                                              const std::string& a_token)
+    {
+        using DOVAHHUB_API::Result;
+        using namespace DovahHub::ModulePreviews;
+        a_ticket = 0;
+        SyncModulePreviews();
+        const auto* entry = g_modulePreviews.Find(a_handle);
+        if (!entry) return Result::NotFound;
+        if ((a_width == 0) != (a_height == 0) ||
+            (a_width && (a_width < kMinCaptureSide || a_height < kMinCaptureSide || a_width > kMaxCaptureSide || a_height > kMaxCaptureSide))) {
+            logger::warn("DovahHub: module {}: capture {} x {} refused (InvalidArgument): sides are {} to {}, or both 0", entry->module, a_width,
+                         a_height, kMinCaptureSide, kMaxCaptureSide);
+            return Result::InvalidArgument;
+        }
+        if (g_modulePreviewShown != a_handle || !PersonShown()) return Result::NotReady;
+        if (g_portraitRequest.pending) return Result::Busy;
+        PortraitRequest request;
+        request.pending = true;
+        request.generation = g_characterGeneration.load();
+        request.moduleTicket = g_moduleCaptures.Begin(entry->module);
+        request.moduleHandle = a_handle;
+        request.outW = a_width;
+        request.outH = a_height;
+        request.module = entry->module;
+        request.moduleToken = a_token;
+        g_portraitRequest = request;
+        a_ticket = request.moduleTicket;
+        logger::info("DovahHub: module {}: preview {} capture {} asked ({} x {})", entry->module, a_handle, a_ticket, a_width, a_height);
+        return Result::Ok;
+    }
+
+    const char* PreviewResultName(DOVAHHUB_API::Result a_result)
+    {
+        switch (a_result) {
+        case DOVAHHUB_API::Result::InvalidArgument: return "InvalidArgument";
+        case DOVAHHUB_API::Result::NotReady: return "NotReady";
+        case DOVAHHUB_API::Result::Busy: return "Busy";
+        case DOVAHHUB_API::Result::NotFound: return "NotFound";
+        default: return "Refused";
+        }
+    }
+
+    // A copy built from records for the person surface, made once per look.
+    void LoadModuleRecordCopy(const DovahHub::ModulePreviews::Entry& a_entry)
+    {
+        RemovePerson(false);
+        g_personStatus.store(static_cast<int>(PersonStatus::Loading));
+        const auto key = a_entry.spec.Key();
+        const auto records = ResolvePreviewRecords(a_entry.spec);
+        const std::uint32_t logId = records.base ? records.base->GetFormID() : 0;
+        RE::NiPointer<RE::NiNode> copy;
+        if (const auto it = g_moduleRecordCopies->find(key); it != g_moduleRecordCopies->end()) {
+            copy = it->second;
+            logger::info("DovahHub: module {}: preview {}: reusing the copy built from records for the same look", a_entry.module, a_entry.handle);
+        } else if (records.missing.empty()) {
+            logger::info("DovahHub: module {}: preview {}: building a copy from records ({})", a_entry.module, a_entry.handle, key);
+            copy = DovahHub::LoadCreatureFromRecords(records.race, a_entry.spec.sex == 1, records.skin, records.armor, logId);
+            if (copy && !a_entry.spec.overrides.empty()) {
+                std::vector<std::pair<std::string, std::string>> overrides;
+                for (const auto& item : a_entry.spec.overrides) overrides.emplace_back(item.match, item.diffuse);
+                DovahHub::ApplyDiffuseOverrides(copy.get(), overrides, logId);
+            }
+            if (copy) (*g_moduleRecordCopies)[key] = copy;  // kept for the session, never freed
+        }
+        if (!copy) {
+            logger::warn("DovahHub: module {}: preview {}: no copy could be built from records", a_entry.module, a_entry.handle);
+            g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+            return;
+        }
+        BeginPerson(std::move(copy), true, logId);
+        g_person.creature = true;
+    }
+
+    // Page: {handle}. The page's half of ShowPreview / mod.showPreview: put the preview on the person surface.
+    void OnWebLoadModulePreview(const char* a_payload)
+    {
+        const double raw = ExtractJsonNumberField(a_payload, "handle").value_or(0.0);
+        const auto handle = raw >= 1.0 && raw <= 4294967295.0 && raw == std::floor(raw) ? static_cast<std::uint32_t>(raw) : 0u;
+        g_peopleNoHead = false;
+        g_personStatus.store(static_cast<int>(PersonStatus::Loading));
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([handle, generation]() {
+            SyncModulePreviews();
+            const auto* found = handle ? g_modulePreviews.Find(handle) : nullptr;
+            if (!found || !g_saveReady.load() || generation != g_characterGeneration.load() || !g_item3DActive.load()) {
+                logger::info("DovahHub: module preview {} not drawn: {}", handle, !found ? "no such handle (dropped on load or close, or released)" : "no game 3D now");
+                g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+                return;
+            }
+            const auto entry = *found;  // a copy: loading can't change the registry, but stay safe
+            if (entry.spec.kind == DovahHub::ModulePreviews::Spec::Kind::Actor) {
+                const auto formId = static_cast<std::uint32_t>(ResolveFormRef(nlohmann::json(entry.spec.actor)));
+                logger::info("DovahHub: module {}: preview {}: drawing actor {:08X}", entry.module, handle, formId);
+                if (!(g_liveBodyPreviews.load() && LoadPersonBody(formId))) LoadPersonHead(formId);
+            } else {
+                LoadModuleRecordCopy(entry);
+            }
+            if (PersonShown()) g_modulePreviewShown = handle;
+        });
+    }
+
+    // Page: {module, spec, token}: mod.requestPreview. Answers window.dovahhubModulePreviewReply(token, {handle, result}).
+    void OnWebRequestModulePreview(const char* a_payload)
+    {
+        const auto root = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (root.is_discarded() || !root.is_object()) return;
+        const auto token = root.value("token", std::string{});
+        const auto module = root.value("module", std::string{});
+        if (token.empty() || token.size() > 80) return;
+        const auto spec = root.contains("spec") ? root["spec"].dump() : std::string("{}");
+        DovahHub::GameThread::Defer([token, module, spec]() {
+            std::uint32_t handle = 0;
+            DOVAHHUB_API::Result result = DOVAHHUB_API::Result::InvalidModule;
+            if (DovahHub::ModuleHost::HasModule(module)) result = RequestModulePreview(module, spec, handle);
+            const nlohmann::json reply = { { "handle", handle }, { "result", static_cast<int>(result) } };
+            DovahHub::Core::RunScript("window.dovahhubModulePreviewReply && window.dovahhubModulePreviewReply(" + EscapeJavaScriptString(token) + "," +
+                                      reply.dump() + ");");
+        });
+    }
+
+    // Page: {handle, width, height, token}: mod.capturePreview. Answered by FinishModuleCapture, or at once on a refusal.
+    void OnWebCaptureModulePreview(const char* a_payload)
+    {
+        const auto root = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (root.is_discarded() || !root.is_object()) return;
+        const auto token = root.value("token", std::string{});
+        if (token.empty() || token.size() > 80) return;
+        const auto number = [&](const char* a_key) {
+            const auto it = root.find(a_key);
+            return it != root.end() && it->is_number_unsigned() && it->get<std::uint64_t>() <= 0xFFFFFFFFull ? static_cast<std::uint32_t>(it->get<std::uint64_t>()) : 0u;
+        };
+        const auto handle = number("handle"), width = number("width"), height = number("height");
+        DovahHub::GameThread::Defer([token, handle, width, height]() {
+            std::uint64_t ticket = 0;
+            const auto result = CaptureModulePreview(handle, width, height, ticket, token);
+            if (result != DOVAHHUB_API::Result::Ok) {
+                const nlohmann::json reply = { { "status", "failed" }, { "reason", PreviewResultName(result) } };
+                DovahHub::Core::RunScript("window.dovahhubModuleCaptureReply && window.dovahhubModuleCaptureReply(" + EscapeJavaScriptString(token) +
+                                          "," + reply.dump() + ");");
+            }
         });
     }
 
@@ -11981,6 +12339,7 @@ namespace
         g_isOpen = false;
         g_surfacesAllowed = false;
         DovahHub::ModuleHost::SetOpen(false);
+        DovahHub::GameThread::Defer([]() { DropModulePreviews("DovahHub closed"); });
 
         // The station test hands the game's menu back open.
         const bool gameMenuStays = g_alchemyProbeHidden;
@@ -19438,6 +19797,9 @@ namespace
             { "dovahhubLoadPersonPortrait", OnWebLoadPersonPortrait },
             { "dovahhubGetArms", OnWebGetArms },
             { "dovahhubSavePersonPortrait", OnWebSavePersonPortrait },
+            { "dovahhubRequestModulePreview", OnWebRequestModulePreview },
+            { "dovahhubLoadModulePreview", OnWebLoadModulePreview },
+            { "dovahhubCaptureModulePreview", OnWebCaptureModulePreview },
             { "dovahhubCardPicture", OnWebCardPicture },
             { "dovahhubSaveCard", OnWebSaveCard },
             { "dovahhubSetPeopleRect", OnWebSetPeopleRect },
@@ -19840,6 +20202,29 @@ SKSE_EXPORT bool SKSEPlugin_Query(SKSE::QueryInterface*, SKSE::PluginInfo* a_plu
 // per save). Game thread unless a comment says otherwise. ---
 namespace DovahHub::Core
 {
+    // DHUB-51 (game thread; ModuleHost checks that). The rest is in the module previews section above.
+    DOVAHHUB_API::Result RequestPreview(const std::string& a_module, const char* a_json, std::uint32_t* a_out)
+    {
+        if (!a_json || !a_out) return DOVAHHUB_API::Result::InvalidArgument;
+        return RequestModulePreview(a_module, std::string_view(a_json, strnlen(a_json, 16384)), *a_out);
+    }
+    DOVAHHUB_API::Result ShowPreview(std::uint32_t a_handle, const char* a_element)
+    {
+        return a_element ? ShowModulePreview(a_handle, std::string_view(a_element, strnlen(a_element, 65))) : DOVAHHUB_API::Result::InvalidArgument;
+    }
+    DOVAHHUB_API::Result HidePreview(std::uint32_t a_handle) { return HideModulePreview(a_handle); }
+    DOVAHHUB_API::Result CapturePreview(std::uint32_t a_handle, std::uint32_t a_width, std::uint32_t a_height, std::uint64_t* a_ticket)
+    {
+        if (!a_ticket) return DOVAHHUB_API::Result::InvalidArgument;
+        return CaptureModulePreview(a_handle, a_width, a_height, *a_ticket, {});
+    }
+    DOVAHHUB_API::CaptureStatus CaptureStatus(std::uint64_t a_ticket)
+    {
+        return static_cast<DOVAHHUB_API::CaptureStatus>(g_moduleCaptures.State(a_ticket));
+    }
+    const char* CapturePath(std::uint64_t a_ticket) { return g_moduleCaptures.Path(a_ticket); }
+    DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle) { return ReleaseModulePreview(a_handle); }
+
     namespace
     {
         using DOVAHHUB_API::Result;

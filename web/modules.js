@@ -54,6 +54,22 @@
       // "Ready" or "Failed"; keep a fallback image until Ready. No change to the live actor.
       previewActor: function (frame, refId, options) {
         return window.dovahhubPreviewActor(entry.panel, frame, refId, options);
+      },
+      // DHUB-51 (DovahHub 0.97.7): previews the module asks for, as DovahHub_API.h's RequestPreview describes.
+      // requestPreview(json) -> Promise of {handle, result}: result "Ok", or why not ("Refused" past a limit...).
+      requestPreview: function (spec) {
+        return window.dovahhubModuleRequestPreview(entry.id, spec);
+      },
+      // showPreview(frame, handle, {yawDegrees, onStatus, head}) -> a disposer, as previewActor. Turns with a drag,
+      // the wheel, the right stick and the triggers.
+      showPreview: function (frame, handle, options) {
+        const o = Object.assign({}, options || {}, { module: entry.id });
+        return window.dovahhubPreviewModule(entry.panel, frame, handle, o);
+      },
+      // capturePreview(handle, {width, height}) -> Promise of {status: "saved", path} (path works as an <img src>)
+      // or {status: "failed", reason}. The preview must be showing; the picture is the frame's centre, never scaled up.
+      capturePreview: function (handle, size) {
+        return window.dovahhubModuleCapturePreview(handle, size);
       }
     });
   }

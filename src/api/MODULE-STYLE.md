@@ -126,6 +126,28 @@ if (typeof mod.confirm === 'function') {
 
 `text` is required; `yes` defaults to "Yes" and `no` to "Cancel"; `danger: true` shows the yes button in the destructive style. On an older DovahHub `mod.confirm` is missing. Check for it and, if it isn't there, do the action only from a second press (a "Press again to let go" note) rather than at once.
 
+## 3D previews and stills
+
+DovahHub draws one live 3D view at a time, shared by its own People, Companions, Family, Wardrobe and Character pages and by every module. A module's view lives on its own tab: leaving the tab ends it.
+
+- **A nearby actor, as it is now:** `mod.previewActor(frame, refId, {yawDegrees, onStatus})` (from 0.97.5).
+- **Anything else (from 0.97.7, DovahHub_API.h `HasPreviews`):** ask for a preview, then show it by its handle. The spec is the JSON `RequestPreview` describes in DovahHub_API.h: `{"actor": key}`, or `{"base": key, "race", "sex", "skin", "armor": [...], "overrides": [{"match", "diffuse"}]}` to build a creature from its records (one that isn't loaded, or a coat it doesn't wear yet). Your DLL can ask with `RequestPreview` and send the handle to the page, or the page can ask itself:
+
+```js
+const { handle, result } = await mod.requestPreview({ base: horse.base, race: horse.race, sex: horse.sex, armor: [horse.saddle], overrides: horse.coat });
+if (result === 'Ok') {
+  const stop = mod.showPreview(frame, handle, { yawDegrees: 90, onStatus: s => frame.classList.toggle('is-ready', s === 'Ready') });
+  // once Ready: a still at the card's size, saved under modules/<id>/captures/; the path works as an <img src>
+  const shot = await mod.capturePreview(handle, { width: 256, height: 160 });
+  if (shot.status === 'saved') card.querySelector('img').src = shot.path;
+  stop();
+}
+```
+
+- The frame turns with a drag, the mouse wheel, the right stick and the triggers. Keep your own picture in the frame until `onStatus` says `Ready`, and keep it if it says `Failed`.
+- Make one capture at a time, of the preview that is showing. A capture is the centre of the frame in the shape you ask for, scaled down, never up: ask for the frame's size or smaller. `{width: 0, height: 0}` keeps the frame's size.
+- Limits per module per session: 2 loaded actors copied live (a third request is `Refused`: ask with `base`), and 48 different looks built from records (the same look again reuses its copy). Handles are dropped on every load and when DovahHub closes, so ask again on `tabShown`.
+
 ## Controller
 
 DovahHub drives the controller for your page; you don't need any input code.

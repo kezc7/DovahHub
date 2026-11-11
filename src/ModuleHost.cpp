@@ -557,6 +557,35 @@ namespace DovahHub::ModuleHost
 
         std::uint32_t ApiGameThreadId() { return DovahGameThread::Id(); }
 
+        // DHUB-51: creature previews. Game thread, as the rest of the table; the capture reads take any thread.
+        Result ApiRequestPreview(Modules::ModuleId a_module, const char* a_json, DOVAHHUB_API::PreviewHandle* a_out)
+        {
+            if (a_out) *a_out = 0;
+            const auto module = Modules::Modules().Get(a_module);
+            if (!module) return Result::InvalidModule;
+            if (!GameThreadOnly("RequestPreview")) return Result::NotReady;
+            return Core::RequestPreview(module->id, a_json, a_out);
+        }
+        Result ApiShowPreview(DOVAHHUB_API::PreviewHandle a_handle, const char* a_element)
+        {
+            return GameThreadOnly("ShowPreview") ? Core::ShowPreview(a_handle, a_element) : Result::NotReady;
+        }
+        Result ApiHidePreview(DOVAHHUB_API::PreviewHandle a_handle)
+        {
+            return GameThreadOnly("HidePreview") ? Core::HidePreview(a_handle) : Result::NotReady;
+        }
+        Result ApiCapturePreview(DOVAHHUB_API::PreviewHandle a_handle, std::uint32_t a_width, std::uint32_t a_height, std::uint64_t* a_ticket)
+        {
+            if (a_ticket) *a_ticket = 0;
+            return GameThreadOnly("CapturePreview") ? Core::CapturePreview(a_handle, a_width, a_height, a_ticket) : Result::NotReady;
+        }
+        DOVAHHUB_API::CaptureStatus ApiGetCaptureStatus(std::uint64_t a_ticket) { return Core::CaptureStatus(a_ticket); }
+        const char* ApiGetCapturePath(std::uint64_t a_ticket) { return Core::CapturePath(a_ticket); }
+        Result ApiReleasePreview(DOVAHHUB_API::PreviewHandle a_handle)
+        {
+            return GameThreadOnly("ReleasePreview") ? Core::ReleasePreview(a_handle) : Result::NotReady;
+        }
+
         std::string g_hostVersion;
         DOVAHHUB_API::DovahHubApi1 g_api{};
 
@@ -594,6 +623,13 @@ namespace DovahHub::ModuleHost
                 g_api.RunOnGameThread = &ApiRunOnGameThread;
                 g_api.IsGameThread = &ApiIsGameThread;
                 g_api.GameThreadId = &ApiGameThreadId;
+                g_api.RequestPreview = &ApiRequestPreview;
+                g_api.ShowPreview = &ApiShowPreview;
+                g_api.HidePreview = &ApiHidePreview;
+                g_api.CapturePreview = &ApiCapturePreview;
+                g_api.GetCaptureStatus = &ApiGetCaptureStatus;
+                g_api.GetCapturePath = &ApiGetCapturePath;
+                g_api.ReleasePreview = &ApiReleasePreview;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();

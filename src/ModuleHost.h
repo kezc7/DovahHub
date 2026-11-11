@@ -94,4 +94,14 @@ namespace DovahHub::Core
     std::string PortraitJson(const char* a_key);
     DOVAHHUB_API::Result AddLibraryEntry(const std::string& a_module, const char* a_json);
     DOVAHHUB_API::Result RemoveLibraryEntry(const std::string& a_module, const char* a_key);
+
+    // DHUB-51: module creature previews (DovahHub_API.h RequestPreview to ReleasePreview). Game thread, except the
+    // capture reads, which any thread may make.
+    DOVAHHUB_API::Result RequestPreview(const std::string& a_module, const char* a_json, std::uint32_t* a_out);
+    DOVAHHUB_API::Result ShowPreview(std::uint32_t a_handle, const char* a_element);
+    DOVAHHUB_API::Result HidePreview(std::uint32_t a_handle);
+    DOVAHHUB_API::Result CapturePreview(std::uint32_t a_handle, std::uint32_t a_width, std::uint32_t a_height, std::uint64_t* a_ticket);
+    DOVAHHUB_API::CaptureStatus CaptureStatus(std::uint64_t a_ticket);
+    const char* CapturePath(std::uint64_t a_ticket);
+    DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle);
 }

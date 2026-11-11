@@ -332,7 +332,10 @@
       "The Rift",
       "display:inline-block;width:1em;height:1em;margin-right:.5em;vertical-align:-.15em;border:1px solid var(--line-soft);background:",
       "Skyrim.esm|0000003C",
-      "Keepsakes"
+      "Keepsakes",
+      "Duplicate",
+      "Busy",
+      "Refused"
     ]
   },
   "native": {
@@ -415,7 +418,16 @@
       ";base64,",
       "Loading",
       "Unsupported",
-      " for "
+      " for ",
+      "a save was loaded",
+      "the preview is no longer shown",
+      "bigger than the preview on screen",
+      "not written",
+      " (its race)",
+      " (its skin)",
+      "Busy",
+      "Refused",
+      "DovahHub closed"
     ],
     "ModuleHost.cpp": [
       "Duplicate",
@@ -466,6 +478,15 @@
       "Completed ",
       "Slew ",
       " reached "
+    ],
+    "ModulePreviews.h": [
+      "\" must be a record key like \"Skyrim.esm|0x109E3\"",
+      "give either \"actor\" or \"base\"",
+      "\"armor\" is a list of at most 8 record keys",
+      "\"armor\" is a list of record keys",
+      "\"overrides\" apply to copies built from records (\"base\"), not to a live actor",
+      "\"overrides\" is a list of at most 16 {match, diffuse}",
+      "\"pose\" is \"default\" (the only pose for now)"
     ]
   },
   "_why": {

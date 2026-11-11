@@ -411,6 +411,7 @@ namespace DOVAHHUB_API
         //     ask with "base" instead, which is never limited this way;
         //   - at most 48 different looks built from records ("base"); the same look again reuses its copy.
         // Handles are dropped on every load and when DovahHub closes: ask again after "tabShown".
+        // The calls that take a handle answer NotFound for one that was dropped or released.
         //
         // json is one of:
         //   {"actor":"Skyrim.esm|0x109E3"}: that actor. Loaded nearby: a copy of its live 3D, with everything it

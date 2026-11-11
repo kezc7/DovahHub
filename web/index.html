@@ -4027,6 +4027,8 @@
         const route = tab.dataset.route;
         navLastTab[tab.dataset.group] = tab;
         if (route !== 'family' && peopleSurfaceOwner === 'family') stopLivePortrait();
+        // DHUB-51: a module's preview lives on its own tab; leaving the tab ends it (the module hears tabHidden too).
+        if (moduleActorPreview && moduleActorPreview.route.dataset.routePanel !== route) stopModuleActorPreview();
         if (route !== 'story' && window.dovahhubStoryClosed) window.dovahhubStoryClosed();
 
         document.querySelectorAll('.hearth-route-tab[data-route]').forEach(function (other) {
@@ -6359,20 +6361,43 @@
     // snapshot can arrive while another tab is open).
     // Modules share the same copied-actor surface as Companions. Ownership and the disposer keep a
     // late redraw from hiding a newer preview, and normal status polling controls the page cutout.
-    window.dovahhubPreviewActor = function (route, frame, refId, options) {
-      options = options || {};
-      if (!route || route.hidden || !frame || !route.contains(frame) || !frame.isConnected ||
-          !Number.isInteger(refId) || refId < 1 || refId > 4294967295 ||
-          typeof window.dovahhubLoadPersonPortrait !== 'function') return function () {};
+    // One preview at a time: a newer one, a tab change, a load or closing ends the last. load() asks native to draw.
+    function startModulePreview(route, frame, load, options, ident) {
       if (moduleActorPreview) stopModuleActorPreview();
       stopLivePortrait();
-      const preview = { frame: frame, route: route, panel: frame.closest('.wf-module-panel') || route, onStatus: options.onStatus };
+      const preview = { frame: frame, route: route, panel: frame.closest('.wf-module-panel') || route, onStatus: options.onStatus,
+                        module: ident.module || '', handle: ident.handle || 0 };
       moduleActorPreview = preview;
       peopleSurfaceOwner = 'module';
       frame.classList.add('is-live', 'is-body', 'is-loading');
       const sync = function () {
         if (moduleActorPreview === preview && peopleSurfaceOwner === 'module' && frame.classList.contains('is-live')) sendPeopleRect(true);
       };
+      // DHUB-51: drag to turn and the wheel to zoom, as on Companions (the right stick and triggers are in the pad handler).
+      let dragging = false, lastX = 0, lastY = 0;
+      const down = function (event) {
+        if (moduleActorPreview !== preview || !frame.classList.contains('is-live')) return;
+        dragging = true; lastX = event.clientX; lastY = event.clientY;
+        if (frame.setPointerCapture) frame.setPointerCapture(event.pointerId);
+      };
+      const move = function (event) {
+        if (!dragging || moduleActorPreview !== preview || peopleSurfaceOwner !== 'module') return;
+        peopleCamera.yawDegrees += (event.clientX - lastX) * 0.5;
+        peopleCamera.pitchDegrees = Math.max(-60, Math.min(60, peopleCamera.pitchDegrees + (event.clientY - lastY) * 0.5));
+        lastX = event.clientX; lastY = event.clientY;
+        sendPeopleCamera();
+      };
+      const up = function () { dragging = false; };
+      const wheel = function (event) {
+        if (moduleActorPreview !== preview || !frame.classList.contains('is-live')) return;
+        event.preventDefault();
+        zoomPeopleCamera(event.deltaY > 0 ? 0.1 : -0.1);
+      };
+      frame.addEventListener('pointerdown', down);
+      frame.addEventListener('pointermove', move);
+      frame.addEventListener('pointerup', up);
+      frame.addEventListener('pointercancel', up);
+      frame.addEventListener('wheel', wheel, { passive: false });
       route.addEventListener('scroll', sync, true);
       window.addEventListener('resize', sync);
       const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
@@ -6380,14 +6405,20 @@
       preview.dispose = function () {
         route.removeEventListener('scroll', sync, true);
         window.removeEventListener('resize', sync);
+        frame.removeEventListener('pointerdown', down);
+        frame.removeEventListener('pointermove', move);
+        frame.removeEventListener('pointerup', up);
+        frame.removeEventListener('pointercancel', up);
+        frame.removeEventListener('wheel', wheel);
         if (observer) observer.disconnect();
         frame.classList.remove('is-live', 'is-body', 'is-loading');
       };
       peopleGeneration += 1;
       const generation = peopleGeneration;
-      peopleCamera = { yawDegrees: Number.isFinite(options.yawDegrees) ? options.yawDegrees : PEOPLE_FRONT_YAW, pitchDegrees: 0, distanceScale: 1.0 };
+      peopleCamera = { yawDegrees: Number.isFinite(options.yawDegrees) ? options.yawDegrees : PEOPLE_FRONT_YAW, pitchDegrees: 0,
+                       distanceScale: options.head ? 0.6 : 1.0 };
       sendPeopleRect(true); sendPeopleCameraNow();
-      window.dovahhubLoadPersonPortrait(JSON.stringify({ refId: refId, mode: 'body' }));
+      load();
       peoplePollAttemptsLeft = PREVIEW_POLL_MAX_ATTEMPTS;
       setTimeout(function () { pollPeopleStatus(generation); }, PREVIEW_POLL_INTERVAL_MS);
       return function () {
@@ -6396,7 +6427,75 @@
         preview.dispose();
         moduleActorPreview = null;
       };
+    }
+    function modulePreviewFrameOk(route, frame) {
+      return !!(route && !route.hidden && frame && route.contains(frame) && frame.isConnected);
+    }
+    window.dovahhubPreviewActor = function (route, frame, refId, options) {
+      options = options || {};
+      if (!modulePreviewFrameOk(route, frame) || !Number.isInteger(refId) || refId < 1 || refId > 4294967295 ||
+          typeof window.dovahhubLoadPersonPortrait !== 'function') return function () {};
+      return startModulePreview(route, frame, function () {
+        window.dovahhubLoadPersonPortrait(JSON.stringify({ refId: refId, mode: 'body' }));
+      }, options, {});
     };
+    // DHUB-51: a preview the module asked for (DovahHub_API.h RequestPreview, or mod.requestPreview), by its handle.
+    window.dovahhubPreviewModule = function (route, frame, handle, options) {
+      options = options || {};
+      if (!modulePreviewFrameOk(route, frame) || !Number.isInteger(handle) || handle < 1 || handle > 4294967295 ||
+          typeof window.dovahhubLoadModulePreview !== 'function') return function () {};
+      return startModulePreview(route, frame, function () {
+        window.dovahhubLoadModulePreview(JSON.stringify({ handle: handle }));
+      }, options, { module: options.module, handle: handle });
+    };
+    // Native's ShowPreview and HidePreview: an element of the module's tab, by id. Skipped while the tab isn't open.
+    function modulePanel(module) {
+      return document.querySelector('[data-route-panel="module-' + String(module).replace(/[^a-z0-9_-]/gi, '') + '"]');
+    }
+    window.dovahhubModulePreviewShow = function (module, handle, elementId, head) {
+      const route = modulePanel(module);
+      const frame = route && /^[A-Za-z0-9_-]{1,64}$/.test(String(elementId)) ? document.getElementById(elementId) : null;
+      if (!modulePreviewFrameOk(route, frame)) return;
+      window.dovahhubPreviewModule(route, frame, handle, { module: module, head: !!head });
+    };
+    window.dovahhubModulePreviewHide = function (module, handle) {
+      if (moduleActorPreview && moduleActorPreview.handle === handle && moduleActorPreview.module === module) stopModuleActorPreview();
+    };
+    // mod.requestPreview and mod.capturePreview: one native call each, answered by token.
+    const modulePreviewCalls = new Map();
+    let modulePreviewCallId = 0;
+    function modulePreviewCall(native, payload, timeoutMs, fallback) {
+      return new Promise(function (resolve) {
+        if (typeof window[native] !== 'function') { resolve(fallback('not in the game')); return; }
+        const token = 'mp-' + Date.now().toString(36) + '-' + (++modulePreviewCallId);
+        const timer = setTimeout(function () { modulePreviewCalls.delete(token); resolve(fallback('no reply')); }, timeoutMs);
+        modulePreviewCalls.set(token, { resolve: resolve, timer: timer });
+        payload.token = token;
+        window[native](JSON.stringify(payload));
+      });
+    }
+    function answerModulePreviewCall(token, reply) {
+      const call = modulePreviewCalls.get(token);
+      if (!call) return;
+      modulePreviewCalls.delete(token);
+      clearTimeout(call.timer);
+      call.resolve(reply);
+    }
+    const MODULE_PREVIEW_RESULTS = ['Ok', 'HostAbsent', 'InvalidArgument', 'Duplicate', 'InvalidModule', 'NotReady', 'Busy', 'NotFound', 'NoSave', 'Refused'];
+    window.dovahhubModuleRequestPreview = function (module, spec) {
+      return modulePreviewCall('dovahhubRequestModulePreview', { module: module, spec: spec || {} }, 5000, function (why) { return { handle: 0, result: why }; });
+    };
+    window.dovahhubModulePreviewReply = function (token, reply) {
+      answerModulePreviewCall(token, { handle: reply && reply.handle || 0, result: MODULE_PREVIEW_RESULTS[reply && reply.result] || 'Refused' });
+    };
+    window.dovahhubModuleCapturePreview = function (handle, size) {
+      size = size || {};
+      const side = function (v) { return Number.isInteger(v) && v >= 0 && v <= 4096 ? v : 0; };
+      // Native waits up to 600 frames for the preview to be drawn, then writes the file.
+      return modulePreviewCall('dovahhubCaptureModulePreview', { handle: handle, width: side(size.width), height: side(size.height) }, 20000,
+        function (why) { return { status: 'failed', reason: why }; });
+    };
+    window.dovahhubModuleCaptureReply = answerModulePreviewCall;
     function stopModuleActorPreview() {
       if (peopleSurfaceOwner === 'module') { stopLivePortrait(); peopleSurfaceOwner = 'people'; }
       if (moduleActorPreview) moduleActorPreview.dispose();
@@ -13810,7 +13909,8 @@
       // they're pulled. Meridian assigns them no default action.
       if ((event.control === 'rightTrigger' || event.control === 'leftTrigger') && event.phase === 'change') {
         const zoomFrame = activeRoute() === 'people' ? personPortraitFrame : activeRoute() === 'wardrobe' ? wardrobeTryFrame
-          : activeRoute() === 'character' ? characterModelFrame : null;
+          : activeRoute() === 'character' ? characterModelFrame
+          : peopleSurfaceOwner === 'module' && moduleActorPreview && !moduleActorPreview.route.hidden ? moduleActorPreview.frame : null;
         if (!zoomFrame || !zoomFrame.classList.contains('is-live') || !event.value) return false;
         zoomPeopleCamera((event.control === 'rightTrigger' ? -1 : 1) * event.value * 1.2 * event.dt);
         return true;
@@ -13844,7 +13944,9 @@
       }
       if (((route === 'people' && personPortraitFrame.classList.contains('is-live')) ||
            (route === 'character' && peopleSurfaceOwner === 'character' && characterModelFrame.classList.contains('is-live')) ||
-           (route === 'wardrobe' && wardrobeTryFrame.classList.contains('is-live'))) && typeof window.dovahhubSetPeopleCamera === 'function') {
+           (route === 'wardrobe' && wardrobeTryFrame.classList.contains('is-live')) ||
+           (peopleSurfaceOwner === 'module' && moduleActorPreview && !moduleActorPreview.route.hidden && moduleActorPreview.frame.classList.contains('is-live'))) &&
+          typeof window.dovahhubSetPeopleCamera === 'function') {
         turnCamera(peopleCamera, event, window.dovahhubSetPeopleCamera);
         return true;
       }
