@@ -548,7 +548,13 @@
       "posted from worker thread {0}, ran on thread {1} ({2}) after {3} ms{4}",
       "the frame thread",
       "not the frame thread",
-      "a job posted from a worker thread hadn't run after 10 s"
+      "a job posted from a worker thread hadn't run after 10 s",
+      "{0} looks drawn; {1} kept for reuse (most {2}), {3} let go, {4} waiting; private memory {5} MB",
+      "{0} copies share skin data with the game's model cache, so DovahHub keeps them for ",
+      "the session (safe, but not freed); {0}",
+      "look {0} wasn't drawn within 8 s",
+      "no horse to build",
+      "off the surface, and the handle is gone"
     ]
   },
   "_why": {

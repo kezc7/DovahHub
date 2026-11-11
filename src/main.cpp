@@ -15,6 +15,7 @@ using DovahHub::Ui;
 #include "PreviewAppearance.h"
 #include "CreaturePreview.h"
 #include "ModulePreviews.h"
+#include "PreviewLifetime.h"
 #include "Dismiss.h"
 #include "Family.h"
 #include "LibraryBookReturn.h"
@@ -8895,11 +8896,64 @@ namespace
 
     // ---- DHUB-51: module creature previews (DovahHub_API.h RequestPreview to ReleasePreview) ------------------
     // A module asks for a preview (a handle), shows it in an element of its tab on the person surface, captures it,
-    // and lets it go. Copies are never freed: live copies go through LoadPersonBody's retained copies, record
-    // copies stay in g_moduleRecordCopies, one per look. Handles are dropped on load and when DovahHub closes.
+    // and lets it go. Copies of live 3D are never freed (LoadPersonBody's retained copies). From 0.98.2 (DHUB-77)
+    // copies built from records live in g_moduleRecordCopies, one per module and look: the 8 most recently used per
+    // module are kept, and older private ones are let go once nothing uses them (PreviewLifetime.h says why that's
+    // safe and the live ones aren't). Handles are dropped on load and when DovahHub closes.
     DovahHub::ModulePreviews::Registry g_modulePreviews;  // game thread
     std::uint64_t g_modulePreviewsGeneration = 0;        // game thread
-    std::map<std::string, RE::NiPointer<RE::NiNode>>* g_moduleRecordCopies = new std::map<std::string, RE::NiPointer<RE::NiNode>>();
+    DovahHub::PreviewLifetime::Cache<RE::NiPointer<RE::NiNode>>* g_moduleRecordCopies =
+        new DovahHub::PreviewLifetime::Cache<RE::NiPointer<RE::NiNode>>();
+    bool g_recordCopyDrainSet = false;  // game thread
+
+    std::int64_t SteadyMs()
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+
+    // The cache's key: the module's id (a slug, never with '|'), then the look.
+    std::string RecordCopyKey(const std::string& a_module, const DovahHub::ModulePreviews::Spec& a_spec)
+    {
+        return a_module + "|" + a_spec.Key();
+    }
+
+    // A handle still names that module's look (shown or not).
+    bool RecordCopyInUse(const std::string& a_key)
+    {
+        const auto bar = a_key.find('|');
+        return bar != std::string::npos && g_modulePreviews.UsesLook(a_key.substr(0, bar), a_key.substr(bar + 1));
+    }
+
+    void ScheduleRecordCopyDrain();
+
+    // Lets go of queued copies whose only holder is the queue (the surface, the scene and handles all hold their own).
+    void DrainRecordCopies()
+    {
+        g_recordCopyDrainSet = false;
+        const auto gone = g_moduleRecordCopies->Drain(SteadyMs(), [](const RE::NiPointer<RE::NiNode>& a_copy) { return a_copy ? a_copy->GetRefCount() : 1u; });
+        for (const auto& key : gone) logger::info("DovahHub: module previews: let go of the copy built from records for {} (unused, nothing else held it)", key);
+        if (g_moduleRecordCopies->Waiting()) ScheduleRecordCopyDrain();
+    }
+
+    // On the game thread, from a timer: never in the frame the copy left the screen.
+    void ScheduleRecordCopyDrain()
+    {
+        if (g_recordCopyDrainSet) return;
+        g_recordCopyDrainSet = true;
+        DovahHub::GameThread::After(std::chrono::milliseconds(DovahHub::PreviewLifetime::kReleaseDelayMs + 100), []() { DrainRecordCopies(); });
+    }
+
+    // a_module empty: every module (a load, or DovahHub closing).
+    void TrimRecordCopies(const std::string& a_module)
+    {
+        const auto now = SteadyMs();
+        const auto moved = a_module.empty() ? g_moduleRecordCopies->TrimAll(RecordCopyInUse, now) : g_moduleRecordCopies->Trim(a_module, RecordCopyInUse, now);
+        if (moved) {
+            logger::info("DovahHub: module previews: {} unused copy(ies) built from records queued to be let go ({} kept for reuse)", moved,
+                         a_module.empty() ? std::string("each module's 8 most recent") : std::format("{}'s 8 most recent", a_module));
+        }
+        if (g_moduleRecordCopies->Waiting()) ScheduleRecordCopyDrain();
+    }
 
     void SyncModulePreviews()
     {
@@ -8907,11 +8961,13 @@ namespace
         if (generation == g_modulePreviewsGeneration) return;
         g_modulePreviewsGeneration = generation;
         if (const auto dropped = g_modulePreviews.Clear()) logger::info("DovahHub: module previews: {} handle(s) dropped (a save was loaded)", dropped);
+        TrimRecordCopies({});
     }
 
     void DropModulePreviews(std::string_view a_why)
     {
         if (const auto dropped = g_modulePreviews.Clear()) logger::info("DovahHub: module previews: {} handle(s) dropped ({})", dropped, a_why);
+        TrimRecordCopies({});
     }
 
     template <class T>
@@ -9041,8 +9097,12 @@ namespace
         const auto* entry = g_modulePreviews.Find(a_handle);
         if (!entry) return Result::NotFound;
         HideModulePreview(a_handle);
-        logger::info("DovahHub: module {}: preview {} released (its copy is kept for the session)", entry->module, a_handle);
+        const auto module = entry->module;
+        const bool fromRecords = entry->spec.kind == DovahHub::ModulePreviews::Spec::Kind::Files;
+        logger::info("DovahHub: module {}: preview {} released ({})", module, a_handle,
+                     fromRecords ? "its copy is kept for reuse until it's one of the module's older looks" : "a copy of live 3D is kept for the session");
         g_modulePreviews.Remove(a_handle);
+        if (fromRecords) TrimRecordCopies(module);
         return Result::Ok;
     }
 
@@ -9094,22 +9154,30 @@ namespace
     {
         RemovePerson(false);
         g_personStatus.store(static_cast<int>(PersonStatus::Loading));
-        const auto key = a_entry.spec.Key();
+        const auto key = RecordCopyKey(a_entry.module, a_entry.spec);
         const auto records = ResolvePreviewRecords(a_entry.spec);
         const std::uint32_t logId = records.base ? records.base->GetFormID() : 0;
         RE::NiPointer<RE::NiNode> copy;
-        if (const auto it = g_moduleRecordCopies->find(key); it != g_moduleRecordCopies->end()) {
-            copy = it->second;
+        if (const auto* found = g_moduleRecordCopies->Find(key)) {
+            copy = *found;
             logger::info("DovahHub: module {}: preview {}: reusing the copy built from records for the same look", a_entry.module, a_entry.handle);
         } else if (records.missing.empty()) {
             logger::info("DovahHub: module {}: preview {}: building a copy from records ({})", a_entry.module, a_entry.handle, key);
-            copy = DovahHub::LoadCreatureFromRecords(records.race, a_entry.spec.sex == 1, records.skin, records.armor, logId);
+            int sharedLinks = 0;
+            copy = DovahHub::LoadCreatureFromRecords(records.race, a_entry.spec.sex == 1, records.skin, records.armor, logId, &sharedLinks);
             if (copy && !a_entry.spec.overrides.empty()) {
                 std::vector<std::pair<std::string, std::string>> overrides;
                 for (const auto& item : a_entry.spec.overrides) overrides.emplace_back(item.match, item.diffuse);
                 DovahHub::ApplyDiffuseOverrides(copy.get(), overrides, logId);
             }
-            if (copy) (*g_moduleRecordCopies)[key] = copy;  // kept for the session, never freed
+            if (copy) {
+                // DHUB-77: a copy sharing any skin link with the model database is kept for the session, as before.
+                g_moduleRecordCopies->Put(key, a_entry.module, copy, sharedLinks == 0);
+                logger::info("DovahHub: module {}: preview {}: {}", a_entry.module, a_entry.handle,
+                             sharedLinks == 0 ? std::string("the copy is its own, so it can be let go once it's unused")
+                                              : std::format("the copy shares {} skin link(s) with the model database, so it's kept for the session", sharedLinks));
+                TrimRecordCopies(a_entry.module);
+            }
         }
         if (!copy) {
             logger::warn("DovahHub: module {}: preview {}: no copy could be built from records", a_entry.module, a_entry.handle);
@@ -20251,6 +20319,7 @@ namespace DovahHub::Core
     }
     const char* CapturePath(std::uint64_t a_ticket) { return g_moduleCaptures.Path(a_ticket); }
     DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle) { return ReleaseModulePreview(a_handle); }
+    DovahHub::PreviewLifetime::Stats RecordCopyStats(const std::string& a_module) { return g_moduleRecordCopies->Count(a_module); }
 
     // DHUB-74: what DovahHub's own self-test reads back from the game after a preview step (game thread).
     SelfTestSurface ReadSelfTestSurface(std::uint32_t a_handle, std::string_view a_diffuse)

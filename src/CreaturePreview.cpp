@@ -12,7 +12,9 @@ namespace DovahHub
 {
     namespace
     {
-        RE::NiPointer<RE::NiNode> LoadCopy(const char* a_model)
+        // a_sharedLinks counts the copy's skin instances, and bones / boneWorldTransforms arrays, that are the database
+        // model's own (a shallow clone). Such a copy must never be freed: its skin would free the model's arrays.
+        RE::NiPointer<RE::NiNode> LoadCopy(const char* a_model, int* a_sharedLinks = nullptr)
         {
             if (!a_model || !*a_model) {
                 return {};
@@ -54,12 +56,35 @@ namespace DovahHub
                 logger::warn("DovahHub: creature model {} shares shader properties with the model database; preview skipped", path);
                 return {};  // fade owners must only be changed on private properties
             }
+            if (a_sharedLinks) {
+                std::unordered_set<const void*> sourceSkins;
+                RE::BSVisit::TraverseScenegraphGeometries(loaded.get(), [&](RE::BSGeometry* a_geometry) {
+                    if (const auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
+                        sourceSkins.insert(skin);
+                        if (skin->bones) sourceSkins.insert(skin->bones);
+                        if (skin->boneWorldTransforms) sourceSkins.insert(skin->boneWorldTransforms);
+                    }
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                });
+                int links = 0;
+                RE::BSVisit::TraverseScenegraphGeometries(node, [&](RE::BSGeometry* a_geometry) {
+                    if (const auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
+                        links += sourceSkins.contains(skin) ? 1 : 0;
+                        links += skin->bones && sourceSkins.contains(skin->bones) ? 1 : 0;
+                        links += skin->boneWorldTransforms && sourceSkins.contains(skin->boneWorldTransforms) ? 1 : 0;
+                    }
+                    return RE::BSVisit::BSVisitControl::kContinue;
+                });
+                if (links) logger::info("DovahHub: creature model {}: the copy shares {} skin link(s) with the model database", path, links);
+                *a_sharedLinks += links;
+            }
             return result;
         }
     }
 
     RE::NiPointer<RE::NiNode> LoadCreatureFromRecords(RE::TESRace* a_race, bool a_female, RE::TESObjectARMO* a_skin,
-                                                      const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_logId)
+                                                      const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_logId,
+                                                      int* a_sharedLinks)
     {
         auto* race = a_race;
         if (!race || !a_skin) {
@@ -71,7 +96,7 @@ namespace DovahHub
         if (!skeletonPath || !*skeletonPath) {
             skeletonPath = race->skeletonModels[otherSex].GetModel();
         }
-        auto skeleton = LoadCopy(skeletonPath);
+        auto skeleton = LoadCopy(skeletonPath, a_sharedLinks);
         auto* fadeOwner = skeleton ? skeleton->AsFadeNode() : nullptr;
         if (!fadeOwner) {
             logger::info("DovahHub: creature {:08X}: no usable skeleton fade node at {}", a_logId, skeletonPath ? skeletonPath : "(none)");
@@ -99,7 +124,7 @@ namespace DovahHub
                 if (!modelPath || !*modelPath || std::find(paths.begin(), paths.end(), modelPath) != paths.end()) {
                     continue;
                 }
-                auto model = LoadCopy(modelPath);
+                auto model = LoadCopy(modelPath, a_sharedLinks);
                 if (!model) {
                     if (skin) {
                         logger::warn("DovahHub: creature {:08X}: skin model did not load: {}", a_logId, modelPath);

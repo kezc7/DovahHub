@@ -20,8 +20,8 @@ namespace DovahHub::ModulePreviews
     // Live-3D copies a module may ask for in a session (distinct actors). Each is kept for the session, as
     // every preview copy is, so the limit bounds the memory a module can hold.
     inline constexpr int kLiveActorsPerModule = 2;
-    // Copies built from records a module may hold in a session (distinct looks: base, race, sex, skin, armour,
-    // overrides). The same look again reuses its copy.
+    // Until 0.98.2: copies built from records a module could hold in a session (distinct looks). Since DHUB-77 there
+    // is no such limit (unused copies are let go, PreviewLifetime.h); kept for the tests that count past it.
     inline constexpr int kFileCopiesPerModule = 48;
     inline constexpr std::size_t kMaxArmor = 8;
     inline constexpr std::size_t kMaxOverrides = 16;
@@ -230,12 +230,8 @@ namespace DovahHub::ModulePreviews
                 if (!actors.contains(a_spec.actor) && static_cast<int>(actors.size()) >= kLiveActorsPerModule) return Added::LiveLimit;
                 actors.insert(a_spec.actor);
             }
-            if (a_spec.kind == Spec::Kind::Files) {
-                auto& looks = files[a_module];
-                const auto key = a_spec.Key();
-                if (!looks.contains(key) && static_cast<int>(looks.size()) >= kFileCopiesPerModule) return Added::FileLimit;
-                looks.insert(key);
-            }
+            // From 0.98.2 (DHUB-77) looks built from records have no limit: unused ones are let go (PreviewLifetime.h).
+            if (a_spec.kind == Spec::Kind::Files) files[a_module].insert(a_spec.Key());
             if (++next == 0) ++next;
             a_out = next;
             entries[a_out] = Entry{ a_out, a_module, a_spec };
@@ -247,6 +243,14 @@ namespace DovahHub::ModulePreviews
             return it == entries.end() ? nullptr : &it->second;
         }
         bool Remove(std::uint32_t a_handle) { return entries.erase(a_handle) > 0; }
+        // A handle of that module still names that look built from records.
+        bool UsesLook(const std::string& a_module, const std::string& a_key) const
+        {
+            for (const auto& [handle, entry] : entries) {
+                if (entry.module == a_module && entry.spec.kind == Spec::Kind::Files && entry.spec.Key() == a_key) return true;
+            }
+            return false;
+        }
         std::size_t Clear()
         {
             const auto count = entries.size();

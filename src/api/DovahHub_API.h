@@ -19,6 +19,8 @@
 // and the page's mod.requestPreview, mod.showPreview and mod.capturePreview.
 // DovahHub 0.98.0 appends the suite self-test: RegisterSelfTest, ReportSelfTestStep and FinishSelfTest
 // (HasSelfTest), run from Settings > Diagnostics > Run self-test when DovahHub.ini [Debug] bSelfTest=1.
+// DovahHub 0.98.2 lets go of unused preview copies built from records, so "base" previews have no looks limit
+// (HasFreedPreviews). Nothing in the table changes.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -172,6 +174,7 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWithPump = 9704;  // PackVersion(0, 97, 4): RunOnGameThread, IsGameThread, GameThreadId
     inline constexpr std::uint32_t kHostWithPreviews = 9707;  // PackVersion(0, 97, 7): RequestPreview to ReleasePreview
     inline constexpr std::uint32_t kHostWithSelfTest = 9800;  // PackVersion(0, 98, 0): RegisterSelfTest, ReportSelfTestStep, FinishSelfTest
+    inline constexpr std::uint32_t kHostWithFreedPreviews = 9802;  // PackVersion(0, 98, 2): no looks limit on "base" previews
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;
@@ -493,6 +496,16 @@ namespace DOVAHHUB_API
         // Any thread. Your module's run is over; DovahHub writes its DONE line and moves on to the next module.
         // Ok; InvalidModule; NotReady (no run is on your module).
         Result (*FinishSelfTest)(ModuleId module);
+
+        // ---- from 0.98.2: check HasFreedPreviews(api) --------------------------------------------------------------
+        // No new calls. The 0.97.7 limits above change for copies built from records ("base"):
+        //   - there is no limit on looks: RequestPreview no longer answers Refused for the 49th;
+        //   - DovahHub keeps your module's 8 most recently used looks for reuse, and lets go of older ones once no handle
+        //     names them and they're off screen (about half a second later). Asking for one again builds it again.
+        //   - a copy that shares skin data with the game's model cache is still kept for the session (DovahHub.log says
+        //     so), because freeing it could free the cache's own data.
+        // Copies of a loaded actor's live 3D ("actor") are unchanged: never freed, at most 2 actors per module.
+        // Handles, ShowPreview, CapturePreview and ReleasePreview work as before.
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -533,6 +546,12 @@ namespace DOVAHHUB_API
     {
         return api && api->hostVersionNumber >= kHostWithSelfTest && api->RegisterSelfTest && api->ReportSelfTestStep &&
                api->FinishSelfTest;
+    }
+
+    // True when the host lets go of unused "base" preview copies (no looks limit; see the 0.98.2 note in the table).
+    inline bool HasFreedPreviews(const DovahHubApi1* api)
+    {
+        return HasPreviews(api) && api->hostVersionNumber >= kHostWithFreedPreviews;
     }
 
     // True when the host sends kMsgStoryEvent and the player's outfit fields in kMsgOutfitChanged.

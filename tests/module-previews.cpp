@@ -98,7 +98,7 @@ int main()
     std::uint32_t again = 0;
     CHECK(registry.Add("stable", live("A|0x1"), true, again) == Registry::Added::Ok && again > h5);  // handles never repeat
 
-    // Looks from records: the same look reuses; a 49th new look is refused.
+    // Looks from records: from 0.98.2 (DHUB-77) there's no limit; unused copies are let go (preview-lifetime.cpp).
     for (int i = 0; i < kFileCopiesPerModule; ++i) {
         Spec s = *plain;
         s.sex = 0;
@@ -109,10 +109,19 @@ int main()
     Spec extra = *plain;
     extra.base = "Skyrim.esm|0x999";
     std::uint32_t h = 0;
-    CHECK(registry.Add("stable", extra, false, h) == Registry::Added::FileLimit && h == 0);
+    CHECK(registry.Add("stable", extra, false, h) == Registry::Added::Ok && h != 0);  // the 49th look
     extra.base = "Skyrim.esm|0x100";
     CHECK(registry.Add("stable", extra, false, h) == Registry::Added::Ok);
-    CHECK(registry.FileLooks("stable") == kFileCopiesPerModule && registry.FileLooks("pets") == 0);
+    CHECK(registry.FileLooks("stable") == kFileCopiesPerModule + 1 && registry.FileLooks("pets") == 0);
+    // A handle names its look until it's released: what keeps a copy from being let go.
+    extra.base = "Skyrim.esm|0x999";
+    CHECK(registry.UsesLook("stable", extra.Key()) && !registry.UsesLook("pets", extra.Key()));
+    CHECK(registry.Remove(h) && registry.UsesLook("stable", extra.Key()));  // 0x999's own handle is still there
+    Spec gone = *plain;
+    gone.base = "Skyrim.esm|0x777";
+    std::uint32_t hg = 0;
+    CHECK(registry.Add("stable", gone, false, hg) == Registry::Added::Ok && registry.UsesLook("stable", gone.Key()));
+    CHECK(registry.Remove(hg) && !registry.UsesLook("stable", gone.Key()));
 
     // Capture tickets: unique, per session and across sessions; the path only once it's saved.
     Captures captures(1762858800);
@@ -151,7 +160,7 @@ int main()
     CHECK(CropAndScale(pixels, 4, 2, Rect{ 2, 0, 4, 2 }, 1, 1).empty());  // outside
     CHECK(CropAndScale(pixels, 5, 2, Rect{ 0, 0, 4, 2 }, 1, 1).empty());  // wrong size
 
-    std::cout << "PASS module previews: the JSON a module may send, one key per look, two live actors and 48 looks per module per session, "
+    std::cout << "PASS module previews: the JSON a module may send, one key per look, two live actors per module and no looks limit (from 0.98.2), "
                  "handles dropped on load, unique capture tickets, crop and scale (never up)\n";
     return 0;
 }

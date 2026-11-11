@@ -14,10 +14,13 @@
 #include <memory>
 #include <thread>
 
+#include <psapi.h>
+
 // DHUB-74: DovahHub's own self-test, the first turn of every run. Each step reads the game's state back after it acts:
 //   thread, pump        the run starts on the frame thread; a job posted from a worker thread runs there
 //   theme, language     (the page) a module page gets the open theme through the kit's --dv-* tokens, and DovahHub's language
 //   preview.*           a vanilla horse built from records, with a coat override, shown, captured to a PNG and released
+//   preview.cycle       (DHUB-77) twelve more looks built, shown and released: no more than 8 are kept, the rest let go
 //   tabs.*              (the page) every tab with a 3D preview opens, draws and closes; nothing is left on the surface
 // Game thread throughout; every wait is a frame-by-frame check, so the game keeps running.
 namespace DovahHub::SelfTestChecks
@@ -40,6 +43,7 @@ namespace DovahHub::SelfTestChecks
             std::uint32_t handle = 0;
             std::uint64_t ticket = 0;
             std::string pageToken;
+            std::string horseKey;  // the vanilla horse preview.records found
             std::function<void(const Json&)> onPage;
         };
         State g;  // game thread
@@ -161,6 +165,86 @@ namespace DovahHub::SelfTestChecks
             });
         }
 
+        // ---- preview.cycle (DHUB-77): looks built from records past the 8 kept per module are let go once unused ----
+        constexpr int kCycleLooks = 12;
+
+        std::uint64_t PrivateBytes()
+        {
+            PROCESS_MEMORY_COUNTERS_EX counters{};
+            counters.cb = sizeof(counters);
+            return K32GetProcessMemoryInfo(::GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof(counters)) ?
+                       counters.PrivateUsage : 0;
+        }
+
+        struct CycleRun
+        {
+            std::size_t releasedBefore = 0;
+            std::uint64_t memoryBefore = 0;
+            int drawn = 0;
+            std::string trouble;  // the first look that didn't build, show or release
+        };
+
+        void CycleLook(std::uint64_t a_turn, int a_index, std::shared_ptr<CycleRun> a_run)
+        {
+            if (!Live(a_turn)) return;
+            if (a_index == kCycleLooks) {
+                // The last released looks wait out the release delay; then nothing should be queued.
+                WaitFor(a_turn, 4000, []() { return Core::RecordCopyStats(kModule).queued == 0; }, [a_turn, a_run](bool) {
+                    const auto stats = Core::RecordCopyStats(kModule);
+                    const auto released = stats.released - a_run->releasedBefore;
+                    const auto memoryAfter = PrivateBytes();
+                    const double grown = (static_cast<double>(memoryAfter) - static_cast<double>(a_run->memoryBefore)) / (1024.0 * 1024.0);
+                    const auto counts = std::format("{} looks drawn; {} kept for reuse (most {}), {} let go, {} waiting; private memory {:+.0f} MB", a_run->drawn,
+                                                    stats.held, DovahHub::PreviewLifetime::kKeptPerModule, released, stats.queued, grown);
+                    if (stats.retained > 0) {
+                        Step("preview.cycle", Outcome::Skip, std::format("{} copies share skin data with the game's model cache, so DovahHub keeps them for "
+                                                                         "the session (safe, but not freed); {}", stats.retained, counts));
+                    } else {
+                        const bool ok = a_run->trouble.empty() && stats.held <= DovahHub::PreviewLifetime::kKeptPerModule && stats.queued == 0 && released > 0;
+                        Step("preview.cycle", ok ? Outcome::Pass : Outcome::Fail, a_run->trouble.empty() ? counts : a_run->trouble + "; " + counts);
+                    }
+                    Tabs(a_turn);
+                });
+                return;
+            }
+            // A different look each time (an override that matches no shape), so each is a new copy.
+            const Json spec{ { "base", g.horseKey },
+                             { "overrides", Json::array({ Json{ { "match", std::format("dovahhub-selftest-cycle-{}", a_index) }, { "diffuse", std::string(kCoat) } } }) } };
+            std::uint32_t handle = 0;
+            const auto requested = Core::RequestPreview(kModule, spec.dump().c_str(), &handle);
+            const auto shown = requested == DOVAHHUB_API::Result::Ok ? Core::ShowPreview(handle, kStage) : requested;
+            if (shown != DOVAHHUB_API::Result::Ok) {
+                if (a_run->trouble.empty()) a_run->trouble = std::format("look {}: {}", a_index + 1, ResultName(shown));
+                if (handle) Core::ReleasePreview(handle);
+                CycleLook(a_turn, a_index + 1, a_run);
+                return;
+            }
+            WaitFor(a_turn, 8000, [handle]() { const auto s = Core::ReadSelfTestSurface(handle, {}); return s.ready || s.failed; }, [a_turn, a_index, a_run, handle](bool) {
+                if (Core::ReadSelfTestSurface(handle, {}).ready) {
+                    ++a_run->drawn;
+                } else if (a_run->trouble.empty()) {
+                    a_run->trouble = std::format("look {} wasn't drawn within 8 s", a_index + 1);
+                }
+                Core::ReleasePreview(handle);
+                WaitFor(a_turn, 2000, [handle]() { return !Core::ReadSelfTestSurface(handle, {}).shown; },
+                        [a_turn, a_index, a_run](bool) { CycleLook(a_turn, a_index + 1, a_run); });
+            });
+        }
+
+        void Cycle(std::uint64_t a_turn)
+        {
+            if (!Live(a_turn)) return;
+            if (g.horseKey.empty() || !ModuleHost::IsOpen()) {
+                Step("preview.cycle", Outcome::Skip, g.horseKey.empty() ? "no horse to build" : "DovahHub isn't open");
+                Tabs(a_turn);
+                return;
+            }
+            auto run = std::make_shared<CycleRun>();
+            run->releasedBefore = Core::RecordCopyStats(kModule).released;
+            run->memoryBefore = PrivateBytes();
+            CycleLook(a_turn, 0, run);
+        }
+
         // ---- preview: a vanilla horse built from records, its coat swapped, shown, captured and released ----
         void Release(std::uint64_t a_turn)
         {
@@ -168,15 +252,15 @@ namespace DovahHub::SelfTestChecks
             const auto result = Core::ReleasePreview(handle);
             if (result != DOVAHHUB_API::Result::Ok) {
                 Step("preview.release", Outcome::Fail, std::format("ReleasePreview answered {}", ResultName(result)));
-                Tabs(a_turn);
+                Cycle(a_turn);
                 return;
             }
             WaitFor(a_turn, 3000, [handle]() { return !Core::ReadSelfTestSurface(handle, {}).shown; }, [a_turn, handle](bool a_gone) {
                 const bool dropped = Core::ShowPreview(handle, kStage) == DOVAHHUB_API::Result::NotFound;
                 Step("preview.release", a_gone && dropped ? Outcome::Pass : Outcome::Fail,
-                     a_gone && dropped ? "off the surface, and the handle is gone (the copy stays for the session)"
+                     a_gone && dropped ? "off the surface, and the handle is gone"
                                        : std::format("{}{}", a_gone ? "" : "still on the surface after 3 s; ", dropped ? "" : "the handle still answers"));
-                Tabs(a_turn);
+                Cycle(a_turn);
             });
         }
 
@@ -272,6 +356,7 @@ namespace DovahHub::SelfTestChecks
             const auto key = std::format("Skyrim.esm|0x{:X}", horse->GetFormID() & 0xFFFFFF);
             const char* name = horse->GetName();
             Step("preview.records", Outcome::Pass, std::format("{} ({}), HorseRace", name && *name ? name : "a horse", key));
+            g.horseKey = key;
             const Json spec{ { "base", key }, { "overrides", Json::array({ Json{ { "match", "actors\\horse" }, { "diffuse", std::string(kCoat) } } }) } };
             std::uint32_t handle = 0;
             const auto result = Core::RequestPreview(kModule, spec.dump().c_str(), &handle);

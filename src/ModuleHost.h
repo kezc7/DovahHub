@@ -5,6 +5,7 @@
 // in DovahMenu. The registry itself is ModuleRegistry.h.
 
 #include "ModuleRegistry.h"
+#include "PreviewLifetime.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -117,4 +118,6 @@ namespace DovahHub::Core
     };
     SelfTestSurface ReadSelfTestSurface(std::uint32_t a_handle, std::string_view a_diffuse);
     bool SaveReady();  // any thread
+    // DHUB-77: copies built from records for that module (held, retained), and the session's queue and releases.
+    DovahHub::PreviewLifetime::Stats RecordCopyStats(const std::string& a_module);
 }
