@@ -1,7 +1,10 @@
+#include <cstdlib>
+#include <iostream>
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <cassert>
 #include <cstdint>
 #include <iomanip>
 #include <iostream>
@@ -56,7 +59,7 @@ namespace RE {
     int textureLoads=0;
     struct BSShaderManager {
         static void GetTexture(const char* path,bool demand,NiPointer<NiTexture>& out,bool height) {
-            assert(demand && !height); ++textureLoads;
+            CHECK(demand && !height); ++textureLoads;
             gpu.resourceView=failView ? nullptr : &gpu;
             if(!failLoad) out=std::make_shared<NiSourceTexture>(Name{fallbackGPU ? "purple fallback" : path},failGPU ? nullptr : &gpu);
         }
@@ -151,21 +154,21 @@ void Run(const FaceGenKey& key,const std::string& missing,bool existing=false,bo
     const auto changed=RepairMissingFaceTint(&node,key);
     const bool skip=existing || missing.empty() || feature!=RE::BSShaderMaterial::Feature::kFaceGen;
     const bool failed=gpuFail || RE::fallbackGPU || RE::failLoad || RE::failView;
-    assert(changed==(!skip && !failed ? 1 : 0));
-    assert(RE::textureLoads-loadsBefore==(skip ? 0 : 1));
-    assert(original.tintTexture==oldTint && original.clearCount==0 && original.set->paths[6]==missing);
-    if(skip || failed) assert(geometry.shader.material==&original);
+    CHECK(changed==(!skip && !failed ? 1 : 0));
+    CHECK(RE::textureLoads-loadsBefore==(skip ? 0 : 1));
+    CHECK(original.tintTexture==oldTint && original.clearCount==0 && original.set->paths[6]==missing);
+    if(skip || failed) CHECK(geometry.shader.material==&original);
     else {
         auto* result=static_cast<RE::BSLightingShaderMaterialFacegen*>(geometry.shader.material);
-        assert(result!=&original && result->tintTexture!=oldTint);
-        assert(result->tintTexture->name.value==(RE::fallbackGPU ? "purple fallback" : FaceTintPath(key)));
-        assert(result->set->paths[0]=="diffuse.dds" && result->set->paths[1]=="normal.dds");
-        assert(result->diffuseTexture==original.diffuseTexture && result->normalTexture==original.normalTexture);
-        assert(result->rimSoftLightingTexture==original.rimSoftLightingTexture);
-        assert(result->specularBackLightingTexture==original.specularBackLightingTexture);
-        assert(result->detailTexture==original.detailTexture && result->subsurfaceTexture==original.subsurfaceTexture);
-        assert(result->set->paths[3].empty() && result->set->paths[4].empty());
-        if(!equivalent) { assert(result->clearCount==0 && result->hashKey==UINT32_MAX); delete result; }
+        CHECK(result!=&original && result->tintTexture!=oldTint);
+        CHECK(result->tintTexture->name.value==(RE::fallbackGPU ? "purple fallback" : FaceTintPath(key)));
+        CHECK(result->set->paths[0]=="diffuse.dds" && result->set->paths[1]=="normal.dds");
+        CHECK(result->diffuseTexture==original.diffuseTexture && result->normalTexture==original.normalTexture);
+        CHECK(result->rimSoftLightingTexture==original.rimSoftLightingTexture);
+        CHECK(result->specularBackLightingTexture==original.specularBackLightingTexture);
+        CHECK(result->detailTexture==original.detailTexture && result->subsurfaceTexture==original.subsurfaceTexture);
+        CHECK(result->set->paths[3].empty() && result->set->paths[4].empty());
+        if(!equivalent) { CHECK(result->clearCount==0 && result->hashKey==UINT32_MAX); delete result; }
     }
 }
 int main()
@@ -177,7 +180,7 @@ int main()
         previous.subsurfaceTexture=std::make_shared<RE::NiSourceTexture>(RE::Name{"runtime default subsurface"},&RE::gpu);
         previous.ClearTextures();
         previous.OnLoadTextureSet(0,previous.set.get());
-        assert(!previous.detailTexture && !previous.subsurfaceTexture);
+        CHECK(!previous.detailTexture && !previous.subsurfaceTexture);
         std::cout<<"PASS reproduction model: whole-set reload loses runtime resources absent from NIF slots\n";
     }
     Run({"GORE.esp",0x4B0CA9},"textures\\Data\\SKSE\\Plugins\\CharGen\\\\Eden.dds");
@@ -197,7 +200,7 @@ int main()
     RE::fallbackGPU=true; Run({"Test.esp",1},"missing.dds"); RE::fallbackGPU=false;
     RE::failLoad=true; Run({"Test.esp",1},"missing.dds"); RE::failLoad=false;
     RE::failView=true; Run({"Test.esp",1},"missing.dds"); RE::failView=false;
-    assert(RepairMissingFaceTint(nullptr,{"Test.esp",1})==0);
-    RE::NiNode empty; files.clear(); assert(RepairMissingFaceTint(&empty,{"Test.esp",1})==0);
+    CHECK(RepairMissingFaceTint(nullptr,{"Test.esp",1})==0);
+    RE::NiNode empty; files.clear(); CHECK(RepairMissingFaceTint(&empty,{"Test.esp",1})==0);
     std::cout<<"PASS equivalent material reuse; absent/wrong/invalid-GPU tint keeps original material; missing inputs guarded\n";
 }

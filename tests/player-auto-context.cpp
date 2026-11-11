@@ -1,6 +1,8 @@
-#undef NDEBUG
+#include <cstdlib>
+#include <iostream>
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include <atomic>
-#include <cassert>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -44,30 +46,30 @@ int main()
 {
     RE::UI ui; RE::UI::instance=&ui;
     RE::PlayerCharacter player; RE::PlayerCharacter::instance=&player;
-    PlayerAutoOutfitTick(false); assert(requests.back()==2);
-    ui.paused=true; PlayerAutoOutfitTick(false); assert(requests.size()==1);
-    ui.sleep=true; PlayerAutoOutfitTick(false); assert(requests.size()==1); // T is waiting, not bed
+    PlayerAutoOutfitTick(false); CHECK(requests.back()==2);
+    ui.paused=true; PlayerAutoOutfitTick(false); CHECK(requests.size()==1);
+    ui.sleep=true; PlayerAutoOutfitTick(false); CHECK(requests.size()==1); // T is waiting, not bed
     for(auto state:{RE::SIT_SLEEP_STATE::kWantToSleep,RE::SIT_SLEEP_STATE::kWaitingForSleepAnim,RE::SIT_SLEEP_STATE::kIsSleeping}) {
-        player.state.state=state; PlayerAutoOutfitTick(false); assert(requests.back()==3);
+        player.state.state=state; PlayerAutoOutfitTick(false); CHECK(requests.back()==3);
     }
     inventoryBusy=true; const int before=applied;
-    PlayerAutoOutfitTick(false); assert(applied==before);
-    inventoryBusy=false; PlayerAutoOutfitTick(false); assert(applied==before+1 && requests.back()==3);
+    PlayerAutoOutfitTick(false); CHECK(applied==before);
+    inventoryBusy=false; PlayerAutoOutfitTick(false); CHECK(applied==before+1 && requests.back()==3);
     std::cout<<"PASS paused bed-menu retries recover from a busy inventory\n";
     ui.sleep=false; const auto calls=requests.size();
-    PlayerAutoOutfitTick(false); assert(requests.size()==calls); // another paused menu
+    PlayerAutoOutfitTick(false); CHECK(requests.size()==calls); // another paused menu
     player.state.state=RE::SIT_SLEEP_STATE::kWantToSleep;
-    PlayerAutoOutfitTick(true); assert(requests.size()==calls+1 && requests.back()==3);
+    PlayerAutoOutfitTick(true); CHECK(requests.size()==calls+1 && requests.back()==3);
     player.state.state=RE::SIT_SLEEP_STATE::kNormal;
-    PlayerAutoOutfitTick(true); assert(requests.size()==calls+1); // stale event cannot dress a waiting player
+    PlayerAutoOutfitTick(true); CHECK(requests.size()==calls+1); // stale event cannot dress a waiting player
     ui.paused=false; player.state.state=RE::SIT_SLEEP_STATE::kWantToWake;
-    PlayerAutoOutfitTick(false); assert(requests.back()==2);
+    PlayerAutoOutfitTick(false); CHECK(requests.back()==2);
     const auto safe=requests.size();
     g_isOpen=true; PlayerAutoOutfitTick(false); g_isOpen=false;
     g_closePending=true; PlayerAutoOutfitTick(false); g_closePending=false;
     g_saveReady=false; PlayerAutoOutfitTick(false); g_saveReady=true;
     player.loaded=false; PlayerAutoOutfitTick(false); player.loaded=true;
     RE::PlayerCharacter::instance=nullptr; PlayerAutoOutfitTick(false);
-    assert(requests.size()==safe);
+    CHECK(requests.size()==safe);
     std::cout<<"PASS waiting/other paused menus are excluded; waking restores location; hub/load guards retained\n";
 }

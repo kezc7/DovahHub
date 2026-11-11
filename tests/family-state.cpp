@@ -1,5 +1,8 @@
+#include <cstdlib>
+#include <iostream>
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include "FamilyState.h"
-#include <cassert>
 #include <iostream>
 
 using DovahHub::Family::Decode;
@@ -32,29 +35,29 @@ namespace
 int main()
 {
     Member status;
-    assert(ReadReloadedStage(0,status) && status.stage=="child" && status.parentage=="unspecified" && !status.adopted);
-    assert(ReadReloadedStage(1,status) && status.stage=="training" && status.parentage=="unspecified" && !status.adopted);
-    assert(ReadReloadedStage(2,status) && status.stage=="adult" && status.parentage=="unspecified" && !status.adopted);
-    assert(ReadReloadedStage(3,status) && status.stage=="child" && status.parentage=="unspecified" && !status.adopted);
+    CHECK(ReadReloadedStage(0,status) && status.stage=="child" && status.parentage=="unspecified" && !status.adopted);
+    CHECK(ReadReloadedStage(1,status) && status.stage=="training" && status.parentage=="unspecified" && !status.adopted);
+    CHECK(ReadReloadedStage(2,status) && status.stage=="adult" && status.parentage=="unspecified" && !status.adopted);
+    CHECK(ReadReloadedStage(3,status) && status.stage=="child" && status.parentage=="unspecified" && !status.adopted);
     status.parentage="biological"; status.adopted=true;
-    assert(ReadReloadedStage(1,status) && status.parentage=="biological" && status.adopted);
-    assert(!ReadReloadedStage(4,status) && !ReadReloadedStage(-1,status));
+    CHECK(ReadReloadedStage(1,status) && status.parentage=="biological" && status.adopted);
+    CHECK(!ReadReloadedStage(4,status) && !ReadReloadedStage(-1,status));
     std::cout << "PASS lifecycle status does not invent or erase relationship data\n";
 
     State imported;
     auto biological=Child("Biological child",100,"biological",false,"Verified provider","provider:bio");
     Import(imported,biological);
-    assert(imported.members.size()==1 && imported.members[0].parentage=="biological" && !imported.members[0].adopted);
+    CHECK(imported.members.size()==1 && imported.members[0].parentage=="biological" && !imported.members[0].adopted);
     auto adopted=Child("Adopted child",101,"adopted",false,"Hearthfire","actor:101");
     Import(imported,adopted);
-    assert(imported.members.size()==2 && imported.members[1].parentage=="adopted" && imported.members[1].adopted);
+    CHECK(imported.members.size()==2 && imported.members[1].parentage=="adopted" && imported.members[1].adopted);
     auto unknown=Child("Unknown child",0,"unspecified",false,"Fertility Mode Reloaded","fmr-child:Unknown child");
     Import(imported,unknown);
-    assert(imported.members.size()==3 && imported.members[2].parentage=="unspecified" && !imported.members[2].adopted && imported.members[2].actor==0);
+    CHECK(imported.members.size()==3 && imported.members[2].parentage=="unspecified" && !imported.members[2].adopted && imported.members[2].actor==0);
     unknown.parentage="adopted";
     unknown.adopted=true;
     Import(imported,unknown);
-    assert(imported.members.size()==3 && imported.members[2].parentage=="unspecified" && !imported.members[2].adopted);
+    CHECK(imported.members.size()==3 && imported.members[2].parentage=="unspecified" && !imported.members[2].adopted);
     std::cout << "PASS biological, adoptive and unknown parentage remain distinct\n";
 
     State corrected;
@@ -64,18 +67,18 @@ int main()
     manual.parentage="biological";
     manual.adopted=false;
     manual.edited=true;
-    assert(Put(corrected,manual).empty());
-    assert(corrected.members[0].parentage=="biological" && !corrected.members[0].adopted);
+    CHECK(Put(corrected,manual).empty());
+    CHECK(corrected.members[0].parentage=="biological" && !corrected.members[0].adopted);
     auto providerRefresh=household;
     providerRefresh.parentage="adopted";
     providerRefresh.adopted=true;
     Import(corrected,providerRefresh);
-    assert(corrected.members[0].parentage=="biological" && !corrected.members[0].adopted);
+    CHECK(corrected.members[0].parentage=="biological" && !corrected.members[0].adopted);
     manual=corrected.members[0];
     manual.parentage="adopted";
     manual.adopted=true;
-    assert(Put(corrected,manual).empty());
-    assert(corrected.members[0].parentage=="adopted" && corrected.members[0].adopted);
+    CHECK(Put(corrected,manual).empty());
+    CHECK(corrected.members[0].parentage=="adopted" && corrected.members[0].adopted);
     std::cout << "PASS adopted/biological corrections and manual authority survive provider refresh\n";
 
     State providerCorrection;
@@ -84,37 +87,37 @@ int main()
     stale.parentage="biological";
     stale.adopted=false;
     Import(providerCorrection,stale);
-    assert(providerCorrection.members[0].parentage=="biological" && providerCorrection.members[0].adopted);
+    CHECK(providerCorrection.members[0].parentage=="biological" && providerCorrection.members[0].adopted);
     stale.parentage="adopted";
     stale.adopted=true;
     Import(providerCorrection,stale);
-    assert(providerCorrection.members[0].parentage=="adopted" && providerCorrection.members[0].adopted);
+    CHECK(providerCorrection.members[0].parentage=="adopted" && providerCorrection.members[0].adopted);
     std::cout << "PASS same-provider corrections replace stale parentage and keep household adoption\n";
 
     State merging;
     auto first=Child("First record",400,"biological",false,"Provider A","provider:a");
     auto second=Child("Second record",0,"adopted",true,"Provider B","provider:b");
-    assert(Put(merging,first).empty());
-    assert(Put(merging,second).empty());
+    CHECK(Put(merging,first).empty());
+    CHECK(Put(merging,second).empty());
     second=merging.members[1];
     second.actor=400;
     const auto beforeMerge=Encode(merging);
-    assert(!Merge(merging,second,merging.members[0].id).empty());
-    assert(Encode(merging)==beforeMerge);
+    CHECK(!Merge(merging,second,merging.members[0].id).empty());
+    CHECK(Encode(merging)==beforeMerge);
     second.edited=true;
-    assert(Merge(merging,second,merging.members[0].id).empty());
-    assert(merging.members[0].hidden && merging.members[1].parentage=="adopted" && merging.members[1].adopted);
+    CHECK(Merge(merging,second,merging.members[0].id).empty());
+    CHECK(merging.members[0].hidden && merging.members[1].parentage=="adopted" && merging.members[1].adopted);
     std::cout << "PASS conflicting merges refuse equally reliable conflicts and respect the player's correction\n";
 
     State hidden;
     auto visible=Child("Visible",500,"biological",false,"Verified provider","provider:visible");
-    assert(Put(hidden,visible).empty());
+    CHECK(Put(hidden,visible).empty());
     auto removed=Child("Removed duplicate",500,"adopted",true,"Hearthfire","actor:500");
     removed.hidden=true;
-    assert(Put(hidden,removed).empty());
-    assert(hidden.members.size()==2 && hidden.members[1].hidden);
+    CHECK(Put(hidden,removed).empty());
+    CHECK(hidden.members.size()==2 && hidden.members[1].hidden);
     Import(hidden,visible);
-    assert(hidden.members.size()==2 && hidden.members[1].hidden);
+    CHECK(hidden.members.size()==2 && hidden.members[1].hidden);
     std::cout << "PASS hidden duplicate history is retained without creating a visible duplicate\n";
 
     State repeated;
@@ -124,7 +127,7 @@ int main()
     registry.stage="training"; Import(repeated,registry);
     registry.stage="adult"; Import(repeated,registry);
     registry.stage="child"; Import(repeated,registry);
-    assert(repeated.members.size()==1 && repeated.members[0].id==id && repeated.members[0].stage=="child");
+    CHECK(repeated.members.size()==1 && repeated.members[0].id==id && repeated.members[0].stage=="child");
     std::cout << "PASS repeated provider imports are idempotent\n";
 
     Json legacy={
@@ -142,29 +145,29 @@ int main()
         })}
     };
     State migrated;
-    assert(Decode(legacy.dump(),migrated));
-    assert(migrated.members.size()==3);
-    assert(migrated.members[0].parentage=="unspecified" && !migrated.members[0].adopted &&
+    CHECK(Decode(legacy.dump(),migrated));
+    CHECK(migrated.members.size()==3);
+    CHECK(migrated.members[0].parentage=="unspecified" && !migrated.members[0].adopted &&
            migrated.members[0].actor==600 && migrated.members[0].otherParent==601);
-    assert(migrated.members[1].parentage=="biological" && migrated.members[1].adopted && migrated.members[1].edited);
-    assert(migrated.members[2].hidden && migrated.members[2].parentage=="adopted");
+    CHECK(migrated.members[1].parentage=="biological" && migrated.members[1].adopted && migrated.members[1].edited);
+    CHECK(migrated.members[2].hidden && migrated.members[2].parentage=="adopted");
     std::cout << "PASS legacy migration removes only unedited FMR relationship guesses\n";
 
     State roundTrip;
-    assert(Decode(Encode(migrated),roundTrip));
-    assert(Encode(migrated)==Encode(roundTrip));
-    assert(!Decode("{broken",roundTrip));
+    CHECK(Decode(Encode(migrated),roundTrip));
+    CHECK(Encode(migrated)==Encode(roundTrip));
+    CHECK(!Decode("{broken",roundTrip));
     auto corrupt=Json::parse(Encode(migrated));
     corrupt["members"][1]["id"]=corrupt["members"][0]["id"];
-    assert(!Decode(corrupt.dump(),roundTrip));
+    CHECK(!Decode(corrupt.dump(),roundTrip));
     corrupt=Json::parse(Encode(migrated));
     corrupt["members"][1]["actor"]=corrupt["members"][0]["actor"];
-    assert(!Decode(corrupt.dump(),roundTrip));
+    CHECK(!Decode(corrupt.dump(),roundTrip));
     std::cout << "PASS save/load round trip and corrupt visible duplicate rejection\n";
 
     Member spouse;
     spouse.name="Spouse"; spouse.role="spouse"; spouse.parentage="adopted"; spouse.adopted=true;
-    assert(Put(roundTrip,spouse).empty());
-    assert(roundTrip.members.back().parentage=="unspecified" && !roundTrip.members.back().adopted);
+    CHECK(Put(roundTrip,spouse).empty());
+    CHECK(roundTrip.members.back().parentage=="unspecified" && !roundTrip.members.back().adopted);
     std::cout << "PASS spouse records cannot carry child-only relationship classifications\n";
 }

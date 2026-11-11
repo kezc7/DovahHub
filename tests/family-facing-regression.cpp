@@ -1,4 +1,7 @@
-#include <cassert>
+#include <cstdlib>
+#include <iostream>
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -19,6 +22,9 @@ template<class T> struct Ptr { T* p=nullptr; T* get() const{return p;} };
 struct Skin { Ptr<SkinData> skinData; NiAVObject** bones=nullptr; };
 struct BSGeometry { bool hidden=false; struct Data {Ptr<Skin> skinInstance;} data; bool GetAppCulled()const{return hidden;} Data& GetGeometryRuntimeData(){return data;} };
 struct NiNode:NiAVObject { NiAVObject* head=nullptr; std::vector<BSGeometry*> shapes; };
+// Named by declarations the production block carries along (the hair tint), never called here.
+struct NiColor { float red=0, green=0, blue=0; };
+struct Actor;
 namespace BSVisit {
 enum class BSVisitControl{kContinue,kStop};
 template<class F> void TraverseScenegraphGeometries(NiNode* n,F f){for(auto* g:n->shapes)if(f(g)==BSVisitControl::kStop)break;}
@@ -37,16 +43,16 @@ int main(){
         root.world.rotate=yaw(heading);head.world.rotate=root.world.rotate*yaw(look)*basis;
         const auto savedRoot=root.world.rotate,savedHead=head.world.rotate;
         auto result=PlayerHeadPortraitRotation(&root);
-        assert(near(result*yaw(look),RE::NiMatrix3{}));
-        assert(near(savedRoot,root.world.rotate)&&near(savedHead,head.world.rotate));
+        CHECK(near(result*yaw(look),RE::NiMatrix3{}));
+        CHECK(near(savedRoot,root.world.rotate)&&near(savedHead,head.world.rotate));
         // Reusing a previously placed copy must not accumulate rotation.
         root.world.rotate=yaw(-.8f);head.world.rotate=root.world.rotate*yaw(look)*basis;
-        assert(near(result,PlayerHeadPortraitRotation(&root)));
+        CHECK(near(result,PlayerHeadPortraitRotation(&root)));
     }
-    root.head=nullptr;assert(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));root.head=&head;
-    shape.hidden=true;assert(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));shape.hidden=false;
-    skin.bones=nullptr;assert(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));skin.bones=bones;
-    data.boneData=nullptr;assert(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));data.boneData=&bone;
-    head.world.rotate.entry[0][0]=std::numeric_limits<float>::quiet_NaN();assert(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));
+    root.head=nullptr;CHECK(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));root.head=&head;
+    shape.hidden=true;CHECK(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));shape.hidden=false;
+    skin.bones=nullptr;CHECK(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));skin.bones=bones;
+    data.boneData=nullptr;CHECK(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));data.boneData=&bone;
+    head.world.rotate.entry[0][0]=std::numeric_limits<float>::quiet_NaN();CHECK(near(PlayerHeadPortraitRotation(&root),RE::NiMatrix3{}));
     std::cout<<"PASS production player-head facing: headings, look turns, bind basis, cached placement, absent/hidden/invalid skin, no input writes\n";
 }

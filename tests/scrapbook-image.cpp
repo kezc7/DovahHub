@@ -1,6 +1,9 @@
 // Scrapbook: frame shrink and JPEG writer, on a made-up frame.
+#include <cstdlib>
+#include <iostream>
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include "ScrapbookImage.h"
-#include <cassert>
 #include <cstdio>
 #include <iostream>
 #pragma comment(lib, "windowscodecs.lib")
@@ -22,30 +25,30 @@ int main(int argc, char** argv)
         }
     std::uint32_t w = 0, h = 0;
     const auto bgr = Shrink(frame, 1280, w, h);
-    assert(w == 1280 && h == 535 && bgr.size() == static_cast<std::size_t>(w) * h * 3);
+    CHECK(w == 1280 && h == 535 && bgr.size() == static_cast<std::size_t>(w) * h * 3);
     const auto* left = bgr.data() + (100 * w + 100) * 3;   // red: B G R = 0 0 200
     const auto* right = bgr.data() + (100 * w + 1200) * 3; // blue: 200 0 0
-    assert(left[0] == 0 && left[2] == 200 && right[0] == 200 && right[2] == 0);
+    CHECK(left[0] == 0 && left[2] == 200 && right[0] == 200 && right[2] == 0);
     // A smaller frame is kept at its own size.
     Frame little; little.width = 640; little.height = 360; little.pitch = 640 * 4; little.pixels.assign(640 * 4 * 360, 128);
     Shrink(little, 1280, w, h);
-    assert(w == 640 && h == 360);  // "small" is a macro in the Windows headers
+    CHECK(w == 640 && h == 360);  // "small" is a macro in the Windows headers
 
     const std::filesystem::path path = argc > 1 ? argv[1] : "scrapbook-test.jpg";
     std::uint32_t sw = 0, sh = 0;
     const auto shrunk = Shrink(frame, 1280, sw, sh);
-    assert(WriteJpeg(path, shrunk, sw, sh));
+    CHECK(WriteJpeg(path, shrunk, sw, sh));
     FILE* file = nullptr;
     fopen_s(&file, path.string().c_str(), "rb");
-    assert(file);
+    CHECK(file);
     unsigned char head[3]{};
     fread(head, 1, 3, file);
     fseek(file, 0, SEEK_END);
     const long size = ftell(file);
     fclose(file);
-    assert(head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF);  // a JPEG
-    assert(size > 1000 && size < 400000);
+    CHECK(head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF);  // a JPEG
+    CHECK(size > 1000 && size < 400000);
     // Bad input writes nothing.
-    assert(!WriteJpeg(path.parent_path() / "never.jpg", {}, 10, 10) && !std::filesystem::exists(path.parent_path() / "never.jpg"));
+    CHECK(!WriteJpeg(path.parent_path() / "never.jpg", {}, 10, 10) && !std::filesystem::exists(path.parent_path() / "never.jpg"));
     std::cout << "PASS scrapbook image: 3440x1440 shrunk to 1280x535 with colours kept, small frames untouched, JPEG written (" << size << " bytes), bad input refused\n";
 }

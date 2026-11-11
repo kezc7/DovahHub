@@ -146,21 +146,86 @@ target('dhub-preview-tests')
         os.execv(target:targetfile())
     end)
 
+-- DHUB-78: the wardrobe tests, off by default before, are built and run with everything else.
 target('dhub-wardrobe-tests')
-    set_default(false)
     set_kind('binary')
     add_files('tests/player-outfit-state.cpp', 'src/PlayerOutfitState.cpp')
     add_includedirs('src')
     add_defines('DOVAHHUB_PLAYER_OUTFIT_TEST')
     add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
 
 target('dhub-wardrobe-context-tests')
-    set_default(false)
     set_kind('binary')
     add_files('tests/player-auto-context.cpp')
+    before_build(function(target)
+        os.execv('node', { 'tests/player-auto-outfit-source.cjs' }, { curdir = os.projectdir() })
+    end)
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
 
 target('dhub-wardrobe-sleep-tests')
-    set_default(false)
     set_kind('binary')
     add_files('tests/wardrobe-sleep.cpp')
     add_undefines('NDEBUG')
+    before_build(function(target)
+        os.execv('node', { 'tests/wardrobe-sleep-source.cjs' }, { curdir = os.projectdir() })
+    end)
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
+
+-- DHUB-78: every other native test, built with DovahHub and run after every build (and so by release.ps1): a failed
+-- check fails the build. { file in tests/, extra sources, defines, the source test that writes its production code to
+-- build/*.inc first, system libraries }.
+local native_tests = {
+    { 'api-key', { 'src/HomesState.cpp' } },
+    { 'biography', { 'src/BiographyState.cpp', 'src/BiographyNarrative.cpp' }, { 'DOVAHHUB_BIOGRAPHY_TEST' } },
+    { 'body-armor' },
+    { 'body-fade-regression', {}, {}, 'body-fade-source.cjs' },
+    { 'face-tint-regression', {}, {}, 'face-tint-source.cjs' },
+    { 'family-facing-regression', {}, {}, 'family-facing-source.cjs' },
+    { 'family-state', { 'src/FamilyState.cpp' }, { 'DOVAHHUB_FAMILY_TEST' } },
+    { 'head-attachment-regression', {}, {}, 'head-attachment-source.cjs' },
+    { 'journey-text' },
+    { 'js-escape' },
+    { 'library-book-return' },
+    { 'milestone-table' },
+    { 'missing-model-regression', {}, {}, 'missing-model-source.cjs' },
+    { 'module-registry', { 'src/ModuleRegistry.cpp' }, { 'DOVAHHUB_MODULE_TEST' } },
+    { 'native-text' },
+    { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
+    { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' } },
+    { 'talk-state' },
+    { 'together-state' },
+    { 'ui-text' },
+    { 'vanilla-stats' },
+    { 'web-access', { 'src/WebAccess.cpp' }, { 'DOVAHHUB_WEB_TEST', 'WIN32_LEAN_AND_MEAN', 'NOMINMAX' }, nil, { 'ws2_32' } },
+}
+for _, t in ipairs(native_tests) do
+    target('dhub-test-' .. t[1])
+        set_kind('binary')
+        add_files('tests/' .. t[1] .. '.cpp')
+        for _, file in ipairs(t[2] or {}) do
+            add_files(file)
+        end
+        add_includedirs('src', 'build')
+        add_defines(table.unpack(t[3] or {}))
+        add_undefines('NDEBUG')
+        if t[5] then
+            add_syslinks(table.unpack(t[5]))
+        end
+        if t[4] then
+            local generator = t[4]
+            before_build(function(target)
+                os.execv('node', { 'tests/' .. generator }, { curdir = os.projectdir() })
+            end)
+        end
+        -- Run in the build folder, so a test that writes a file (scrapbook-image's JPEG) leaves the tree clean.
+        after_build(function(target)
+            os.execv(target:targetfile(), {}, { curdir = target:targetdir() })
+        end)
+end

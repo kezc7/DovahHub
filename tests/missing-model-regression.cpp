@@ -1,6 +1,9 @@
+#include <cstdlib>
+#include <iostream>
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include <algorithm>
 #include <array>
-#include <cassert>
 #include <cstdint>
 #include <iostream>
 #include <memory>
@@ -80,23 +83,23 @@ struct Scene {
 int main(){
  RE::TESObjectARMO humanoid{1},beast{2};RE::TESNPC npc{&humanoid};RE::TESRace race;race.skin=&beast;RE::Actor actor{&npc,&race};
  using namespace DovahHub;
- successful=&beast;assert(LoadCreaturePreview(&actor));assert((tried==std::vector<RE::TESObjectARMO*>{&humanoid,&beast}));
- tried.clear();successful=&humanoid;assert(LoadCreaturePreview(&actor));assert(tried.size()==1);
- tried.clear();race.skin=&humanoid;successful=nullptr;assert(!LoadCreaturePreview(&actor));assert(tried.size()==1);
- tried.clear();npc.skin=nullptr;race.skin=nullptr;assert(!LoadCreaturePreview(&actor));assert(tried.empty());
- race.skin=&beast;successful=&beast;assert(LoadCreaturePreview(&actor));
- tried.clear();race.data.flags.face=true;assert(!LoadCreaturePreview(&actor));assert(tried.empty());
- assert(!LoadCreaturePreview(nullptr));
+ successful=&beast;CHECK(LoadCreaturePreview(&actor));CHECK((tried==std::vector<RE::TESObjectARMO*>{&humanoid,&beast}));
+ tried.clear();successful=&humanoid;CHECK(LoadCreaturePreview(&actor));CHECK(tried.size()==1);
+ tried.clear();race.skin=&humanoid;successful=nullptr;CHECK(!LoadCreaturePreview(&actor));CHECK(tried.size()==1);
+ tried.clear();npc.skin=nullptr;race.skin=nullptr;CHECK(!LoadCreaturePreview(&actor));CHECK(tried.empty());
+ race.skin=&beast;successful=&beast;CHECK(LoadCreaturePreview(&actor));
+ tried.clear();race.data.flags.face=true;CHECK(!LoadCreaturePreview(&actor));CHECK(tried.empty());
+ CHECK(!LoadCreaturePreview(nullptr));
  Scene live,copy;
- assert(PrivateFaceInCopy(&live.root,&copy.root,live.face.get())==copy.face.get());
+ CHECK(PrivateFaceInCopy(&live.root,&copy.root,live.face.get())==copy.face.get());
  copy.head->data.shaderProperty=live.head->data.shaderProperty;
- assert(!PrivateFaceInCopy(&live.root,&copy.root,live.face.get()));assert(!live.head->culled);
+ CHECK(!PrivateFaceInCopy(&live.root,&copy.root,live.face.get()));CHECK(!live.head->culled);
  copy.head->data.shaderProperty=std::make_shared<RE::BSShaderProperty>();
  copy.root.children.push_back(live.armor);
- assert(!PrivateFaceInCopy(&live.root,&copy.root,live.face.get()));copy.root.children.pop_back();
- RE::NiNode absent;assert(!PrivateFaceInCopy(&live.root,&copy.root,&absent));
- copy.face->name="different";assert(!PrivateFaceInCopy(&live.root,&copy.root,live.face.get()));copy.face->name="face";
- assert(FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));
+ CHECK(!PrivateFaceInCopy(&live.root,&copy.root,live.face.get()));copy.root.children.pop_back();
+ RE::NiNode absent;CHECK(!PrivateFaceInCopy(&live.root,&copy.root,&absent));
+ copy.face->name="different";CHECK(!PrivateFaceInCopy(&live.root,&copy.root,live.face.get()));copy.face->name="face";
+ CHECK(FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));
  auto sourceSkin=std::make_shared<RE::NiSkinInstance>();auto skin=std::make_shared<RE::NiSkinInstance>();
  sourceSkin->skinData=skin->skinData=std::make_shared<RE::NiSkinData>();skin->skinData->count=1;
  std::array<RE::NiAVObject*,1> sourceBones{live.face.get()},copyBones{copy.face.get()};
@@ -104,21 +107,21 @@ int main(){
  sourceSkin->bones=sourceBones.data();sourceSkin->boneWorldTransforms=sourceTransforms.data();sourceSkin->rootParent=&live.root;
  skin->bones=copyBones.data();skin->boneWorldTransforms=copyTransforms.data();skin->rootParent=&copy.root;
  live.head->data.skinInstance=sourceSkin;copy.head->data.skinInstance=skin;
- assert(FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));
- copy.head->data.skinInstance=sourceSkin;assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copy.head->data.skinInstance=skin;
- skin->bones=sourceBones.data();assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));skin->bones=copyBones.data();
- skin->boneWorldTransforms=sourceTransforms.data();assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));skin->boneWorldTransforms=copyTransforms.data();
- copyBones[0]=live.face.get();assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copyBones[0]=copy.face.get();
- copyTransforms[0]=&live.face->world;assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copyTransforms[0]=&copy.face->world;
- skin->rootParent=&live.root;assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));skin->rootParent=&copy.root;
- copy.head->data.shaderProperty->fadeNode=&live.root;assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copy.head->data.shaderProperty->fadeNode=&copy.root;
+ CHECK(FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));
+ copy.head->data.skinInstance=sourceSkin;CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copy.head->data.skinInstance=skin;
+ skin->bones=sourceBones.data();CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));skin->bones=copyBones.data();
+ skin->boneWorldTransforms=sourceTransforms.data();CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));skin->boneWorldTransforms=copyTransforms.data();
+ copyBones[0]=live.face.get();CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copyBones[0]=copy.face.get();
+ copyTransforms[0]=&live.face->world;CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copyTransforms[0]=&copy.face->world;
+ skin->rootParent=&live.root;CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));skin->rootParent=&copy.root;
+ copy.head->data.shaderProperty->fadeNode=&live.root;CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));copy.head->data.shaderProperty->fadeNode=&copy.root;
  auto tree=std::make_shared<RE::BSFlattenedBoneTree>();RE::BSFlattenedBoneTree::Bone flatBone;tree->data={&flatBone,1};copy.root.children.push_back(tree);
- copyTransforms[0]=&flatBone.world;assert(FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));
+ copyTransforms[0]=&flatBone.world;CHECK(FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));
  auto sourceTree=std::make_shared<RE::BSFlattenedBoneTree>();sourceTree->data={&flatBone,1};live.root.children.push_back(sourceTree);
- assert(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));live.root.children.pop_back();
+ CHECK(!FaceSkinIsPrivate(&live.root,&copy.root,copy.face.get()));live.root.children.pop_back();
  copy.head->culled=copy.hair->culled=copy.face->culled=true;
- assert(KeepOnlyFaceGeometry(&copy.root,copy.face.get()));assert(!copy.head->culled && !copy.hair->culled && !copy.face->culled && copy.armor->culled);
- assert(!live.head->culled && !live.armor->culled && sourceBones[0]==live.face.get() && sourceTransforms[0]==&live.face->world);
- RE::NiNode empty;copy.armor->culled=false;assert(!KeepOnlyFaceGeometry(&copy.root,&empty));assert(!copy.armor->culled);
+ CHECK(KeepOnlyFaceGeometry(&copy.root,copy.face.get()));CHECK(!copy.head->culled && !copy.hair->culled && !copy.face->culled && copy.armor->culled);
+ CHECK(!live.head->culled && !live.armor->culled && sourceBones[0]==live.face.get() && sourceTransforms[0]==&live.face->world);
+ RE::NiNode empty;copy.armor->culled=false;CHECK(!KeepOnlyFaceGeometry(&copy.root,&empty));CHECK(!copy.armor->culled);
  std::cout<<"PASS transformed-race skin fallback, exact face isolation, private shaders/skin links, flattened bones and source immutability\n";
 }

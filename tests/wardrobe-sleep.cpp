@@ -1,6 +1,8 @@
-#undef NDEBUG
+#include <cstdlib>
+#include <iostream>
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include <array>
-#include <cassert>
 #include <iostream>
 #include <map>
 #include <string>
@@ -23,30 +25,30 @@ int main(){
     RE::Location home{{1}},city{{2}},tavern{{3}},wilds{{}};
     RE::Actor actor;actor.location=&home;
     for(int state=0;state<=8;++state){actor.state.state=static_cast<RE::SIT_SLEEP_STATE>(state);
-        assert(WardrobeSituationOf(&actor)==(state==7?kWardrobeSleep:kWardrobeHome));}
+        CHECK(WardrobeSituationOf(&actor)==(state==7?kWardrobeSleep:kWardrobeHome));}
     for(auto state:{RE::SIT_SLEEP_STATE::kNormal,RE::SIT_SLEEP_STATE::kWantToSleep,RE::SIT_SLEEP_STATE::kWaitingForSleepAnim,RE::SIT_SLEEP_STATE::kNormal}){
-        actor.state.state=state;assert(WardrobeSituationOf(&actor)==kWardrobeHome);}
+        actor.state.state=state;CHECK(WardrobeSituationOf(&actor)==kWardrobeHome);}
     g_wardrobe.assignments={{"Zora",1},{"Lydia",6}};
     g_wardrobe.situations={{"Zora",{0,0,2,-1}},{"Lydia",{0,0,3,4}}};
     actor.state.state=RE::SIT_SLEEP_STATE::kNormal;
-    assert(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==2);
-    assert(WardrobeResolve("Lydia",WardrobeSituationOf(&actor))==3);
+    CHECK(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==2);
+    CHECK(WardrobeResolve("Lydia",WardrobeSituationOf(&actor))==3);
     actor.state.state=RE::SIT_SLEEP_STATE::kIsSleeping;
-    assert(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==0); // intentional own-outfit Bed choice
-    assert(WardrobeResolve("Lydia",WardrobeSituationOf(&actor))==4);
+    CHECK(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==0); // intentional own-outfit Bed choice
+    CHECK(WardrobeResolve("Lydia",WardrobeSituationOf(&actor))==4);
     actor.state.state=RE::SIT_SLEEP_STATE::kWantToWake;
-    assert(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==2);
-    actor.location=&city;assert(WardrobeSituationOf(&actor)==kWardrobeTown);
-    actor.location=&tavern;assert(WardrobeSituationOf(&actor)==kWardrobeTown);
-    actor.location=&wilds;assert(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
-    actor.location=nullptr;assert(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
+    CHECK(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==2);
+    actor.location=&city;CHECK(WardrobeSituationOf(&actor)==kWardrobeTown);
+    actor.location=&tavern;CHECK(WardrobeSituationOf(&actor)==kWardrobeTown);
+    actor.location=&wilds;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
+    actor.location=nullptr;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
     RE::Location bedroom{{3},&home},district{{},&city},cycle{{}};
-    actor.location=&bedroom;assert(WardrobeSituationOf(&actor)==kWardrobeHome);
-    actor.location=&district;assert(WardrobeSituationOf(&actor)==kWardrobeTown);
-    cycle.parentLoc=&cycle;actor.location=&cycle;assert(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
-    actor.state.state=RE::SIT_SLEEP_STATE::kIsSleeping;assert(WardrobeSituationOf(&actor)==kWardrobeSleep);
-    g_wardrobe.situations["Lydia"][3]=0;assert(WardrobeResolve("Lydia",kWardrobeSleep)==6);
-    g_wardrobe.situations["Lydia"][3]=99;assert(WardrobeResolve("Lydia",kWardrobeSleep)==6);
-    assert(WardrobeResolve("unassigned",kWardrobeHome)==0);
+    actor.location=&bedroom;CHECK(WardrobeSituationOf(&actor)==kWardrobeHome);
+    actor.location=&district;CHECK(WardrobeSituationOf(&actor)==kWardrobeTown);
+    cycle.parentLoc=&cycle;actor.location=&cycle;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
+    actor.state.state=RE::SIT_SLEEP_STATE::kIsSleeping;CHECK(WardrobeSituationOf(&actor)==kWardrobeSleep);
+    g_wardrobe.situations["Lydia"][3]=0;CHECK(WardrobeResolve("Lydia",kWardrobeSleep)==6);
+    g_wardrobe.situations["Lydia"][3]=99;CHECK(WardrobeResolve("Lydia",kWardrobeSleep)==6);
+    CHECK(WardrobeResolve("unassigned",kWardrobeHome)==0);
     std::cout<<"PASS production wardrobe classifier/resolver: only actual sleep uses Bed; pending/walk/sit/wake use location; Zora/Lydia slots, defaults and fallbacks unchanged\n";
 }
