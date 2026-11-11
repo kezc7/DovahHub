@@ -1,3 +1,10 @@
+# 0.97.7-beta
+Release candidate.
+- Mods with a tab in DovahHub can show a creature in 3D on their own page and save a picture of it. A creature can be one nearby, or one built from its records with a saddle and a different coat, so horses stabled far away can be shown too. You can turn it with the mouse, the wheel or the right stick, and zoom with the triggers. For mod authors: RequestPreview to ReleasePreview in DovahHub_API.h, and mod.requestPreview, showPreview and capturePreview on the page.
+- The character card shows your coat of arms from DovahHeraldry in its corner, and redraws when you change them.
+- A preview on a mod's tab now ends when you leave that tab.
+- Checked in the browser with simulated game data, and built in Release. In-game drawing remains to be tested.
+
 # 0.97.6-beta
 Release candidate.
 - Module tabs inside DovahHub now wear the open theme everywhere: the panel corners and the drop-down arrows follow Skyrim menus and its red, pink, green and blue variants instead of staying gold, and drop-down edges match the theme's lines.
