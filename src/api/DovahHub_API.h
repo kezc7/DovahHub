@@ -15,6 +15,8 @@
 // section tab and the "libraryOpen" request.
 // DovahHub 0.97.4 appends the game-thread pump: RunOnGameThread, IsGameThread and GameThreadId (HasPump).
 // DovahGameThread.h, beside this header, uses it when it's there and hooks the frame itself when it isn't.
+// DovahHub 0.97.7 appends creature previews for module tabs: RequestPreview to ReleasePreview (HasPreviews),
+// and the page's mod.requestPreview, mod.showPreview and mod.capturePreview.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -166,6 +168,17 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWithStoryMessages = 9604;  // PackVersion(0, 96, 4): kMsgStoryEvent
     inline constexpr std::uint32_t kHostWithKeepsakes = 9700;  // PackVersion(0, 97, 0): GetBestiaryJson to RemoveLibraryEntry
     inline constexpr std::uint32_t kHostWithPump = 9704;  // PackVersion(0, 97, 4): RunOnGameThread, IsGameThread, GameThreadId
+    inline constexpr std::uint32_t kHostWithPreviews = 9707;  // PackVersion(0, 97, 7): RequestPreview to ReleasePreview
+
+    using PreviewHandle = std::uint32_t;  // 0 = none
+    // A capture's state (GetCaptureStatus). Unknown: no such ticket.
+    enum class CaptureStatus : std::int32_t
+    {
+        Pending = 0,
+        Saved = 1,
+        Failed = 2,
+        Unknown = 3,
+    };
 
     // Only RegisterModule, UnregisterModule and AddSettings (and from 0.95.0 AddStoryEvent, AddSection and
     // SetSettingStatus) may be called off the game thread (some loaders send kDataLoaded from a loading thread). Every call marked "Game thread" returns NotReady (and logs it)
@@ -384,6 +397,57 @@ namespace DOVAHHUB_API
         bool (*IsGameThread)();
         // That thread's id; 0 before the first frame, or when the hook couldn't be installed.
         std::uint32_t (*GameThreadId)();
+
+        // ---- appended in 0.97.7: check HasPreviews(api) first ---------------------------------------------
+        // Creature (or person) previews on your tab, drawn by the game as DovahHub's Companions and Character
+        // pages are, and stills of them saved as PNG. Game thread: off it they return NotReady (and log it).
+        // Every request, reuse, show, capture and release is logged with your module's name.
+        //
+        // DovahHub has one 3D surface, shared by People, Companions, Family, Wardrobe, Character and every
+        // module: one preview is on screen at a time, and only while your tab is the open one. Leaving the tab
+        // hides it. The copies behind previews are never freed (freeing one crashed the game's allocator); they
+        // are kept for the session, which is why each module has limits:
+        //   - at most 2 loaded actors whose live 3D is copied (RequestPreview answers Refused for a third);
+        //     ask with "base" instead, which is never limited this way;
+        //   - at most 48 different looks built from records ("base"); the same look again reuses its copy.
+        // Handles are dropped on every load and when DovahHub closes: ask again after "tabShown".
+        //
+        // json is one of:
+        //   {"actor":"Skyrim.esm|0x109E3"}: that actor. Loaded nearby: a copy of its live 3D, with everything it
+        //       shows now (worn saddle, runtime coat). Not loaded: a copy built from its base record and race.
+        //   {"base":"Skyrim.esm|0x68D6E", "race":"...", "sex":0|1, "skin":"...", "armor":["...", ...],
+        //    "overrides":[{"match":"actors\\horse\\horse", "diffuse":"textures\\MyMod\\coat.dds"}]}:
+        //       built from records, for anyone, loaded or not: the race's skeleton (the base's race when "race" is
+        //       left out), the skin ("skin", else the base's, else the race's), and each armour's models for that
+        //       race (a saddle). An override swaps the diffuse texture of every shape whose name is "match", or
+        //       whose diffuse path starts with "match" (with or without "textures\"), on the copy only. An
+        //       override that matches no shape is logged, not an error. At most 8 armours and 16 overrides.
+        //   Either may add "frame":"head" (start closer in; "full" is the default) and "pose":"default" (the
+        //   only pose for now).
+        // Ok; InvalidArgument (bad JSON, keys not in the "Plugin.esp|0x1234" form; the log says why), NotFound
+        // (a record isn't in the load order, or isn't the right kind), NoSave, Refused (a limit above).
+        Result (*RequestPreview)(ModuleId module, const char* json, PreviewHandle* outHandle);
+        // Draws the preview in the element with that id inside your tab (letters, digits, '-' and '_'), which
+        // must be on screen. It turns with the mouse (drag), the wheel and the right stick, and zooms with the
+        // triggers. NotReady when DovahHub isn't open; the page skips it while your tab isn't the open one.
+        // The page side does the same with mod.showPreview(element, handle) (MODULE-STYLE.md).
+        Result (*ShowPreview)(PreviewHandle handle, const char* elementId);
+        // Takes it off the surface. Ok when it wasn't shown.
+        Result (*HidePreview)(PreviewHandle handle);
+        // Saves what the shown preview looks like, at width x height pixels: the centre of the element with
+        // that shape, scaled down (never up; a size bigger than the element on screen fails). 0 x 0 keeps the
+        // element's size. The preview must be shown and drawn (DovahHub waits up to about ten seconds for it).
+        // One capture at a time across DovahHub: Busy while another is waiting. NotReady when the handle isn't
+        // the one shown. The file is modules/<id>/captures/<ticket>.png in DovahHub's view folder, kept until
+        // you delete it; that path also works as an <img src> on your page.
+        Result (*CapturePreview)(PreviewHandle handle, std::uint32_t width, std::uint32_t height, std::uint64_t* outTicket);
+        // Any thread.
+        CaptureStatus (*GetCaptureStatus)(std::uint64_t ticket);
+        // Any thread. The saved file's path inside DovahHub's view folder ("modules/stable/captures/....png"),
+        // "" until it's Saved. The pointer stays valid for the session.
+        const char* (*GetCapturePath)(std::uint64_t ticket);
+        // Hides it if it's shown and drops the handle. The copy stays with DovahHub for the session.
+        Result (*ReleasePreview)(PreviewHandle handle);
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -409,6 +473,13 @@ namespace DOVAHHUB_API
     inline bool HasPump(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithPump && api->RunOnGameThread && api->IsGameThread && api->GameThreadId;
+    }
+
+    // True when the host serves RequestPreview, ShowPreview, HidePreview, CapturePreview, GetCaptureStatus,
+    // GetCapturePath and ReleasePreview (and the page's mod.requestPreview, showPreview and capturePreview).
+    inline bool HasPreviews(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithPreviews && api->RequestPreview && api->ReleasePreview;
     }
 
     // True when the host sends kMsgStoryEvent and the player's outfit fields in kMsgOutfitChanged.
