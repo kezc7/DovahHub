@@ -85,18 +85,25 @@ target('dhub-pump-tests')
         os.execv(target:targetfile())
     end)
 
--- Save-isolation regression, independent of the game runtime.
+-- Save-isolation regression, independent of the game runtime. dhub-choice, dhub-homes and dhub-preview run after every
+-- build too (DHUB-73): a failed check fails the build.
 target('dhub-choice-tests')
     set_kind('binary')
     add_files('tests/character-choices.cpp')
     add_includedirs('src')
     add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
 
 target('dhub-homes-tests')
     set_kind('binary')
     add_files('tests/homes-state.cpp', 'src/HomesState.cpp')
     add_includedirs('src')
     add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
 
 -- DHUB-51: the module creature previews' rules (src/ModulePreviews.h). Built with DovahHub and run after every
 -- build: a failed check fails the build.
@@ -125,6 +132,9 @@ target('dhub-preview-tests')
     add_files('tests/preview-appearance.cpp')
     add_includedirs('src')
     add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
 
 target('dhub-wardrobe-tests')
     set_default(false)

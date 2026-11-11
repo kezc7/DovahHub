@@ -1,9 +1,11 @@
 #include "PreviewAppearance.h"
-#undef NDEBUG
-#include <cassert>
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <string>
+
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 
 int main()
 {
@@ -18,15 +20,15 @@ int main()
     };
     const auto original = keyFor({ "FemaleHead", "textures/actors/character/female/femalehead.dds", "Hair", "textures/hair/a.dds" });
     std::map<PreviewAppearance, int> retained{ { original, 1 } };
-    assert(retained.contains(keyFor({ "FemaleHead", "textures/actors/character/female/femalehead.dds", "Hair", "textures/hair/a.dds" })));
+    CHECK(retained.contains(keyFor({ "FemaleHead", "textures/actors/character/female/femalehead.dds", "Hair", "textures/hair/a.dds" })));
     // Piece boundaries count: moving text between two pieces is another look.
-    assert(keyFor({ "ab", "c" }) != keyFor({ "a", "bc" }));
+    CHECK(keyFor({ "ab", "c" }) != keyFor({ "a", "bc" }));
 
     auto changed = original;
     const auto add = [&] {
-        assert(!retained.contains(changed));
+        CHECK(!retained.contains(changed));
         retained.emplace(changed, 2);
-        assert(retained.at(original) == 1);
+        CHECK(retained.at(original) == 1);
     };
     changed.actor++; add();
     changed = original; changed.outfit++; add();
@@ -39,16 +41,16 @@ int main()
     changed = original; changed.headParts[1]++; add();
     changed = original; changed.face[0]++; add();
     changed = keyFor({ "FemaleHead", "textures/actors/character/female/femalehead.dds", "Hair", "textures/hair/b.dds" }); add();
-    assert(retained.size() == 12);
+    CHECK(retained.size() == 12);
     std::cout << "PASS preview appearance: the same look reuses its copy; outfit/race/body/face/hair/mesh changes keep separate copies\n";
 
     // At most kPreviewCopiesPerPerson copies per person, counted apart for each person.
     DovahHub::PreviewCopyBudget budget;
     for (int i = 0; i < DovahHub::kPreviewCopiesPerPerson; ++i) {
-        assert(!budget.Full(0x14));
+        CHECK(!budget.Full(0x14));
         budget.Add(0x14);
     }
-    assert(budget.Full(0x14) && budget.Made(0x14) == DovahHub::kPreviewCopiesPerPerson);
-    assert(!budget.Full(0xA2C94) && budget.Made(0xA2C94) == 0);
+    CHECK(budget.Full(0x14) && budget.Made(0x14) == DovahHub::kPreviewCopiesPerPerson);
+    CHECK(!budget.Full(0xA2C94) && budget.Made(0xA2C94) == 0);
     std::cout << "PASS preview copies: bounded per person\n";
 }
