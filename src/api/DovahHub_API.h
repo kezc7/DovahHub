@@ -21,6 +21,8 @@
 // (HasSelfTest), run from Settings > Diagnostics > Run self-test when DovahHub.ini [Debug] bSelfTest=1.
 // DovahHub 0.98.2 lets go of unused preview copies built from records, so "base" previews have no looks limit
 // (HasFreedPreviews). Nothing in the table changes.
+// DovahHub 0.98.3 appends GetFamilyJson (HasFamily): the spouse and children of DovahHub's Family tab, and sends
+// kMsgFamilyChanged when they change.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -175,6 +177,7 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWithPreviews = 9707;  // PackVersion(0, 97, 7): RequestPreview to ReleasePreview
     inline constexpr std::uint32_t kHostWithSelfTest = 9800;  // PackVersion(0, 98, 0): RegisterSelfTest, ReportSelfTestStep, FinishSelfTest
     inline constexpr std::uint32_t kHostWithFreedPreviews = 9802;  // PackVersion(0, 98, 2): no looks limit on "base" previews
+    inline constexpr std::uint32_t kHostWithFamily = 9803;  // PackVersion(0, 98, 3): GetFamilyJson, kMsgFamilyChanged
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;
@@ -506,6 +509,25 @@ namespace DOVAHHUB_API
         //     so), because freeing it could free the cache's own data.
         // Copies of a loaded actor's live 3D ("actor") are unchanged: never freed, at most 2 actors per module.
         // Handles, ShowPreview, CapturePreview and ReleasePreview work as before.
+
+        // ---- appended in 0.98.3: check HasFamily(api) first ------------------------------------------------------
+        // Game thread. The loaded character's family as DovahHub's Family tab has it: what the player set there, and
+        // what DovahHub read from marriage, Hearthfire adoption and Fertility Mode Reloaded. People the player
+        // removed from Family aren't listed. kMsgFamilyChanged (below) says when to read it again.
+        //   {"spouses":[{"key":"Skyrim.esm|0x13BAB","name":"Lydia","dead":false,"source":"Marriage quest"}],
+        //    "children":[{"key":"Skyrim.esm|0x1A2B3","name":"Lucia","stage":"child","parentage":"adopted",
+        //                 "adopted":true,"otherParent":"Skyrim.esm|0x13BAB","birthOrder":null,"dead":false,
+        //                 "source":"Hearthfire"}]}
+        // key: the actor, "" when the family has a child with no actor yet (a Fertility Mode baby). otherParent: the
+        // child's other parent, "" when not set. stage: "baby", "child", "training", "adult" or "unspecified".
+        // parentage: "biological", "adopted" or "unspecified"; adopted: taken into the household (a biological child
+        // can be both). birthOrder: 1 for the eldest, when the source records it (Fertility Mode Reloaded's
+        // registry), else null; children are listed eldest first where it's known, then in the order DovahHub met
+        // them. source: "Manual", "Marriage quest", "Hearthfire" or "Fertility Mode Reloaded". Several spouses can be
+        // listed when the player set them so.
+        // {"error":"called off the game thread"} off it; {"error":"no save loaded"} before a save is in the world.
+        // The pointer is valid until the next call on the game thread.
+        const char* (*GetFamilyJson)();
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -552,6 +574,12 @@ namespace DOVAHHUB_API
     inline bool HasFreedPreviews(const DovahHubApi1* api)
     {
         return HasPreviews(api) && api->hostVersionNumber >= kHostWithFreedPreviews;
+    }
+
+    // True when the host serves GetFamilyJson and sends kMsgFamilyChanged.
+    inline bool HasFamily(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithFamily && api->GetFamilyJson;
     }
 
     // True when the host sends kMsgStoryEvent and the player's outfit fields in kMsgOutfitChanged.
@@ -618,4 +646,8 @@ namespace DOVAHHUB_API
     // the count it was earned at. subject is "" when there's none. text is the story's English sentence;
     // dates are the game's English. Ids only grow within a save.
     inline constexpr std::uint32_t kMsgStoryEvent = 0x44484205;
+    // 'DHB' 6   from 0.98.3: the loaded character's family changed: {"reason":"edit"|"found"|"load"}. "edit": the player
+    // changed Family; "found": DovahHub read a new spouse or child from the game or Fertility Mode; "load": a save was
+    // loaded (or a new game started). Read GetFamilyJson again. On the game thread, at most once per change.
+    inline constexpr std::uint32_t kMsgFamilyChanged = 0x44484206;
 }
