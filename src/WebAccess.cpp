@@ -52,6 +52,9 @@ namespace DovahHub::Web
             "dovahhubClearAutoPortraits", "dovahhubDismissCompanion", "dovahhubSetCutout",
             // DHUB-74: the self-test changes the save and draws in the game's 3D view.
             "dovahhubSelfTestRun", "dovahhubSelfTestPage",
+            // DHUB-75: a module's preview is built, drawn and captured in the game's 3D view, and counts against the
+            // module's limits for the session.
+            "dovahhubRequestModulePreview", "dovahhubLoadModulePreview", "dovahhubCaptureModulePreview",
         };
 
         // The in-game menu's own opening and closing; a browser page keeps running regardless.
