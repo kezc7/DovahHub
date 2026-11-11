@@ -1,6 +1,9 @@
 #include "pch.h"
 #include "UiText.h"
 #include "Family.h"
+#include "ApiKey.h"
+#include "ModuleHost.h"
+#include "api/DovahHub_API.h"
 #include <algorithm>
 #include <cctype>
 #include <mutex>
@@ -16,10 +19,26 @@ namespace DovahHub::Family
         std::uint64_t epoch=1; // runtime save boundary, never a family identity
         std::mutex mutex;
         std::optional<std::unordered_set<RE::FormID>> candidates;
+        std::string sentSignature;  // what modules last heard the family was (DHUB-79); under mutex
         bool storageSearched=false;
         RE::FormID storageQuest=0;
         constexpr std::uint32_t kVersion=1;
         constexpr std::uint32_t kMaxBytes=512*1024;
+
+        // DHUB-79: modules hear kMsgFamilyChanged when what GetFamilyJson gives changes. Called under mutex; the message is
+        // sent by the caller after the lock is released, since a module may read the family as soon as it hears.
+        bool FamilyChangedLocked()
+        {
+            auto signature=ApiSignature(state);
+            if (signature==sentSignature) return false;
+            sentSignature=std::move(signature);
+            return true;
+        }
+        void TellModules(const char* reason)
+        {
+            logger::info("DovahHub: family changed ({}); modules told", reason);
+            DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgFamilyChanged, Json({{"reason",reason}}).dump());
+        }
 
         std::string Lower(std::string_view value)
         {
@@ -170,16 +189,20 @@ namespace DovahHub::Family
     }
     nlohmann::json Snapshot(bool quiet)
     {
+        bool found=false;
+        Json out;
+        {
         const std::lock_guard lock{mutex};
         auto* player=RE::PlayerCharacter::GetSingleton();
         const bool available=player && player->Is3DLoaded();
-        Json out={{"available",available},{"epoch",epoch},{"player",{{"name",available ? Name(player) : "Your character"},
+        out={{"available",available},{"epoch",epoch},{"player",{{"name",available ? Name(player) : "Your character"},
             {"refId",available ? player->GetFormID() : 0},{"loaded",available}}},
             {"members",Json::array()},{"providers",Json::array()}};
         if (!available) return out;
         ImportAliases("BYOHRelationshipAdoption",out["providers"]);
         ImportAliases("RelationshipMarriageFIN",out["providers"]);
         ImportFertility(out["providers"]);
+        found=FamilyChangedLocked();
         for (const auto& member:state.members) {
             if (member.hidden) continue;
             auto row=ToJson(member);
@@ -192,6 +215,8 @@ namespace DovahHub::Family
             out["members"].push_back(std::move(row));
         }
         if (!quiet) logger::info("DovahHub: family snapshot {} members, {} source status entries",out["members"].size(),out["providers"].size());
+        }
+        if (found) TellModules("found");
         return out;
     }
     nlohmann::json Search(std::string_view query)
@@ -222,7 +247,20 @@ namespace DovahHub::Family
         for (std::size_t i=0;i<std::min<std::size_t>(60,matches.size());++i) out["candidates"].push_back(ActorInfo(matches[i]));
         return out;
     }
+    // The page's edit; modules hear about it once the lock is released (DHUB-79).
+    std::string ChangeLocked(std::string_view payload);
     std::string Change(std::string_view payload)
+    {
+        auto result=ChangeLocked(payload);
+        bool changed=false;
+        if (result.empty()) {
+            const std::lock_guard lock{mutex};
+            changed=FamilyChangedLocked();
+        }
+        if (changed) TellModules("edit");
+        return result;
+    }
+    std::string ChangeLocked(std::string_view payload)
     {
         const std::lock_guard lock{mutex};
         auto* player=RE::PlayerCharacter::GetSingleton();
@@ -281,5 +319,30 @@ namespace DovahHub::Family
     void Revert()
     {
         const std::lock_guard lock{mutex}; state={}; ++epoch; candidates.reset(); storageSearched=false; storageQuest=0;
+    }
+
+    std::string ApiJson()
+    {
+        auto* player=RE::PlayerCharacter::GetSingleton();
+        if (!DovahHub::Core::SaveReady() || !player || !player->Is3DLoaded()) return R"({"error":"no save loaded"})";
+        const std::lock_guard lock{mutex};
+        const auto actor=[](std::uint32_t id) {
+            ApiActor out;
+            if (auto* found=id ? RE::TESForm::LookupByID<RE::Actor>(id) : nullptr) {
+                out.key=DovahHub::ApiKey(DovahHub::Core::ActorKey(id));
+                out.dead=found->IsDead();
+            }
+            return out;
+        };
+        return Family::ApiJson(state,actor).dump(-1,' ',false,Json::error_handler_t::replace);
+    }
+
+    void OnLoaded()
+    {
+        {
+            const std::lock_guard lock{mutex};
+            sentSignature=ApiSignature(state);
+        }
+        TellModules("load");
     }
 }

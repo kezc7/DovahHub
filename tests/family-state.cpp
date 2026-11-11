@@ -170,4 +170,47 @@ int main()
     CHECK(Put(roundTrip,spouse).empty());
     CHECK(roundTrip.members.back().parentage=="unspecified" && !roundTrip.members.back().adopted);
     std::cout << "PASS spouse records cannot carry child-only relationship classifications\n";
+
+    // DHUB-79: GetFamilyJson. Keys from the game, removed members left out, registry children first in birth order.
+    {
+        State family;
+        Member wife; wife.name="Lydia"; wife.role="spouse"; wife.actor=0x13BAB; wife.source="Marriage quest"; wife.sourceKey="actor:1";
+        CHECK(Put(family,wife).empty());
+        CHECK(Put(family,Child("Lucia",0x1A2B3,"adopted",true,"Hearthfire","actor:2")).empty());
+        family.members.back().otherParent=0x13BAB;
+        Member first=Child("Aela the Younger",0,"unspecified",false,"Fertility Mode Reloaded","fmr-child:Aela the Younger"); first.stage="baby";
+        Member second=Child("Bran",0x2222,"unspecified",false,"Fertility Mode Reloaded","fmr-child:Bran"); second.stage="training";
+        Import(family,first); Import(family,second);
+        Member gone=Child("Gone",0x3333,"biological",false,"Manual",""); CHECK(Put(family,gone).empty());
+        family.members.back().hidden=true;
+        const auto actor=[](std::uint32_t id) {
+            DovahHub::Family::ApiActor out;
+            if (id==0x13BAB) out.key="Skyrim.esm|0x13BAB";
+            else if (id==0x1A2B3) out.key="Skyrim.esm|0x1A2B3";
+            else if (id==0x2222) { out.key="Fertility Mode.esm|0x2222"; out.dead=true; }
+            return out;
+        };
+        const auto api=DovahHub::Family::ApiJson(family,actor);
+        CHECK(api["spouses"].size()==1 && api["spouses"][0]["key"]=="Skyrim.esm|0x13BAB" && api["spouses"][0]["name"]=="Lydia" &&
+              api["spouses"][0]["source"]=="Marriage quest" && api["spouses"][0]["dead"]==false && !api["spouses"][0].contains("stage"));
+        const auto& kids=api["children"];
+        CHECK(kids.size()==3);  // the removed one is left out
+        CHECK(kids[0]["name"]=="Aela the Younger" && kids[0]["birthOrder"]==1 && kids[0]["key"]=="" && kids[0]["stage"]=="baby");
+        CHECK(kids[1]["name"]=="Bran" && kids[1]["birthOrder"]==2 && kids[1]["dead"]==true && kids[1]["key"]=="Fertility Mode.esm|0x2222");
+        CHECK(kids[2]["name"]=="Lucia" && kids[2]["birthOrder"].is_null() && kids[2]["otherParent"]=="Skyrim.esm|0x13BAB" &&
+              kids[2]["parentage"]=="adopted" && kids[2]["adopted"]==true && kids[2]["source"]=="Hearthfire");
+        CHECK(DovahHub::Family::ApiJson(State{},actor)==Json({{"spouses",Json::array()},{"children",Json::array()}}));
+
+        // kMsgFamilyChanged fires on what a module sees change, not on a re-read that finds the same family.
+        const auto before=DovahHub::Family::ApiSignature(family);
+        Import(family,first);
+        CHECK(DovahHub::Family::ApiSignature(family)==before);
+        family.members[1].stage="adult";
+        CHECK(DovahHub::Family::ApiSignature(family)!=before);
+        const auto grown=DovahHub::Family::ApiSignature(family);
+        family.members[0].hidden=true;
+        CHECK(DovahHub::Family::ApiSignature(family)!=grown);
+        CHECK(DovahHub::Family::ApiSignature(State{}).empty());
+    }
+    std::cout << "PASS GetFamilyJson: spouses and children with keys, removed members left out, registry children eldest first; changes seen\n";
 }

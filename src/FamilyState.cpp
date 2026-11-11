@@ -167,6 +167,43 @@ namespace DovahHub::Family
         if (incoming.source=="Hearthfire") return;
         it->name=incoming.name; it->stage=incoming.stage;
     }
+    nlohmann::json ApiJson(const State& state, const std::function<ApiActor(std::uint32_t)>& a_actor)
+    {
+        Json out={{"spouses",Json::array()},{"children",Json::array()}};
+        // The registry lists children in the order they were born; DovahHub imports them in that order.
+        std::vector<const Member*> ordered, rest;
+        for (const auto& m:state.members) {
+            if (m.hidden) continue;
+            if (m.role=="spouse") {
+                const auto who=m.actor ? a_actor(m.actor) : ApiActor{};
+                out["spouses"].push_back({{"key",who.key},{"name",m.name},{"dead",who.dead},{"source",m.source}});
+            } else {
+                (IsReloaded(m) ? ordered : rest).push_back(&m);
+            }
+        }
+        int birth=0;
+        for (const auto* list:{&ordered,&rest}) {
+            for (const auto* m:*list) {
+                const auto who=m->actor ? a_actor(m->actor) : ApiActor{};
+                const auto other=m->otherParent ? a_actor(m->otherParent) : ApiActor{};
+                Json row={{"key",who.key},{"name",m->name},{"stage",m->stage},{"parentage",m->parentage},{"adopted",m->adopted},
+                    {"otherParent",other.key},{"birthOrder",nullptr},{"dead",who.dead},{"source",m->source}};
+                if (list==&ordered) row["birthOrder"]=++birth;
+                out["children"].push_back(std::move(row));
+            }
+        }
+        return out;
+    }
+    std::string ApiSignature(const State& state)
+    {
+        std::string out;
+        for (const auto& m:state.members) {
+            if (m.hidden) continue;
+            out+=std::to_string(m.id)+'|'+std::to_string(m.actor)+'|'+std::to_string(m.otherParent)+'|'+m.role+'|'+m.name+'|'+m.stage+'|'+
+                 m.parentage+'|'+(m.adopted ? "1" : "0")+'|'+m.source+'\n';
+        }
+        return out;
+    }
     std::string Encode(const State& state)
     {
         Json data={{"nextId",state.nextId},{"members",Json::array()}};

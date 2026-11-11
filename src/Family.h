@@ -11,4 +11,10 @@ namespace DovahHub::Family
     void Save(SKSE::SerializationInterface* serialization);
     void Load(SKSE::SerializationInterface* serialization, std::uint32_t version, std::uint32_t length);
     void Revert();
+
+    // DHUB-79, for DovahHub_API.h's GetFamilyJson (game thread): {"spouses":[...],"children":[...]}, or
+    // {"error":"no save loaded"}.
+    std::string ApiJson();
+    // A save was loaded or a new game started: modules hear kMsgFamilyChanged {"reason":"load"}.
+    void OnLoaded();
 }

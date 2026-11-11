@@ -2,6 +2,7 @@
 #include "ModuleHost.h"
 
 #include "Biography.h"
+#include "Family.h"
 #include "ApiKey.h"
 #include "GameThread.h"
 #include "SelfTestHost.h"
@@ -604,6 +605,17 @@ namespace DovahHub::ModuleHost
             return SelfTestHost::Finish(a_module);
         }
 
+        // DHUB-79: the family, with GetOutfitsJson's rules. The string lives until the next call on the game thread.
+        const char* ApiGetFamilyJson()
+        {
+            if (!GameThreadOnly("GetFamilyJson")) {
+                return R"({"error":"called off the game thread"})";
+            }
+            thread_local std::string out;
+            out = Family::ApiJson();
+            return out.c_str();
+        }
+
         std::string g_hostVersion;
         DOVAHHUB_API::DovahHubApi1 g_api{};
 
@@ -651,6 +663,7 @@ namespace DovahHub::ModuleHost
                 g_api.RegisterSelfTest = &ApiRegisterSelfTest;
                 g_api.ReportSelfTestStep = &ApiReportSelfTestStep;
                 g_api.FinishSelfTest = &ApiFinishSelfTest;
+                g_api.GetFamilyJson = &ApiGetFamilyJson;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();

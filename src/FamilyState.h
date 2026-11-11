@@ -2,6 +2,7 @@
 
 #include "third_party/nlohmann/json.hpp"
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -38,4 +39,17 @@ namespace DovahHub::Family
     void Import(State& state, const Member& discovered);
     std::string Encode(const State& state);
     bool Decode(std::string_view text, State& state);
+
+    // DHUB-79: the family as DovahHub_API.h's GetFamilyJson gives it to modules. a_actor(formId) gives the actor's key
+    // ("Skyrim.esm|0x13BAB", "" when there's no such actor) and whether they're dead. Removed members are left out;
+    // children with a recorded birth order (Fertility Mode Reloaded's registry) come first, eldest first.
+    struct ApiActor
+    {
+        std::string key;
+        bool dead = false;
+    };
+    nlohmann::json ApiJson(const State& state, const std::function<ApiActor(std::uint32_t)>& a_actor);
+    // What a module reading GetFamilyJson would see change (who, their role, stage and parentage), for
+    // kMsgFamilyChanged. A death or a name the game shows differently isn't a change of family.
+    std::string ApiSignature(const State& state);
 }

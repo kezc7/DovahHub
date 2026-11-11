@@ -20247,6 +20247,7 @@ namespace
             DovahHub::Scrapbook::SetReady(g_saveReady.load());
             DovahHub::Talk::SetReady(g_saveReady.load());
             DovahHub::Homes::SetReady(g_saveReady.load());
+            if (g_saveReady.load()) DovahHub::Family::OnLoaded();  // DHUB-79: kMsgFamilyChanged {"reason":"load"}
             if (g_saveReady.load()) DovahHub::GameThread::Defer([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
             ShowServedFolderWarning();
             ResetMcm();
@@ -20268,6 +20269,7 @@ namespace
             DovahHub::Scrapbook::SetReady(true);
             DovahHub::Talk::SetReady(true);
             DovahHub::Homes::SetReady(true);
+            DovahHub::Family::OnLoaded();  // DHUB-79: a new game's family is empty; modules hear {"reason":"load"}
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("new game");
