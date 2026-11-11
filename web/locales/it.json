@@ -2522,5 +2522,19 @@
   "s_584b5795a9d5": "Si apre nella scheda {0}.",
   "s_2c924e308820": "Nota",
   "s_57d7f743bbd1": "Diario",
-  "s_1dcda804c96d": "Ricetta"
+  "s_1dcda804c96d": "Ricetta",
+  "s_4b7b65f759cb": "Autotest",
+  "s_475837243a4a": "Per collaudare la suite Dovah, non per giocare. Esegue a turno l'autotest di ogni mod installata e scrive ogni risultato in un unico file di log nella cartella dei log di SKSE. Modifica il salvataggio su cui viene eseguito.",
+  "s_af897fb96437": "Avvia autotest",
+  "s_dc416e1088e4": "Passo",
+  "s_5faa59d4bc37": "Risultato",
+  "s_7c9a7c0610c1": "Dettaglio",
+  "s_91ec748b912b": "{0} superati, {1} falliti, {2} saltati",
+  "s_eb111cadcd6d": "In corso: {0}",
+  "s_c3bc4ed1508b": "Fatto: {0} superati, {1} falliti, {2} saltati.",
+  "s_38c2457108a4": "Scritto in {0} nella cartella dei log di SKSE.",
+  "s_f995cecc159a": "Senza autotest: {0}",
+  "s_7c6f73d0fb0b": "Un autotest è già in corso.",
+  "s_6a44b5dc26c9": "L'autotest è spento: imposta bSelfTest=1 sotto [Debug] in DovahHub.ini.",
+  "s_0f3ed1920a9f": "Questo modifica il salvataggio attuale. Usa un salvataggio di cui puoi fare a meno."
 }

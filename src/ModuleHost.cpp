@@ -4,6 +4,7 @@
 #include "Biography.h"
 #include "ApiKey.h"
 #include "GameThread.h"
+#include "SelfTestHost.h"
 #include "UiText.h"
 #include "api/DovahMenu_API.h"
 #include "plugin.h"
@@ -312,6 +313,7 @@ namespace DovahHub::ModuleHost
             const auto module = Modules::Modules().Get(a_module);
             const auto result = Modules::Modules().Unregister(a_module);
             if (result == Result::Ok) {
+                SelfTestHost::Forget(a_module);
                 const std::string id = module ? module->id : std::string("?");
                 logger::info("DovahHub: module {} unregistered{}", id, gameThread ? "" : std::format(" (thread {}, not the game thread)", ::GetCurrentThreadId()));
                 SyncMenuOnGameThread(gameThread, id);
@@ -586,6 +588,22 @@ namespace DovahHub::ModuleHost
             return GameThreadOnly("ReleasePreview") ? Core::ReleasePreview(a_handle) : Result::NotReady;
         }
 
+        // DHUB-74: the suite self-test. Any thread.
+        Result ApiRegisterSelfTest(Modules::ModuleId a_module, DOVAHHUB_API::SelfTestStartFn a_start, void* a_user)
+        {
+            const auto module = Modules::Modules().Get(a_module);
+            if (!module) return Result::InvalidModule;
+            return SelfTestHost::Register(a_module, module->id, a_start, a_user);
+        }
+        Result ApiReportSelfTestStep(Modules::ModuleId a_module, const char* a_json)
+        {
+            return SelfTestHost::Report(a_module, a_json);
+        }
+        Result ApiFinishSelfTest(Modules::ModuleId a_module)
+        {
+            return SelfTestHost::Finish(a_module);
+        }
+
         std::string g_hostVersion;
         DOVAHHUB_API::DovahHubApi1 g_api{};
 
@@ -630,6 +648,9 @@ namespace DovahHub::ModuleHost
                 g_api.GetCaptureStatus = &ApiGetCaptureStatus;
                 g_api.GetCapturePath = &ApiGetCapturePath;
                 g_api.ReleasePreview = &ApiReleasePreview;
+                g_api.RegisterSelfTest = &ApiRegisterSelfTest;
+                g_api.ReportSelfTestStep = &ApiReportSelfTestStep;
+                g_api.FinishSelfTest = &ApiFinishSelfTest;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();

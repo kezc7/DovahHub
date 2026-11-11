@@ -2075,6 +2075,19 @@
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-alchemy-probe" role="checkbox" aria-checked="false" aria-label="Station test" data-i18n-aria-label="s_a41a54640c20"></button>
               </div>
+              <div class="wf-suite wf-selftest" id="selftest" hidden>
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_4b7b65f759cb">Self-test</span></b>
+                  <small><span data-i18n="s_475837243a4a">For testing the Dovah suite, not for play. Runs each installed mod's self-test in turn and writes every result to one log file in the SKSE log folder. It changes the save it runs on.</span></small>
+                </div>
+                <button type="button" class="hearth-proof-button" id="selftest-run"><span data-i18n="s_af897fb96437">Run self-test</span></button>
+                <p class="hearth-detail-note" id="selftest-status" aria-live="polite"></p>
+                <div class="wf-selftest-stage" id="selftest-stage" hidden></div>
+                <table class="wf-suite-table wf-selftest-table" id="selftest-table" hidden>
+                  <thead><tr><th scope="col"><span data-i18n="s_f388dbfb78ec">Mod</span></th><th scope="col"><span data-i18n="s_dc416e1088e4">Step</span></th><th scope="col"><span data-i18n="s_5faa59d4bc37">Result</span></th><th scope="col"><span data-i18n="s_7c9a7c0610c1">Detail</span></th></tr></thead>
+                  <tbody id="selftest-rows"></tbody>
+                </table>
+              </div>
 
               <p class="hearth-setting-outcome" id="settings-outcome" aria-live="polite"></p>
             </div>
@@ -6450,6 +6463,7 @@
     };
     // Native's ShowPreview and HidePreview: an element of the module's tab, by id. Skipped while the tab isn't open.
     function modulePanel(module) {
+      if (module === 'dovahhub') return document.querySelector('[data-route-panel="settings"]');  // DHUB-74: the self-test's box
       return document.querySelector('[data-route-panel="module-' + String(module).replace(/[^a-z0-9_-]/gi, '') + '"]');
     }
     window.dovahhubModulePreviewShow = function (module, handle, elementId, head) {
@@ -6496,6 +6510,87 @@
         function (why) { return { status: 'failed', reason: why }; });
     };
     window.dovahhubModuleCaptureReply = answerModulePreviewCall;
+
+    // ---- DHUB-74: the checks of DovahHub's own self-test that only the page can make. Native asks
+    // (dovahhubSelfTestAsk) and gets the steps back (dovahhubSelfTestPage). Step text is for the log, in English. ----
+    let selfTestWatch = null;
+    function selfTestWait(ms, ready) {
+      return new Promise(function (resolve) {
+        const until = Date.now() + ms;
+        (function check() {
+          if (ready()) { resolve(true); return; }
+          if (Date.now() >= until) { resolve(false); return; }
+          setTimeout(check, 50);
+        })();
+      });
+    }
+    // The theme bridge and the language, as a module page sees them: a panel like a module's, inside DovahHub.
+    function selfTestTheme(lang) {
+      const steps = [];
+      const real = document.querySelector('[data-route-panel^="module-"] .wf-module-panel, [data-route-panel^="module-"]');
+      const probe = document.createElement('div');
+      probe.className = 'wf-module-panel';
+      probe.hidden = true;
+      (document.querySelector('[data-route-panel="settings"]') || document.body).appendChild(probe);
+      const target = real || probe;
+      const norm = function (v) { return String(v || '').replace(/\s+/g, '').toLowerCase(); };
+      const panel = getComputedStyle(target), body = getComputedStyle(document.body);
+      const pairs = [['--dv-accent-rgb', '--accent-rgb'], ['--dv-line-rgb', '--line-rgb'], ['--dv-ink', '--ink'], ['--dv-accent', '--accent']];
+      const wrong = pairs.filter(function (pair) {
+        const got = norm(panel.getPropertyValue(pair[0])), want = norm(body.getPropertyValue(pair[1]));
+        return !got || got !== want;
+      }).map(function (pair) { return pair[0]; });
+      const accent = norm(panel.getPropertyValue('--dv-accent-rgb')), shown = panel.getPropertyValue('--dv-accent-rgb').trim();
+      if (!accent || norm(panel.getPropertyValue('--dv-ring')).indexOf(accent) < 0) wrong.push('--dv-ring');
+      probe.remove();
+      const theme = document.documentElement.dataset.theme || 'default';
+      const where = real ? 'the ' + (target.closest('[data-route-panel]') || target).dataset.routePanel + ' page' : 'a module panel';
+      steps.push({ step: 'theme', result: wrong.length ? 'fail' : 'pass',
+        detail: wrong.length ? 'on ' + where + ', ' + wrong.join(', ') + ' do not follow the ' + theme + ' theme'
+                             : 'the ' + theme + ' theme reaches ' + where + ' (--dv-accent-rgb ' + shown + ')' });
+      const page = DovahHubI18n.getLanguage();
+      steps.push({ step: 'language', result: page === lang ? 'pass' : 'fail',
+        detail: page === lang ? 'the page and the module API both use ' + lang : 'the page uses ' + page + ', the module API ' + lang });
+      return Promise.resolve(steps);
+    }
+    // Every tab with a 3D preview: open it, wait for its preview, come back to Settings.
+    const SELFTEST_TABS = [['people', function () { return personPortraitFrame; }], ['companions', function () { return companionPortraitFrame; }],
+      ['family', function () { return document.getElementById('family-player-portrait'); }], ['wardrobe', function () { return wardrobeTryFrame; }],
+      ['character', function () { return characterModelFrame; }]];
+    async function selfTestTabs() {
+      const steps = [];
+      const settings = document.querySelector('.hearth-route-tab[data-route="settings"]');
+      for (const entry of SELFTEST_TABS) {
+        const route = entry[0], tab = document.querySelector('.hearth-route-tab[data-route="' + route + '"]');
+        if (!tab || tab.hidden || tab.classList.contains('wf-module-off')) { steps.push({ step: 'tabs.' + route, result: 'skip', detail: 'the tab is off' }); continue; }
+        selfTestWatch = { status: '', reason: '' };
+        const began = Date.now();
+        tab.click();
+        const live = await selfTestWait(2500, function () { const frame = entry[1](); return !!(frame && frame.classList.contains('is-live')) || !!selfTestWatch.status; });
+        if (!live) {
+          steps.push({ step: 'tabs.' + route, result: 'skip', detail: 'nothing to show here (no one chosen, or no one nearby)' });
+        } else {
+          await selfTestWait(12000, function () { return !!selfTestWatch.status; });
+          const status = selfTestWatch.status;
+          steps.push({ step: 'tabs.' + route, result: status === 'Ready' ? 'pass' : 'fail',
+            detail: status === 'Ready' ? 'drawn in ' + (Date.now() - began) + ' ms' : status === 'Failed' ? 'the preview failed' + (selfTestWatch.reason ? ': ' + selfTestWatch.reason : '')
+                                                                                 : 'not drawn within 12 s' });
+        }
+        selfTestWatch = null;
+        if (settings) settings.click();
+        await selfTestWait(400, function () { return false; });
+      }
+      return steps;
+    }
+    window.dovahhubSelfTestAsk = function (ask) {
+      if (!ask || typeof ask.token !== 'string' || typeof window.dovahhubSelfTestPage !== 'function') return;
+      const run = ask.kind === 'theme' ? selfTestTheme(String(ask.lang || 'en')) : ask.kind === 'tabs' ? selfTestTabs() : Promise.resolve([]);
+      run.then(function (steps) {
+        window.dovahhubSelfTestPage(JSON.stringify({ token: ask.token, steps: steps }));
+      }, function (error) {
+        window.dovahhubSelfTestPage(JSON.stringify({ token: ask.token, steps: [{ step: ask.kind === 'tabs' ? 'tabs' : 'theme', result: 'fail', detail: 'the page threw: ' + String(error && error.message || error) }] }));
+      });
+    };
     function stopModuleActorPreview() {
       if (peopleSurfaceOwner === 'module') { stopLivePortrait(); peopleSurfaceOwner = 'people'; }
       if (moduleActorPreview) moduleActorPreview.dispose();
@@ -6604,6 +6699,7 @@
 
     function failLivePortrait(generation, reason) {
       if (generation !== peopleGeneration) return;
+      if (selfTestWatch) { selfTestWatch.status = 'Failed'; selfTestWatch.reason = String(reason || ''); }
       if (peopleSurfaceOwner === 'module') {
         const frame = moduleActorPreview.frame;
         frame.classList.remove('is-live', 'is-loading');
@@ -6649,6 +6745,7 @@
 
     window.dovahhubPeopleStatus = function (payload) {
       if (!payload || payload.generation !== peopleGeneration) return;
+      if (selfTestWatch && (payload.status === 'Ready' || payload.status === 'Failed')) selfTestWatch.status = payload.status;
       if (payload.status === 'Ready') {
         noteNifRender(true);
         if (peopleSurfaceOwner === 'module') {
@@ -13311,6 +13408,7 @@
       applyNativeItem3D(payload.nativeItem3D === true);
       if (Array.isArray(payload.modules)) applyModules(payload.modules, payload.registeredModules);
       if (Array.isArray(payload.suite) && window.dovahhubShowSuite) window.dovahhubShowSuite(payload.suite);
+      if (payload.selfTest && window.dovahhubSelfTestState) window.dovahhubSelfTestState(payload.selfTest);
       settingMuseumTab.setAttribute('aria-checked', payload.museumTab === true ? 'true' : 'false');
       document.getElementById('setting-museum-tab-status').hidden = !(payload.museumTab === true && payload.museumAvailable === false);
       applyMuseumAvailable(payload.museumTab === true && payload.museumAvailable === true);

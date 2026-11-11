@@ -2522,5 +2522,19 @@
   "s_584b5795a9d5": "{0} sekmesinde açılır.",
   "s_2c924e308820": "Not",
   "s_57d7f743bbd1": "Günlük",
-  "s_1dcda804c96d": "Tarif"
+  "s_1dcda804c96d": "Tarif",
+  "s_4b7b65f759cb": "Öz test",
+  "s_475837243a4a": "Dovah paketini test etmek içindir, oynamak için değil. Kurulu her modun öz testini sırayla çalıştırır ve her sonucu SKSE günlük klasöründeki tek bir günlük dosyasına yazar. Üzerinde çalıştığı kaydı değiştirir.",
+  "s_af897fb96437": "Öz testi çalıştır",
+  "s_dc416e1088e4": "Adım",
+  "s_5faa59d4bc37": "Sonuç",
+  "s_7c9a7c0610c1": "Ayrıntı",
+  "s_91ec748b912b": "{0} geçti, {1} başarısız, {2} atlandı",
+  "s_eb111cadcd6d": "Çalışıyor: {0}",
+  "s_c3bc4ed1508b": "Bitti: {0} geçti, {1} başarısız, {2} atlandı.",
+  "s_38c2457108a4": "SKSE günlük klasöründe {0} dosyasına yazıldı.",
+  "s_f995cecc159a": "Öz testi olmayan: {0}",
+  "s_7c6f73d0fb0b": "Bir öz test zaten çalışıyor.",
+  "s_6a44b5dc26c9": "Öz test kapalı: DovahHub.ini içinde [Debug] altına bSelfTest=1 yazın.",
+  "s_0f3ed1920a9f": "Bu, geçerli kaydı değiştirir. Gözden çıkarabileceğiniz bir kayıt kullanın."
 }

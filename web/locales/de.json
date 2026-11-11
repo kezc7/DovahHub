@@ -2522,5 +2522,19 @@
   "s_584b5795a9d5": "Öffnet sich im Reiter {0}.",
   "s_2c924e308820": "Notiz",
   "s_57d7f743bbd1": "Tagebuch",
-  "s_1dcda804c96d": "Rezept"
+  "s_1dcda804c96d": "Rezept",
+  "s_4b7b65f759cb": "Selbsttest",
+  "s_475837243a4a": "Zum Testen der Dovah-Suite, nicht zum Spielen. Führt nacheinander den Selbsttest jedes installierten Mods aus und schreibt jedes Ergebnis in eine einzige Logdatei im SKSE-Logordner. Er verändert den Spielstand, auf dem er läuft.",
+  "s_af897fb96437": "Selbsttest starten",
+  "s_dc416e1088e4": "Schritt",
+  "s_5faa59d4bc37": "Ergebnis",
+  "s_7c9a7c0610c1": "Einzelheiten",
+  "s_91ec748b912b": "{0} bestanden, {1} fehlgeschlagen, {2} übersprungen",
+  "s_eb111cadcd6d": "Läuft: {0}",
+  "s_c3bc4ed1508b": "Fertig: {0} bestanden, {1} fehlgeschlagen, {2} übersprungen.",
+  "s_38c2457108a4": "Geschrieben nach {0} im SKSE-Logordner.",
+  "s_f995cecc159a": "Ohne Selbsttest: {0}",
+  "s_7c6f73d0fb0b": "Ein Selbsttest läuft bereits.",
+  "s_6a44b5dc26c9": "Der Selbsttest ist aus: Setzen Sie bSelfTest=1 unter [Debug] in DovahHub.ini.",
+  "s_0f3ed1920a9f": "Das verändert den aktuellen Spielstand. Nehmen Sie einen Spielstand, auf den Sie verzichten können."
 }

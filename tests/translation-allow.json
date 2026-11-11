@@ -142,7 +142,10 @@
     "Special",
     "Edition",
     "Games",
-    "fx"
+    "fx",
+    "Dovah",
+    "bSelfTest",
+    "Debug"
   ],
   "loanwords": {
     "*": [
@@ -335,7 +338,18 @@
       "Keepsakes",
       "Duplicate",
       "Busy",
-      "Refused"
+      "Refused",
+      "a module panel",
+      " do not follow the ",
+      " theme reaches ",
+      "the page and the module API both use ",
+      "the page uses ",
+      ", the module API ",
+      "the tab is off",
+      "nothing to show here (no one chosen, or no one nearby)",
+      "drawn in ",
+      "the preview failed",
+      "not drawn within 12 s"
     ]
   },
   "native": {
@@ -487,14 +501,62 @@
       "\"overrides\" apply to copies built from records (\"base\"), not to a live actor",
       "\"overrides\" is a list of at most 16 {match, diffuse}",
       "\"pose\" is \"default\" (the only pose for now)"
+    ],
+    "SelfTest.h": [
+      "\"step\" must be 1 to 48 letters, digits, '-', '_' or '.'",
+      "\"result\" must be \"pass\", \"fail\" or \"skip\"",
+      "\"detail\" must be text",
+      "SELFTEST ",
+      "the module was unregistered during its turn",
+      "timed out: no FinishSelfTest within ",
+      "SELFTEST RUN "
+    ],
+    "SelfTestChecks.cpp": [
+      "Busy",
+      "Refused",
+      "DovahHub isn't open",
+      "the page didn't answer within 100 s",
+      "back on Settings, nothing is left on the 3D surface",
+      "back on Settings, but the 3D surface still holds a preview after 3 s",
+      "ReleasePreview answered {0}",
+      "off the surface, and the handle is gone (the copy stays for the session)",
+      "still on the surface after 3 s; ",
+      "the handle still answers",
+      "CapturePreview answered {0}",
+      "not saved within 20 s",
+      "the capture failed (DovahHub.log says why)",
+      "no file",
+      "ShowPreview answered {0}",
+      "not shown",
+      "the copy couldn't be drawn (DovahHub.log says why)",
+      "on the surface, but not drawn within 15 s",
+      "never reached the surface",
+      "not drawn",
+      "drawn in #{0}, {1} shapes",
+      "{0} of {1} shapes wear {2}",
+      "no shape wears {0} ({1} shapes)",
+      "no save is loaded",
+      "DovahHub isn't open, so there's nowhere to show it",
+      "no horse in Skyrim.esm uses HorseRace",
+      "HorseRace (Skyrim.esm|0x131FD) isn't in the load order",
+      "{0} ({1}), HorseRace",
+      "RequestPreview answered {0}",
+      "handle {0}, built from records with a coat override",
+      "the page didn't answer within 10 s",
+      "the run started on the frame thread ({0})",
+      "the run started on thread {0}, not the frame thread ({1})",
+      "posted from worker thread {0}, ran on thread {1} ({2}) after {3} ms{4}",
+      "the frame thread",
+      "not the frame thread",
+      "a job posted from a worker thread hadn't run after 10 s"
     ]
   },
   "_why": {
     "names": "Proper names, button letters, file types and terms every language keeps.",
     "loanwords": "Words a language keeps from English in its own Skyrim or gaming usage (per language, '*' for all).",
     "identical": "Catalogue keys whose translation is rightly the English text in that language (names, titles).",
-    "source": "Page literals that are lookups or ids, never shown as they are (each file's list).",
-    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too. Homes ownership reasons are DovahHub.log text. The alchemy preview with effect durations and the world map timings are log text; Journey reads the English sentences older saves held, and never shows them.",
+    "source": "Page literals that are lookups or ids, never shown as they are (each file's list). index.html's self-test page checks (DHUB-74) write step details in the same English log format.",
+    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too. Homes ownership reasons are DovahHub.log text. The alchemy preview with effect durations and the world map timings are log text; Journey reads the English sentences older saves held, and never shows them. The suite self-test's step lines (SelfTest.h, SelfTestHost.cpp, SelfTestChecks.cpp) are the shared English log format every Dovah mod writes; Diagnostics shows them exactly as the log file has them, for bug reports.",
     "shownByLookup": "Ids the page shows through DovahHubI18n.ui / P(variable): each must be in the catalogue."
   },
   "shownByLookup": {

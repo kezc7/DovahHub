@@ -50,6 +50,8 @@ namespace DovahHub::Web
             "dovahhubAnswerGameQuestion", "dovahhubSaveViewState", "dovahhubWardrobePreview", "dovahhubWardrobeCancel",
             "dovahhubSetPortrait", "dovahhubCardPicture", "dovahhubSaveCard", "dovahhubSetWebAccess",
             "dovahhubClearAutoPortraits", "dovahhubDismissCompanion", "dovahhubSetCutout",
+            // DHUB-74: the self-test changes the save and draws in the game's 3D view.
+            "dovahhubSelfTestRun", "dovahhubSelfTestPage",
         };
 
         // The in-game menu's own opening and closing; a browser page keeps running regardless.

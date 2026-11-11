@@ -1,0 +1,258 @@
+#include "pch.h"
+#include "SelfTestHost.h"
+
+#include "GameThread.h"
+#include "ModuleHost.h"
+#include "ModuleRegistry.h"
+#include "plugin.h"
+#include "third_party/nlohmann/json.hpp"
+
+#include <atomic>
+#include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <mutex>
+#include <thread>
+
+namespace DovahHub::SelfTestHost
+{
+    namespace
+    {
+        using DOVAHHUB_API::Result;
+        using Json = nlohmann::json;
+
+        SelfTest::Runner g_runner;
+        std::atomic_bool g_enabled{ false };
+        std::atomic_bool g_ticking{ false };
+        std::atomic<std::uint64_t> g_runs{ 0 };      // counts runs; DovahHub's own checks hold the one they belong to
+        std::atomic<std::uint64_t> g_hostTurn{ 0 };  // that run while DovahHub's own checks are on, else 0
+
+        std::mutex g_fileLock;
+        std::ofstream g_file;  // the run's own log, flushed line by line so a crash keeps every line before it
+        std::filesystem::path g_path;
+        std::string g_fileName;
+
+        std::int64_t Now()
+        {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        }
+
+        Result ToResult(SelfTest::Status a_status)
+        {
+            switch (a_status) {
+            case SelfTest::Status::Ok: return Result::Ok;
+            case SelfTest::Status::InvalidArgument: return Result::InvalidArgument;
+            case SelfTest::Status::InvalidModule: return Result::InvalidModule;
+            case SelfTest::Status::Duplicate: return Result::Duplicate;
+            default: return Result::NotReady;
+            }
+        }
+
+        void WriteLine(const std::string& a_line)
+        {
+            logger::info("{}", a_line);
+            const std::lock_guard lock(g_fileLock);
+            if (g_file.is_open()) {
+                g_file << a_line << '\n';
+                g_file.flush();
+            }
+        }
+
+        void PushPage(std::string a_script)
+        {
+            if (!ModuleHost::IsOpen()) return;  // the page asks for the whole list when Settings opens
+            GameThread::Run([script = std::move(a_script)]() { Core::RunScript(script); });
+        }
+
+        void PushState()
+        {
+            PushPage("window.dovahhubSelfTestState && window.dovahhubSelfTestState(" + PageJson() + ");");
+        }
+
+        // Lines out to the file and DovahHub.log, rows to the page.
+        void Emit(const std::vector<SelfTest::Record>& a_records)
+        {
+            for (const auto& record : a_records) {
+                WriteLine(record.line);
+                PushPage("window.dovahhubSelfTestRow && window.dovahhubSelfTestRow(" + record.row.dump(-1, ' ', false, Json::error_handler_t::replace) + ");");
+            }
+        }
+
+        std::string RunJson(const std::string& a_runId)
+        {
+            const Json run{ { "runId", a_runId }, { "lang", Core::LanguageCode() }, { "host", std::string(Plugin::VERSION_TEXT) },
+                            { "hubOpen", ModuleHost::IsOpen() } };
+            return run.dump();
+        }
+
+        void HostStart(const char* a_runJson, void*)
+        {
+            SelfTestChecks::Start(g_hostTurn.load(), a_runJson ? a_runJson : "{}");
+        }
+
+        void EndRun()
+        {
+            const auto summary = g_runner.Summarise(Now());
+            const auto line = SelfTest::Runner::SummaryLine(summary);
+            WriteLine(line);
+            {
+                const std::lock_guard lock(g_fileLock);
+                if (g_file.is_open()) g_file.close();
+            }
+            logger::info("DovahHub: self-test {} finished: {} passed, {} failed, {} skipped; written to {}", summary.runId, summary.totals.pass,
+                         summary.totals.fail, summary.totals.skip, g_path.string());
+            PushState();
+        }
+
+        // Every 100 ms while a run is on (the ticker below posts it): the time-out, then the next module's turn.
+        void Tick()
+        {
+            const auto now = Now();
+            const auto timedOut = g_runner.Tick(now);
+            if (!timedOut.empty()) {
+                if (timedOut.front().module == SelfTest::kHostName) g_hostTurn.store(0);
+                Emit(timedOut);
+            }
+            if (const auto next = g_runner.Next(now)) {
+                const auto runJson = RunJson(g_runner.RunId());
+                if (next->id == SelfTest::kHostModule) g_hostTurn.store(g_runs.load());
+                logger::info("DovahHub: self-test: {}'s turn ({})", next->name, runJson);
+                PushState();
+                try {
+                    next->start(runJson.c_str(), next->user);
+                } catch (...) {
+                    logger::error("DovahHub: self-test: {}'s start threw", next->name);
+                    std::vector<SelfTest::Record> records;
+                    std::string why;
+                    const auto id = next->id;
+                    g_runner.Report(id, R"({"step":"start","result":"fail","detail":"its start threw an exception"})", why, records);
+                    g_runner.Finish(id, Now(), records);
+                    Emit(records);
+                }
+            }
+            if (!g_runner.Running() && g_ticking.exchange(false)) EndRun();
+        }
+
+        // One worker thread per run: it sleeps and posts Tick to the game thread, so no task queues itself again.
+        void StartTicker()
+        {
+            std::thread([]() {
+                while (g_ticking.load()) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                    if (g_ticking.load()) GameThread::Defer([]() { Tick(); });
+                }
+            }).detach();
+        }
+    }
+
+    Result Register(DOVAHHUB_API::ModuleId a_module, std::string_view a_name, DOVAHHUB_API::SelfTestStartFn a_start, void* a_user)
+    {
+        const auto status = g_runner.Register(a_module, a_name, a_start, a_user);
+        if (status == SelfTest::Status::Ok) {
+            logger::info("DovahHub: module {} registered a self-test", a_name);
+        } else {
+            logger::warn("DovahHub: module {} self-test not registered ({})", a_name, status == SelfTest::Status::Duplicate ? "Duplicate" : "InvalidArgument");
+        }
+        return ToResult(status);
+    }
+
+    Result Report(DOVAHHUB_API::ModuleId a_module, const char* a_stepJson)
+    {
+        if (!a_stepJson) return Result::InvalidArgument;
+        std::vector<SelfTest::Record> records;
+        std::string why;
+        const auto status = g_runner.Report(a_module, std::string_view(a_stepJson, strnlen(a_stepJson, 4096)), why, records);
+        if (status == SelfTest::Status::InvalidArgument) logger::warn("DovahHub: self-test step refused (InvalidArgument): {}", why);
+        Emit(records);
+        return ToResult(status);
+    }
+
+    Result Finish(DOVAHHUB_API::ModuleId a_module)
+    {
+        std::vector<SelfTest::Record> records;
+        const auto status = g_runner.Finish(a_module, Now(), records);
+        Emit(records);
+        return ToResult(status);
+    }
+
+    void Forget(DOVAHHUB_API::ModuleId a_module)
+    {
+        Emit(g_runner.Forget(a_module, Now()));
+    }
+
+    void SetEnabled(bool a_enabled) { g_enabled.store(a_enabled); }
+    bool Enabled() { return g_enabled.load(); }
+
+    std::string Start()
+    {
+        if (!g_enabled.load()) return "off";
+        if (g_ticking.load()) return "running";
+        std::time_t now = std::time(nullptr);
+        std::tm local{};
+        localtime_s(&local, &now);
+        std::string runId = SelfTest::RunId(local);
+        const auto logs = SKSE::log::log_directory();
+        const auto folder = logs ? *logs : std::filesystem::path(".");
+        std::error_code error;
+        for (int n = 2; std::filesystem::exists(folder / ("DovahSuite-SelfTest-" + runId + ".log"), error) && n < 100; ++n) {
+            runId = SelfTest::RunId(local) + "-" + std::to_string(n);
+        }
+
+        std::vector<std::string> without;
+        for (const auto& id : ModuleHost::RegisteredIds()) {
+            const auto module = Modules::Modules().Find(id);
+            if (!module || !g_runner.HasTest(module->handle)) without.push_back(id);
+        }
+        const SelfTest::Entry host{ SelfTest::kHostModule, std::string(SelfTest::kHostName), &HostStart, nullptr };
+        if (!g_runner.Begin(runId, host, without, Now())) return "running";
+        g_runs.fetch_add(1);
+        {
+            const std::lock_guard lock(g_fileLock);
+            g_fileName = "DovahSuite-SelfTest-" + runId + ".log";
+            g_path = folder / g_fileName;
+            if (g_file.is_open()) g_file.close();
+            g_file.open(g_path, std::ios::out | std::ios::trunc);
+        }
+        if (!g_file.is_open()) logger::warn("DovahHub: self-test: {} couldn't be opened; the lines go to DovahHub.log only", g_path.string());
+        WriteLine(std::format("# DovahSuite self-test {}: DovahHub {} on {}, language {}", runId, Plugin::VERSION_TEXT, Core::HostName(), Core::LanguageCode()));
+        logger::info("DovahHub: self-test {} started; writing {}", runId, g_path.string());
+        g_ticking.store(true);
+        PushState();
+        StartTicker();
+        return {};
+    }
+
+    std::string PageJson()
+    {
+        const auto summary = g_runner.Summarise(Now());
+        Json out{ { "enabled", g_enabled.load() }, { "running", summary.running }, { "finished", summary.finished }, { "runId", summary.runId },
+                  { "current", summary.current }, { "file", g_fileName }, { "rows", summary.rows }, { "without", summary.without },
+                  { "timedOut", summary.timedOut },
+                  { "totals", { { "pass", summary.totals.pass }, { "fail", summary.totals.fail }, { "skip", summary.totals.skip } } },
+                  { "modules", summary.modules }, { "ms", summary.ms } };
+        return out.dump(-1, ' ', false, Json::error_handler_t::replace);
+    }
+
+    void ReportHost(std::string_view a_step, SelfTest::Outcome a_outcome, std::string_view a_detail)
+    {
+        const Json step{ { "step", std::string(a_step) },
+                         { "result", a_outcome == SelfTest::Outcome::Pass ? "pass" : a_outcome == SelfTest::Outcome::Fail ? "fail" : "skip" },
+                         { "detail", SelfTest::CleanDetail(a_detail) } };
+        std::vector<SelfTest::Record> records;
+        std::string why;
+        if (g_runner.Report(SelfTest::kHostModule, step.dump(-1, ' ', false, Json::error_handler_t::replace), why, records) == SelfTest::Status::InvalidArgument) {
+            logger::warn("DovahHub: self-test: DovahHub's own step {} refused: {}", a_step, why);
+        }
+        Emit(records);
+    }
+
+    void FinishHost()
+    {
+        g_hostTurn.store(0);
+        Finish(SelfTest::kHostModule);
+    }
+
+    std::uint64_t HostTurn() { return g_hostTurn.load(); }
+}

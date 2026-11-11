@@ -846,4 +846,81 @@
       suiteRows.appendChild(tr);
     });
   };
+
+  // ---- Settings, Diagnostics: the suite self-test (DHUB-74). Shown only when DovahHub.ini [Debug] bSelfTest=1; native runs
+  // it and sends the rows as they come (window.dovahhubSelfTestRow) and the whole state (window.dovahhubSelfTestState). ----
+  const selfTest = document.getElementById('selftest');
+  const selfTestRun = document.getElementById('selftest-run');
+  const selfTestStatus = document.getElementById('selftest-status');
+  const selfTestTable = document.getElementById('selftest-table');
+  const selfTestRows = document.getElementById('selftest-rows');
+  const selfTestStage = document.getElementById('selftest-stage');
+  let selfTestRunId = '', selfTestCount = 0;
+  function selfTestRow(row) {
+    if (!selfTestRows || !row || typeof row.module !== 'string' || row.n !== selfTestCount) return;  // in order, once each
+    selfTestCount += 1;
+    const tr = document.createElement('tr');
+    let cells;
+    if (row.done) {
+      tr.className = 'is-done';
+      cells = [row.module, '', '', DovahHubI18n.phrase('{0} passed, {1} failed, {2} skipped', [row.pass, row.fail, row.skip])];
+    } else {
+      const result = String(row.result || '');
+      tr.className = 'is-' + result;
+      cells = [row.module, String(row.step || ''), result.toUpperCase(), String(row.detail || '')];
+    }
+    cells.forEach(function (text, index) {
+      const td = document.createElement(index === 0 ? 'th' : 'td');
+      if (index === 0) td.scope = 'row';
+      DovahHubI18n.setText(td, text);
+      tr.appendChild(td);
+    });
+    selfTestRows.appendChild(tr);
+    selfTestTable.hidden = false;
+  }
+  window.dovahhubSelfTestRow = selfTestRow;
+  window.dovahhubSelfTestState = function (state) {
+    if (!selfTest || !state || typeof state !== 'object') return;
+    selfTest.hidden = !state.enabled;
+    if (selfTestRun) selfTestRun.disabled = !!state.running;
+    if (selfTestStage) selfTestStage.hidden = !state.running;
+    if (state.runId !== selfTestRunId || !Array.isArray(state.rows) || state.rows.length < selfTestCount) {
+      selfTestRunId = String(state.runId || '');
+      selfTestCount = 0;
+      if (selfTestRows) selfTestRows.replaceChildren();
+      if (selfTestTable) selfTestTable.hidden = true;
+    }
+    (Array.isArray(state.rows) ? state.rows : []).forEach(selfTestRow);
+    if (!selfTestStatus) return;
+    const totals = state.totals || {};
+    if (state.running) {
+      DovahHubI18n.setText(selfTestStatus, DovahHubI18n.phrase('Running: {0}', [state.current || '\u2026']));
+    } else if (state.finished) {
+      const parts = [DovahHubI18n.phrase('Done: {0} passed, {1} failed, {2} skipped.', [totals.pass || 0, totals.fail || 0, totals.skip || 0]),
+                     ' ', DovahHubI18n.phrase('Written to {0} in the SKSE log folder.', [state.file || ''])];
+      if (Array.isArray(state.without) && state.without.length) parts.push(' ', DovahHubI18n.phrase('No self-test: {0}', [state.without.join(', ')]));
+      DovahHubI18n.setText(selfTestStatus, DovahHubI18n.join(parts));
+    } else {
+      DovahHubI18n.setText(selfTestStatus, '');
+    }
+  };
+  window.dovahhubSelfTestRefused = function (why) {
+    if (!selfTestStatus) return;
+    DovahHubI18n.setText(selfTestStatus, why === 'running' ? DovahHubI18n.phrase('A self-test is already running.')
+                                                           : DovahHubI18n.phrase('The self-test is off: set bSelfTest=1 under [Debug] in DovahHub.ini.'));
+  };
+  if (selfTestRun) {
+    selfTestRun.addEventListener('click', function () {
+      if (typeof window.dovahhubSelfTestRun !== 'function') return;
+      const asked = window.dovahhubConfirm
+        ? window.dovahhubConfirm({ text: DovahHubI18n.phrase('This changes the current save. Use a save you can throw away.'), yes: DovahHubI18n.phrase('Run self-test'), danger: true })
+        : Promise.resolve(window.confirm(String(DovahHubI18n.phrase('This changes the current save. Use a save you can throw away.'))));
+      asked.then(function (yes) {
+        if (!yes) return;
+        // The 3D box goes on screen first: DovahHub's own preview check draws and captures in it.
+        if (selfTestStage) { selfTestStage.hidden = false; selfTestStage.scrollIntoView({ block: 'nearest' }); }
+        window.dovahhubSelfTestRun('{}');
+      });
+    });
+  }
 })();

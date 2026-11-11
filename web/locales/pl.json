@@ -2522,5 +2522,19 @@
   "s_584b5795a9d5": "Otwiera się na karcie {0}.",
   "s_2c924e308820": "Notatka",
   "s_57d7f743bbd1": "Dziennik",
-  "s_1dcda804c96d": "Przepis"
+  "s_1dcda804c96d": "Przepis",
+  "s_4b7b65f759cb": "Autotest",
+  "s_475837243a4a": "Do testowania pakietu Dovah, nie do gry. Uruchamia po kolei autotest każdego zainstalowanego moda i zapisuje każdy wynik w jednym pliku dziennika w folderze dzienników SKSE. Zmienia zapis, na którym działa.",
+  "s_af897fb96437": "Uruchom autotest",
+  "s_dc416e1088e4": "Krok",
+  "s_5faa59d4bc37": "Wynik",
+  "s_7c9a7c0610c1": "Szczegóły",
+  "s_91ec748b912b": "zaliczone: {0}, niezaliczone: {1}, pominięte: {2}",
+  "s_eb111cadcd6d": "Trwa: {0}",
+  "s_c3bc4ed1508b": "Gotowe: zaliczone {0}, niezaliczone {1}, pominięte {2}.",
+  "s_38c2457108a4": "Zapisano w {0} w folderze dzienników SKSE.",
+  "s_f995cecc159a": "Bez autotestu: {0}",
+  "s_7c6f73d0fb0b": "Autotest już trwa.",
+  "s_6a44b5dc26c9": "Autotest jest wyłączony: ustaw bSelfTest=1 w sekcji [Debug] pliku DovahHub.ini.",
+  "s_0f3ed1920a9f": "To zmienia bieżący zapis. Użyj zapisu, którego nie szkoda."
 }

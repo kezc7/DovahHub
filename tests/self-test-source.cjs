@@ -1,0 +1,69 @@
+// DHUB-74: the suite self-test, wired end to end: the header's three calls behind 0.98.0, the table, the run in the game
+// (DovahHub's own checks first, a turn at a time, the time-out, its own log file in the SKSE folder, every line also in
+// DovahHub.log), the INI switch that hides it from players, the question before it runs, and the page's checks.
+const fs = require('node:fs'), assert = require('node:assert/strict');
+const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+const header = read('src/api/DovahHub_API.h'), host = read('src/ModuleHost.cpp'), main = read('src/main.cpp'), web = read('src/WebAccess.cpp');
+const runner = read('src/SelfTest.h'), run = read('src/SelfTestHost.cpp'), checks = read('src/SelfTestChecks.cpp');
+const page = read('web/index.html'), modules = read('web/modules.js'), xmake = read('xmake.lua');
+
+// The header: appended after ReleasePreview, in the proposal's order, behind 0.98.0.
+const table = header.slice(header.indexOf('struct DovahHubApi1'), header.indexOf('    };', header.indexOf('struct DovahHubApi1')));
+let last = table.indexOf('(*ReleasePreview)(');
+for (const call of ['RegisterSelfTest', 'ReportSelfTestStep', 'FinishSelfTest']) {
+  const at = table.indexOf('(*' + call + ')(');
+  assert(at > last, call + ' is appended after ReleasePreview, in order');
+  last = at;
+}
+assert(table.includes('Result (*RegisterSelfTest)(ModuleId module, SelfTestStartFn start, void* user);'));
+assert(table.includes('Result (*ReportSelfTestStep)(ModuleId module, const char* stepJson);'));
+assert(table.includes('Result (*FinishSelfTest)(ModuleId module);'));
+assert(header.includes('using SelfTestStartFn = void (*)(const char* runJson, void* user);'), 'the proposal\'s callback type');
+assert(header.includes('kHostWithSelfTest = 9800;') && header.includes('kSelfTestTimeoutSeconds = 180;'));
+assert(/inline bool HasSelfTest\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithSelfTest && api->RegisterSelfTest && api->ReportSelfTestStep &&\s*api->FinishSelfTest;/.test(header));
+assert(header.includes('SELFTEST <module id> <step> PASS|FAIL|SKIP <detail>') && header.includes('SELFTEST <module id> DONE pass=N fail=N skip=N ms=N'));
+
+// The table; an unregistered module's test goes with it.
+for (const call of ['RegisterSelfTest', 'ReportSelfTestStep', 'FinishSelfTest']) assert(host.includes('g_api.' + call + ' = &Api' + call + ';'), call + ' is in the table');
+assert(/if \(result == Result::Ok\) \{\s*SelfTestHost::Forget\(a_module\);/.test(host), 'UnregisterModule forgets its test');
+assert(/Result ApiRegisterSelfTest[\s\S]{0,200}if \(!module\) return Result::InvalidModule;/.test(host), 'only a registered module');
+
+// The run: DovahHub's own checks first, the rest by name; a turn at a time; the time-out.
+assert(runner.includes('if (a_host.start) _queue.insert(_queue.begin(), a_host);'), 'DovahHub\'s own checks first');
+assert(runner.includes('inline constexpr std::int64_t kTimeoutMs = 180 * 1000;'));
+assert(runner.includes('if (!_running || !_current || _current->id != a_module) return Status::NotReady;'), 'only the module whose turn it is');
+// Its own file in the SKSE log folder, flushed line by line; every line in DovahHub.log too.
+assert(run.includes('"DovahSuite-SelfTest-" + runId + ".log"') && run.includes('SKSE::log::log_directory()'));
+assert(/void WriteLine\(const std::string& a_line\)\s*\{\s*logger::info\("\{\}", a_line\);[\s\S]{0,200}g_file << a_line << '\\n';\s*g_file\.flush\(\);/.test(run), 'each line to DovahHub.log and flushed to the file');
+assert(run.includes('next->start(runJson.c_str(), next->user);') && run.includes('{ "hubOpen", ModuleHost::IsOpen() }'), 'start(runJson) with the documented keys');
+assert(/std::string Start\(\)\s*\{\s*if \(!g_enabled\.load\(\)\) return "off";/.test(run), 'never runs while switched off');
+assert(/while \(g_ticking\.load\(\)\) \{\s*std::this_thread::sleep_for\(std::chrono::milliseconds\(100\)\);\s*if \(g_ticking\.load\(\)\) GameThread::Defer/.test(run), 'the ticker posts each tick to the game thread');
+
+// The INI switch: off by default, read from [Debug] bSelfTest, written back so saving settings keeps it.
+assert(main.includes('bool selfTest = false;') && main.includes('key == "bSelfTest"'));
+assert(main.includes('<< "[Debug]\\n"') && main.includes('<< "bSelfTest=" << (g_settings.selfTest ? "1" : "0") << \'\\n\''));
+assert(main.includes('DovahHub::SelfTestHost::SetEnabled(g_settings.selfTest);'));
+assert(main.includes('script += ",\\"selfTest\\":";'), 'Settings gets the run\'s state');
+for (const name of ['dovahhubSelfTestRun', 'dovahhubSelfTestPage']) {
+  assert(main.includes('{ "' + name + '", OnWeb' + name.replace('dovahhub', '') + ' },'), name + ' is a page listener');
+  assert(web.includes('"' + name + '"'), name + ' is in-game only (not from a browser)');
+}
+
+// DovahHub's own checks read the game's state back after each step.
+for (const step of ['"thread"', '"pump"', '"preview.records"', '"preview.request"', '"preview.show"', '"preview.coat"', '"preview.capture"', '"preview.release"', '"tabs.leave"']) {
+  assert(checks.includes(step), 'DovahHub checks ' + step);
+}
+assert(checks.includes('LookupForm<RE::TESRace>(0x131FD, "Skyrim.esm")'), 'a vanilla horse from the load order');
+assert(checks.includes('PngSize(path)') && checks.includes('width == kCaptureSide && height == kCaptureSide'), 'the PNG is read back');
+assert(checks.includes('Core::ReadSelfTestSurface(handle, kCoat)') && main.includes('if (!wanted.empty() && diffuse && norm(diffuse) == wanted) ++out.matching;'), 'the coat is read from the shown copy');
+assert(!/AddTask|AddUITask/.test(run + checks), 'game work through the pump only');
+
+// The page: hidden unless switched on, a question first, the box on screen, the page's own checks.
+assert(page.includes('<div class="wf-suite wf-selftest" id="selftest" hidden>'), 'hidden until native says it\'s on');
+assert(modules.includes('selfTest.hidden = !state.enabled;'));
+assert(/dovahhubConfirm\(\{ text: DovahHubI18n\.phrase\('This changes the current save\. Use a save you can throw away\.'\)/.test(modules), 'asked first');
+assert(/asked\.then\(function \(yes\) \{\s*if \(!yes\) return;/.test(modules), 'nothing runs on No');
+assert(page.includes("if (module === 'dovahhub') return document.querySelector('[data-route-panel=\"settings\"]');"), 'DovahHub\'s preview box is on Settings');
+assert(page.includes('window.dovahhubSelfTestAsk = function (ask) {') && page.includes("['people',") && page.includes("['character',"));
+assert(/target\('dhub-self-test-tests'\)[\s\S]{0,300}after_build/.test(xmake), 'the native tests run after every build');
+console.log('PASS self-test wired: the header\'s 3 calls behind 0.98.0, the table, DovahHub first then by name, the time-out, its own log file and DovahHub.log, bSelfTest off by default, the question, in-game only, and DovahHub\'s own checks');

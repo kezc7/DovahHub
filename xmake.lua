@@ -109,6 +109,17 @@ target('dhub-module-preview-tests')
         os.execv(target:targetfile())
     end)
 
+-- DHUB-74: the suite self-test's run (src/SelfTest.h): order, turns, time-out, lines. Built with DovahHub and run after
+-- every build: a failed check fails the build.
+target('dhub-self-test-tests')
+    set_kind('binary')
+    add_files('tests/self-test.cpp')
+    add_includedirs('src')
+    add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile())
+    end)
+
 target('dhub-preview-tests')
     set_kind('binary')
     add_files('tests/preview-appearance.cpp')

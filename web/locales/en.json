@@ -2522,5 +2522,19 @@
   "s_584b5795a9d5": "Opens on the {0} tab.",
   "s_2c924e308820": "Note",
   "s_57d7f743bbd1": "Journal",
-  "s_1dcda804c96d": "Recipe"
+  "s_1dcda804c96d": "Recipe",
+  "s_4b7b65f759cb": "Self-test",
+  "s_475837243a4a": "For testing the Dovah suite, not for play. Runs each installed mod's self-test in turn and writes every result to one log file in the SKSE log folder. It changes the save it runs on.",
+  "s_af897fb96437": "Run self-test",
+  "s_dc416e1088e4": "Step",
+  "s_5faa59d4bc37": "Result",
+  "s_7c9a7c0610c1": "Detail",
+  "s_91ec748b912b": "{0} passed, {1} failed, {2} skipped",
+  "s_eb111cadcd6d": "Running: {0}",
+  "s_c3bc4ed1508b": "Done: {0} passed, {1} failed, {2} skipped.",
+  "s_38c2457108a4": "Written to {0} in the SKSE log folder.",
+  "s_f995cecc159a": "No self-test: {0}",
+  "s_7c6f73d0fb0b": "A self-test is already running.",
+  "s_6a44b5dc26c9": "The self-test is off: set bSelfTest=1 under [Debug] in DovahHub.ini.",
+  "s_0f3ed1920a9f": "This changes the current save. Use a save you can throw away."
 }

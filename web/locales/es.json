@@ -2522,5 +2522,19 @@
   "s_584b5795a9d5": "Se abre en la pestaña {0}.",
   "s_2c924e308820": "Nota",
   "s_57d7f743bbd1": "Diario",
-  "s_1dcda804c96d": "Receta"
+  "s_1dcda804c96d": "Receta",
+  "s_4b7b65f759cb": "Autoprueba",
+  "s_475837243a4a": "Para probar la suite Dovah, no para jugar. Ejecuta por turnos la autoprueba de cada mod instalado y escribe cada resultado en un único archivo de registro de la carpeta de registros de SKSE. Cambia la partida guardada en la que se ejecuta.",
+  "s_af897fb96437": "Ejecutar autoprueba",
+  "s_dc416e1088e4": "Paso",
+  "s_5faa59d4bc37": "Resultado",
+  "s_7c9a7c0610c1": "Detalle",
+  "s_91ec748b912b": "{0} superadas, {1} fallidas, {2} omitidas",
+  "s_eb111cadcd6d": "En curso: {0}",
+  "s_c3bc4ed1508b": "Hecho: {0} superadas, {1} fallidas, {2} omitidas.",
+  "s_38c2457108a4": "Escrito en {0}, en la carpeta de registros de SKSE.",
+  "s_f995cecc159a": "Sin autoprueba: {0}",
+  "s_7c6f73d0fb0b": "Ya hay una autoprueba en curso.",
+  "s_6a44b5dc26c9": "La autoprueba está desactivada: pon bSelfTest=1 en [Debug] de DovahHub.ini.",
+  "s_0f3ed1920a9f": "Esto cambia la partida guardada actual. Usa una partida de la que puedas prescindir."
 }

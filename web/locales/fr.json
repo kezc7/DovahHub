@@ -2522,5 +2522,19 @@
   "s_584b5795a9d5": "S'ouvre dans l'onglet {0}.",
   "s_2c924e308820": "Note",
   "s_57d7f743bbd1": "Journal",
-  "s_1dcda804c96d": "Recette"
+  "s_1dcda804c96d": "Recette",
+  "s_4b7b65f759cb": "Autotest",
+  "s_475837243a4a": "Pour tester la suite Dovah, pas pour jouer. Lance tour à tour l'autotest de chaque mod installé et écrit chaque résultat dans un seul fichier journal du dossier de journaux SKSE. Modifie la sauvegarde sur laquelle il tourne.",
+  "s_af897fb96437": "Lancer l'autotest",
+  "s_dc416e1088e4": "Étape",
+  "s_5faa59d4bc37": "Résultat",
+  "s_7c9a7c0610c1": "Détail",
+  "s_91ec748b912b": "{0} réussis, {1} échoués, {2} ignorés",
+  "s_eb111cadcd6d": "En cours : {0}",
+  "s_c3bc4ed1508b": "Terminé : {0} réussis, {1} échoués, {2} ignorés.",
+  "s_38c2457108a4": "Écrit dans {0}, dans le dossier de journaux SKSE.",
+  "s_f995cecc159a": "Sans autotest : {0}",
+  "s_7c6f73d0fb0b": "Un autotest est déjà en cours.",
+  "s_6a44b5dc26c9": "L'autotest est désactivé : mettez bSelfTest=1 sous [Debug] dans DovahHub.ini.",
+  "s_0f3ed1920a9f": "Cela modifie la sauvegarde actuelle. Utilisez une sauvegarde dont vous pouvez vous passer."
 }

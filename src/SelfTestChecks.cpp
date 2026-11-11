@@ -1,0 +1,360 @@
+#include "pch.h"
+#include "SelfTestHost.h"
+
+#include "GameThread.h"
+#include "ModuleHost.h"
+#include "third_party/nlohmann/json.hpp"
+
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <functional>
+#include <memory>
+#include <thread>
+
+// DHUB-74: DovahHub's own self-test, the first turn of every run. Each step reads the game's state back after it acts:
+//   thread, pump        the run starts on the frame thread; a job posted from a worker thread runs there
+//   theme, language     (the page) a module page gets the open theme through the kit's --dv-* tokens, and DovahHub's language
+//   preview.*           a vanilla horse built from records, with a coat override, shown, captured to a PNG and released
+//   tabs.*              (the page) every tab with a 3D preview opens, draws and closes; nothing is left on the surface
+// Game thread throughout; every wait is a frame-by-frame check, so the game keeps running.
+namespace DovahHub::SelfTestChecks
+{
+    namespace
+    {
+        using Json = nlohmann::json;
+        using SelfTest::Outcome;
+
+        constexpr const char* kModule = "dovahhub";
+        constexpr const char* kStage = "selftest-stage";  // Settings > Diagnostics' preview box
+        // A texture every Skyrim install has, unlike any horse coat, so the swap is plain in the capture.
+        constexpr std::string_view kCoat = "textures\\actors\\character\\male\\malebody_1.dds";
+        constexpr std::uint32_t kCaptureSide = 128;
+
+        struct State
+        {
+            std::uint64_t turn = 0;
+            std::string lang;
+            std::uint32_t handle = 0;
+            std::uint64_t ticket = 0;
+            std::string pageToken;
+            std::function<void(const Json&)> onPage;
+        };
+        State g;  // game thread
+
+        std::int64_t Now()
+        {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        }
+
+        bool Live(std::uint64_t a_turn) { return a_turn && g.turn == a_turn && SelfTestHost::HostTurn() == a_turn; }
+
+        void Step(std::string_view a_step, Outcome a_outcome, std::string_view a_detail) { SelfTestHost::ReportHost(a_step, a_outcome, a_detail); }
+
+        const char* ResultName(DOVAHHUB_API::Result a_result)
+        {
+            switch (a_result) {
+            case DOVAHHUB_API::Result::Ok: return "Ok";
+            case DOVAHHUB_API::Result::InvalidArgument: return "InvalidArgument";
+            case DOVAHHUB_API::Result::NotReady: return "NotReady";
+            case DOVAHHUB_API::Result::Busy: return "Busy";
+            case DOVAHHUB_API::Result::NotFound: return "NotFound";
+            case DOVAHHUB_API::Result::NoSave: return "NoSave";
+            case DOVAHHUB_API::Result::Refused: return "Refused";
+            default: return "?";
+            }
+        }
+
+        // Checks a_ready every 100 ms (on the game thread) until it's true or a_ms have passed, then a_then(true/false). Dropped when the turn ended.
+        struct Waiter
+        {
+            std::uint64_t turn = 0;
+            std::int64_t deadline = 0;
+            std::function<bool()> ready;
+            std::function<void(bool)> then;
+        };
+        void Poll(const std::shared_ptr<Waiter>& a_wait)
+        {
+            if (!Live(a_wait->turn)) return;
+            if (a_wait->ready()) {
+                a_wait->then(true);
+            } else if (Now() >= a_wait->deadline) {
+                a_wait->then(false);
+            } else {
+                GameThread::After(std::chrono::milliseconds(100), [a_wait]() { Poll(a_wait); });
+            }
+        }
+        void WaitFor(std::uint64_t a_turn, std::int64_t a_ms, std::function<bool()> a_ready, std::function<void(bool)> a_then)
+        {
+            auto wait = std::make_shared<Waiter>(Waiter{ a_turn, Now() + a_ms, std::move(a_ready), std::move(a_then) });
+            GameThread::Defer([wait]() { Poll(wait); });
+        }
+
+        // Asks the page to run one of its checks; a_then gets its reply, or null after a_ms.
+        void AskPage(std::uint64_t a_turn, const char* a_kind, std::int64_t a_ms, std::function<void(const Json&)> a_then)
+        {
+            g.pageToken = std::format("st{}-{}-{}", a_turn, a_kind, Now());
+            auto answered = std::make_shared<bool>(false);
+            auto reply = std::make_shared<Json>();
+            g.onPage = [answered, reply](const Json& a_reply) { *reply = a_reply; *answered = true; };
+            const Json ask{ { "token", g.pageToken }, { "kind", a_kind }, { "lang", g.lang } };
+            Core::RunScript("window.dovahhubSelfTestAsk ? window.dovahhubSelfTestAsk(" + ask.dump() + ") : 0;");
+            WaitFor(a_turn, a_ms, [answered]() { return *answered; }, [a_then = std::move(a_then), reply](bool a_ok) {
+                g.onPage = nullptr;
+                a_then(a_ok ? *reply : Json());
+            });
+        }
+
+        // The page's steps, as it reported them ({"steps":[{"step","result","detail"}]}).
+        void ReportPageSteps(const Json& a_reply, std::initializer_list<const char*> a_expected, const char* a_why)
+        {
+            const auto steps = a_reply.is_object() ? a_reply.find("steps") : Json::const_iterator{};
+            if (!a_reply.is_object() || steps == a_reply.end() || !steps->is_array()) {
+                for (const auto* step : a_expected) Step(step, Outcome::Fail, a_why);
+                return;
+            }
+            for (const auto& item : *steps) {
+                if (!item.is_object() || !item.contains("step") || !item["step"].is_string()) continue;
+                const auto result = item.value("result", std::string("fail"));
+                Step(item["step"].get<std::string>(), result == "pass" ? Outcome::Pass : result == "skip" ? Outcome::Skip : Outcome::Fail,
+                     item.value("detail", std::string()));
+            }
+        }
+
+        // PNG width and height from its IHDR; 0 x 0 when it isn't one.
+        std::pair<std::uint32_t, std::uint32_t> PngSize(const std::filesystem::path& a_path)
+        {
+            std::ifstream file(a_path, std::ios::binary);
+            unsigned char head[24]{};
+            if (!file.read(reinterpret_cast<char*>(head), sizeof(head)) || head[0] != 0x89 || head[1] != 'P' || head[12] != 'I' || head[15] != 'R') return { 0, 0 };
+            const auto be = [&](int at) { return (std::uint32_t(head[at]) << 24) | (std::uint32_t(head[at + 1]) << 16) | (std::uint32_t(head[at + 2]) << 8) | head[at + 3]; };
+            return { be(16), be(20) };
+        }
+
+        void Done(std::uint64_t a_turn)
+        {
+            if (!Live(a_turn)) return;
+            g.turn = 0;
+            g.onPage = nullptr;
+            SelfTestHost::FinishHost();
+        }
+
+        // ---- tabs: the page opens each tab with a 3D preview, waits for it, and comes back to Settings ----
+        void Tabs(std::uint64_t a_turn)
+        {
+            if (!Live(a_turn)) return;
+            if (!ModuleHost::IsOpen()) {
+                Step("tabs", Outcome::Skip, "DovahHub isn't open");
+                Done(a_turn);
+                return;
+            }
+            AskPage(a_turn, "tabs", 100000, [a_turn](const Json& a_reply) {
+                if (!Live(a_turn)) return;
+                ReportPageSteps(a_reply, { "tabs" }, "the page didn't answer within 100 s");
+                WaitFor(a_turn, 3000, []() { return !Core::ReadSelfTestSurface(0, {}).anyShown; }, [a_turn](bool a_clear) {
+                    Step("tabs.leave", a_clear ? Outcome::Pass : Outcome::Fail,
+                         a_clear ? "back on Settings, nothing is left on the 3D surface" : "back on Settings, but the 3D surface still holds a preview after 3 s");
+                    Done(a_turn);
+                });
+            });
+        }
+
+        // ---- preview: a vanilla horse built from records, its coat swapped, shown, captured and released ----
+        void Release(std::uint64_t a_turn)
+        {
+            const auto handle = g.handle;
+            const auto result = Core::ReleasePreview(handle);
+            if (result != DOVAHHUB_API::Result::Ok) {
+                Step("preview.release", Outcome::Fail, std::format("ReleasePreview answered {}", ResultName(result)));
+                Tabs(a_turn);
+                return;
+            }
+            WaitFor(a_turn, 3000, [handle]() { return !Core::ReadSelfTestSurface(handle, {}).shown; }, [a_turn, handle](bool a_gone) {
+                const bool dropped = Core::ShowPreview(handle, kStage) == DOVAHHUB_API::Result::NotFound;
+                Step("preview.release", a_gone && dropped ? Outcome::Pass : Outcome::Fail,
+                     a_gone && dropped ? "off the surface, and the handle is gone (the copy stays for the session)"
+                                       : std::format("{}{}", a_gone ? "" : "still on the surface after 3 s; ", dropped ? "" : "the handle still answers"));
+                Tabs(a_turn);
+            });
+        }
+
+        void Capture(std::uint64_t a_turn)
+        {
+            std::uint64_t ticket = 0;
+            const auto result = Core::CapturePreview(g.handle, kCaptureSide, kCaptureSide, &ticket);
+            if (result != DOVAHHUB_API::Result::Ok) {
+                Step("preview.capture", Outcome::Fail, std::format("CapturePreview answered {}", ResultName(result)));
+                Release(a_turn);
+                return;
+            }
+            g.ticket = ticket;
+            WaitFor(a_turn, 20000, [ticket]() { return Core::CaptureStatus(ticket) != DOVAHHUB_API::CaptureStatus::Pending; }, [a_turn, ticket](bool) {
+                const auto status = Core::CaptureStatus(ticket);
+                if (status != DOVAHHUB_API::CaptureStatus::Saved) {
+                    Step("preview.capture", Outcome::Fail, status == DOVAHHUB_API::CaptureStatus::Pending ? "not saved within 20 s" : "the capture failed (DovahHub.log says why)");
+                    Release(a_turn);
+                    return;
+                }
+                const std::string relative = Core::CapturePath(ticket);
+                const auto path = Core::ViewDirectory() / std::filesystem::path(relative);
+                std::error_code error;
+                const auto bytes = std::filesystem::exists(path, error) ? std::filesystem::file_size(path, error) : 0;
+                const auto [width, height] = PngSize(path);
+                const bool ok = bytes > 0 && width == kCaptureSide && height == kCaptureSide;
+                Step("preview.capture", ok ? Outcome::Pass : Outcome::Fail,
+                     ok ? std::format("{} ({} x {}, {} bytes)", relative, width, height, bytes)
+                        : std::format("{}: {}", relative, bytes == 0 ? "no file" : std::format("{} x {}, not {} x {}", width, height, kCaptureSide, kCaptureSide)));
+                Release(a_turn);
+            });
+        }
+
+        void Show(std::uint64_t a_turn)
+        {
+            const auto handle = g.handle;
+            const auto result = Core::ShowPreview(handle, kStage);
+            if (result != DOVAHHUB_API::Result::Ok) {
+                Step("preview.show", Outcome::Fail, std::format("ShowPreview answered {}", ResultName(result)));
+                Step("preview.coat", Outcome::Skip, "not shown");
+                Step("preview.capture", Outcome::Skip, "not shown");
+                Release(a_turn);
+                return;
+            }
+            WaitFor(a_turn, 15000, [handle]() { const auto s = Core::ReadSelfTestSurface(handle, kCoat); return s.ready || s.failed; }, [a_turn, handle](bool) {
+                const auto surface = Core::ReadSelfTestSurface(handle, kCoat);
+                if (!surface.ready) {
+                    Step("preview.show", Outcome::Fail, surface.failed ? "the copy couldn't be drawn (DovahHub.log says why)"
+                                                       : surface.shown ? "on the surface, but not drawn within 15 s" : "never reached the surface");
+                    Step("preview.coat", Outcome::Skip, "not drawn");
+                    Step("preview.capture", Outcome::Skip, "not drawn");
+                    Release(a_turn);
+                    return;
+                }
+                Step("preview.show", Outcome::Pass, std::format("drawn in #{}, {} shapes", kStage, surface.shapes));
+                Step("preview.coat", surface.matching > 0 ? Outcome::Pass : Outcome::Fail,
+                     surface.matching > 0 ? std::format("{} of {} shapes wear {}", surface.matching, surface.shapes, kCoat)
+                                          : std::format("no shape wears {} ({} shapes)", kCoat, surface.shapes));
+                Capture(a_turn);
+            });
+        }
+
+        void Preview(std::uint64_t a_turn)
+        {
+            if (!Live(a_turn)) return;
+            if (!Core::SaveReady()) {
+                Step("preview", Outcome::Skip, "no save is loaded");
+                Tabs(a_turn);
+                return;
+            }
+            if (!ModuleHost::IsOpen()) {
+                Step("preview", Outcome::Skip, "DovahHub isn't open, so there's nowhere to show it");
+                Tabs(a_turn);
+                return;
+            }
+            auto* data = RE::TESDataHandler::GetSingleton();
+            auto* race = data ? data->LookupForm<RE::TESRace>(0x131FD, "Skyrim.esm") : nullptr;
+            RE::TESNPC* horse = nullptr;
+            if (race) {
+                for (auto* npc : data->GetFormArray<RE::TESNPC>()) {
+                    const auto* file = npc ? npc->GetFile(0) : nullptr;
+                    if (npc && npc->race == race && file && std::string_view(file->fileName) == "Skyrim.esm") {
+                        horse = npc;
+                        break;
+                    }
+                }
+            }
+            if (!horse) {
+                Step("preview.records", Outcome::Fail, race ? "no horse in Skyrim.esm uses HorseRace" : "HorseRace (Skyrim.esm|0x131FD) isn't in the load order");
+                Tabs(a_turn);
+                return;
+            }
+            const auto key = std::format("Skyrim.esm|0x{:X}", horse->GetFormID() & 0xFFFFFF);
+            const char* name = horse->GetName();
+            Step("preview.records", Outcome::Pass, std::format("{} ({}), HorseRace", name && *name ? name : "a horse", key));
+            const Json spec{ { "base", key }, { "overrides", Json::array({ Json{ { "match", "actors\\horse" }, { "diffuse", std::string(kCoat) } } }) } };
+            std::uint32_t handle = 0;
+            const auto result = Core::RequestPreview(kModule, spec.dump().c_str(), &handle);
+            if (result != DOVAHHUB_API::Result::Ok || !handle) {
+                Step("preview.request", Outcome::Fail, std::format("RequestPreview answered {}", ResultName(result)));
+                Tabs(a_turn);
+                return;
+            }
+            g.handle = handle;
+            Step("preview.request", Outcome::Pass, std::format("handle {}, built from records with a coat override", handle));
+            Show(a_turn);
+        }
+
+        // ---- the page: the theme bridge and the language reach a module page ----
+        void Page(std::uint64_t a_turn)
+        {
+            if (!Live(a_turn)) return;
+            if (!ModuleHost::IsOpen()) {
+                Step("theme", Outcome::Skip, "DovahHub isn't open");
+                Step("language", Outcome::Skip, "DovahHub isn't open");
+                Preview(a_turn);
+                return;
+            }
+            AskPage(a_turn, "theme", 10000, [a_turn](const Json& a_reply) {
+                if (!Live(a_turn)) return;
+                ReportPageSteps(a_reply, { "theme", "language" }, "the page didn't answer within 10 s");
+                Preview(a_turn);
+            });
+        }
+
+        // ---- the pump: a job posted from a worker thread runs on the frame thread ----
+        void Pump(std::uint64_t a_turn)
+        {
+            const auto frame = DovahGameThread::Id();
+            const bool here = DovahGameThread::IsGameThread();
+            Step("thread", here ? Outcome::Pass : Outcome::Fail,
+                 here ? std::format("the run started on the frame thread ({})", frame)
+                      : std::format("the run started on thread {}, not the frame thread ({})", ::GetCurrentThreadId(), frame));
+            auto ran = std::make_shared<std::atomic_bool>(false);
+            const auto posted = Now();
+            std::thread([a_turn, ran, posted]() {
+                const auto worker = ::GetCurrentThreadId();
+                DovahGameThread::Post("self-test pump", [a_turn, ran, posted, worker]() {
+                    ran->store(true);
+                    if (!Live(a_turn)) return;
+                    const auto id = ::GetCurrentThreadId();
+                    const bool ok = DovahGameThread::IsGameThread() && id != worker && id == DovahGameThread::Id();
+                    Step("pump", ok ? Outcome::Pass : Outcome::Fail,
+                         std::format("posted from worker thread {}, ran on thread {} ({}) after {} ms{}", worker, id, ok ? "the frame thread" : "not the frame thread",
+                                     Now() - posted, DovahGameThread::Pumping() ? "" : "; DovahHub's frame hook isn't installed, so SKSE's queue ran it"));
+                    Page(a_turn);
+                });
+            }).detach();
+            // Nothing else can watch for a pump that never runs: a worker thread reports it.
+            std::thread([a_turn, ran]() {
+                std::this_thread::sleep_for(std::chrono::seconds(10));
+                if (!ran->load() && SelfTestHost::HostTurn() == a_turn) {
+                    SelfTestHost::ReportHost("pump", Outcome::Fail, "a job posted from a worker thread hadn't run after 10 s");
+                    SelfTestHost::FinishHost();
+                }
+            }).detach();
+        }
+    }
+
+    void Start(std::uint64_t a_turn, const std::string& a_runJson)
+    {
+        const auto run = Json::parse(a_runJson, nullptr, false);
+        g = State{};
+        g.turn = a_turn;
+        g.lang = run.is_object() ? run.value("lang", std::string("en")) : std::string("en");
+        logger::info("DovahHub: self-test: DovahHub's own checks start");
+        Pump(a_turn);
+    }
+
+    // From the page's listener: handled on the game thread, where the checks' state lives.
+    void OnPage(const char* a_payload)
+    {
+        if (!a_payload) return;
+        GameThread::Run([payload = std::string(a_payload, strnlen(a_payload, 64 * 1024))]() {
+            const auto reply = Json::parse(payload, nullptr, false);
+            if (!reply.is_object() || !g.onPage || reply.value("token", std::string()) != g.pageToken) return;
+            const auto handler = g.onPage;
+            handler(reply);
+        });
+    }
+}

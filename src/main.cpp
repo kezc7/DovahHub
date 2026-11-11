@@ -34,6 +34,7 @@ using DovahHub::Ui;
 #include "VanillaStats.h"
 #include "WebAccess.h"
 #include "ModuleHost.h"
+#include "SelfTestHost.h"
 #include "api/DovahWheel_API.h"
 #include "api/DovahHeraldry_API.h"
 #include "WorldMap.h"
@@ -9188,6 +9189,21 @@ namespace
         });
     }
 
+    // DHUB-74: Settings > Diagnostics > Run self-test, after the page's question was answered. Answered with the run's
+    // state, or why it didn't start ("off", "running").
+    void OnWebSelfTestRun(const char*)
+    {
+        DovahHub::GameThread::Defer([]() {
+            const auto why = DovahHub::SelfTestHost::Start();
+            if (!why.empty()) {
+                logger::info("DovahHub: self-test not started: {}", why);
+                DovahHub::Core::RunScript("window.dovahhubSelfTestRefused && window.dovahhubSelfTestRefused(" + EscapeJavaScriptString(why) + ");");
+            }
+        });
+    }
+    // {token, steps}: the page's answer to one of DovahHub's own checks.
+    void OnWebSelfTestPage(const char* a_payload) { DovahHub::SelfTestChecks::OnPage(a_payload); }
+
     // The page's 3D hole on hosts that cut it themselves: {x, y, w, h, scale}, CSS px.
     void OnWebSetCutout(const char* a_payload)
     {
@@ -13752,6 +13768,8 @@ namespace
         // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
         // and portraits only, so a session can run with no live copies at all.
         bool liveBodyPreviews = true;
+        // DHUB-74: Settings > Diagnostics > Run self-test. Off by default, so players never see it.
+        bool selfTest = false;
         // DovahHub in a web browser while the game runs. Off by default; the home network too.
         bool webAccess = false;
         std::uint16_t webPort = 8710;
@@ -14043,6 +14061,12 @@ namespace
                     } else {
                         logger::warn("DovahHub: DovahHub.ini LiveBodyPreviews is not 1 or 0; using 1");
                     }
+                } else if (key == "bSelfTest") {
+                    if (value == "true" || value == "1" || value == "false" || value == "0") {
+                        loaded.selfTest = value == "true" || value == "1";
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini bSelfTest is not 1 or 0; using 0");
+                    }
                 } else if (key == "AutoPortraits") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.autoPortraits = value == "true" || value == "1";
@@ -14117,6 +14141,9 @@ namespace
         g_liveBodyPreviews.store(g_settings.liveBodyPreviews);
         logger::info("DovahHub: live body previews {} (DovahHub.ini [Preview] LiveBodyPreviews={})", g_settings.liveBodyPreviews ? "on" : "off",
                      g_settings.liveBodyPreviews ? 1 : 0);
+        DovahHub::SelfTestHost::SetEnabled(g_settings.selfTest);
+        logger::info("DovahHub: suite self-test {} (DovahHub.ini [Debug] bSelfTest={})", g_settings.selfTest ? "shown under Settings > Diagnostics" : "hidden",
+                     g_settings.selfTest ? 1 : 0);
         // Under PrismaUI the game draws every preview.
         g_settings.nativeItem3D = true;
         g_nativeItem3D.store(true);
@@ -14193,6 +14220,9 @@ namespace
              << "; let phones and tablets on your home network connect, with this code\n"
              << "WebNetwork=" << (g_settings.webNetwork ? "true" : "false") << '\n'
              << "WebCode=" << g_settings.webCode << '\n'
+             << "[Debug]\n"
+             << "; 1: Settings > Diagnostics shows Run self-test, which changes the save it runs on. For testing only\n"
+             << "bSelfTest=" << (g_settings.selfTest ? "1" : "0") << '\n'
              << "[Session]\n"
              << "; where DovahHub was when it last closed\n";
         for (const auto& key : kViewStateKeys) {
@@ -14322,6 +14352,8 @@ namespace
         script += DovahHub::ModuleHost::PageJson();
         script += ",\"suite\":";
         script += DovahHub::ModuleHost::SuiteJson();
+        script += ",\"selfTest\":";
+        script += DovahHub::SelfTestHost::PageJson();
         script += ",\"ostimFound\":";
         script += g_ostimFound.load() ? "true" : "false";
         script += ",\"viewState\":{";
@@ -19800,6 +19832,8 @@ namespace
             { "dovahhubRequestModulePreview", OnWebRequestModulePreview },
             { "dovahhubLoadModulePreview", OnWebLoadModulePreview },
             { "dovahhubCaptureModulePreview", OnWebCaptureModulePreview },
+            { "dovahhubSelfTestRun", OnWebSelfTestRun },
+            { "dovahhubSelfTestPage", OnWebSelfTestPage },
             { "dovahhubCardPicture", OnWebCardPicture },
             { "dovahhubSaveCard", OnWebSaveCard },
             { "dovahhubSetPeopleRect", OnWebSetPeopleRect },
@@ -20224,6 +20258,37 @@ namespace DovahHub::Core
     }
     const char* CapturePath(std::uint64_t a_ticket) { return g_moduleCaptures.Path(a_ticket); }
     DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle) { return ReleaseModulePreview(a_handle); }
+
+    // DHUB-74: what DovahHub's own self-test reads back from the game after a preview step (game thread).
+    SelfTestSurface ReadSelfTestSurface(std::uint32_t a_handle, std::string_view a_diffuse)
+    {
+        SelfTestSurface out;
+        out.anyShown = PersonShown();
+        out.shown = a_handle && g_modulePreviewShown == a_handle && out.anyShown;
+        out.ready = out.shown && g_personStatus.load() == static_cast<int>(PersonStatus::Ready);
+        out.failed = g_personStatus.load() == static_cast<int>(PersonStatus::Failed);
+        if (!out.shown || !g_person.node) return out;
+        const auto norm = [](std::string_view a_path) {
+            std::string path(a_path);
+            std::transform(path.begin(), path.end(), path.begin(), [](unsigned char c) { return static_cast<char>(c == '/' ? '\\' : std::tolower(c)); });
+            if (path.starts_with("data\\")) path.erase(0, 5);
+            if (path.starts_with("textures\\")) path.erase(0, 9);
+            return path;
+        };
+        const auto wanted = norm(a_diffuse);
+        RE::BSVisit::TraverseScenegraphGeometries(g_person.node.get(), [&](RE::BSGeometry* a_geometry) {
+            auto* lighting = a_geometry ? a_geometry->lightingShaderProp_cast() : nullptr;
+            auto* material = lighting && lighting->material ? static_cast<RE::BSLightingShaderMaterialBase*>(lighting->material) : nullptr;
+            const auto textureSet = material ? material->GetTextureSet() : nullptr;
+            if (!textureSet) return RE::BSVisit::BSVisitControl::kContinue;
+            ++out.shapes;
+            const char* diffuse = textureSet->GetTexturePath(RE::BSTextureSet::Texture::kDiffuse);
+            if (!wanted.empty() && diffuse && norm(diffuse) == wanted) ++out.matching;
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        return out;
+    }
+    bool SaveReady() { return g_saveReady.load(); }
 
     namespace
     {

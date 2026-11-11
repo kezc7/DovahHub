@@ -1590,6 +1590,13 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 .wf-suite-table tr.is-absent th, .wf-suite-table tr.is-absent td { color: var(--muted); }
 .wf-suite-table tr.is-warning td:last-child { color: var(--accent, #d98b5f); }
 .wf-suite-table tr.is-other th { font-style: italic; }
+/* DHUB-74: Diagnostics > Run self-test. The box DovahHub's own preview check draws and captures in, and the list. */
+.wf-selftest .hearth-proof-button { margin-top: .6rem; }
+.wf-selftest-stage { width: 200px; height: 200px; margin: .8rem 0; border: 1px solid var(--line-soft); }
+.wf-selftest-table { margin-top: .6rem; }
+.wf-selftest-table td:last-child { overflow-wrap: anywhere; }
+.wf-selftest-table tr.is-fail td { color: var(--accent-bright); font-weight: 600; }
+.wf-selftest-table tr.is-skip td, .wf-selftest-table tr.is-done td, .wf-selftest-table tr.is-done th { color: var(--muted); }
 .wf-web-code { display: flex; align-items: center; gap: .8rem; }
 .wf-web-code .hearth-keycap { font-size: 1.1rem; letter-spacing: .3em; padding: 0 .9rem; height: 2.3rem; }
 .wf-web-status { position: fixed; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 9999; padding: .45rem 1rem; border: 1px solid #e3a05b; background: rgba(12, 12, 13, .92); color: #e3a05b; font: .85rem var(--font-body); letter-spacing: .04em; }
