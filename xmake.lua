@@ -180,7 +180,7 @@ target('dhub-wardrobe-sleep-tests')
 
 -- DHUB-78: every other native test, built with DovahHub and run after every build (and so by release.ps1): a failed
 -- check fails the build. { file in tests/, extra sources, defines, the source test that writes its production code to
--- build/*.inc first, system libraries }.
+-- build/*.inc first, system libraries, arguments }. Each runs from the project folder (web-access serves web/ from there).
 local native_tests = {
     { 'api-key', { 'src/HomesState.cpp' } },
     { 'biography', { 'src/BiographyState.cpp', 'src/BiographyNarrative.cpp' }, { 'DOVAHHUB_BIOGRAPHY_TEST' } },
@@ -198,7 +198,7 @@ local native_tests = {
     { 'module-registry', { 'src/ModuleRegistry.cpp' }, { 'DOVAHHUB_MODULE_TEST' } },
     { 'native-text' },
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
-    { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' } },
+    { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' }, { 'build/scrapbook-test.jpg' } },
     { 'talk-state' },
     { 'together-state' },
     { 'ui-text' },
@@ -224,8 +224,9 @@ for _, t in ipairs(native_tests) do
                 os.execv('node', { 'tests/' .. generator }, { curdir = os.projectdir() })
             end)
         end
-        -- Run in the build folder, so a test that writes a file (scrapbook-image's JPEG) leaves the tree clean.
+        -- A test that writes a file is given a path under build/, so the tree stays clean.
+        local arguments = t[6] or {}
         after_build(function(target)
-            os.execv(target:targetfile(), {}, { curdir = target:targetdir() })
+            os.execv(target:targetfile(), arguments, { curdir = os.projectdir() })
         end)
 end
