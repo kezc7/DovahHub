@@ -8,7 +8,7 @@ const style = fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8'), page = fs.read
 // Settings: inside the game-thread task, so a language change queued before it is already applied.
 assert(/Later\(\[token, module, request, sent\]\(\) \{[\s\S]{0,400}if \(request == "settings"\) \{[\s\S]{0,200}values\["language"\] = Core::LanguageCode\(\);/.test(host), 'settings carry the language');
 assert(host.includes('Json ask{ { "tab", tab }, { "language", Core::LanguageCode() } };'), 'sections carry the language');
-assert(host.includes('logger::info("DovahHub: module {} asked for its settings, in language {}"'), 'the log line the player checks');
+assert(host.includes('logger::info("DovahHub: module {} asked for its settings, in language {}"'), 'the log line the playtest checks');
 // One list of codes; the index is atomic so GetLanguage works from any thread.
 assert(main.includes('constexpr const char* kLanguageCodes[]{"en", "fr", "de", "it", "es", "pl", "tr", "zh-CN", "ja", "ko"};'));
 assert(main.includes('std::atomic<std::size_t> g_languageIndex{ 0 };') && (main.match(/NoteLanguage\((?:g_settings\.language|language)\);/g) || []).length === 2, 'set on load and on change');

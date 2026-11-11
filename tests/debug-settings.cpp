@@ -24,7 +24,7 @@ int main()
     // Off by default, and with no file.
     CHECK(Parse("") == Values{});
 
-    // The values a player or the player might type.
+    // The values a player might type.
     for (const char* on : { "LockTracer=1", "LockTracer=true", "locktracer = TRUE", "  LockTracer=1  " }) CHECK(Parse(on).lockTracer);
     for (const char* off : { "LockTracer=0", "LockTracer=false", "LockTracer=yes", "LockTracer=", "; LockTracer=1", "# LockTracer=1" }) CHECK(!Parse(off).lockTracer);
     CHECK(Parse("bSelfTest=1").selfTest && !Parse("bSelfTest=1").lockTracer);

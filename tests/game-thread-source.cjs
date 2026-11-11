@@ -1,5 +1,5 @@
 // DHUB-69: in some load orders SKSE's AddTask runs tasks on threads other than the game's main thread
-// (The player's: story messages reached Keepsakes on four such threads). The game thread is RE::Main's; everything
+// (in the playtest log, story messages reached Keepsakes on four such threads). The game thread is RE::Main's; everything
 // DovahHub_API.h promises on the game thread (onRequest, onEvent, every SKSE message, the module work it
 // queues) goes there with a UI task, which runs on the main thread; and a milestone tier's title is found in
 // its life-fact key.

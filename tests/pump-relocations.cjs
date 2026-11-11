@@ -1,4 +1,4 @@
-// The game-thread pump's relocations (api/DovahGameThread.h) are in the 1.6.1170 address library the player's game
+// The game-thread pump's relocations (api/DovahGameThread.h) are in the 1.6.1170 address library the playtest game
 // loads, so the hook can't meet a missing ID (DST-38 stopped the game on one). The library is read and decoded
 // here the way CommonLib does it (format 2). DOVAH_ADDRESS_LIBRARY names another file.
 // When crash logs from that game are on this machine, they also show the call: a return address at the main

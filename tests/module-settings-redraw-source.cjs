@@ -5,6 +5,6 @@ const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8'), page = fs.readFileSy
 const add = host.slice(host.indexOf('Result ApiAddSettings('), host.indexOf('bool ApiIsOpen()'));
 assert(/if \(module && g_viewReady\.load\(\)\)[\s\S]{0,300}Json::parse\(module->settings, nullptr, false\)/.test(add), 'the stored schema, only while the page is up');
 assert(add.includes('window.dovahhubModuleSettingsChanged && window.dovahhubModuleSettingsChanged(') && add.includes('Later('), 'sent from a game-thread task');
-assert(add.includes('logger::info("DovahHub: module {} sent its settings again; the page redraws them", id);'), 'the log line the player checks');
+assert(add.includes('logger::info("DovahHub: module {} sent its settings again; the page redraws them", id);'), 'the log line the playtest checks');
 assert(/window\.dovahhubModuleSettingsChanged = function \(id, schema\) \{[\s\S]{0,400}buildSettings\(entry\);\s*renderedSettings = settingsKey\(\);/.test(page), 'one module redrawn, the full rebuild key kept in step');
 console.log('PASS module settings redraw: a re-sent schema reaches the page at once and redraws that module only');

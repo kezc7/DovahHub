@@ -1,4 +1,4 @@
-// SAVE-LEAK (The player: "I don't want stuff leaking through saves"): nothing about one playthrough shows in another
+// SAVE-LEAK ("I don't want stuff leaking through saves", from the 9 Nov playtest): nothing about one playthrough shows in another
 // save or a new game. Every co-save record is cleared on Revert; the page forgets the last save's views on a
 // new game as on a load; the player's card picture is named per playthrough; the last logged home verdicts
 // and the player's last outfit change are cleared with their save.

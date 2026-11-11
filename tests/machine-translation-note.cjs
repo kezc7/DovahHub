@@ -1,4 +1,4 @@
-// the player's suite decision (5 Nov): machine translations ship, labelled under the Language setting in
+// The suite's decision (5 Nov): machine translations ship, labelled under the Language setting in
 // every language, with a line in the README.
 const fs = require('node:fs');
 const vm = require('node:vm');

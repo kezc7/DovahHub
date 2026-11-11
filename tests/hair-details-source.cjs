@@ -1,6 +1,6 @@
 // DHUB-19 / DHUB-10: a full-body copy logs, per hair shape, live against copy: alpha property,
 // shader flags, textures, hair tint and whether its skin bones lie outside its own tree, and the
-// fields that differ. Diagnostics only: the cause is to be read from the player's log before any fix.
+// fields that differ. Diagnostics only: the cause is to be read from the playtest log before any fix.
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const main = fs.readFileSync('src/main.cpp', 'utf8');
