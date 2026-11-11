@@ -1,3 +1,9 @@
+# 0.97.6-beta
+Release candidate.
+- Module tabs inside DovahHub now wear the open theme everywhere: the panel corners and the drop-down arrows follow Skyrim menus and its red, pink, green and blue variants instead of staying gold, and drop-down edges match the theme's lines.
+- The controller's highlight glow follows the theme's colour, on DovahHub's own pages and on module tabs.
+- Checked in the browser in the Skyrim and red themes. In-game look remains to be checked.
+
 # 0.97.5-beta
 Release candidate.
 - Family and Character show the player's current DovahHeraldry design; Companions shows the selected follower's arms beside their name. Designs refresh after edits and clear when changing saves. Without DovahHeraldry these badges stay hidden.
