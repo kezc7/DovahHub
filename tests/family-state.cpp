@@ -178,9 +178,9 @@ int main()
         CHECK(Put(family,wife).empty());
         CHECK(Put(family,Child("Lucia",0x1A2B3,"adopted",true,"Hearthfire","actor:2")).empty());
         family.members.back().otherParent=0x13BAB;
-        Member first=Child("Aela the Younger",0,"unspecified",false,"Fertility Mode Reloaded","fmr-child:Aela the Younger"); first.stage="baby";
-        Member second=Child("Bran",0x2222,"unspecified",false,"Fertility Mode Reloaded","fmr-child:Bran"); second.stage="training";
-        Import(family,first); Import(family,second);
+        Member eldest=Child("Aela the Younger",0,"unspecified",false,"Fertility Mode Reloaded","fmr-child:Aela the Younger"); eldest.stage="baby";
+        Member younger=Child("Bran",0x2222,"unspecified",false,"Fertility Mode Reloaded","fmr-child:Bran"); younger.stage="training";
+        Import(family,eldest); Import(family,younger);
         Member gone=Child("Gone",0x3333,"biological",false,"Manual",""); CHECK(Put(family,gone).empty());
         family.members.back().hidden=true;
         const auto actor=[](std::uint32_t id) {
@@ -203,7 +203,7 @@ int main()
 
         // kMsgFamilyChanged fires on what a module sees change, not on a re-read that finds the same family.
         const auto before=DovahHub::Family::ApiSignature(family);
-        Import(family,first);
+        Import(family,eldest);
         CHECK(DovahHub::Family::ApiSignature(family)==before);
         family.members[1].stage="adult";
         CHECK(DovahHub::Family::ApiSignature(family)!=before);
