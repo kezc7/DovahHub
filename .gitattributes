@@ -4,3 +4,6 @@
 # The suite theme kit is copied byte for byte and pinned by hash: never converted on checkout.
 web/theme/dovah-theme.css -text
 web/theme/fonts/** -text
+
+# xmake writes its lock file with LF on every build: keep it LF in the checkout too, so a build never leaves it changed.
+xmake-requires.lock text eol=lf
