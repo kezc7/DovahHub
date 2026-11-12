@@ -11,7 +11,7 @@ const body = (name) => { const start = family.indexOf('  function ' + name + '('
 assert(body('memberArms').includes("window.dovahhubShowArms(image, actor)") && body('memberArms').includes('image.hidden = true'), 'hidden until DovahHeraldry answers');
 assert(body('card').includes('memberArms(button, member.actor);'), 'spouse and child cards');
 assert(body('parentCard').includes('if (parent.spouse) memberArms(node, parent.actor);'), 'a spouse who is a parent, and no other parent');
-assert(/kMsgArmsChanged\) \{\s*DovahHub::Core::RunScript\("window\.dovahhubRefreshArms && window\.dovahhubRefreshArms\(\);"\);/.test(main), 'kMsgArmsChanged asks again');
+assert(/kMsgArmsChanged\) \{[\s\S]{0,300}DovahHub::Core::RunScript\("window\.dovahhubRefreshArms && window\.dovahhubRefreshArms\(\);/.test(main), 'kMsgArmsChanged asks again (DHUB-110 also asks for the gallery then)');
 assert(heraldry.includes("document.querySelectorAll('img[data-heraldry-actor]')") && heraldry.includes('window.dovahhubRefreshArms();'), 'every arms image, also on open');
 // The Family page's player card: the couple's arms when married, else the player's own; nowhere else asks for them.
 const surface = fs.readFileSync('src/hub/PersonSurface.inc', 'utf8');

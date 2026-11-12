@@ -64,3 +64,13 @@
   .wf-family-tree { padding: 1rem; }
   .wf-family-main .hearth-panel-toolbar { flex-wrap: wrap; }
 }
+/* DHUB-110: a module's gallery under the tree (DovahHeraldry's arms of others). Theme colours only. */
+.wf-family-gallery { flex: 0 1 auto; max-height: 42%; overflow-y: auto; padding: .4rem 2rem 1rem; border-top: 1px solid var(--line-soft); }
+.wf-module-gallery__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .8rem; margin-top: .5rem; }
+.wf-module-gallery__shield { display: flex; flex-direction: column; align-items: center; gap: .25rem; min-width: 0; padding: .7rem .5rem; border: 1px solid var(--line-soft); text-align: center; }
+.wf-module-gallery__arms { width: 4.5rem; height: 5.2rem; object-fit: contain; }
+.wf-module-gallery__arms[hidden] { display: none; }
+.wf-module-gallery__shield b { max-width: 100%; overflow: hidden; color: var(--ink); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.wf-module-gallery__shield small { max-width: 100%; color: var(--muted); font-size: .76rem; }
+.wf-module-gallery__blazon { display: -webkit-box; overflow: hidden; font-style: italic; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wf-module-gallery__shield .hearth-proof-button { margin-top: .3rem; }

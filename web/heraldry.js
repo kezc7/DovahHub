@@ -13,7 +13,9 @@
   // view 'impaled' (the player only): the married couple's arms, or the player's own when there are none.
   window.dovahhubShowArms = function (image, actor, view) {
     if (!image) return;
-    const key = actor === 'player' ? 'player' : Number.isInteger(actor) && actor > 0 ? String(actor) : '';
+    // DHUB-110: a gallery shield names its actor by its API key ("Skyrim.esm|0xA2C94").
+    const byKey = typeof actor === 'string' && /^[^|]{1,100}\|0x[0-9A-F]{1,8}$/.test(actor);
+    const key = actor === 'player' ? 'player' : byKey ? actor : Number.isInteger(actor) && actor > 0 ? String(actor) : '';
     const shown = key === 'player' && view === 'impaled' ? 'impaled' : '';
     if (image.dataset.heraldryActor !== key || (image.dataset.heraldryView || '') !== shown) clear(image);
     image.dataset.heraldryActor = key;
@@ -30,7 +32,8 @@
       if (image.dataset.heraldryToken === token) clear(image);
     }, 3000);
     pending.set(token, { image: image, timer: timer });
-    window.dovahhubGetArms(JSON.stringify({ token: token, player: key === 'player', refId: key === 'player' ? 0 : Number(key), view: shown || 'shield' }));
+    window.dovahhubGetArms(JSON.stringify(byKey ? { token: token, player: false, refId: 0, key: key, view: 'shield' }
+      : { token: token, player: key === 'player', refId: key === 'player' ? 0 : Number(key), view: shown || 'shield' }));
   };
 
   window.dovahhubArmsReply = function (token, svg) {
@@ -49,7 +52,7 @@
   window.dovahhubRefreshArms = function () {
     document.querySelectorAll('img[data-heraldry-actor]').forEach(function (image) {
       const actor = image.dataset.heraldryActor;
-      if (actor) window.dovahhubShowArms(image, actor === 'player' ? actor : Number(actor), image.dataset.heraldryView);
+      if (actor) window.dovahhubShowArms(image, actor === 'player' || actor.indexOf('|') >= 0 ? actor : Number(actor), image.dataset.heraldryView);
     });
   };
 

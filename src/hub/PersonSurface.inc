@@ -1762,12 +1762,15 @@
         const bool impaled = player && ExtractJsonStringField(a_payload, "view") == "impaled";
         const double ref = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const auto refId = ref >= 1.0 && ref <= 4294967295.0 && ref == std::floor(ref) ? static_cast<std::uint32_t>(ref) : 0;
+        // DHUB-110: a gallery shield names its actor by key, as the module sent it.
+        auto armsKey = ExtractJsonStringField(a_payload, "key");
+        if (!DovahHub::Modules::IsArmsKey(armsKey)) armsKey.clear();
         const auto generation = g_characterGeneration.load();
-        DovahHub::GameThread::Defer([token, player, impaled, refId, generation]() {
+        DovahHub::GameThread::Defer([token, player, impaled, refId, armsKey, generation]() {
             if (generation != g_characterGeneration.load()) return;
             std::string svg;
             if (g_saveReady.load()) {
-                const auto key = player ? std::string("player") : DovahHub::ApiKey(DovahHub::Core::ActorKey(refId));
+                const auto key = player ? std::string("player") : !armsKey.empty() ? armsKey : DovahHub::ApiKey(DovahHub::Core::ActorKey(refId));
                 if (!key.empty()) {
                     if (const auto* api = DOVAHHERALDRY_API::RequestApi(); api && api->GetArmsSvg) {
                         const char* raw = impaled ? api->GetArmsSvg(key.c_str(), "impaled") : nullptr;

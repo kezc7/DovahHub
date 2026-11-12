@@ -867,6 +867,77 @@
     Object.keys(sectionAsks).forEach(function (tab) { if (sectionWho[tab]) window.dovahhubModuleSectionsFor(tab, sectionWho[tab]); });
   });
 
+  // DHUB-110: a module's gallery (AddSection "familyGallery"): a shield per entry, drawn with DovahHeraldry's
+  // GetArmsSvg as the family cards are, with its name, caption, blazon and the module's button.
+  function galleryBlock(tab, token, who, block) {
+    const entry = modules.get(String(block.module || ''));
+    const box = document.createElement('section');
+    box.className = 'wf-module-gallery';
+    box.dataset.module = String(block.module || '');
+    const kicker = document.createElement('div');
+    kicker.className = 'hearth-detail-kicker';
+    DovahHubI18n.setText(kicker, String(block.title || ''));
+    const grid = document.createElement('div');
+    grid.className = 'wf-module-gallery__grid';
+    block.shields.forEach(function (shield) {
+      if (!shield || typeof shield.key !== 'string' || !shield.name) return;
+      const tile = document.createElement('div');
+      tile.className = 'wf-module-gallery__shield';
+      tile.dataset.key = shield.key;
+      const arms = document.createElement('img');
+      arms.className = 'wf-module-gallery__arms';
+      arms.alt = '';
+      arms.hidden = true;
+      tile.appendChild(arms);
+      if (window.dovahhubShowArms) window.dovahhubShowArms(arms, shield.key);
+      const name = document.createElement('b');
+      DovahHubI18n.setText(name, String(shield.name));
+      tile.appendChild(name);
+      if (shield.caption) {
+        const caption = document.createElement('small');
+        DovahHubI18n.setText(caption, String(shield.caption));
+        tile.appendChild(caption);
+      }
+      if (shield.blazon) {
+        const blazon = document.createElement('small');
+        blazon.className = 'wf-module-gallery__blazon';
+        DovahHubI18n.setText(blazon, String(shield.blazon));
+        DovahHubI18n.setAttribute(blazon, 'title', String(shield.blazon));
+        tile.appendChild(blazon);
+      }
+      if (shield.action && shield.actionLabel && entry && entry.api) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'hearth-proof-button wf-module-section-action';
+        button.dataset.meridianId = 'section-' + tab + '-' + entry.id + '-' + shield.action + '-' + shield.key;
+        DovahHubI18n.setText(button, String(shield.actionLabel));
+        button.addEventListener('click', function () {
+          if (sectionAsks[tab] !== token) return;  // the gallery changed under the press
+          button.disabled = true;
+          entry.api.call('sectionAction', { tab: String(tab), actor: shield.key, action: String(shield.action) }).then(function (reply) {
+            const said = reply && typeof reply === 'object' ? String(reply.message || reply.error || '') : '';
+            if (sectionWho[tab] !== who) return;
+            if (said) sectionNotes[tab + '|' + entry.id] = said;
+            window.dovahhubModuleSectionsFor(tab, who);
+          });
+        });
+        tile.appendChild(button);
+      }
+      grid.appendChild(tile);
+    });
+    box.append(kicker, grid);
+    const said = sectionNotes[tab + '|' + String(block.module || '')];
+    if (said) {
+      delete sectionNotes[tab + '|' + String(block.module || '')];
+      const note = document.createElement('p');
+      note.className = 'hearth-detail-note';
+      note.setAttribute('aria-live', 'polite');
+      DovahHubI18n.setText(note, said);
+      box.appendChild(note);
+    }
+    return box;
+  }
+
   window.dovahhubModuleSectionsReply = function (token, tab, blocks) {
     if (sectionAsks[tab] !== token) return;  // another page's, or an older ask
     const host = document.querySelector('[data-module-sections="' + CSS.escape(String(tab)) + '"]');
@@ -874,6 +945,10 @@
     host.replaceChildren();
     const who = sectionWho[tab];
     (Array.isArray(blocks) ? blocks : []).forEach(function (block) {
+      if (block && Array.isArray(block.shields)) {
+        if (block.shields.length) host.appendChild(galleryBlock(tab, token, who, block));
+        return;
+      }
       if (!block || !Array.isArray(block.rows) || !block.rows.length) return;
       const entry = modules.get(String(block.module || ''));
       const rule = document.createElement('div');

@@ -5,6 +5,7 @@
 // Always on, whatever the build defines: a failed check prints its line and exits 1.
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include "ModuleRegistry.h"
+#include "third_party/nlohmann/json.hpp"
 
 #include <cstddef>
 #include <iostream>
@@ -265,6 +266,42 @@ int main()
         CHECK(registry.SetMapLayer(module, "ninth", "Too many") == Result::InvalidArgument && registry.SetMapLayer(module, "horses", "Stables") == Result::Ok);
         CHECK(registry.SetMapLayer(module, "horses", "") == Result::Ok && !registry.Get(module)->mapLayers.contains("horses"));
     }
+
+    // DHUB-110: the Family page's gallery. "familyGallery" is a tab; near misses stay refused, so DovahHeraldry's
+    // fallback (keeping its gallery on the Herald tab) can't break silently. A fake provider's replies, cleaned.
+    {
+        const auto module = registry.Find("stable")->handle;
+        CHECK(registry.SetSection(module, "familyGallery", "Arms of others") == Result::Ok && registry.Get(module)->sections.at("familyGallery") == "Arms of others");
+        CHECK(registry.SetSection(module, "familygallery", "x") == Result::InvalidArgument && registry.SetSection(module, "FamilyGallery", "x") == Result::InvalidArgument &&
+              registry.SetSection(module, "gallery", "x") == Result::InvalidArgument && registry.SetSection(module, "familyGallery ", "x") == Result::InvalidArgument);
+        CHECK(registry.SetSection(module, "familyGallery", "") == Result::Ok && !registry.Get(module)->sections.contains("familyGallery"));
+
+        using DovahHub::Modules::CleanGallery;
+        using DovahHub::Modules::IsArmsKey;
+        CHECK(IsArmsKey("player") && IsArmsKey("Skyrim.esm|0xA2C94") && IsArmsKey("My Mod.esp|0x1"));
+        CHECK(!IsArmsKey("") && !IsArmsKey("Player") && !IsArmsKey("Skyrim.esm|0xa2c94") && !IsArmsKey("Skyrim.esm|000A2C94") && !IsArmsKey("|0x1") &&
+              !IsArmsKey("Skyrim.esm|0x") && !IsArmsKey("Skyrim.esm|0x123456789") && !IsArmsKey("a|b|0x1") && !IsArmsKey("1234"));
+        CHECK(!CleanGallery("{}") && !CleanGallery("not json") && !CleanGallery("") && CleanGallery("[]") == std::string("[]"));  // nothing to show
+        const auto cleaned = nlohmann::json::parse(*CleanGallery(R"([
+            {"key":"player","name":"Ysolde","caption":"Me","blazon":"Azure, a dragon displayed Or","action":"edit","actionLabel":"Edit their arms"},
+            {"key":"Skyrim.esm|0xA2C94","name":"Lydia","action":"edit"},
+            {"key":"Skyrim.esm|0xA2C94","name":"Lydia again"},
+            {"key":"Skyrim.esm|0x1A694","name":""},
+            {"key":"Skyrim.esm|1A694","name":"Bad key"},
+            {"key":"Skyrim.esm|0x1A695","name":"Bad action","action":"Edit!","actionLabel":"Edit"},
+            "not a shield", 42])"));
+        CHECK(cleaned.size() == 3 && cleaned[0]["key"] == "player" && cleaned[0]["action"] == "edit" && cleaned[0]["actionLabel"] == "Edit their arms");
+        CHECK(cleaned[1]["name"] == "Lydia" && !cleaned[1].contains("action") && cleaned[1]["caption"] == "");  // an action without its label: no button
+        CHECK(cleaned[2]["key"] == "Skyrim.esm|0x1A695" && !cleaned[2].contains("action"));                     // a bad slug: no button
+        nlohmann::json many = nlohmann::json::array();
+        for (int i = 1; i <= 60; ++i) many.push_back({ { "key", "Skyrim.esm|0x" + std::to_string(i) }, { "name", std::string(100, 'n') }, { "blazon", std::string(300, 'b') } });
+        const auto capped = nlohmann::json::parse(*CleanGallery(many.dump()));
+        CHECK(capped.size() == DovahHub::Modules::kMaxGalleryShields && capped[0]["name"].get<std::string>().size() == 80 && capped[0]["blazon"].get<std::string>().size() == 200);
+        // Cut on a character, never inside one: 79 ASCII and then a two-byte letter stays at 79 bytes.
+        const auto cut = nlohmann::json::parse(*CleanGallery(R"([{"key":"player","name":")" + std::string(79, 'a') + "\xC3\xA9" + R"("}])"));
+        CHECK(cut[0]["name"].get<std::string>().size() == 79);
+    }
+    std::cout << "PASS family gallery: \"familyGallery\" taken and near misses refused; shields cleaned (key forms, names, actions with labels, 40 at most, cut on a character)\n";
 
     // Callbacks are only ever called by the caller, with copies.
     CHECK(g_requests == 0);

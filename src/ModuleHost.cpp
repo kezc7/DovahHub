@@ -1288,6 +1288,8 @@ namespace DovahHub::ModuleHost
                 const auto key = Core::ActorKey(refId);
                 ask["actor"] = key.empty() ? key : ApiKey(key);
                 if (tab == "family") ask["role"] = role.empty() ? std::string("parent") : role;
+            } else if (tab == "familyGallery") {
+                // DHUB-110: a block about nobody in particular, so no "actor".
             } else {
                 ask["actor"] = name;
                 ask["race"] = race;
@@ -1298,13 +1300,25 @@ namespace DovahHub::ModuleHost
             }
             const auto payload = Dump(ask);
             Json blocks = Json::array();
-            if (!ask["actor"].get_ref<const std::string&>().empty()) {
+            const bool gallery = tab == "familyGallery";
+            if (gallery || !ask.value("actor", std::string()).empty()) {
                 for (const auto& module : Modules::Modules().List()) {
                     const auto section = module.sections.find(tab);
                     if (section == module.sections.end()) {
                         continue;
                     }
                     const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                    if (gallery) {
+                        // DHUB-110: shields, cleaned; DovahHub draws each one with GetArmsSvg itself.
+                        const auto clean = raw ? Modules::CleanGallery(std::string_view(raw, strnlen(raw, Modules::kMaxSettingsBytes + 1))) : std::nullopt;
+                        if (!clean) {
+                            if (raw) logger::warn("DovahHub: module {} answered familyGallery with something that isn't a list of shields", module.id);
+                            continue;
+                        }
+                        auto shields = Json::parse(*clean, nullptr, false);
+                        if (shields.is_array() && !shields.empty()) blocks.push_back({ { "module", module.id }, { "title", section->second }, { "shields", std::move(shields) } });
+                        continue;
+                    }
                     const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxSettingsBytes + 1)), nullptr, false) : Json();
                     if (!reply.is_array()) {
                         if (raw) {

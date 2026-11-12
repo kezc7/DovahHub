@@ -104,6 +104,59 @@ namespace DovahHub::Modules
         }
     }
 
+    namespace
+    {
+        // At most a_max bytes, never cut inside a UTF-8 character.
+        std::string CutText(std::string a_text, std::size_t a_max)
+        {
+            if (a_text.size() <= a_max) return a_text;
+            std::size_t cut = a_max;
+            while (cut > 0 && (static_cast<unsigned char>(a_text[cut]) & 0xC0) == 0x80) --cut;
+            a_text.resize(cut);
+            return a_text;
+        }
+
+    }
+
+    bool IsArmsKey(std::string_view a_key)
+    {
+        if (a_key == "player") return true;
+        const auto bar = a_key.find('|');
+        if (bar == std::string_view::npos || bar == 0 || bar > 100 || a_key.find('|', bar + 1) != std::string_view::npos) return false;
+        const auto hex = a_key.substr(bar + 1);
+        if (hex.size() < 3 || hex.size() > 10 || !hex.starts_with("0x")) return false;
+        return std::all_of(hex.begin() + 2, hex.end(), [](char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'); });
+    }
+
+    std::optional<std::string> CleanGallery(std::string_view a_reply)
+    {
+        const auto reply = nlohmann::json::parse(a_reply, nullptr, false);
+        if (!reply.is_array()) return std::nullopt;
+        const auto text = [](const nlohmann::json& a_row, const char* a_key, std::size_t a_max) {
+            return a_row.contains(a_key) && a_row[a_key].is_string() ? CutText(a_row[a_key].get<std::string>(), a_max) : std::string();
+        };
+        nlohmann::json out = nlohmann::json::array();
+        std::vector<std::string> seen;
+        for (const auto& row : reply) {
+            if (out.size() >= kMaxGalleryShields) break;
+            if (!row.is_object()) continue;
+            const auto key = text(row, "key", 120);
+            if (!IsArmsKey(key) || std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+            auto name = text(row, "name", 80);
+            if (name.empty()) continue;
+            seen.push_back(key);
+            nlohmann::json shield{ { "key", key }, { "name", std::move(name) }, { "caption", text(row, "caption", 60) }, { "blazon", text(row, "blazon", 200) } };
+            const auto action = text(row, "action", 33);
+            auto label = text(row, "actionLabel", 40);
+            if (IsSlug(action) && !label.empty()) {
+                shield["action"] = action;
+                shield["actionLabel"] = std::move(label);
+            }
+            out.push_back(std::move(shield));
+        }
+        return out.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+    }
+
     std::optional<Remote> ParseRemote(std::string_view a_json)
     {
         const auto json = nlohmann::json::parse(a_json, nullptr, false);

@@ -312,7 +312,10 @@
     else selectNewest = false;
     say((data && N(data.message) || DovahHubI18n.message("s_7a78d27f85c9"))); renderDetails();
   };
-  window.dovahhubFamilyEnter = function () { call('dovahhubFamilyGet'); };
+  // DHUB-110: other mods' gallery under the tree, asked when the page opens and when arms change (kMsgArmsChanged).
+  function askGallery() { if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('familyGallery', {}); }
+  window.dovahhubFamilyGalleryRefresh = function () { if (route && !route.hidden) askGallery(); };
+  window.dovahhubFamilyEnter = function () { call('dovahhubFamilyGet'); askGallery(); };
   byId('family-refresh').addEventListener('click', function () { if (draft) { say(DovahHubI18n.message("s_e3af01a0aaaa")); return; } window.dovahhubFamilyEnter(); });
   render();
 })();

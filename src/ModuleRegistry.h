@@ -29,7 +29,17 @@ namespace DovahHub::Modules
     // The tabs AddSection can put a module's block on.
     // "now" (DHUB-103): a phone's Now page, asked by the snapshot builder rather than by the page.
     // "ledger" (DHUB-107): rows of what a mod says the player holds, counted in the Ledger's Assets.
-    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people", "family", "now", "ledger" };
+    // "familyGallery" (DHUB-110): a block under the Family page's tree about nobody in particular (DovahHeraldry's arms
+    // of everyone else given arms): asked without an actor, answered with shields (CleanGallery).
+    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people", "family", "now", "ledger", "familyGallery" };
+    inline constexpr std::size_t kMaxGalleryShields = 40;
+    // "player", or an actor's key in the API's form ("Skyrim.esm|0xA2C94": 1..100 characters without '|', then "|0x" and
+    // 1..8 uppercase hex digits), as DovahHub passes it to DovahHeraldry's GetArmsSvg.
+    bool IsArmsKey(std::string_view key);
+    // A "familyGallery" reply, cleaned: [{"key","name","caption","blazon"[,"action","actionLabel"]}], at most
+    // kMaxGalleryShields, each key once, name required (cut to 80), caption 60, blazon 200, an action only with a label (40).
+    // nullopt when the reply isn't a JSON array.
+    std::optional<std::string> CleanGallery(std::string_view replyJson);
     inline constexpr std::size_t kMaxMapLayers = 8;  // per module (DHUB-97)
 
     // DHUB-102: what a module lets a phone or tablet ask of it (SetRemote, or "remote" in module.json). Reads may be

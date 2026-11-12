@@ -494,7 +494,8 @@ namespace
             if (DOVAHHERALDRY_API::RequestApi()) {
                 const bool connected = SKSE::GetMessagingInterface()->RegisterListener("DovahHeraldry", [](SKSE::MessagingInterface::Message* message) {
                     if (message && message->type == DOVAHHERALDRY_API::kMsgArmsChanged) {
-                        DovahHub::Core::RunScript("window.dovahhubRefreshArms && window.dovahhubRefreshArms();");
+                        // The pictures, and the Family page's gallery (DHUB-110): someone just given arms appears.
+                        DovahHub::Core::RunScript("window.dovahhubRefreshArms && window.dovahhubRefreshArms(); window.dovahhubFamilyGalleryRefresh && window.dovahhubFamilyGalleryRefresh();");
                     }
                 });
                 logger::info("DovahHub: coat of arms updates from DovahHeraldry {}", connected ? "connected" : "unavailable");

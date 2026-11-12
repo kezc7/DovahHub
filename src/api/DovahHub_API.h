@@ -25,7 +25,7 @@
 // kMsgFamilyChanged when they change.
 // DovahHub 0.99.0 appends the player's loadouts (HasLoadouts), what phones may ask of a module (SetRemote, HasRemote),
 // map layers and Ledger entries (AddMapLayer, AddLedgerEntry, HasAtlas), the "now" section tab, the bestiary section's
-// foe keys, and kMsgLoadoutChanged.
+// foe keys, kMsgLoadoutChanged, and the Family page's "familyGallery" section tab (kHostWithFamilyGallery).
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -222,6 +222,17 @@ namespace DOVAHHUB_API
     //     {"tab":"ledger","language":"en"}) on the game thread. Rows of {"label":"Frost","value":1000} (a whole number
     //     of gold) are listed under your title and counted in the net worth. Older hosts return InvalidArgument.
     inline constexpr std::uint32_t kHostWithAtlas = 9900;
+    // PackVersion(0, 99, 0): AddSection(module, "familyGallery", title), a block under the Family page's tree that isn't
+    // about one person (DovahHeraldry's arms of everyone else given arms). The full shape is in DHR-FAMILY-GALLERY-HOOK.md.
+    //   - DovahHub asks onRequest("section", {"tab":"familyGallery","language":"en"}) on the game thread (no "actor") when
+    //     the Family page opens, after DovahHub's language changes, after a press, and on DovahHeraldry's kMsgArmsChanged.
+    //   - Reply [{"key":"player"|"Skyrim.esm|0xA2C94","name":"Lydia","caption":"Follower","blazon":"...",
+    //     "action":"edit","actionLabel":"Edit their arms"}], at most 40; [] for nothing. key and name are required; the
+    //     key is what DovahHub passes to GetArmsSvg(key, "shield") to draw the shield. An action needs its label.
+    //   - A press calls onRequest("sectionAction", {"tab":"familyGallery","actor":<key>,"action":...,"language":"en"});
+    //     reply {} or {"message":"..."}. The gallery is then asked again.
+    //   - Older hosts return InvalidArgument for "familyGallery".
+    inline constexpr std::uint32_t kHostWithFamilyGallery = 9900;
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;
