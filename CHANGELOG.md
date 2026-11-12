@@ -1,3 +1,10 @@
+# 0.98.7-beta
+Release candidate.
+- When you're married, your card on the Family page shows the couple's coat of arms from DovahHeraldry; otherwise your own.
+- Other mods can add their own rows to the Family page's details for a spouse or child, and any mod's rows on DovahHub's pages can now be buttons. For mod authors: AddSection "family" and row actions, in DovahHub_API.h.
+- In the Skyrim colour themes, mods' panel corners are wholly in the theme's colour, and mods' dropdown arrows match DovahHub's own.
+- Checked with the build and the native, source and browser tests.
+
 # 0.98.6-beta
 Release candidate.
 - With DovahHeraldry 0.4.23 or later, the Family page shows your spouse's and children's coats of arms in a corner of their portraits, as it already did for you. Anyone DovahHeraldry has no arms for shows none, and they change when your arms change.
