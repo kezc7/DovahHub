@@ -2712,5 +2712,12 @@
   "s_0c1bd78ae5d8": "{0} muss erst bestätigt werden.",
   "s_b4a7db4d9042": "Von Handy oder Tablet aus nicht erlaubt.",
   "s_836a4f927fce": "{0} hat nicht geklappt.",
-  "s_7a23d9b74b35": "{0}: erledigt."
+  "s_7a23d9b74b35": "{0}: erledigt.",
+  "s_20e338624cee": "Besitz",
+  "s_3322edf9d7cb": "Preis unbekannt",
+  "s_0ec2a74fcb4b": "Gesamtwert",
+  "s_2ddc39979bff": "Von anderen Mods vermerkt",
+  "s_9be1ff4018d3": "Beste Beutezüge",
+  "s_c242bcdc1513": "Gerade in {0}: Die Beute zählt, wenn du herauskommst.",
+  "s_bf2809725623": "Die Beute ist das gefundene Gold plus der Verkaufswert dessen, was du herausgetragen hast, abzüglich dessen, was du am Tag davor beim Handeln ausgegeben hast."
 }

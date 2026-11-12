@@ -101,6 +101,19 @@ namespace DovahHub::Ledger
         std::string biggestPurchaseName;
     };
 
+    // DHUB-107: a run, from going into a dungeon to coming out to an exterior. The haul is the gold found plus the
+    // sale value of what was carried out, less what was spent trading in the game day before going in.
+    inline constexpr std::size_t kMaxRuns = 60;
+    inline constexpr double kBoughtBeforeDays = 1.0;
+    struct Run
+    {
+        std::string place;
+        double start = 0, end = 0;
+        std::int64_t goldIn = 0, goldOut = 0, valueIn = 0, valueOut = 0, boughtBefore = 0;
+        bool cleared = false;
+        std::int64_t Haul() const { return (goldOut - goldIn) + (valueOut - valueIn) - boughtBefore; }
+    };
+
     struct State
     {
         std::uint64_t nextId = 1;
@@ -110,7 +123,18 @@ namespace DovahHub::Ledger
         std::vector<Note> notes;
         Settings settings;
         Records records;
+        std::vector<Run> runs;       // DHUB-107, oldest first
+        bool inRun = false;
+        Run open;                    // the run under way
     };
+
+    // DHUB-107: going in (a dungeon interior) and coming out (any exterior). A second "in" during a run keeps the first
+    // (a dungeon of several cells is one run). Ending one with nothing to show (no change, under a minute) isn't kept.
+    void BeginRun(State& state, const std::string& place, double days, std::int64_t gold, std::int64_t value);
+    // Returns true when the run was kept.
+    bool EndRun(State& state, double days, std::int64_t gold, std::int64_t value, bool cleared);
+    // What was spent trading in the game day before a_days (for a run's haul).
+    std::int64_t SpentTradingBefore(const State& state, double days);
 
     // A moment for Your Story the last Add earned.
     struct Moment

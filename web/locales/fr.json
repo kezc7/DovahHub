@@ -2712,5 +2712,12 @@
   "s_0c1bd78ae5d8": "{0} doit être confirmé d'un toucher.",
   "s_b4a7db4d9042": "Non autorisé depuis un téléphone ou une tablette.",
   "s_836a4f927fce": "{0} n'a pas marché.",
-  "s_7a23d9b74b35": "{0} : fait."
+  "s_7a23d9b74b35": "{0} : fait.",
+  "s_20e338624cee": "Biens",
+  "s_3322edf9d7cb": "prix inconnu",
+  "s_0ec2a74fcb4b": "Valeur nette",
+  "s_2ddc39979bff": "Noté par d'autres mods",
+  "s_9be1ff4018d3": "Meilleurs butins",
+  "s_c242bcdc1513": "Dans {0} en ce moment : le butin compte quand vous en sortez.",
+  "s_bf2809725623": "Un butin, c'est l'or trouvé plus la valeur de vente de ce que vous avez rapporté, moins ce que vous avez dépensé en commerce la journée avant d'entrer."
 }

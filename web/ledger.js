@@ -205,7 +205,52 @@
     const settings = (data && data.settings) || { enabled: true, keepDays: 90 };
     $('ledger-enabled').checked = !!settings.enabled;
     $('ledger-keep').value = String(settings.keepDays);
-    if (window.dovahhubLedgerExtras) window.dovahhubLedgerExtras(data);
+    renderAssets();
+    renderHauls();
+  }
+
+  // DHUB-107: Assets: gold, homes with a known price, what other mods say you hold, and a net worth.
+  function facts(rows) {
+    const list = el('dl', 'hearth-facts');
+    rows.forEach(function (row) {
+      const item = el('div');
+      item.append(el('dt', '', row[0]), el('dd', '', row[1]));
+      list.appendChild(item);
+    });
+    return list;
+  }
+  function renderAssets() {
+    const host = $('ledger-assets');
+    const assets = data && data.assets;
+    host.hidden = !assets;
+    host.replaceChildren();
+    if (!assets) return;
+    host.append(el('div', 'hearth-rule'), el('div', 'hearth-detail-kicker', P('Assets')));
+    const rows = [[P('Gold'), plain(assets.gold)]];
+    (assets.homes || []).forEach(function (home) { rows.push([DovahHubI18n.join([P('Homes'), ' · ', home.name]), home.value === null ? P('price not known') : plain(home.value)]); });
+    (assets.modules || []).forEach(function (block) {
+      (block.rows || []).forEach(function (row) { rows.push([DovahHubI18n.join([block.title, ' · ', row.label]), plain(row.value)]); });
+    });
+    rows.push([P('Net worth'), plain(assets.netWorth)]);
+    const list = facts(rows);
+    list.lastChild.classList.add('wf-ledger-worth');
+    host.appendChild(list);
+    const notes = (data.notes || []).slice(-5).reverse();
+    if (notes.length) {
+      host.appendChild(el('div', 'wf-ledger-notes-title', P('Noted by other mods')));
+      host.appendChild(facts(notes.map(function (n) { return [n.note || categoryName(n.category), n.amount ? gold(n.amount) : '—']; })));
+    }
+  }
+  function renderHauls() {
+    const host = $('ledger-runs');
+    const hauls = (data && data.hauls) || [];
+    host.hidden = !hauls.length && !(data && data.inRun);
+    host.replaceChildren();
+    if (host.hidden) return;
+    host.append(el('div', 'hearth-rule'), el('div', 'hearth-detail-kicker', P('Best hauls')));
+    if (data.inRun) host.appendChild(el('p', 'hearth-detail-note hearth-detail-note--top', P('In {0} now: the haul counts when you come out.', [data.inRun])));
+    host.appendChild(facts(hauls.map(function (h) { return [h.place, '+' + plain(h.haul)]; })));
+    host.appendChild(el('p', 'hearth-detail-note hearth-detail-note--top', P('A haul is the gold found plus the sale value of what you carried out, less what you spent trading in the day before going in.')));
   }
 
   function render() {

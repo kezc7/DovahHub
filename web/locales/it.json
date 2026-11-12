@@ -2712,5 +2712,12 @@
   "s_0c1bd78ae5d8": "{0} richiede un tocco di conferma.",
   "s_b4a7db4d9042": "Non consentito da telefono o tablet.",
   "s_836a4f927fce": "{0} non ha funzionato.",
-  "s_7a23d9b74b35": "{0}: fatto."
+  "s_7a23d9b74b35": "{0}: fatto.",
+  "s_20e338624cee": "Beni",
+  "s_3322edf9d7cb": "prezzo sconosciuto",
+  "s_0ec2a74fcb4b": "Patrimonio",
+  "s_2ddc39979bff": "Annotato da altre mod",
+  "s_9be1ff4018d3": "Bottini migliori",
+  "s_c242bcdc1513": "Ora in {0}: il bottino conta quando esci.",
+  "s_bf2809725623": "Il bottino è l'oro trovato più il valore di vendita di ciò che hai portato fuori, meno ciò che hai speso commerciando nel giorno prima di entrare."
 }

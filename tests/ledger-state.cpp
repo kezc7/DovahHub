@@ -108,6 +108,38 @@ int main()
     CHECK(!Label(state, "works", "credits", "Reclaim", "", -300, 50.5));  // too late to be that change
     std::cout << "PASS a sibling's entry labels the matching gold change within a moment; otherwise it is kept for Assets" << std::endl;
 
+    // DHUB-107: a run from going in to coming out. The haul: gold found, plus the value carried out, less what was spent
+    // trading in the game day before going in. Several cells are one run; nothing to show isn't kept.
+    {
+        State runs;
+        runs.session = 1;
+        Add(runs, At(100.0, -300, 700, kBarter, "Belethor", { { "Potion of Healing", 5, 300, true } }));
+        CloseOpen(runs);
+        Add(runs, At(99.0, -999, 400, kBarter, "Earlier", {}));  // over a day before: not counted
+        CloseOpen(runs);
+        BeginRun(runs, "Bleak Falls Barrow", 100.5, 700, 2000);
+        BeginRun(runs, "Bleak Falls Sanctum", 100.6, 900, 2100);  // a second cell: the same run
+        CHECK(runs.inRun && runs.open.place == "Bleak Falls Barrow" && runs.open.boughtBefore == 300);
+        CHECK(EndRun(runs, 100.8, 1112, 2700, true) && !runs.inRun && runs.runs.size() == 1);
+        CHECK(runs.runs[0].Haul() == (1112 - 700) + (2700 - 2000) - 300 && runs.runs[0].cleared);
+        BeginRun(runs, "Embershard Mine", 101.0, 1112, 2700);
+        CHECK(!EndRun(runs, 101.0001, 1112, 2700, false) && runs.runs.size() == 1);  // in and out, nothing to show
+        CHECK(!EndRun(runs, 102, 1, 1, false));  // not in a run
+        BeginRun(runs, "Embershard Mine", 103.0, 1112, 2700);
+        CHECK(EndRun(runs, 103.2, 1600, 2700, false));
+        const auto view = Query(runs, "all", "", 104.0, 10, 0);
+        CHECK(view["hauls"].size() == 2 && view["hauls"][0]["place"] == "Bleak Falls Barrow" && view["hauls"][0]["haul"] == 812 && view["hauls"][1]["haul"] == 488);
+        CHECK(view["hauls"][0]["found"] == 412 && view["hauls"][0]["carried"] == 700 && view["hauls"][0]["bought"] == 300);
+        State back;
+        CHECK(Decode(Encode(runs), back) && back.runs.size() == 2 && back.runs[1].place == "Embershard Mine");
+        for (int i = 0; i < 70; ++i) {
+            BeginRun(runs, "Cave " + std::to_string(i), 200 + i, 0, 0);
+            EndRun(runs, 200.5 + i, 10, 0, false);
+        }
+        CHECK(runs.runs.size() == kMaxRuns);
+    }
+    std::cout << "PASS a run: gold found plus value carried out, less a day's trading before; several cells one run; best hauls" << std::endl;
+
     // The co-save round trip; a malformed record changes nothing.
     const auto text = Encode(state);
     State loaded;

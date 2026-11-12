@@ -215,6 +215,9 @@ namespace DOVAHHUB_API
     //     {"tab":"now","language":"en"}) on the game thread, at most once a second, and shows the rows on the phone's Now
     //     page. Return [] for nothing. A module that doesn't answer keeps its last rows, marked "not updated" after 5
     //     seconds. Nothing is asked while no browser is connected. Older hosts return InvalidArgument for "now".
+    //   - AddSection(module, "ledger", title): when the Ledger shows Assets, DovahHub asks onRequest("section",
+    //     {"tab":"ledger","language":"en"}) on the game thread. Rows of {"label":"Frost","value":1000} (a whole number
+    //     of gold) are listed under your title and counted in the net worth. Older hosts return InvalidArgument.
     inline constexpr std::uint32_t kHostWithAtlas = 9900;
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".

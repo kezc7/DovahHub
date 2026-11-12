@@ -2712,5 +2712,12 @@
   "s_0c1bd78ae5d8": "{0} necesita un toque de confirmación.",
   "s_b4a7db4d9042": "No se permite desde un teléfono o una tableta.",
   "s_836a4f927fce": "{0} no funcionó.",
-  "s_7a23d9b74b35": "{0}: hecho."
+  "s_7a23d9b74b35": "{0}: hecho.",
+  "s_20e338624cee": "Bienes",
+  "s_3322edf9d7cb": "precio desconocido",
+  "s_0ec2a74fcb4b": "Patrimonio",
+  "s_2ddc39979bff": "Anotado por otros mods",
+  "s_9be1ff4018d3": "Mejores botines",
+  "s_c242bcdc1513": "Ahora en {0}: el botín cuenta al salir.",
+  "s_bf2809725623": "El botín es el oro encontrado más el valor de venta de lo que sacaste, menos lo que gastaste comerciando el día antes de entrar."
 }

@@ -19,4 +19,8 @@ assert(/void AfterLoad\(\)[\s\S]{0,200}\+\+state\.session;/.test(inc) && main.in
 assert(/ring\.clear\(\);\s*\/\/ loading moves gold about/.test(inc), 'gold moved by a load is not spending');
 assert(/TellStory[\s\S]{0,600}ReadModuleMoment\("ledger"/.test(inc), 'Your Story hears the ledger\'s moments');
 assert(main.includes('{ "dovahhubLedgerGet", OnWebLedgerGet }') && main.includes('{ "dovahhubLedgerChange", OnWebLedgerChange }'), 'the page asks and changes settings');
+// DHUB-107: a run from going into a dungeon's interior to coming out to any exterior; Assets ask "ledger" sections.
+assert(/void Tick\(\)[\s\S]{0,700}WatchRuns\(player\);/.test(inc) && /HasKeywordString\("LocTypeDungeon"\) \|\| a_location->HasKeywordString\("LocTypeClearable"\)/.test(inc), 'a run: into a dungeon interior');
+assert(/if \(!cell->IsExteriorCell\(\) && IsDungeon\(location\) && !state\.inRun\)[\s\S]{0,400}\} else if \(cell->IsExteriorCell\(\) && state\.inRun\)/.test(inc), 'out to any exterior');
+assert(/module\.sections\.find\("ledger"\)/.test(inc) && inc.includes('out["netWorth"] = worth;'), 'Assets: "ledger" rows from other mods count in the net worth');
 console.log('PASS ledger: the sink only records, drained on the game thread, rolled up at save, a session per load, Your Story moments');

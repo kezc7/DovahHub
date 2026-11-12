@@ -18,7 +18,9 @@ module.exports = async function () {
     counts: { trade: 1, horses: 1, training: 1, loot: 1, reward: 1 },
     totals: { trade: { income: 1170, spending: 0 }, horses: { income: 0, spending: 1000 }, training: { income: 0, spending: 60 }, loot: { income: 412, spending: 0 }, reward: { income: 890, spending: 0 } },
     balance: [[25, 310], [27, 650], [29, 1998], [30, 2520]], marks: [{ days: 30.2, amount: 1170, balance: 2520, note: 'Belethor', category: 'trade' }], firstDate: 'Sundas, 24th of Last Seed, 4E 201',
-    session: { earned: 2472, spent: 1060, bestName: 'Dwarven Bow', bestValue: 270 }, notes: [], settings: { enabled: true, keepDays: 90 }, records: { biggestPurchase: 0, biggestPurchaseName: '' }
+    session: { earned: 2472, spent: 1060, bestName: 'Dwarven Bow', bestValue: 270 }, notes: [{ days: 30, module: 'stable', category: 'horses', note: "Shadowmere's foal", key: 'foal:1', amount: 0 }],
+    assets: { gold: 2520, homes: [{ name: 'Breezehome', value: 5000 }, { name: 'Tundra Homestead', value: null }], modules: [{ module: 'works', title: 'Sorter network', rows: [{ label: 'Stored', value: 3410 }] }], netWorth: 10930 },
+    hauls: [{ place: 'Bleak Falls Barrow', haul: 1108, found: 412, carried: 996, bought: 300, cleared: true }], inRun: null, settings: { enabled: true, keepDays: 90 }, records: { biggestPurchase: 0, biggestPurchaseName: '' }
   });
   window.dovahhubLedgerGet = raw => { const ask = JSON.parse(raw); asks.push(ask); setTimeout(() => window.dovahhubSetLedger(view(ask.range, ask.category)), 10); };
   window.dovahhubLedgerChange = raw => { changes.push(JSON.parse(raw)); };
@@ -38,6 +40,11 @@ module.exports = async function () {
   verify(document.getElementById('ledger-fact-earned').textContent === '2,472' && /Dwarven Bow, 270/.test(document.getElementById('ledger-fact-best').textContent), 'this session: earned, spent and the best sale');
   const painted = id => { const c = document.getElementById(id); const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < px.length; i += 4) if (px[i]) return true; return false; };
   verify(painted('ledger-balance') && painted('ledger-bars'), 'both charts are drawn');
+  // DHUB-107: Assets and Best hauls.
+  const side = document.getElementById('ledger-side-panel').textContent;
+  verify(/Breezehome5,000/.test(side.replace(/\s/g, '')) && /price not known/.test(side) && /Sorter network · Stored/.test(side) && /Networth10,930/.test(side.replace(/\s+/g, '')), 'Assets: gold, homes, what other mods hold, and a net worth');
+  verify(/Shadowmere's foal/.test(side), 'a sibling note shows in Assets');
+  verify(/BleakFallsBarrow\+1,108/.test(side.replace(/\s/g, '')), 'the best hauls');
 
   document.querySelector('[data-ledger-range="all"]').click();
   await until(() => asks.length === 2, 'all time');

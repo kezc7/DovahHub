@@ -28,7 +28,8 @@ namespace DovahHub::Modules
     inline constexpr std::size_t kMaxStatusLength = 200;
     // The tabs AddSection can put a module's block on.
     // "now" (DHUB-103): a phone's Now page, asked by the snapshot builder rather than by the page.
-    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people", "family", "now" };
+    // "ledger" (DHUB-107): rows of what a mod says the player holds, counted in the Ledger's Assets.
+    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people", "family", "now", "ledger" };
     inline constexpr std::size_t kMaxMapLayers = 8;  // per module (DHUB-97)
 
     // DHUB-102: what a module lets a phone or tablet ask of it (SetRemote, or "remote" in module.json). Reads may be

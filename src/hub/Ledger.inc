@@ -279,6 +279,99 @@
             return DOVAHHUB_API::Result::Ok;
         }
 
+        // ---- DHUB-107: runs and Assets --------------------------------------------------------------------------------
+        RE::TESObjectCELL* lastCell = nullptr;     // game thread
+        RE::BGSLocation* runLocation = nullptr;
+
+        // The sale value of what the player carries (gold aside), at the game's own values.
+        std::int64_t CarriedValue(RE::PlayerCharacter* a_player)
+        {
+            std::int64_t value = 0;
+            for (const auto& [object, entry] : a_player->GetInventory()) {
+                if (!object || entry.first <= 0 || object->IsGold()) continue;
+                value += static_cast<std::int64_t>((std::max)(0, object->GetGoldValue())) * entry.first;
+            }
+            return value;
+        }
+
+        bool IsDungeon(const RE::BGSLocation* a_location)
+        {
+            for (int depth = 0; a_location && depth < 4; ++depth, a_location = a_location->parentLoc) {
+                if (a_location->HasKeywordString("LocTypeDungeon") || a_location->HasKeywordString("LocTypeClearable")) return true;
+            }
+            return false;
+        }
+
+        // Each wardrobe poll: going into a dungeon's interior starts a run; coming out to any exterior ends it. A run
+        // isn't saved across a load: going in again starts a new one.
+        void WatchRuns(RE::PlayerCharacter* a_player)
+        {
+            auto* cell = a_player->GetParentCell();
+            if (!cell || cell == lastCell) return;
+            lastCell = cell;
+            auto* calendar = RE::Calendar::GetSingleton();
+            const double now = calendar ? calendar->GetDaysPassed() : 0.0;
+            auto* location = a_player->GetCurrentLocation();
+            const std::lock_guard lock{ mutex };
+            if (!cell->IsExteriorCell() && IsDungeon(location) && !state.inRun) {
+                runLocation = location;
+                const char* name = location && location->GetName() ? location->GetName() : "";
+                BeginRun(state, name, now, GoldCarried(a_player), CarriedValue(a_player));
+                logger::info("DovahHub: ledger run began in {}", name);
+            } else if (cell->IsExteriorCell() && state.inRun) {
+                const bool cleared = runLocation && runLocation->IsCleared();
+                const bool kept = EndRun(state, now, GoldCarried(a_player), CarriedValue(a_player), cleared);
+                logger::info("DovahHub: ledger run in {} ended{}", state.runs.empty() ? std::string() : state.runs.back().place, kept ? "" : " (nothing to show)");
+                runLocation = nullptr;
+            }
+        }
+
+        // What a vanilla home cost to buy, by its name (Hearthfire's are the land). Others show without a price.
+        std::optional<std::int64_t> HomePrice(std::string_view a_name)
+        {
+            static const std::map<std::string, std::int64_t, std::less<>> prices = {
+                { "Breezehome", 5000 }, { "Honeyside", 8000 }, { "Vlindrel Hall", 8000 }, { "Hjerim", 12000 }, { "Proudspire Manor", 25000 },
+                { "Lakeview Manor", 5000 }, { "Windstad Manor", 5000 }, { "Heljarchen Hall", 5000 }, { "Severin Manor", 0 },
+            };
+            const auto it = prices.find(a_name);
+            return it == prices.end() ? std::nullopt : std::optional<std::int64_t>(it->second);
+        }
+
+        // Gold, homes, and what other mods say they hold (AddSection(module, "ledger", title): rows of label and value).
+        Json Assets(RE::PlayerCharacter* a_player)
+        {
+            Json out = { { "gold", GoldCarried(a_player) }, { "homes", Json::array() }, { "modules", Json::array() } };
+            std::int64_t worth = out["gold"].get<std::int64_t>();
+            for (const auto& home : DovahHub::Homes::OwnedDetails()) {
+                const auto name = home.value("name", std::string());
+                const auto price = HomePrice(name);
+                out["homes"].push_back({ { "name", name }, { "value", price ? Json(*price) : Json(nullptr) } });
+                if (price) worth += *price;
+            }
+            for (const auto& module : DovahHub::Modules::Modules().List()) {
+                const auto section = module.sections.find("ledger");
+                if (section == module.sections.end() || !module.onRequest) continue;
+                const Json ask{ { "tab", "ledger" }, { "language", DovahHub::Core::LanguageCode() } };
+                const auto payload = ask.dump();
+                const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxSettingsBytes)), nullptr, false) : Json();
+                if (!reply.is_array()) continue;
+                Json rows = Json::array();
+                for (const auto& row : reply) {
+                    if (rows.size() >= 16 || !row.is_object()) continue;
+                    const auto label = row.value("label", std::string()).substr(0, 40);
+                    if (label.empty() || !row.contains("value") || !row["value"].is_number_integer()) continue;
+                    const auto value = row["value"].get<std::int64_t>();
+                    if (value < 0 || value > 100000000) continue;
+                    rows.push_back({ { "label", label }, { "value", value } });
+                    worth += value;
+                }
+                if (!rows.empty()) out["modules"].push_back({ { "module", module.id }, { "title", section->second }, { "rows", std::move(rows) } });
+            }
+            out["netWorth"] = worth;
+            return out;
+        }
+
         // ---- the page ---------------------------------------------------------------------------------------------
         std::string pageRange = "week", pageCategory = "all";
 
@@ -294,6 +387,7 @@
             }
             view["epoch"] = epoch.load();
             view["now"] = now;
+            if (auto* player = RE::PlayerCharacter::GetSingleton(); player && player->Is3DLoaded() && g_saveReady.load()) view["assets"] = Assets(player);
             view["available"] = g_saveReady.load();
             // Dates in the game's calendar, for the rows and the days the chart spans.
             for (auto& row : view["rows"]) row["date"] = DovahHub::Core::GameDate(row.value("days", 0.0));
@@ -358,6 +452,8 @@
             epoch.fetch_add(1);
             barterWasOpen = false;
             lastBounty = -1;
+            lastCell = nullptr;
+            runLocation = nullptr;
         }
 
         // A save loaded or a new game began: a new session.
@@ -384,6 +480,8 @@
             auto* ui = RE::UI::GetSingleton();
             const bool barterOpen = ui && ui->IsMenuOpen(RE::BarterMenu::MENU_NAME);
             if (any || barterOpen != barterWasOpen) Drain();
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (g_saveReady.load() && player && player->Is3DLoaded() && !(ui && ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME))) WatchRuns(player);
         }
     }
 

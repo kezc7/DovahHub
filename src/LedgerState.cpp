@@ -268,12 +268,60 @@ namespace DovahHub::Ledger
         for (const auto& n : a_state.notes) {
             notes.push_back({ { "days", n.days }, { "module", n.module }, { "category", n.category }, { "note", n.note }, { "key", n.key }, { "amount", n.amount } });
         }
-        return { { "range", std::string(a_range) }, { "category", a_category.empty() ? "all" : std::string(a_category) }, { "rows", std::move(rows) },
+        // DHUB-107: the best hauls, at most five.
+        std::vector<const Run*> best;
+        for (const auto& run : a_state.runs) {
+            if (run.Haul() > 0) best.push_back(&run);
+        }
+        std::sort(best.begin(), best.end(), [](const Run* a, const Run* b) { return a->Haul() > b->Haul(); });
+        Json hauls = Json::array();
+        for (std::size_t i = 0; i < best.size() && i < 5; ++i) {
+            hauls.push_back({ { "place", best[i]->place }, { "haul", best[i]->Haul() }, { "days", best[i]->end }, { "cleared", best[i]->cleared },
+                              { "found", best[i]->goldOut - best[i]->goldIn }, { "carried", best[i]->valueOut - best[i]->valueIn }, { "bought", best[i]->boughtBefore } });
+        }
+        return { { "hauls", std::move(hauls) }, { "inRun", a_state.inRun ? Json(a_state.open.place) : Json(nullptr) }, { "range", std::string(a_range) }, { "category", a_category.empty() ? "all" : std::string(a_category) }, { "rows", std::move(rows) },
                  { "matched", matched }, { "inRange", all }, { "totals", std::move(totals) }, { "counts", std::move(counts) }, { "balance", std::move(series) },
                  { "marks", std::move(marks) }, { "session", { { "earned", earned }, { "spent", spent }, { "bestName", bestName }, { "bestValue", bestValue } } },
                  { "notes", std::move(notes) },
                  { "settings", { { "enabled", a_state.settings.enabled }, { "keepDays", a_state.settings.keepDays } } },
                  { "records", { { "biggestPurchase", a_state.records.biggestPurchase }, { "biggestPurchaseName", a_state.records.biggestPurchaseName } } } };
+    }
+
+    std::int64_t SpentTradingBefore(const State& a_state, double a_days)
+    {
+        std::int64_t spent = 0;
+        for (const auto& e : a_state.entries) {
+            if (e.category == "trade" && e.amount < 0 && e.days <= a_days && a_days - e.days <= kBoughtBeforeDays) spent += -e.amount;
+        }
+        return spent;
+    }
+
+    void BeginRun(State& a_state, const std::string& a_place, double a_days, std::int64_t a_gold, std::int64_t a_value)
+    {
+        if (a_state.inRun) return;  // still in: the same run, whatever cell
+        a_state.inRun = true;
+        a_state.open = {};
+        a_state.open.place = a_place.substr(0, 120);
+        a_state.open.start = a_days;
+        a_state.open.goldIn = a_gold;
+        a_state.open.valueIn = a_value;
+        a_state.open.boughtBefore = SpentTradingBefore(a_state, a_days);
+    }
+
+    bool EndRun(State& a_state, double a_days, std::int64_t a_gold, std::int64_t a_value, bool a_cleared)
+    {
+        if (!a_state.inRun) return false;
+        a_state.inRun = false;
+        auto run = a_state.open;
+        run.end = a_days;
+        run.goldOut = a_gold;
+        run.valueOut = a_value;
+        run.cleared = a_cleared;
+        constexpr double kMinute = 1.0 / 24.0 / 60.0;
+        if (run.end - run.start < kMinute || (run.goldOut == run.goldIn && run.valueOut == run.valueIn)) return false;
+        a_state.runs.push_back(std::move(run));
+        if (a_state.runs.size() > kMaxRuns) a_state.runs.erase(a_state.runs.begin());
+        return true;
     }
 
     std::string Encode(const State& a_state)
@@ -284,7 +332,12 @@ namespace DovahHub::Ledger
         for (const auto& d : a_state.daily) daily.push_back({ { "day", d.day }, { "income", d.income }, { "spending", d.spending }, { "balance", d.balance }, { "count", d.count } });
         Json notes = Json::array();
         for (const auto& n : a_state.notes) notes.push_back({ { "days", n.days }, { "module", n.module }, { "category", n.category }, { "note", n.note }, { "key", n.key }, { "amount", n.amount } });
-        const Json out = { { "nextId", a_state.nextId }, { "session", a_state.session }, { "entries", std::move(entries) }, { "daily", std::move(daily) },
+        Json runs = Json::array();
+        for (const auto& r : a_state.runs) {
+            runs.push_back({ { "place", r.place }, { "start", r.start }, { "end", r.end }, { "goldIn", r.goldIn }, { "goldOut", r.goldOut }, { "valueIn", r.valueIn },
+                             { "valueOut", r.valueOut }, { "bought", r.boughtBefore }, { "cleared", r.cleared } });
+        }
+        const Json out = { { "runs", std::move(runs) }, { "nextId", a_state.nextId }, { "session", a_state.session }, { "entries", std::move(entries) }, { "daily", std::move(daily) },
                            { "notes", std::move(notes) }, { "settings", { { "enabled", a_state.settings.enabled }, { "keepDays", a_state.settings.keepDays } } },
                            { "records", { { "passed10k", a_state.records.passed10k }, { "passed100k", a_state.records.passed100k },
                                           { "biggestPurchase", a_state.records.biggestPurchase }, { "biggestPurchaseName", a_state.records.biggestPurchaseName } } } };
@@ -338,6 +391,20 @@ namespace DovahHub::Ledger
                     if (loaded.notes.size() >= kMaxNotes) break;
                     loaded.notes.push_back({ Days(row, "days"), Text(row, "module", 32), Text(row, "category", 32), Text(row, "note", 120), Text(row, "key", 120), Int(row, "amount") });
                 }
+            }
+            for (const auto& row : json.value("runs", Json::array())) {
+                if (loaded.runs.size() >= kMaxRuns) break;
+                Run r;
+                r.place = Text(row, "place", 120);
+                r.start = Days(row, "start");
+                r.end = Days(row, "end");
+                r.goldIn = Int(row, "goldIn");
+                r.goldOut = Int(row, "goldOut");
+                r.valueIn = Int(row, "valueIn");
+                r.valueOut = Int(row, "valueOut");
+                r.boughtBefore = Int(row, "bought");
+                r.cleared = row.value("cleared", false);
+                loaded.runs.push_back(std::move(r));
             }
             const auto& settings = json.at("settings");
             loaded.settings.enabled = settings.value("enabled", true);

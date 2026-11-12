@@ -2712,5 +2712,12 @@
   "s_0c1bd78ae5d8": "{0} needs a confirm tap.",
   "s_b4a7db4d9042": "Not allowed from a phone or tablet.",
   "s_836a4f927fce": "{0} didn't work.",
-  "s_7a23d9b74b35": "{0}: done."
+  "s_7a23d9b74b35": "{0}: done.",
+  "s_20e338624cee": "Assets",
+  "s_3322edf9d7cb": "price not known",
+  "s_0ec2a74fcb4b": "Net worth",
+  "s_2ddc39979bff": "Noted by other mods",
+  "s_9be1ff4018d3": "Best hauls",
+  "s_c242bcdc1513": "In {0} now: the haul counts when you come out.",
+  "s_bf2809725623": "A haul is the gold found plus the sale value of what you carried out, less what you spent trading in the day before going in."
 }

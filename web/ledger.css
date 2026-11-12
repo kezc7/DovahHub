@@ -13,3 +13,6 @@
 .wf-ledger-amount { color: var(--ink-soft); }
 .wf-ledger-amount.is-in { color: var(--accent-bright); }
 #ledger-side-panel .hearth-select { width: 100%; text-transform: none; letter-spacing: normal; }
+#ledger-side-panel .wf-ledger-worth dt, #ledger-side-panel .wf-ledger-worth dd { color: var(--ink); font-weight: 600; }
+.wf-ledger-notes-title { margin-top: .8rem; color: var(--muted); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase; }
+#ledger-side-panel { overflow-y: auto; }

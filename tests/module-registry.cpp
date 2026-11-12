@@ -207,6 +207,7 @@ int main()
         // DHUB-103: "now", the phone's Now page; "Now" and "nowadays" stay refused.
         CHECK(registry.SetSection(module, "now", "Horses") == Result::Ok && registry.Get(module)->sections.at("now") == "Horses" && registry.SetSection(module, "now", "") == Result::Ok);
         CHECK(registry.SetSection(module, "Now", "Horses") == Result::InvalidArgument && registry.SetSection(module, "nowadays", "Horses") == Result::InvalidArgument);
+        CHECK(registry.SetSection(module, "ledger", "Horses") == Result::Ok && registry.SetSection(module, "ledger", "") == Result::Ok);  // DHUB-107: Assets
         CHECK(registry.SetSection(module, "character", std::string(65, 'x')) == Result::InvalidArgument);
         CHECK(registry.SetSection(4242, "character", "Horse") == Result::InvalidModule);
         CHECK(registry.SetSection(module, "bestiary", "") == Result::Ok && !registry.Get(module)->sections.contains("bestiary"));
