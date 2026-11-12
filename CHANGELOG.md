@@ -1,3 +1,9 @@
+# 0.98.8-beta
+Release candidate.
+- Web access is safer on the home network. DovahHub now refuses any connection from outside your home network, and a phone or tablet that pairs gets its own signed pass instead of the access code itself.
+- **Phones and tablets you paired before need to type the access code once more after updating.** Your browser on the same PC doesn't need to.
+- Checked with the build and the native, source and browser tests.
+
 # 0.98.7-beta
 Release candidate.
 - When you're married, your card on the Family page shows the couple's coat of arms from DovahHeraldry; otherwise your own.
