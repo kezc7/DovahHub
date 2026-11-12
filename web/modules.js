@@ -833,6 +833,7 @@
   // ---- AddSection blocks: the tab asks when it shows someone; native asks each module ----
   const sectionAsks = {};  // tab -> the token of its latest ask
   const sectionWho = {};   // tab -> who it last asked about
+  const sectionNotes = {}; // tab|module -> the module's answer to a row's button, shown with the next rows
   window.dovahhubModuleSectionsFor = function (tab, who) {
     const host = document.querySelector('[data-module-sections="' + CSS.escape(String(tab)) + '"]');
     if (!host) return;
@@ -865,8 +866,10 @@
     const host = document.querySelector('[data-module-sections="' + CSS.escape(String(tab)) + '"]');
     if (!host) return;
     host.replaceChildren();
+    const who = sectionWho[tab];
     (Array.isArray(blocks) ? blocks : []).forEach(function (block) {
       if (!block || !Array.isArray(block.rows) || !block.rows.length) return;
+      const entry = modules.get(String(block.module || ''));
       const rule = document.createElement('div');
       rule.className = 'hearth-rule';
       const kicker = document.createElement('div');
@@ -880,11 +883,41 @@
         const term = document.createElement('dt');
         DovahHubI18n.setText(term, String(row.label || ''));
         const value = document.createElement('dd');
-        DovahHubI18n.setText(value, (row.value === undefined || row.value === null || row.value === '' ? '\u2014' : String(row.value)));
+        if (row.action && entry && entry.api && typeof block.actor === 'string') {
+          // A row the module made a button: it hears "sectionAction", then the tab asks for its rows again.
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'hearth-proof-button wf-module-section-action';
+          button.dataset.meridianId = 'section-' + tab + '-' + entry.id + '-' + row.action;
+          DovahHubI18n.setText(button, String(row.value || row.label));
+          button.addEventListener('click', function () {
+            if (sectionAsks[tab] !== token) return;  // the rows changed under the press
+            button.disabled = true;
+            entry.api.call('sectionAction', { tab: String(tab), actor: block.actor, action: String(row.action) }).then(function (reply) {
+              const said = reply && typeof reply === 'object' ? String(reply.message || reply.error || '') : '';
+              if (sectionWho[tab] !== who) return;  // the tab shows someone else now
+              if (said) sectionNotes[tab + '|' + entry.id] = said;
+              window.dovahhubModuleSectionsFor(tab, who);
+            });
+          });
+          value.appendChild(button);
+        } else {
+          DovahHubI18n.setText(value, (row.value === undefined || row.value === null || row.value === '' ? '\u2014' : String(row.value)));
+        }
         item.append(term, value);
         facts.appendChild(item);
       });
       host.append(rule, kicker, facts);
+      // The module's answer to the last press, shown once under its rows.
+      const said = sectionNotes[tab + '|' + String(block.module || '')];
+      if (said) {
+        delete sectionNotes[tab + '|' + String(block.module || '')];
+        const note = document.createElement('p');
+        note.className = 'hearth-detail-note';
+        note.setAttribute('aria-live', 'polite');
+        DovahHubI18n.setText(note, said);
+        host.appendChild(note);
+      }
     });
     host.hidden = !host.children.length;
   };

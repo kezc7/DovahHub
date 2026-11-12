@@ -198,7 +198,12 @@ int main()
         CHECK(registry.Get(module)->sections.size() == 2 && registry.Get(module)->sections.at("companions") == "Horse");
         CHECK(registry.SetSection(module, "companions", "Mount") == Result::Ok && registry.Get(module)->sections.at("companions") == "Mount");
         CHECK(registry.SetSection(module, "map", "Horse") == Result::InvalidArgument);
+        // A module asks for a tab this DovahHub doesn't have and gets InvalidArgument: DovahHeraldry keeps its own
+        // Family view when "family" is refused, so an unknown tab must never come back Ok.
+        CHECK(registry.SetSection(module, "families", "Arms") == Result::InvalidArgument && registry.SetSection(module, "Family", "Arms") == Result::InvalidArgument &&
+              registry.SetSection(module, "", "Arms") == Result::InvalidArgument && !registry.Get(module)->sections.contains("families"));
         CHECK(registry.SetSection(module, "people", "Letters") == Result::Ok && registry.SetSection(module, "people", "") == Result::Ok);  // 0.97.0
+        CHECK(registry.SetSection(module, "family", "Coat of arms") == Result::Ok && registry.SetSection(module, "family", "") == Result::Ok);  // the family gallery hook
         CHECK(registry.SetSection(module, "character", std::string(65, 'x')) == Result::InvalidArgument);
         CHECK(registry.SetSection(4242, "character", "Horse") == Result::InvalidModule);
         CHECK(registry.SetSection(module, "bestiary", "") == Result::Ok && !registry.Get(module)->sections.contains("bestiary"));

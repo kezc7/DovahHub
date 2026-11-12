@@ -38,7 +38,9 @@ module.exports = async function () {
   verify(image('family-4').hidden && !image('family-4').getAttribute('src'), 'a child with no arms shows nothing');
   verify(image('family-5').hidden && !asks.some(a => !a.player && a.refId === 0), 'a record with no NPC asks for nothing and shows nothing');
   verify(!image('family-parent-900'), 'another parent who is not a spouse gets no arms');
-  verify(tree.querySelectorAll('.wf-coat-of-arms--family').length === 1, 'the player card keeps its own arms');
+  verify(tree.querySelectorAll('.wf-coat-of-arms--family').length === 1, 'the player card keeps its arms');
+  verify(asks.some(a => a.player && a.view === 'impaled'), 'the player card asks for the couple arms (native falls back to the player shield)');
+  verify(asks.filter(a => !a.player).every(a => a.view === 'shield'), 'spouses and children ask for their own shield');
 
   // In the portrait's corner: the card and the tree's rows keep their size.
   const card = tree.querySelector('[data-meridian-id="family-parent-100"]'), face = card.querySelector('.wf-family-portrait');
@@ -56,6 +58,7 @@ module.exports = async function () {
   await until(() => image('family-3').src !== old && shown(image('family-3')), 'the new arms');
   verify(asks.slice(before).filter(a => !a.player).map(a => a.refId).sort().join() === '100,102,201,202,203', 'DovahHeraldry\'s change asks again for every spouse and child');
   verify(decodeURIComponent(image('family-2').src).includes('#1f5fbf'), 'the spouse cards show the changed arms');
+  verify(asks.slice(before).some(a => a.player && a.view === 'impaled'), 'the refresh keeps the player card on the couple arms');
 
   // Opening DovahHub asks again too.
   before = asks.length;

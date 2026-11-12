@@ -1758,17 +1758,21 @@
         const auto token = ExtractJsonStringField(a_payload, "token");
         if (token.empty() || token.size() > 80) return;
         const bool player = ExtractJsonBoolField(a_payload, "player", false);
+        // The Family page's player card: the married couple's arms (DovahHeraldry's "impaled"), else the player's own.
+        const bool impaled = player && ExtractJsonStringField(a_payload, "view") == "impaled";
         const double ref = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const auto refId = ref >= 1.0 && ref <= 4294967295.0 && ref == std::floor(ref) ? static_cast<std::uint32_t>(ref) : 0;
         const auto generation = g_characterGeneration.load();
-        DovahHub::GameThread::Defer([token, player, refId, generation]() {
+        DovahHub::GameThread::Defer([token, player, impaled, refId, generation]() {
             if (generation != g_characterGeneration.load()) return;
             std::string svg;
             if (g_saveReady.load()) {
                 const auto key = player ? std::string("player") : DovahHub::ApiKey(DovahHub::Core::ActorKey(refId));
                 if (!key.empty()) {
                     if (const auto* api = DOVAHHERALDRY_API::RequestApi(); api && api->GetArmsSvg) {
-                        if (const char* raw = api->GetArmsSvg(key.c_str(), "shield")) {
+                        const char* raw = impaled ? api->GetArmsSvg(key.c_str(), "impaled") : nullptr;
+                        if (!raw) raw = api->GetArmsSvg(key.c_str(), "shield");
+                        if (raw) {
                             const auto size = strnlen(raw, 256 * 1024 + 1);
                             if (size <= 256 * 1024) svg.assign(raw, size);
                         }

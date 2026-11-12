@@ -81,6 +81,13 @@
     if (parent.spouse) memberArms(node, parent.actor);
     return node;
   }
+  // Other mods' rows for the person shown (DovahHub_API.h AddSection "family"), such as DovahHeraldry's arms.
+  function moduleSections(actor, role) {
+    if (!actor) return;
+    const host = el('div', 'wf-module-sections'); host.dataset.moduleSections = 'family'; host.hidden = true;
+    details.appendChild(host);
+    if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('family', { refId: actor, role: role });
+  }
   function renderParentDetails(parent) {
     details.append(el('div', 'hearth-detail-kicker', parent.spouse ? DovahHubI18n.message("s_de3613d100a7") : DovahHubI18n.message("s_985c04dd9d9f")), portrait(parent), el('h2', '', parent.name));
     const facts = el('dl', 'hearth-facts');
@@ -101,6 +108,7 @@
       }));
     }
     details.appendChild(actions);
+    moduleSections(parent.actor, parent.spouse ? 'spouse' : 'parent');
     details.appendChild(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_16e897075930")));
     children.forEach(function (child) {
       details.appendChild(button(child.name, function () { if (pending) return; selectedParent = 0; selected = child.id; render(); }));
@@ -134,6 +142,7 @@
     const person = typeof latestPeople !== 'undefined' ? latestPeople.find(function (p) { return p.refId === member.actor; }) : null;
     if (person && typeof openRelationshipOnPeople === 'function') actions.appendChild(button(DovahHubI18n.message("s_fedf3915986d"), function () { openRelationshipOnPeople(person.id); }));
     details.appendChild(actions);
+    moduleSections(member.actor, member.role);
   }
   function render(refreshPlayer) {
     const focused = document.activeElement && document.activeElement.dataset.meridianId;
@@ -152,7 +161,8 @@
       playerFace.replaceChildren(el('span', '', (snapshot.player.name || '?').charAt(0)));
       const arms = el('img', 'wf-coat-of-arms wf-coat-of-arms--family');
       arms.alt = ''; arms.hidden = true; player.appendChild(arms);
-      if (window.dovahhubShowArms) window.dovahhubShowArms(arms, 'player');
+      // Married: the couple's arms, as DovahHeraldry impales them; otherwise the player's own.
+      if (window.dovahhubShowArms) window.dovahhubShowArms(arms, 'player', 'impaled');
       couple.appendChild(player);
       canvas.appendChild(couple);
       const children = snapshot.members.filter(function (m) { return m.role === 'child'; });

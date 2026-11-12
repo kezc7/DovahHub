@@ -1084,12 +1084,17 @@ namespace DovahHub::ModuleHost
             // DovahHub's language goes with every "settings" request, so a module can follow it. Read here
             // on the game thread, after a language change the page sent before this call.
             auto payload = sent;
-            if (request == "settings") {
+            if (request == "settings" || request == "sectionAction") {
                 auto values = Json::parse(sent, nullptr, false);
                 if (!values.is_object()) values = Json::object();
                 values["language"] = Core::LanguageCode();
                 payload = Dump(values);
-                logger::info("DovahHub: module {} asked for its settings, in language {}", module, Core::LanguageCode());
+                if (request == "settings") {
+                    logger::info("DovahHub: module {} asked for its settings, in language {}", module, Core::LanguageCode());
+                } else {
+                    const auto said = [&](const char* a_key) { return values.contains(a_key) && values[a_key].is_string() ? values[a_key].get<std::string>().substr(0, 32) : std::string(); };
+                    logger::info("DovahHub: module {} section action {} on {}", module, said("action"), said("tab"));
+                }
             }
             Json reply;
             const auto found = Modules::Modules().Find(module);
@@ -1161,16 +1166,20 @@ namespace DovahHub::ModuleHost
         const auto refId = request.contains("refId") && request["refId"].is_number_unsigned() ? request["refId"].get<std::uint32_t>() : 0u;
         const auto name = text("name", 120);
         const auto race = text("race", 120);
-        Later([tab, token, refId, name, race]() {
+        // The Family page: who the person is to the player (DHR family gallery).
+        auto role = text("role", 8);
+        if (role != "spouse" && role != "child" && role != "parent") role.clear();
+        Later([tab, token, refId, name, race, role]() {
             Json ask{ { "tab", tab }, { "language", Core::LanguageCode() } };
             if (tab == "character") {
                 ask["actor"] = "player";
             } else if (tab == "companions") {
                 ask["actor"] = Core::ActorKey(refId);
-            } else if (tab == "people") {
-                // The API's key form, as the reads give it.
+            } else if (tab == "people" || tab == "family") {
+                // The API's key form, as the reads (and GetFamilyJson) give it.
                 const auto key = Core::ActorKey(refId);
                 ask["actor"] = key.empty() ? key : ApiKey(key);
+                if (tab == "family") ask["role"] = role.empty() ? std::string("parent") : role;
             } else {
                 ask["actor"] = name;
                 ask["race"] = race;
@@ -1203,11 +1212,18 @@ namespace DovahHub::ModuleHost
                         }
                         auto label = field(row, "label", 40);
                         if (!label.empty()) {
-                            rows.push_back({ { "label", std::move(label) }, { "value", field(row, "value", 120) } });
+                            Json out{ { "label", std::move(label) }, { "value", field(row, "value", 120) } };
+                            // A row may be a button: the page sends "sectionAction" with this slug through the module relay.
+                            const auto action = field(row, "action", 33);
+                            if (!action.empty() && action.size() <= 32 &&
+                                std::all_of(action.begin(), action.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'; })) {
+                                out["action"] = action;
+                            }
+                            rows.push_back(std::move(out));
                         }
                     }
                     if (!rows.empty()) {
-                        blocks.push_back({ { "module", module.id }, { "title", section->second }, { "rows", std::move(rows) } });
+                        blocks.push_back({ { "module", module.id }, { "title", section->second }, { "actor", ask["actor"] }, { "rows", std::move(rows) } });
                     }
                 }
             }

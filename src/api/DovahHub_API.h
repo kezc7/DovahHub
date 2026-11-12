@@ -178,6 +178,18 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWithSelfTest = 9800;  // PackVersion(0, 98, 0): RegisterSelfTest, ReportSelfTestStep, FinishSelfTest
     inline constexpr std::uint32_t kHostWithFreedPreviews = 9802;  // PackVersion(0, 98, 2): no looks limit on "base" previews
     inline constexpr std::uint32_t kHostWithFamily = 9803;  // PackVersion(0, 98, 3): GetFamilyJson, kMsgFamilyChanged
+    // PackVersion(0, 98, 7): AddSection on the Family page, and rows that are buttons, on any section tab.
+    //   - AddSection(module, "family", title): DovahHub calls onRequest("section", ...) on the game thread each time
+    //     the Family page's details show someone, with
+    //     {"tab":"family","actor":"Skyrim.esm|0x13BAB","role":"spouse"|"child"|"parent","language":"en"}
+    //     ("parent": another parent of a child, not a spouse). A record with no NPC isn't asked about. Older hosts
+    //     return InvalidArgument for "family".
+    //   - A row may carry "action", a slug [a-z0-9_-] of 1..32 chars:
+    //     {"label":"Arms","value":"Edit their arms","action":"edit"}. The value is drawn as a button. A press
+    //     calls onRequest("sectionAction", {"tab":...,"actor":...,"action":"edit","language":"en"}) on the game
+    //     thread; reply {} or {"message":"Done."} (shown under your rows). The tab then asks for its rows again.
+    //     Older hosts show the value as text.
+    inline constexpr std::uint32_t kHostWithFamilySection = 9807;
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;

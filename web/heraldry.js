@@ -10,11 +10,14 @@
     image.removeAttribute('src');
   }
 
-  window.dovahhubShowArms = function (image, actor) {
+  // view 'impaled' (the player only): the married couple's arms, or the player's own when there are none.
+  window.dovahhubShowArms = function (image, actor, view) {
     if (!image) return;
     const key = actor === 'player' ? 'player' : Number.isInteger(actor) && actor > 0 ? String(actor) : '';
-    if (image.dataset.heraldryActor !== key) clear(image);
+    const shown = key === 'player' && view === 'impaled' ? 'impaled' : '';
+    if (image.dataset.heraldryActor !== key || (image.dataset.heraldryView || '') !== shown) clear(image);
     image.dataset.heraldryActor = key;
+    image.dataset.heraldryView = shown;
     const token = String(++next);
     image.dataset.heraldryToken = token;
     if (!key || typeof window.dovahhubGetArms !== 'function') { clear(image); return; }
@@ -27,7 +30,7 @@
       if (image.dataset.heraldryToken === token) clear(image);
     }, 3000);
     pending.set(token, { image: image, timer: timer });
-    window.dovahhubGetArms(JSON.stringify({ token: token, player: key === 'player', refId: key === 'player' ? 0 : Number(key) }));
+    window.dovahhubGetArms(JSON.stringify({ token: token, player: key === 'player', refId: key === 'player' ? 0 : Number(key), view: shown || 'shield' }));
   };
 
   window.dovahhubArmsReply = function (token, svg) {
@@ -46,7 +49,7 @@
   window.dovahhubRefreshArms = function () {
     document.querySelectorAll('img[data-heraldry-actor]').forEach(function (image) {
       const actor = image.dataset.heraldryActor;
-      if (actor) window.dovahhubShowArms(image, actor === 'player' ? actor : Number(actor));
+      if (actor) window.dovahhubShowArms(image, actor === 'player' ? actor : Number(actor), image.dataset.heraldryView);
     });
   };
 

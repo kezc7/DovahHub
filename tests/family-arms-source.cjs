@@ -13,6 +13,11 @@ assert(body('card').includes('memberArms(button, member.actor);'), 'spouse and c
 assert(body('parentCard').includes('if (parent.spouse) memberArms(node, parent.actor);'), 'a spouse who is a parent, and no other parent');
 assert(/kMsgArmsChanged\) \{\s*DovahHub::Core::RunScript\("window\.dovahhubRefreshArms && window\.dovahhubRefreshArms\(\);"\);/.test(main), 'kMsgArmsChanged asks again');
 assert(heraldry.includes("document.querySelectorAll('img[data-heraldry-actor]')") && heraldry.includes('window.dovahhubRefreshArms();'), 'every arms image, also on open');
+// The Family page's player card: the couple's arms when married, else the player's own; nowhere else asks for them.
+const surface = fs.readFileSync('src/hub/PersonSurface.inc', 'utf8');
+assert(family.includes("window.dovahhubShowArms(arms, 'player', 'impaled');") && surface.includes('const bool impaled = player && ExtractJsonStringField(a_payload, "view") == "impaled";') &&
+       surface.includes('const char* raw = impaled ? api->GetArmsSvg(key.c_str(), "impaled") : nullptr;') && surface.includes('if (!raw) raw = api->GetArmsSvg(key.c_str(), "shield");'), 'impaled for the player only, falling back to the shield');
+assert(heraldry.includes("const shown = key === 'player' && view === 'impaled' ? 'impaled' : '';") && heraldry.includes('image.dataset.heraldryView'), 'the view is kept for the refresh');
 const rules = css.slice(css.indexOf('/* DHUB-83'), css.indexOf('.wf-family-tree .wf-family-card {'));
 assert(rules.includes('.wf-coat-of-arms--member') && !/#[0-9a-f]{3,6}\b|rgba?\(/i.test(rules) && !/--dv-/.test(rules), 'no colours of its own');
-console.log('PASS family arms: spouse and child cards ask DovahHeraldry by refId, again on kMsgArmsChanged and on open');
+console.log('PASS family arms: spouse and child cards ask DovahHeraldry by refId, again on kMsgArmsChanged and on open; the player card the couple\'s arms when married');

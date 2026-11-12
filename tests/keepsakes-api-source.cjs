@@ -22,7 +22,7 @@ for (const name of ['GetBestiaryJson', 'GetPeopleJson', 'GetPersonJson', 'GetHom
 // Keys in the API's form.
 assert(main.includes('{ { "key", ApiKey(a_row.id) }') && main.includes('home["key"] = ApiKey(') && main.includes('cells.push_back(ApiKey('));
 assert(bio.includes('{"subjectId",e.subjectId.empty() ? std::string() : ApiKey(e.subjectId)}') && bio.includes('{"region",e.region}'), 'story events: API keys and the hold');
-assert(/else if \(tab == "people"\) \{[\s\S]{0,200}ask\["actor"\] = key\.empty\(\) \? key : ApiKey\(key\);/.test(host), 'People sections get the API key');
+assert(/else if \(tab == "people" \|\| tab == "family"\) \{[\s\S]{0,200}ask\["actor"\] = key\.empty\(\) \? key : ApiKey\(key\);/.test(host), 'People sections get the API key');
 // People: the same rows as the tab, without the excluded.
 assert(main.includes('std::vector<PersonRow> rows = CollectPeople(closeCount);') && main.includes('rows = CollectPeople(close);'), 'one scan for the tab and the API');
 assert(main.includes('if (!row.excluded) items.push_back(PersonItem(row));') && main.includes('row.gameRank = relationship ? 4 - static_cast<int>(relationship->level.get()) : 0;'));
