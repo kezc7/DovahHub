@@ -9,6 +9,7 @@
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << std::endl; std::exit(1); } } while (0)
 #include "WebAccess.h"
 #include "third_party/httplib/httplib.h"
+#include "WebPairing.h"
 #include <atomic>
 #include <iostream>
 #include <mutex>
@@ -161,6 +162,33 @@ int main(int argc, char** argv)
     CHECK(DovahHub::Web::Running());
     DovahHub::Web::Apply({ false, 18712, false, "" });
     std::cout << "PASS turning it off stops it, and a busy port is reported" << std::endl;
+
+    // DHUB-109: pairing hands out a signed random value, never the code, and clears the old code cookie.
+    {
+        const auto key = DovahHub::Web::NewKey();
+        CHECK(DovahHub::Web::ValidKey(key));
+        DovahHub::Web::Apply({ true, 18713, true, "481516", key });
+        CHECK(DovahHub::Web::Running());
+        httplib::Client pair("127.0.0.1", 18713);
+        const auto form = "application/x-www-form-urlencoded";
+        const auto wrong = pair.Post("/pair", "code=000000", form);
+        CHECK(wrong && wrong->status == 200 && !wrong->has_header("Set-Cookie"));
+        const auto right = pair.Post("/pair", "code=481516", form);
+        CHECK(right && right->status == 302);
+        std::string paired, cleared;
+        for (auto [at, end] = right->headers.equal_range("Set-Cookie"); at != end; ++at) {
+            CHECK(at->second.find("481516") == std::string::npos);
+            if (at->second.starts_with("dovahhub_pair=")) paired = at->second;
+            if (at->second.starts_with("dovahhub_code=")) cleared = at->second;
+        }
+        CHECK(!paired.empty() && paired.find("HttpOnly") != std::string::npos && paired.find("SameSite=Strict") != std::string::npos);
+        const auto value = paired.substr(14, paired.find(';') - 14);
+        CHECK(DovahHub::Web::Pairing::CookieValid(value, key, "481516") && !DovahHub::Web::Pairing::CookieValid(value, key, "481517"));
+        CHECK(cleared.starts_with("dovahhub_code=;") && cleared.find("Max-Age=0") != std::string::npos);
+        DovahHub::Web::Apply({ false, 18713, true, "481516", key });
+        CHECK(!DovahHub::Web::Running());
+    }
+    std::cout << "PASS pairing sets a signed cookie that never holds the code, and clears the old code cookie" << std::endl;
     const auto code = DovahHub::Web::NewCode();
     CHECK(code.size() == 6 && code.find_first_not_of("0123456789") == std::string::npos);
     std::cout << "PASS access codes are six digits" << std::endl;

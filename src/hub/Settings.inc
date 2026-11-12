@@ -44,6 +44,7 @@
         std::uint16_t webPort = 8710;
         bool webNetwork = false;
         std::string webCode;  // six digits, for phones and tablets
+        std::string webKey;   // DHUB-109: signs the browsers' pairing cookies; never shown
         // Museum tab. Off by default.
         bool museumTab = false;
     };
@@ -318,6 +319,10 @@
                     if (value.size() == 6 && value.find_first_not_of("0123456789") == std::string::npos) {
                         loaded.webCode = value;
                     }
+                } else if (key == "WebKey") {
+                    if (DovahHub::Web::ValidKey(std::string(value))) {
+                        loaded.webKey = value;
+                    }
                 } else if (key == "GameRenderer") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.nativeItem3D = value == "true" || value == "1";
@@ -488,6 +493,8 @@
              << "; let phones and tablets on your home network connect, with this code\n"
              << "WebNetwork=" << (g_settings.webNetwork ? "true" : "false") << '\n'
              << "WebCode=" << g_settings.webCode << '\n'
+             << "; signs the browsers that typed the code; delete it to make every browser pair again\n"
+             << "WebKey=" << g_settings.webKey << '\n'
              << DovahHub::DebugSettings::Section(g_settings.debug)
              << "[Session]\n"
              << "; where DovahHub was when it last closed\n";
@@ -834,7 +841,14 @@
 
     void ApplyWebAccess()
     {
-        DovahHub::Web::Apply({ g_settings.webAccess, g_settings.webPort, g_settings.webNetwork, g_settings.webCode });
+        // DHUB-109: the key that signs pairing cookies, made and saved the first time the home network is allowed.
+        if (g_settings.webNetwork && !DovahHub::Web::ValidKey(g_settings.webKey)) {
+            g_settings.webKey = DovahHub::Web::NewKey();
+            if (!g_settings.webKey.empty()) {
+                logger::info("DovahHub: web access pairing key made{}", SaveSettings() ? "" : " (save failed)");
+            }
+        }
+        DovahHub::Web::Apply({ g_settings.webAccess, g_settings.webPort, g_settings.webNetwork, g_settings.webCode, g_settings.webKey });
     }
 
     // In game only (web access refuses it): turn web access on or off, change the port, let the

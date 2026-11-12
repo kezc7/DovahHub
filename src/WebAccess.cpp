@@ -3,6 +3,7 @@
 #include "NativeText.h"
 #include "third_party/nlohmann/json.hpp"
 #include "third_party/httplib/httplib.h"
+#include "WebPairing.h"
 #include <iphlpapi.h>
 #pragma comment(lib, "iphlpapi.lib")
 #include <algorithm>
@@ -250,9 +251,11 @@ namespace DovahHub::Web
         std::mutex addressesMutex;
         std::vector<std::string> addresses;  // found when the server starts
 
-        std::mutex accessMutex;  // the code, network flag and failed pairing attempts
+        std::mutex accessMutex;  // the code, key, network flag, failed pairing attempts and refused addresses
         bool networkAllowed = false;
         std::string accessCode;
+        std::string accessKey;           // signs the pairing cookies (DHUB-109)
+        std::set<std::string> refused;   // addresses already logged as refused, at most 16
         std::map<std::string, std::pair<int, Clock::time_point>> failures;
         constexpr int kMaxFailures = 8;
 
@@ -308,24 +311,15 @@ namespace DovahHub::Web
             return a_network && !host.empty() && host.find_first_not_of("0123456789.") == std::string::npos;
         }
 
-        std::string CookieCode(const httplib::Request& a_req)
-        {
-            const auto cookies = a_req.get_header_value("Cookie");
-            const auto at = cookies.find("dovahhub_code=");
-            if (at == std::string::npos) {
-                return {};
-            }
-            const auto start = at + 14;
-            return cookies.substr(start, cookies.find(';', start) - start);
-        }
-
+        // DHUB-109: a paired browser carries a signed random value, never the code (WebPairing.h).
         bool Paired(const httplib::Request& a_req)
         {
             if (IsLocal(a_req)) {
                 return true;
             }
+            const auto cookie = Pairing::CookieValue(a_req.get_header_value("Cookie"), Pairing::kCookie);
             const std::lock_guard lock{ accessMutex };
-            return networkAllowed && !accessCode.empty() && CookieCode(a_req) == accessCode;
+            return networkAllowed && Pairing::CookieValid(cookie, accessKey, accessCode);
         }
 
         std::string ContentType(const std::filesystem::path& a_file)
@@ -430,6 +424,19 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
                     a_res.status = 403;
                     return httplib::Server::HandlerResponse::Handled;
                 }
+                // DHUB-109: the home network only. Anything from outside it is refused before pairing.
+                if (!IsLocal(a_req) && !Pairing::PrivateAddress(a_req.remote_addr)) {
+                    bool first = false;
+                    {
+                        const std::lock_guard lock{ accessMutex };
+                        first = refused.size() < 16 && refused.insert(a_req.remote_addr).second;
+                    }
+                    if (first) {
+                        logger::warn("DovahHub: web access: refused {}, which isn't on the home network", a_req.remote_addr);
+                    }
+                    a_res.status = 403;
+                    return httplib::Server::HandlerResponse::Handled;
+                }
                 if (a_req.path == "/pair" || Paired(a_req)) {
                     return httplib::Server::HandlerResponse::Unhandled;
                 }
@@ -458,8 +465,15 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
                     a_res.set_content(PairPage("That code isn't right."), "text/html; charset=utf-8");
                     return;
                 }
+                const auto cookie = Pairing::MakeCookie(accessKey, accessCode);
+                if (cookie.empty()) {
+                    a_res.status = 500;
+                    return;
+                }
                 failures.erase(a_req.remote_addr);
-                a_res.set_header("Set-Cookie", "dovahhub_code=" + accessCode + "; Path=/; Max-Age=31536000; SameSite=Strict");
+                // A signed random value, never the code; the old cookie (the code itself) goes.
+                a_res.set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + cookie + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
+                a_res.set_header("Set-Cookie", std::string(Pairing::kOldCookie) + "=" + "; Path=/; Max-Age=0; SameSite=Strict");
                 a_res.set_redirect("/");
                 logger::info("DovahHub: web access: {} paired", a_req.remote_addr);
             });
@@ -633,6 +647,9 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
             const std::lock_guard access{ accessMutex };
             networkAllowed = a_settings.network;
             accessCode = a_settings.code;
+            // Without a saved key (a test, or before the first save) a random one for this run.
+            static const std::string runKey = Pairing::RandomHex(32);
+            accessKey = Pairing::ValidKey(a_settings.key) ? a_settings.key : runKey;
         }
         const bool same = a_settings.enabled == current.enabled && a_settings.port == current.port && a_settings.network == current.network;
         if (same && (running || !a_settings.enabled)) {
@@ -655,6 +672,9 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
         });
         Routes(*next);
         const char* host = a_settings.network ? "0.0.0.0" : "127.0.0.1";
+#ifdef DOVAHHUB_WEB_TEST
+        host = "127.0.0.1";  // the tests pair over loopback and never open the firewall
+#endif
         if (a_settings.port < 1024 || !next->bind_to_port(host, a_settings.port)) {
             problem = UiText::Ui("Port {0} is in use or not allowed. Try another.", a_settings.port);
             logger::warn("DovahHub: web access couldn't start: {}", problem);
@@ -709,6 +729,16 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
     {
         std::random_device random;
         return std::format("{:06}", random() % 1000000);
+    }
+
+    std::string NewKey()
+    {
+        return Pairing::RandomHex(32);
+    }
+
+    bool ValidKey(const std::string& a_key)
+    {
+        return Pairing::ValidKey(a_key);
     }
 
     void BrowsersOnly(bool a_on)

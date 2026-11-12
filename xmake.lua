@@ -207,6 +207,7 @@ local native_tests = {
     { 'ui-text' },
     { 'vanilla-stats' },
     { 'web-access', { 'src/WebAccess.cpp' }, { 'DOVAHHUB_WEB_TEST', 'WIN32_LEAN_AND_MEAN', 'NOMINMAX' }, nil, { 'ws2_32' } },
+    { 'web-pairing', {}, { 'WIN32_LEAN_AND_MEAN', 'NOMINMAX' }, nil, { 'ws2_32', 'bcrypt' } },
 }
 for _, t in ipairs(native_tests) do
     target('dhub-test-' .. t[1])

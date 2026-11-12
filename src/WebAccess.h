@@ -17,6 +17,7 @@ namespace DovahHub::Web
         std::uint16_t port = 8710;
         bool network = false;  // phones and tablets on the home network, with the access code
         std::string code;      // six digits
+        std::string key;       // DHUB-109: 64 hex, the secret pairing cookies are signed with (WebPairing.h)
     };
 
     struct Hooks
@@ -33,6 +34,8 @@ namespace DovahHub::Web
     std::vector<std::string> Addresses();      // http://... addresses to open
     std::size_t Clients();
     std::string NewCode();
+    std::string NewKey();  // 64 hex for Settings::key; empty only if Windows gives no random bytes
+    bool ValidKey(const std::string& key);
 
     // Page updates also go to browsers; page calls are recorded so browsers can make them.
     Host::View::IViewAPI* Wrap(Host::View::IViewAPI* a_real);
