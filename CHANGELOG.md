@@ -1,3 +1,8 @@
+# 0.98.6-beta
+Release candidate.
+- With DovahHeraldry 0.4.23 or later, the Family page shows your spouse's and children's coats of arms in a corner of their portraits, as it already did for you. Anyone DovahHeraldry has no arms for shows none, and they change when your arms change.
+- Checked with the build and the native, source and browser tests.
+
 # 0.98.5-beta
 Release candidate.
 - Mods with a page in DovahHub can show an item's icon, the same one DovahHub's own lists use. For mod authors: `mod.itemIcon(element, formKey)`, in MODULE-STYLE.md.
