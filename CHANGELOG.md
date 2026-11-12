@@ -1,3 +1,9 @@
+# 0.98.5-beta
+Release candidate.
+- Mods with a page in DovahHub can show an item's icon, the same one DovahHub's own lists use. For mod authors: `mod.itemIcon(element, formKey)`, in MODULE-STYLE.md.
+- The way DovahHub (and every Dovah mod) runs its work on the game's main thread now also works on Skyrim SE 1.5.97 and Skyrim VR, not only AE. Where it can't find what it needs, it says why in the log and uses the old way, as before. For mod authors: DovahGameThread.h.
+- Checked with the build and the native, source and browser tests. Not yet run on SE 1.5.97 or VR.
+
 # 0.98.4-beta
 Release candidate.
 - Nothing changes in the game. DovahHub's code is now in one file per part of the hub (People, the Bestiary, the wardrobe, previews, settings and so on) instead of one very large file, so later fixes are smaller and easier to check.
