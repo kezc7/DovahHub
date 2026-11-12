@@ -21,7 +21,7 @@ for (const name of inGameOnly) assert(listeners.has(name), name + ' is in-game o
 // The calls a browser may make. Reading pages, settings, wardrobe, inventory and the module relay; nothing that
 // draws in the game's 3D view or starts a test.
 const BROWSER = [
-  'dovahhubCharge', 'dovahhubFamilyChange', 'dovahhubFamilyGet', 'dovahhubFamilySearch', 'dovahhubGetArms', 'dovahhubGetHomes',
+  'dovahhubAtlasChange', 'dovahhubAtlasGet', 'dovahhubCharge', 'dovahhubFamilyChange', 'dovahhubFamilyGet', 'dovahhubFamilySearch', 'dovahhubGetArms', 'dovahhubGetHomes',
   'dovahhubGetImage', 'dovahhubGetMods', 'dovahhubGetMuseum', 'dovahhubGetOBodyPreset', 'dovahhubGetStats', 'dovahhubGetStory',
   'dovahhubGetTalk', 'dovahhubGetTogether', 'dovahhubHomesAction', 'dovahhubImportLegacyChoices', 'dovahhubInventoryAction',
   'dovahhubItemDetail', 'dovahhubItemIcon', 'dovahhubKeyOwner', 'dovahhubLedgerChange', 'dovahhubLedgerGet', 'dovahhubLibraryAction', 'dovahhubLoadoutChange', 'dovahhubLoadoutsGet', 'dovahhubLog', 'dovahhubMagicAction', 'dovahhubMarkPortraitsKnown',

@@ -861,6 +861,7 @@
                     PlayerAutoOutfitTick(false);
                     LoadoutsImpl::Tick();
                     LedgerImpl::Tick();
+                    AtlasImpl::Tick();
                     SeenPeopleTick();
                 });
             }

@@ -183,6 +183,7 @@ target('dhub-wardrobe-sleep-tests')
 -- build/*.inc first, system libraries, arguments }. Each runs from the project folder (web-access serves web/ from there).
 local native_tests = {
     { 'api-key', { 'src/HomesState.cpp' } },
+    { 'atlas-state', { 'src/AtlasState.cpp' }, { 'DOVAHHUB_ATLAS_TEST' } },
     { 'bestiary-races' },
     { 'biography', { 'src/BiographyState.cpp', 'src/BiographyNarrative.cpp' }, { 'DOVAHHUB_BIOGRAPHY_TEST' } },
     { 'body-armor' },

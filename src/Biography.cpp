@@ -309,6 +309,19 @@ namespace DovahHub::Biography
         DovahHub::GameThread::Defer([](){ Reconcile(); });
     }
     std::uint64_t Epoch() { return epoch.load(); }
+    // DHUB-95: the Map's Your Story layer. Events that name a place, newest last; nothing else is touched.
+    Json Located(std::size_t limit) {
+        Json out=Json::array();
+        if(!installed.load() || !ready.load()) return out;
+        const std::lock_guard lock{mutex};
+        const auto& events=store.events;
+        for(std::size_t i=events.size()>limit?events.size()-limit:0;i<events.size();++i) {
+            const auto& e=events[i];
+            if(e.locationId.empty()) continue;
+            out.push_back({{"id",e.id},{"kind",e.kind},{"subject",e.subject},{"detail",e.detail},{"source",e.source},{"locationId",e.locationId},{"location",e.location},{"date",e.date},{"days",e.days}});
+        }
+        return out;
+    }
     // Quest lines recorded before only the journal counted: a quest the journal never showed, of no
     // type or a misc type, is hidden from now on (kept, so nothing is lost). Game thread.
     void HideUnseenQuests() {

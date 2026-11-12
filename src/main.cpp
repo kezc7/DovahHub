@@ -32,6 +32,7 @@ using DovahHub::Ui;
 #include "PlayerOutfits.h"
 #include "LoadoutState.h"
 #include "LedgerState.h"
+#include "AtlasState.h"
 #include "IconKey.h"
 #include "OStimInterface.h"
 #include "RuntimeCompatibility.h"
@@ -129,6 +130,7 @@ namespace
 #include "hub/PageCalls.inc"
 #include "hub/Loadouts.inc"
 #include "hub/Ledger.inc"
+#include "hub/Atlas.inc"
 #include "hub/Wheels.inc"
     void OnDataLoaded()
     {
@@ -231,6 +233,8 @@ namespace
             { "dovahhubLoadoutChange", OnWebLoadoutChange },
             { "dovahhubLedgerGet", OnWebLedgerGet },
             { "dovahhubLedgerChange", OnWebLedgerChange },
+            { "dovahhubAtlasGet", OnWebAtlasGet },
+            { "dovahhubAtlasChange", OnWebAtlasChange },
             { "dovahhubWardrobeSearch", OnWebWardrobeSearch },
             { "dovahhubWardrobeSave", OnWebWardrobeSave },
             { "dovahhubWardrobeDelete", OnWebWardrobeDelete },
@@ -612,6 +616,7 @@ namespace
             if (g_saveReady.load()) DovahHub::GameThread::Defer([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
             if (g_saveReady.load()) LoadoutsImpl::AfterLoad();
             if (g_saveReady.load()) LedgerImpl::AfterLoad();
+            if (g_saveReady.load()) AtlasImpl::AfterLoad();
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("save loaded");
@@ -635,6 +640,7 @@ namespace
             DovahHub::Family::OnLoaded();  // DHUB-79: a new game's family is empty; modules hear {"reason":"load"}
             LoadoutsImpl::AfterLoad();
             LedgerImpl::AfterLoad();
+            AtlasImpl::AfterLoad();
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("new game");

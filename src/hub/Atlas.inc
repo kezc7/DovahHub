@@ -1,0 +1,176 @@
+    // ---- DHUB-95/96 (and the layer host for DHUB-97/98): the Map's layers and the trail -------------------------
+    // The rules are AtlasState.h's. Here: a sample of the player's position every 3 seconds outdoors (the wardrobe poll,
+    // on the game thread), the session per load, the co-save record, and the page's layers: Your Story's moments and
+    // Homes at their places' map markers, and the trail. Positions are world units; the page projects them.
+    namespace AtlasImpl
+    {
+        using namespace DovahHub::Atlas;
+        using Json = nlohmann::json;
+
+        constexpr std::uint32_t kRecord = 0x41544C53;  // ATLS
+        constexpr std::uint32_t kMaxBytes = 4 * 1024 * 1024;
+        constexpr int kSampleTicks = 10;  // the wardrobe poll is 300 ms: a sample every 3 seconds
+
+        std::mutex mutex;  // the game thread and the co-save
+        State state;
+        std::atomic<std::uint64_t> epoch{ 1 };
+        int ticks = 0;  // game thread
+
+        std::string RootWorldKey(RE::TESWorldSpace* a_world)
+        {
+            auto* root = RootWorld(a_world);
+            return root ? FormKey(root) : std::string();
+        }
+
+        // A place's map marker: its position and root worldspace key, from the location or a parent of it.
+        bool MarkerOf(std::string_view a_locationKey, RE::NiPoint3& a_at, std::string& a_world)
+        {
+            auto* location = FormFromKey(a_locationKey) ? FormFromKey(a_locationKey)->As<RE::BGSLocation>() : nullptr;
+            for (int depth = 0; location && depth < 4; ++depth, location = location->parentLoc) {
+                const auto marker = location->worldLocMarker.get();
+                if (!marker) continue;
+                auto* world = marker->GetWorldspace();
+                if (!world) continue;
+                a_at = marker->GetPosition();
+                a_world = RootWorldKey(world);
+                return !a_world.empty();
+            }
+            return false;
+        }
+
+        void Tick()
+        {
+            if (++ticks < kSampleTicks) return;
+            ticks = 0;
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            auto* ui = RE::UI::GetSingleton();
+            if (!g_saveReady.load() || !player || !player->Is3DLoaded() || (ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME)))) return;
+            auto* cell = player->GetParentCell();
+            auto* world = player->GetWorldspace();
+            if (!cell || !cell->IsExteriorCell() || !world) return;  // an interior counts as the door you came in by
+            const auto key = RootWorldKey(world);
+            const auto at = player->GetPosition();
+            auto* calendar = RE::Calendar::GetSingleton();
+            const std::lock_guard lock{ mutex };
+            Sample(state, key, at.x, at.y, calendar ? calendar->GetDaysPassed() : 0.0);
+        }
+
+        Json LayerList()
+        {
+            Json list = Json::array();
+            list.push_back({ { "id", "story" }, { "source", "hub" }, { "default", true } });
+            list.push_back({ { "id", "homes" }, { "source", "hub" }, { "default", true } });
+            list.push_back({ { "id", "trail" }, { "source", "hub" }, { "default", true } });
+            list.push_back({ { "id", "session" }, { "source", "hub" }, { "default", false } });
+            return list;
+        }
+
+        // Extra layers from siblings (DHUB-97) add themselves here.
+        std::function<void(const std::string&, Json&)> g_moduleLayers;
+
+        void Send(const std::string& a_world)
+        {
+            if (!g_viewApi || !PageShowing()) return;
+            Json out = { { "epoch", epoch.load() }, { "world", a_world }, { "list", LayerList() }, { "layers", Json::object() },
+                         { "story", Json::array() }, { "homes", Json::array() } };
+            {
+                const std::lock_guard lock{ mutex };
+                for (const auto& layer : out["list"]) {
+                    const auto id = layer["id"].get<std::string>();
+                    out["layers"][id] = LayerOn(state, id, layer["default"].get<bool>());
+                }
+                out["trail"] = TrailJson(state, a_world);
+                out["sessions"] = SessionsJson(state);
+            }
+            for (auto& session : out["sessions"]) {
+                session["startDate"] = DovahHub::Core::GameDate(session.value("start", 0.0));
+                session["endDate"] = DovahHub::Core::GameDate(session.value("end", 0.0));
+            }
+            // Your Story: one pin per moment whose place has a map marker in this world.
+            for (const auto& event : DovahHub::Biography::Located(400)) {
+                RE::NiPoint3 at;
+                std::string world;
+                if (!MarkerOf(event.value("locationId", std::string()), at, world) || world != a_world) continue;
+                out["story"].push_back({ { "x", at.x }, { "y", at.y }, { "id", event["id"] }, { "kind", event["kind"] }, { "subject", event["subject"] },
+                                         { "detail", event["detail"] }, { "location", event["location"] }, { "date", event["date"] } });
+            }
+            // Homes, with who is there now.
+            const auto homes = DovahHub::Homes::Snapshot();
+            for (const auto& home : homes.value("homes", Json::array())) {
+                RE::NiPoint3 at;
+                std::string world;
+                if (!MarkerOf(home.value("key", std::string()), at, world) || world != a_world) continue;
+                Json people = Json::array();
+                for (const auto& person : home.value("people", Json::array())) people.push_back(person.value("name", std::string()));
+                out["homes"].push_back({ { "x", at.x }, { "y", at.y }, { "name", home["name"] }, { "people", std::move(people) }, { "here", home.value("here", false) } });
+            }
+            if (g_moduleLayers) g_moduleLayers(a_world, out);
+            DovahHub::Core::RunScript("window.dovahhubSetAtlas && window.dovahhubSetAtlas(" + out.dump(-1, ' ', false, Json::error_handler_t::replace) + ");");
+        }
+
+        void Change(const std::string& a_payload)
+        {
+            const auto request = Json::parse(a_payload, nullptr, false);
+            if (!request.is_object()) return;
+            const auto world = request.value("world", std::string());
+            if (request.value("action", std::string()) == "layer") {
+                const auto id = request.value("id", std::string());
+                const std::lock_guard lock{ mutex };
+                SetLayer(state, id, request.value("on", false));
+            }
+            if (world.size() <= 120) Send(world);  // an empty world still gets the session list (Journey > Sessions)
+        }
+
+        // ---- co-save ----------------------------------------------------------------------------------------------
+        void Save(SKSE::SerializationInterface* a_intfc)
+        {
+            const std::lock_guard lock{ mutex };
+            Settle(state);
+            Cap(state);
+            const auto text = Encode(state);
+            if (text.size() > kMaxBytes || !a_intfc->OpenRecord(kRecord, 1) || !a_intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
+                logger::error("DovahHub: atlas co-save write failed");
+            }
+        }
+
+        void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length)
+        {
+            if (a_version != 1 || a_length > kMaxBytes) return;
+            std::string text(a_length, '\0');
+            State loaded;
+            if (a_intfc->ReadRecordData(text.data(), a_length) != a_length || !Decode(text, loaded)) {
+                logger::warn("DovahHub: invalid atlas co-save record ignored");
+                return;
+            }
+            const std::lock_guard lock{ mutex };
+            state = std::move(loaded);
+            logger::info("DovahHub: atlas loaded: {} sessions, {} trail points, {} grid cells", state.sessions.size(), PointCount(state), state.grid.size());
+        }
+
+        void Revert()
+        {
+            const std::lock_guard lock{ mutex };
+            state = {};
+            epoch.fetch_add(1);
+        }
+
+        void AfterLoad()
+        {
+            auto* calendar = RE::Calendar::GetSingleton();
+            const std::lock_guard lock{ mutex };
+            BeginSession(state, calendar ? calendar->GetDaysPassed() : 0.0);
+            ticks = 0;
+        }
+    }
+
+    void OnWebAtlasGet(const char* a_payload)
+    {
+        const std::string payload = a_payload ? a_payload : "";
+        DovahHub::GameThread::Defer([payload]() { AtlasImpl::Change(payload); });
+    }
+
+    void OnWebAtlasChange(const char* a_payload)
+    {
+        const std::string payload = a_payload ? a_payload : "";
+        DovahHub::GameThread::Defer([payload]() { AtlasImpl::Change(payload); });
+    }

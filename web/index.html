@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="family.css">
   <link rel="stylesheet" href="loadouts.css">
   <link rel="stylesheet" href="ledger.css">
+  <link rel="stylesheet" href="atlas.css">
   <link rel="stylesheet" href="story.css">
   <link rel="stylesheet" href="together.css">
   <link rel="stylesheet" href="talk.css">
@@ -545,6 +546,7 @@
             <div class="hearth-map-view">
               <svg class="hearth-map" id="location-map" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Map with your known locations" data-i18n-aria-label="s_0aaa5652cd46">
                 <image id="location-map-image" href="art/map.svg" x="0" y="0" width="1000" height="560" preserveAspectRatio="none"/>
+                <g id="location-map-layers"></g>
                 <g id="location-map-pins"></g>
               </svg>
               <div class="hearth-map-controls" aria-label="Map controls" data-i18n-aria-label="s_85ebaa301b45">
@@ -560,6 +562,11 @@
                 <text x="40" y="4.5" text-anchor="middle">N</text><text x="40" y="80" text-anchor="middle">S</text><text x="2" y="42.5" text-anchor="middle">W</text><text x="78" y="42.5" text-anchor="middle">E</text>
               </svg>
               <div class="hearth-map-status" id="location-map-status" hidden></div>
+              <!-- DHUB-95..98: the layer list, filled by atlas.js. -->
+              <div class="wf-atlas-panel" id="atlas-panel" hidden>
+                <button type="button" class="wf-atlas-panel__head" id="atlas-toggle" aria-expanded="true"><span class="hearth-detail-kicker"><span data-i18n="s_f055f18aeadc">Layers</span></span><small><span data-i18n="s_c8f8f7f642c8">this character</span></small></button>
+                <div class="wf-atlas-panel__body" id="atlas-layers"></div>
+              </div>
               <ul class="hearth-map-legend" aria-label="Legend" data-i18n-aria-label="s_5846955db6be">
                 <li><svg aria-hidden="true"><use href="#loc-shield"/></svg><span data-i18n="s_a8e6343e5caa">Hold capital</span></li>
                 <li><svg aria-hidden="true"><use href="#loc-dungeons"/></svg><span data-i18n="s_acbb9e004bb3">Discovered</span></li>
@@ -1642,6 +1649,7 @@
               <button type="button" class="hearth-rail-item" data-kind="quest"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-quests"/></svg><span><b><span data-i18n="s_eca701b5e1d8">Quests</span></b></span><small class="hearth-rail-count" data-count-for="quest">0</small></button>
               <button type="button" class="hearth-rail-item" data-kind="dragon"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#sch-shouts"/></svg><span><b><span data-i18n="s_113a6cefb3fc">Dragons</span></b></span><small class="hearth-rail-count" data-count-for="dragon">0</small></button>
               <button type="button" class="hearth-rail-item" data-kind="skill"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-skills"/></svg><span><b><span data-i18n="s_e09212c7d3ea">Skills</span></b></span><small class="hearth-rail-count" data-count-for="skill">0</small></button>
+              <button type="button" class="hearth-rail-item" data-kind="sessions"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#ui-clock"/></svg><span><b><span data-i18n="s_e11e37a9253b">Sessions</span></b></span><small class="hearth-rail-count" id="journey-sessions-count">0</small></button>
             </nav>
             <div class="hearth-rail-note">
               <svg class="hearth-rail-sigil" viewBox="0 0 64 100" aria-hidden="true"><use href="#emblem"/></svg>
@@ -4922,6 +4930,15 @@
     function toPlane(x, y) {
       return [(x - mapPlane.left) / mapPlane.unitX, (mapPlane.top - y) / mapPlane.unitY];
     }
+    // DHUB-95: what atlas.js needs of the map: world units to the picture's, the world shown, the zoom, and whether
+    // it's moving (layers are added and removed only while it's settled).
+    window.dovahhubMapBridge = {
+      toPlane: function (x, y) { return mapPlane ? toPlane(x, y) : null; },
+      world: function () { return activeWorldId; },
+      unitsPerPx: function () { return mapView ? mapView.unitsPerPx : null; },
+      moving: function () { return locationMap.classList.contains('is-moving'); },
+      zoomedIn: function () { return mapView ? mapView.unitsPerPx <= fitUnitsPerPx(mapSize()) / 3 : false; }
+    };
 
     // --- Zoom and pan: the SVG viewBox always has the element's own
     // aspect, so unitsPerPx alone sets the zoom. ---
@@ -5044,6 +5061,7 @@
       mapMoveTimer = setTimeout(function () {
         locationMap.classList.remove('is-moving');
         cullMapPins();
+        if (window.dovahhubAtlasSettled) window.dovahhubAtlasSettled();
       }, MAP_SETTLE_MS);
     }
 
@@ -5078,6 +5096,7 @@
       });
       pinScaleApplied = k;
       pinScaleLast = performance.now();
+      if (window.dovahhubAtlasRescale) window.dovahhubAtlasRescale(k);
     }
 
     function positionMapPins(force) {
@@ -5199,6 +5218,7 @@
       renderMapStatus();
       renderLocationList();
       scheduleMapView();
+      if (window.dovahhubAtlasWorld) window.dovahhubAtlasWorld(id);
     }
 
     locationWorldSelect.addEventListener('change', function () {
@@ -10139,6 +10159,11 @@
     }
 
     function renderJourney() {
+      // DHUB-96: Sessions lists play sessions and their routes (atlas.js), not journey entries.
+      if (activeJourneyKind === 'sessions' && window.dovahhubRenderJourneySessions) {
+        window.dovahhubRenderJourneySessions(journeyList, journeyCount, journeyTitle);
+        return;
+      }
       journeyRail.querySelectorAll('[data-count-for]').forEach(function (el) {
         const kind = el.dataset.countFor;
         DovahHubI18n.setText(el, String(kind === 'all' ? latestJourney.length
@@ -14451,6 +14476,7 @@
   <script src="player-outfits.js"></script>
   <script src="loadouts.js"></script>
   <script src="ledger.js"></script>
+  <script src="atlas.js"></script>
   <script src="story.js"></script>
   <script src="together.js"></script>
   <script src="talk.js"></script>

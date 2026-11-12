@@ -326,6 +326,7 @@
         DovahHub::Homes::Save(a_intfc);
         LoadoutsImpl::Save(a_intfc);
         LedgerImpl::Save(a_intfc);
+        AtlasImpl::Save(a_intfc);
     }
 
     void OnCosaveLoad(SKSE::SerializationInterface* a_intfc)
@@ -373,6 +374,8 @@
                 LoadoutsImpl::Load(a_intfc, version, length);
             } else if (type == 0x4C444752) {  // LDGR: the ledger
                 LedgerImpl::Load(a_intfc, version, length);
+            } else if (type == 0x41544C53) {  // ATLS: the map's layers and the trail
+                AtlasImpl::Load(a_intfc, version, length);
             }
         }
     }
@@ -401,6 +404,7 @@
         DovahHub::PlayerOutfits::Revert();
         LoadoutsImpl::Revert();
         LedgerImpl::Revert();
+        AtlasImpl::Revert();
         {
             const std::lock_guard lock{ g_bestiaryMutex };
             g_bestiary.clear();

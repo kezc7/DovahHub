@@ -33,6 +33,8 @@ namespace DovahHub::Biography
     void OnRecorded(std::function<void(std::uint64_t, const std::string&)> callback);
     void SetReady(bool value);
     std::uint64_t Epoch();
+    // DHUB-95: events that name a place (locationId), the newest `limit` of them, for the Map's Your Story layer.
+    Json Located(std::size_t limit);
     Json Snapshot(const Json& query = Json::object());
     Json Entry(std::uint64_t id);  // one generated entry, for the cover picture's caption
     std::string Change(const Json& request);
