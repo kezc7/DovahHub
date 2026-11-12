@@ -564,6 +564,12 @@
                 } else if (scanCode == kEscapeScanCode) {
                     logger::info("DovahHub: Escape/close request");
                     CloseView();
+                } else if (!g_isOpen) {
+                    // DHUB-91: a loadout's key, or Next loadout, in normal play only (as the open key).
+                    if (auto* ui = RE::UI::GetSingleton(); ui && !ui->GameIsPaused() && !ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) &&
+                                                          !ui->IsMenuOpen(RE::Console::MENU_NAME)) {
+                        LoadoutsImpl::OnKey(scanCode);
+                    }
                 }
             }
 

@@ -616,6 +616,26 @@ namespace DovahHub::ModuleHost
             return out.c_str();
         }
 
+        // DHUB-91: loadouts, with the outfit calls' rules.
+        Result ApiSaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_out)
+        {
+            if (a_out) *a_out = 0;
+            return GameThreadOnly("SaveLoadout") ? Core::SaveLoadout(a_actor, a_name, a_out) : Result::NotReady;
+        }
+        Result ApiEquipLoadout(const char* a_actor, std::uint32_t a_id)
+        {
+            return GameThreadOnly("EquipLoadout") ? Core::EquipLoadout(a_actor, a_id) : Result::NotReady;
+        }
+        const char* ApiGetLoadoutsJson(const char* a_actor)
+        {
+            if (!GameThreadOnly("GetLoadoutsJson")) {
+                return R"({"error":"called off the game thread"})";
+            }
+            thread_local std::string out;
+            out = Core::LoadoutsJson(a_actor);
+            return out.c_str();
+        }
+
         std::string g_hostVersion;
         DOVAHHUB_API::DovahHubApi1 g_api{};
 
@@ -664,6 +684,9 @@ namespace DovahHub::ModuleHost
                 g_api.ReportSelfTestStep = &ApiReportSelfTestStep;
                 g_api.FinishSelfTest = &ApiFinishSelfTest;
                 g_api.GetFamilyJson = &ApiGetFamilyJson;
+                g_api.SaveLoadout = &ApiSaveLoadout;
+                g_api.EquipLoadout = &ApiEquipLoadout;
+                g_api.GetLoadoutsJson = &ApiGetLoadoutsJson;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();

@@ -746,6 +746,8 @@
     show();
     return { el: wrap, set: function (value) { current = value && typeof value === 'object' ? value : null; if (!stop) show(); } };
   }
+  // DHUB-91: Wardrobe > Loadouts sets its keys with the same control.
+  window.dovahhubBindingControl = bindingControl;
 
   function hasSettings(entry) {
     const schema = entry.info.settings;

@@ -9,7 +9,8 @@ const header = read('src/api/DovahHub_API.h'), host = read('src/ModuleHost.cpp')
 // The header: appended after the last call, behind 0.98.3; the message after kMsgStoryEvent.
 const table = header.slice(header.indexOf('struct DovahHubApi1'), header.indexOf('    };', header.indexOf('struct DovahHubApi1')));
 assert(table.indexOf('const char* (*GetFamilyJson)();') > table.indexOf('(*FinishSelfTest)('), 'GetFamilyJson is appended after FinishSelfTest');
-assert(table.trimEnd().endsWith('const char* (*GetFamilyJson)();'), 'and is the last entry');
+// Re-pinned for 0.99.0 (DHUB-91): later calls are appended after it, never before.
+assert(table.indexOf('const char* (*GetFamilyJson)();') < table.indexOf('(*SaveLoadout)('), 'and the 0.99.0 calls come after it');
 assert(header.includes('kHostWithFamily = 9803;') && /inline bool HasFamily\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithFamily && api->GetFamilyJson;/.test(header));
 assert(header.includes('inline constexpr std::uint32_t kMsgFamilyChanged = 0x44484206;'));
 assert(header.indexOf('kMsgFamilyChanged = 0x44484206') > header.indexOf('kMsgStoryEvent = 0x44484205'));

@@ -513,6 +513,10 @@ namespace DovahHub::Core
         return Result::Ok;
     }
 
+    Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId) { return LoadoutsImpl::ApiSave(a_actor, a_name, a_outId); }
+    Result EquipLoadout(const char* a_actor, std::uint32_t a_id) { return LoadoutsImpl::ApiEquip(a_actor, a_id); }
+    std::string LoadoutsJson(const char* a_actor) { return LoadoutsImpl::ApiJson(a_actor); }
+
     const char* GetOutfitsJson(const char* a_actor)
     {
         static std::string out;

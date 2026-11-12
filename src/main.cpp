@@ -30,6 +30,8 @@ using DovahHub::Ui;
 #include "CharacterChoices.h"
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
+#include "LoadoutState.h"
+#include "IconKey.h"
 #include "OStimInterface.h"
 #include "RuntimeCompatibility.h"
 #include "VanillaStats.h"
@@ -124,6 +126,7 @@ namespace
 #include "hub/Gifts.inc"
 #include "hub/Wardrobe.inc"
 #include "hub/PageCalls.inc"
+#include "hub/Loadouts.inc"
 #include "hub/Wheels.inc"
     void OnDataLoaded()
     {
@@ -222,6 +225,8 @@ namespace
             { "dovahhubWardrobeGet", OnWebWardrobeGet },
             { "dovahhubPlayerOutfitsGet", OnWebPlayerOutfitsGet },
             { "dovahhubPlayerOutfitChange", OnWebPlayerOutfitChange },
+            { "dovahhubLoadoutsGet", OnWebLoadoutsGet },
+            { "dovahhubLoadoutChange", OnWebLoadoutChange },
             { "dovahhubWardrobeSearch", OnWebWardrobeSearch },
             { "dovahhubWardrobeSave", OnWebWardrobeSave },
             { "dovahhubWardrobeDelete", OnWebWardrobeDelete },
@@ -600,6 +605,7 @@ namespace
             DovahHub::Homes::SetReady(g_saveReady.load());
             if (g_saveReady.load()) DovahHub::Family::OnLoaded();  // DHUB-79: kMsgFamilyChanged {"reason":"load"}
             if (g_saveReady.load()) DovahHub::GameThread::Defer([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
+            if (g_saveReady.load()) LoadoutsImpl::AfterLoad();
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("save loaded");
@@ -621,6 +627,7 @@ namespace
             DovahHub::Talk::SetReady(true);
             DovahHub::Homes::SetReady(true);
             DovahHub::Family::OnLoaded();  // DHUB-79: a new game's family is empty; modules hear {"reason":"load"}
+            LoadoutsImpl::AfterLoad();
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("new game");

@@ -21,6 +21,16 @@
     std::atomic<std::uint64_t> g_characterGeneration{ 1 };
 
     void ClearCharacterFileState();
+    // DHUB-91/92: loadouts (hub/Loadouts.inc), called from the co-save, the keys and the wardrobe's poll.
+    namespace LoadoutsImpl
+    {
+        void Save(SKSE::SerializationInterface* a_intfc);
+        void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length);
+        void Revert();
+        bool OnKey(std::uint32_t a_code);
+        void Tick();
+        void AfterLoad();  // a save loaded or a new game began: DovahWheel's slices (DHUB-93)
+    }
     // This character's choices, kept in the co-save. Written by game-thread work (rank and wardrobe
     // saves from the page's tasks and the module API, which refuses other threads, and the legacy
     // import) and by the co-save load and revert callbacks; read by those and the save callback.

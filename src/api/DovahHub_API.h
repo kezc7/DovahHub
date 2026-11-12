@@ -190,6 +190,9 @@ namespace DOVAHHUB_API
     //     thread; reply {} or {"message":"Done."} (shown under your rows). The tab then asks for its rows again.
     //     Older hosts show the value as text.
     inline constexpr std::uint32_t kHostWithFamilySection = 9807;
+    // PackVersion(0, 99, 0): SaveLoadout, EquipLoadout, GetLoadoutsJson and kMsgLoadoutChanged (the player's loadouts).
+    // kMsgOutfitChanged gains the reason "loadout": a loadout that names one of the player's outfits put it on.
+    inline constexpr std::uint32_t kHostWithLoadouts = 9900;
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;
@@ -540,6 +543,25 @@ namespace DOVAHHUB_API
         // {"error":"called off the game thread"} off it; {"error":"no save loaded"} before a save is in the world.
         // The pointer is valid until the next call on the game thread.
         const char* (*GetFamilyJson)();
+
+        // ---- appended in 0.99.0: check HasLoadouts(api) first ----------------------------------------------------
+        // The player's loadouts: what's in the hands (right, left, ammo, shout or power), and optionally one of the
+        // player's outfits, put on first. actorKey is "player"; any other key is NotFound (follower loadouts are not
+        // DovahHub's yet). Ids are kept per save, in DovahHub's co-save.
+        //
+        // Game thread. Save what the player holds now as a loadout with that name; an existing name (any case) is
+        // updated in place, keeping its key and outfit. InvalidArgument for an empty name or when 32 are kept.
+        Result (*SaveLoadout)(const char* actorKey, const char* name, std::uint32_t* outLoadoutId);
+        // Game thread. Equip a loadout: queued to the game thread, one hand per frame. Ok when it's under way;
+        // Busy when it can't be now (a kill move, a stagger, a swing or cast, mounted with a part that can't be used
+        // mounted, another loadout still going on) and nothing changes; NotFound for an unknown id. Parts that
+        // aren't carried or known are skipped. kMsgLoadoutChanged says when it's done.
+        Result (*EquipLoadout)(const char* actorKey, std::uint32_t loadoutId);
+        // Game thread. {"loadouts":[{"id":3,"name":"Archer","temporary":false,"key":"2","icon":1234}],"last":3}
+        // icon: the form id of the right hand's item or spell (0 when none), for a picture. key: the key's name, ""
+        // when none. last: the loadout last equipped. {"error":"..."} for another actor, before a save is loaded, or
+        // off the game thread. The pointer is valid until the next call on the game thread.
+        const char* (*GetLoadoutsJson)(const char* actorKey);
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -598,6 +620,12 @@ namespace DOVAHHUB_API
     inline bool HasStoryMessages(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithStoryMessages;
+    }
+
+    // True when the host serves SaveLoadout, EquipLoadout and GetLoadoutsJson and sends kMsgLoadoutChanged.
+    inline bool HasLoadouts(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithLoadouts && api->SaveLoadout && api->EquipLoadout && api->GetLoadoutsJson;
     }
 
     inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)
@@ -662,4 +690,10 @@ namespace DOVAHHUB_API
     // changed Family; "found": DovahHub read a new spouse or child from the game or Fertility Mode; "load": a save was
     // loaded (or a new game started). Read GetFamilyJson again. On the game thread, at most once per change.
     inline constexpr std::uint32_t kMsgFamilyChanged = 0x44484206;
+    // 'DHB' 7   from 0.99.0: a loadout finished going on:
+    //   {"actor":"player","loadoutId":3,"name":"Archer","reason":"wardrobe","skipped":["Elven Dagger"]}
+    // reason: "wardrobe" (the Wardrobe tab), "key" (its key or Next loadout), "api" (EquipLoadout), "remote" (web
+    // access) or "restore" (a temporary loadout's hands put back on the sheathe; loadoutId 0). skipped: parts that
+    // weren't carried or known. When the loadout names an outfit, that outfit's kMsgOutfitChanged comes first.
+    inline constexpr std::uint32_t kMsgLoadoutChanged = 0x44484207;
 }

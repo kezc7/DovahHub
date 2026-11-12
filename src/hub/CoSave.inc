@@ -324,6 +324,7 @@
         DovahHub::Scrapbook::Save(a_intfc);
         DovahHub::Talk::Save(a_intfc);
         DovahHub::Homes::Save(a_intfc);
+        LoadoutsImpl::Save(a_intfc);
     }
 
     void OnCosaveLoad(SKSE::SerializationInterface* a_intfc)
@@ -367,6 +368,8 @@
                 DovahHub::Talk::Load(a_intfc, version, length);
             } else if (type == DovahHub::Homes::kRecord) {
                 DovahHub::Homes::Load(a_intfc, version, length);
+            } else if (type == 0x4C4F5554) {  // LOUT: loadouts
+                LoadoutsImpl::Load(a_intfc, version, length);
             }
         }
     }
@@ -393,6 +396,7 @@
         g_libraryBookReturn.Cancel();
         DovahHub::Family::Revert();
         DovahHub::PlayerOutfits::Revert();
+        LoadoutsImpl::Revert();
         {
             const std::lock_guard lock{ g_bestiaryMutex };
             g_bestiary.clear();

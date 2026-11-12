@@ -86,6 +86,10 @@ namespace DovahHub::Core
     DOVAHHUB_API::Result EquipOutfit(const char* a_actor, std::uint32_t a_id);
     DOVAHHUB_API::Result SetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id);
     const char* GetOutfitsJson(const char* a_actor);
+    // DHUB-91: the player's loadouts (DovahHub_API.h, from 0.99.0).
+    DOVAHHUB_API::Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId);
+    DOVAHHUB_API::Result EquipLoadout(const char* a_actor, std::uint32_t a_id);
+    std::string LoadoutsJson(const char* a_actor);
 
     // Reads for other mods (DovahHub_API.h, from 0.97.0): JSON, keys in the API's form ("Skyrim.esm|0x13BAB").
     std::string BestiaryJson(std::uint32_t a_limit, std::uint32_t a_offset);

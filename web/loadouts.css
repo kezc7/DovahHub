@@ -1,0 +1,24 @@
+/* DHUB-91/92: Wardrobe > Loadouts. Layout only; colours are the theme's. */
+.hearth-workspace--wardrobe.is-loadouts #player-outfit-library,
+.hearth-workspace--wardrobe.is-loadouts #player-outfit-editor { display: none; }
+.wf-wardrobe-mode { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.wf-loadout-list { display: grid; gap: .35rem; margin: .4rem 0 1rem; }
+.wf-loadout-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .8rem; padding: .5rem .6rem; }
+.wf-loadout-row small.is-missing { color: var(--accent-bright); }
+.wf-loadout-parts { display: grid; gap: .35rem; margin: .4rem 0 1rem; }
+.wf-loadout-part { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: .45rem .7rem; border: 1px solid var(--line-soft); }
+.wf-loadout-part.is-open { border-color: rgba(var(--accent-rgb), .55); box-shadow: inset .2rem 0 var(--accent); }
+.wf-loadout-part.is-missing .wf-loadout-part__item { opacity: .5; }
+.wf-loadout-part.is-missing small { color: var(--accent-bright); }
+.wf-loadout-part__label { color: var(--muted); font-size: .85rem; letter-spacing: .08em; }
+.wf-loadout-part__item { display: flex; flex-direction: column; min-width: 0; }
+.wf-loadout-part__item b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-loadout-part__item small, .wf-loadout-part__note { color: var(--muted); font-size: .78rem; }
+.wf-loadout-part .hearth-select { width: 100%; min-width: 0; text-transform: none; letter-spacing: normal; }
+.wf-loadout-picker { margin: -.1rem 0 .4rem 10rem; padding: .6rem; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, .3); display: grid; gap: .3rem; }
+.wf-loadout-picker .hearth-search { width: 100%; }
+.wf-loadout-picker-rows { display: grid; gap: .3rem; max-height: 18rem; overflow-y: auto; }
+.wf-loadout-picker .wf-wardrobe-item span { display: flex; align-items: baseline; gap: .7rem; min-width: 0; }
+.wf-loadout-picker .wf-wardrobe-item small { color: var(--muted); font-size: .78rem; }
+.wf-loadout-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem 1rem; align-items: center; margin: .4rem 0 .6rem; }
+.wf-loadout-keys small { display: block; color: var(--muted); font-size: .78rem; }

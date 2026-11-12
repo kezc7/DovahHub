@@ -132,9 +132,11 @@ namespace DOVAHWHEEL_API
         std::int32_t (*AddEntry)(std::int32_t wheelIndex);              // new empty slot's index, or -1 (40 slots, Busy)
         Result (*DeleteEntry)(std::int32_t wheelIndex, std::int32_t entryIndex);  // only an empty slot, never below 4 (InvalidArgument otherwise)
         bool (*IsEntryEmpty)(std::int32_t wheelIndex, std::int32_t entryIndex);
-        std::int32_t (*GetItemCount)(std::int32_t wheelIndex, std::int32_t entryIndex);   // 0 or 1 today (an action counts 0); -1 = no such slot
+        std::int32_t (*GetItemCount)(std::int32_t wheelIndex, std::int32_t entryIndex);   // 0..16 form items, excluding actions; -1 = no such slot
         // uniqueID = the piece's ExtraUniqueID for a specific worn/tempered copy, 0 = any copy. Replaces
-        // whatever the slot held. Returns the item index (0), or -1.
+        // the whole slot, including alternatives. Returns the item index (0), or -1.
+        // Item indices enumerate forms only, starting with the selected value when it is a form.
+        // Cycling a stack changes that order; callers must re-query before using an index.
         std::int32_t (*AddItemByFormID)(std::int32_t wheelIndex, std::int32_t entryIndex, std::uint32_t formID, std::uint16_t uniqueID);
         Result (*RemoveItem)(std::int32_t wheelIndex, std::int32_t entryIndex, std::int32_t itemIndex);
         Result (*ClearEntry)(std::int32_t wheelIndex, std::int32_t entryIndex);
@@ -153,6 +155,8 @@ namespace DOVAHWHEEL_API
         // Game thread. The whole model as JSON, for an editor that wants one read instead of many:
         // {wheels:[{name,layout,managed,owner,slots:[{formId,name}|{action,name,registered}|null]}],active,ready,
         //  actions:[...]} where actions (host 0.1.6 and later) is the same array GetActionsJson returns.
+        // Host 0.7.0 adds alternatives:[...] to nonempty slots, in cycle order, excluding the selected value.
+        // Generated ammunition/transformation views are not part of this personal/managed model.
         // The pointer is valid until the next call on the game thread.
         const char* (*GetModelJson)();
 

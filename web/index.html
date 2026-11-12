@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="nordic.css">
   <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="family.css">
+  <link rel="stylesheet" href="loadouts.css">
   <link rel="stylesheet" href="story.css">
   <link rel="stylesheet" href="together.css">
   <link rel="stylesheet" href="talk.css">
@@ -879,6 +880,7 @@
             <div class="hearth-companion-filters wf-wardrobe-mode" role="group" aria-label="Whose outfits" data-i18n-aria-label="s_6f03f30c8e0e">
               <button type="button" class="hearth-filter-chip" id="wardrobe-mode-player" data-wardrobe-mode="player"><span data-i18n="s_f485b472c4cd">Your outfits</span></button>
               <button type="button" class="hearth-filter-chip" id="wardrobe-mode-companions" data-wardrobe-mode="companions"><span data-i18n="s_759f9cdcb417">Companions</span></button>
+              <button type="button" class="hearth-filter-chip" id="wardrobe-mode-loadouts" data-wardrobe-mode="loadouts"><span data-i18n="s_8191c93ab9dc">Loadouts</span></button>
             </div>
             <p class="wf-wardrobe-tab__intro" id="wardrobe-companion-intro"><span data-i18n="s_6e01cb6822e0">Outfits for your companions. Make one here, try it on them on the right, and choose when they wear it in the middle.</span></p>
             <div class="wf-wardrobe-list" id="wardrobe-list"></div>
@@ -895,6 +897,14 @@
               <label class="wf-family-field"><span data-i18n="s_60f203e49f4a">Name for what you’re wearing</span><input id="player-outfit-capture-name" maxlength="80" placeholder="e.g. Adventuring" data-i18n-placeholder="s_4cd7d8ce09af"></label>
               <button type="button" class="hearth-proof-button" id="player-outfit-capture"><span data-i18n="s_6c7128ae61ff">Save what I’m wearing</span></button>
               <p class="wf-wardrobe-empty"><span data-i18n="s_d5d52d39c379">Presets are saved with this character. Save your game to keep changes.</span></p>
+            </section>
+            <!-- DHUB-91: Loadouts, what's in your hands. Filled by loadouts.js. -->
+            <section id="loadout-library" class="wf-loadouts" hidden aria-label="Loadouts" data-i18n-aria-label="s_8191c93ab9dc">
+              <p class="wf-wardrobe-tab__intro"><span data-i18n="s_664bcbe677c7">What's in your hands: weapons, spells, ammo and a shout. Equip one here or with its key. Nothing changes on its own in a fight.</span></p>
+              <div id="loadout-list" class="wf-loadout-list"></div>
+              <label class="wf-family-field"><span data-i18n="s_5b653722e547">Name for what you're holding</span><input id="loadout-capture-name" maxlength="80" placeholder="e.g. Battlemage" data-i18n-placeholder="s_e11d40ea861b"></label>
+              <button type="button" class="hearth-proof-button" id="loadout-capture"><span data-i18n="s_ca7b9c40e35b">Save what I'm holding</span></button>
+              <p class="wf-wardrobe-empty"><span data-i18n="s_a6b8a097660e">Loadouts are saved with this character. Save your game to keep changes.</span></p>
             </section>
           </aside>
           <section class="hearth-panel wf-wardrobe-tab__edit" aria-label="Outfit" data-i18n-aria-label="s_708374dfb7a6">
@@ -954,6 +964,28 @@
               </div>
               <p class="wf-wardrobe-empty"><span data-i18n="s_2315e82f4e85">Equip replaces your armor, clothing, jewelry and wigs. Weapons stay unchanged. No gear is created.</span></p>
               <p id="player-outfit-status" class="hearth-item-action-status" aria-live="polite"></p>
+            </section>
+            <section id="loadout-editor" class="wf-loadouts" hidden aria-label="Loadout" data-i18n-aria-label="s_9e7fd7ddaee2">
+              <div id="loadout-empty" class="wf-wardrobe-tab__empty"><h2><span data-i18n="s_8191c93ab9dc">Loadouts</span></h2><p><span data-i18n="s_baeb052a73b5">Hold what you want, name it on the left and press Save what I'm holding. Then pick a loadout to change its parts or give it a key.</span></p></div>
+              <div id="loadout-fields" hidden>
+                <div class="hearth-detail-kicker"><span data-i18n="s_9e7fd7ddaee2">Loadout</span></div>
+                <input type="text" class="wf-wardrobe-name" id="loadout-name" maxlength="80" aria-label="Loadout name" data-i18n-aria-label="s_a498969c140a">
+                <div class="wf-loadout-parts" id="loadout-parts"></div>
+                <div class="hearth-detail-kicker"><span data-i18n="s_e60d153af277">Using it</span></div>
+                <div class="wf-loadout-keys">
+                  <div><b><span data-i18n="s_c67dd20ee842">Key</span></b><small><span data-i18n="s_5f66665ac053">Equips this loadout in play, outside menus.</span></small></div><div id="loadout-key"></div>
+                  <div><b><span data-i18n="s_822826f3fa69">Next loadout</span></b><small><span data-i18n="s_6d531a1de9c3">One key for all of them: each press equips the next.</span></small></div><div id="loadout-cycle-key"></div>
+                </div>
+                <label class="wf-family-check"><input type="checkbox" id="loadout-temporary"><span data-i18n="s_556d8950a105">Temporary: when I sheathe, put back what I had before</span></label>
+                <div class="wf-wardrobe-buttons">
+                  <button type="button" class="hearth-proof-button" id="loadout-save"><span data-i18n="s_efc007a393f6">Save</span></button>
+                  <button type="button" class="hearth-proof-button" id="loadout-equip"><span data-i18n="s_d764961a0190">Equip</span></button>
+                  <button type="button" class="hearth-proof-button hearth-proof-button--danger" id="loadout-delete"><span data-i18n="s_f6fdbe48dc54">Delete</span></button>
+                  <button type="button" class="hearth-proof-button" id="loadout-cancel"><span data-i18n="s_77dfd2135f4d">Cancel</span></button>
+                </div>
+              </div>
+              <p class="wf-wardrobe-empty"><span data-i18n="s_cfc678346ee5">Missing pieces stay in the loadout, greyed out, and are skipped when you equip it. Equip waits while you swing, are staggered or in a kill move, and says why.</span></p>
+              <p id="loadout-status" class="hearth-item-action-status" aria-live="polite"></p>
             </section>
             <!-- Wig & hair for the companion on the right. -->
           <section class="wf-wardrobe wf-wardrobe-hair-editor" id="wardrobe-editor" aria-label="Wig and hair" data-i18n-aria-label="s_f794565d4cc1" hidden>
@@ -7707,11 +7739,12 @@
     function renderWardrobe() {
       showWardrobeSummary(companionById(selectedCompanionId));
       renderTryOn();
-      const picked = wardrobeMode === 'player' ? null : tryOnCompanion();
+      const playerLike = wardrobeMode !== 'companions';  // Your outfits, or Loadouts: the player on the right
+      const picked = playerLike ? null : tryOnCompanion();
       DovahHubI18n.setText(document.getElementById('wardrobe-title'), (picked ? DovahHubI18n.message("s_dfcabf69e207", [picked.name]) : DovahHubI18n.message("s_a5db622cdd55")));
       DovahHubI18n.setText(document.getElementById('wardrobe-wearing'), wardrobeWearingText(picked));
       renderWardrobeSlots(picked);
-      document.getElementById('wardrobe-when').hidden = wardrobeMode === 'player' || !picked || !!wardrobeEditing || wardrobeOpen;
+      document.getElementById('wardrobe-when').hidden = playerLike || !picked || !!wardrobeEditing || wardrobeOpen;
       DovahHubI18n.setText(document.getElementById('wardrobe-when-title'), (picked ? DovahHubI18n.message("s_7e4a29a23cd1", [picked.name]) : DovahHubI18n.message("s_37fd692b9f6f")));
       document.getElementById('wardrobe-hair-open').disabled = !picked || !(picked.refId > 0);
       wardrobeList.replaceChildren();
@@ -7750,9 +7783,9 @@
         wardrobeList.appendChild(row);
       });
       renderWardrobeHair(picked);
-      if (wardrobeOpen && wardrobeMode === 'player') { wardrobeOpen = false; wardrobeEditor.hidden = true; }
+      if (wardrobeOpen && playerLike) { wardrobeOpen = false; wardrobeEditor.hidden = true; }
       wardrobeEdit.hidden = !wardrobeEditing || wardrobeOpen;
-      document.getElementById('wardrobe-edit-empty').hidden = !!wardrobeEditing || wardrobeOpen || (wardrobeMode !== 'player' && !!tryOnCompanion());
+      document.getElementById('wardrobe-edit-empty').hidden = !!wardrobeEditing || wardrobeOpen || (!playerLike && !!tryOnCompanion());
       document.getElementById('wardrobe-preview').disabled = !wardrobeEditing || !companionCanTry(tryOnCompanion());
       document.getElementById('wardrobe-preview-end').disabled = !wardrobePreviewing;
       if (wardrobeEditing) {
@@ -7776,9 +7809,10 @@
           wardrobeItems.appendChild(row);
         });
       }
-      const playerSelected = wardrobeMode === 'player';
-      document.getElementById('wardrobe-mode-player').classList.toggle('is-selected', playerSelected);
-      document.getElementById('wardrobe-mode-companions').classList.toggle('is-selected', !playerSelected);
+      const playerSelected = playerLike;
+      document.getElementById('wardrobe-mode-player').classList.toggle('is-selected', wardrobeMode === 'player');
+      document.getElementById('wardrobe-mode-companions').classList.toggle('is-selected', wardrobeMode === 'companions');
+      document.getElementById('wardrobe-mode-loadouts').classList.toggle('is-selected', wardrobeMode === 'loadouts');
       DovahHubI18n.setText(document.getElementById('wardrobe-preview-heading'), (playerSelected ? DovahHubI18n.message("s_b75d2535bb52") : DovahHubI18n.message("s_f2d780ca07ad")));
       DovahHubI18n.setAttribute(document.getElementById('wardrobe-try-panel'), 'aria-label', playerSelected ? DovahHubI18n.message("s_b75d2535bb52") : DovahHubI18n.message("s_f2d780ca07ad"));
       ['wardrobe-preview', 'wardrobe-preview-end'].forEach(function (id) {
@@ -7788,6 +7822,8 @@
       });
       DovahHubI18n.setText(document.getElementById('wardrobe-try-note'), (playerSelected ? DovahHubI18n.message("s_10a1f950191c") : DovahHubI18n.message("s_7ce378e8222a")));
       if (window.dovahhubRenderPlayerOutfits) window.dovahhubRenderPlayerOutfits(playerSelected);
+      // DHUB-91: Loadouts takes the player's outfit panels' place.
+      if (window.dovahhubRenderLoadouts) window.dovahhubRenderLoadouts(wardrobeMode === 'loadouts');
     }
 
     // Who wears this outfit where (for the list): "Lydia (everyday), Zora (town)".
@@ -7813,12 +7849,12 @@
     // ones nearby first (only they can try things on).
     function renderTryOn() {
       const player = window.dovahhubPlayerWardrobeActor && window.dovahhubPlayerWardrobeActor();
-      if (wardrobeMode === 'player') wardrobeTryOnId = '@player';
+      if (wardrobeMode !== 'companions') wardrobeTryOnId = '@player';
       else if (wardrobeTryOnId === '@player') wardrobeTryOnId = null;
-      const companions = (wardrobeMode === 'player' ? (player ? [player] : []) : latestCompanions.slice()).sort(function (a, b) {
+      const companions = (wardrobeMode !== 'companions' ? (player ? [player] : []) : latestCompanions.slice()).sort(function (a, b) {
         return (companionCanTry(b) ? 1 : 0) - (companionCanTry(a) ? 1 : 0) || a.name.localeCompare(b.name);
       });
-      document.getElementById('wardrobe-try-who-row').hidden = wardrobeMode === 'player';
+      document.getElementById('wardrobe-try-who-row').hidden = wardrobeMode !== 'companions';
       if (!tryOnCompanion()) {
         const first = companions.find(companionCanTry) || companions[0];
         wardrobeTryOnId = first ? first.id : null;
@@ -7866,7 +7902,7 @@
         // The other mode's live 3D has to go first, or its box stays behind.
         if (peopleSurfaceOwner === 'wardrobe' && wardrobeTryLiveRefId) stopLivePortrait();
         wardrobeMode = chip.dataset.wardrobeMode;
-        wardrobeTryOnId = wardrobeMode === 'player' ? '@player' : null;
+        wardrobeTryOnId = wardrobeMode !== 'companions' ? '@player' : null;
         wardrobeTryLiveRefId = 0;
         renderWardrobe();
         showTryOnPortrait(tryOnCompanion());
@@ -14336,6 +14372,7 @@
   <script src="heraldry.js"></script>
   <script src="family.js"></script>
   <script src="player-outfits.js"></script>
+  <script src="loadouts.js"></script>
   <script src="story.js"></script>
   <script src="together.js"></script>
   <script src="talk.js"></script>

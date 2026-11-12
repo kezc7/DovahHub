@@ -859,6 +859,7 @@
                     pending = false;
                     WardrobePollSituations();
                     PlayerAutoOutfitTick(false);
+                    LoadoutsImpl::Tick();
                     SeenPeopleTick();
                 });
             }
