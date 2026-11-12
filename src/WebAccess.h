@@ -18,12 +18,18 @@ namespace DovahHub::Web
         bool network = false;  // phones and tablets on the home network, with the access code
         std::string code;      // six digits
         std::string key;       // DHUB-109: 64 hex, the secret pairing cookies are signed with (WebPairing.h)
+        std::string devices;   // DHUB-101: the paired devices (WebDevices.h Encode), read the first time only
     };
 
     struct Hooks
     {
         std::function<std::filesystem::path()> root;  // the folder with index.html
         std::function<void()> refresh;                // a browser wants everything again
+        // DHUB-101: the paired devices changed (a pairing, a revoke, Actions, a new address): save this. Any thread.
+        std::function<void(const std::string&)> devicesChanged;
+        // DHUB-102: a call from a device (not this PC) that changes something: queue it for the game thread, which runs
+        // it only when the game allows. a_device is the device's name. Any thread. Unset: the call runs as it is.
+        std::function<void(Host::View::ListenerCallback, std::string a_payload, std::string a_name, std::string a_device)> remoteCall;
     };
 
     void Configure(Hooks hooks);
@@ -33,6 +39,10 @@ namespace DovahHub::Web
     std::string Problem();                     // why it isn't running, if it should be
     std::vector<std::string> Addresses();      // http://... addresses to open
     std::size_t Clients();
+    // DHUB-101: the paired devices for Settings (in game only): [{id, name, address, paired, seen, actions}].
+    std::string DevicesJson();
+    bool RevokeDevice(const std::string& id);
+    bool SetDeviceActions(const std::string& id, bool on);
     // DHUB-100: the Now snapshot for browsers: a_full is the whole snapshot (JSON) a browser gets when it connects or
     // falls behind; a_diff is what changed since the last one. Any thread; holds a lock only for the pointer swap.
     void PublishNow(const std::string& a_full, const std::string& a_diff);

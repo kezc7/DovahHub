@@ -4,6 +4,7 @@
 #include "third_party/nlohmann/json.hpp"
 #include "third_party/httplib/httplib.h"
 #include "WebPairing.h"
+#include "WebDevices.h"
 #include <iphlpapi.h>
 #pragma comment(lib, "iphlpapi.lib")
 #include <algorithm>
@@ -56,6 +57,20 @@ namespace DovahHub::Web
             // DHUB-75: a module's preview is built, drawn and captured in the game's 3D view, and counts against the
             // module's limits for the session.
             "dovahhubRequestModulePreview", "dovahhubLoadModulePreview", "dovahhubCaptureModulePreview",
+            // DHUB-101: the device list is managed from the game only; a phone can't revoke the others or let itself act.
+            "dovahhubWebDevices", "dovahhubWebDeviceChange",
+        };
+
+        // DHUB-101: what a device whose Actions are off may still call: reading pages. Everything else a browser may
+        // call changes something and needs the device's Actions on (this PC's own browser always may). The module relay
+        // is judged per request by the module's own list (DHUB-102, ModuleHost.cpp).
+        const std::set<std::string, std::less<>> kBrowserReads = {
+            "dovahhubAtlasGet", "dovahhubFamilyGet", "dovahhubFamilySearch", "dovahhubGetArms", "dovahhubGetHomes", "dovahhubGetImage",
+            "dovahhubGetMods", "dovahhubGetMuseum", "dovahhubGetOBodyPreset", "dovahhubGetStats", "dovahhubGetStory", "dovahhubGetTalk",
+            "dovahhubGetTogether", "dovahhubItemDetail", "dovahhubItemIcon", "dovahhubKeyOwner", "dovahhubLedgerGet", "dovahhubLoadoutsGet",
+            "dovahhubLog", "dovahhubMenuText", "dovahhubModuleCall", "dovahhubModuleFiles", "dovahhubModuleSections", "dovahhubMuseumPage",
+            "dovahhubPingNative", "dovahhubPlayerOutfitsGet", "dovahhubRemoteAction", "dovahhubWardrobeGet", "dovahhubWardrobeSearch",
+            "dovahhubWheelGet",
         };
 
         // The in-game menu's own opening and closing; a browser page keeps running regardless.
@@ -273,6 +288,8 @@ namespace DovahHub::Web
         std::string accessCode;
         std::string accessKey;           // signs the pairing cookies (DHUB-109)
         std::set<std::string> refused;   // addresses already logged as refused, at most 16
+        std::vector<Devices::Device> devices;  // DHUB-101
+        bool devicesLoaded = false;
         std::map<std::string, std::pair<int, Clock::time_point>> failures;
         constexpr int kMaxFailures = 8;
 
@@ -308,6 +325,9 @@ namespace DovahHub::Web
 
         bool IsLocal(const httplib::Request& a_req)
         {
+#ifdef DOVAHHUB_WEB_TEST
+            if (a_req.has_header("X-Test-Device")) return false;  // the tests pair over loopback as a phone would
+#endif
             return a_req.remote_addr == "127.0.0.1" || a_req.remote_addr == "::1" || a_req.remote_addr == "::ffff:127.0.0.1";
         }
 
@@ -329,14 +349,61 @@ namespace DovahHub::Web
         }
 
         // DHUB-109: a paired browser carries a signed random value, never the code (WebPairing.h).
-        bool Paired(const httplib::Request& a_req)
+        std::int64_t Now()
+        {
+            return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        }
+
+        void DevicesChanged()
+        {
+            std::string saved;
+            {
+                const std::lock_guard lock{ accessMutex };
+                saved = Devices::Encode(devices);
+            }
+            if (hooks.devicesChanged) hooks.devicesChanged(saved);
+        }
+
+        // Who is calling: this PC (anything), a paired device (reads; more with its Actions on), or nobody.
+        struct Caller
+        {
+            bool paired = false, local = false, actions = false;
+            std::string name;
+        };
+
+        // a_res, when given, gets a new cookie for a device that paired with DovahHub 0.98.8 (moved to a device of its own).
+        Caller Identify(const httplib::Request& a_req, httplib::Response* a_res = nullptr)
         {
             if (IsLocal(a_req)) {
-                return true;
+                return { true, true, true, "this PC" };
             }
             const auto cookie = Pairing::CookieValue(a_req.get_header_value("Cookie"), Pairing::kCookie);
-            const std::lock_guard lock{ accessMutex };
-            return networkAllowed && Pairing::CookieValid(cookie, accessKey, accessCode);
+            bool save = false;
+            Caller caller;
+            {
+                const std::lock_guard lock{ accessMutex };
+                if (!networkAllowed) return {};
+                if (auto* device = Devices::Find(devices, accessKey, cookie)) {
+                    save = Devices::Seen(*device, a_req.remote_addr, Now());
+                    caller = { true, false, device->actions, device->name };
+                } else if (a_res && Pairing::CookieValid(cookie, accessKey, accessCode)) {
+                    // DHUB-101: a 0.98.8 pairing becomes a device of its own, read-only, without pairing again.
+                    const auto paired = Devices::Pair(devices, accessKey, "", a_req.remote_addr, Now());
+                    if (!paired.token.empty()) {
+                        a_res->set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
+                        caller = { true, false, false, paired.device.name };
+                        save = true;
+                        logger::info("DovahHub: web access: {} moved to a device of its own", a_req.remote_addr);
+                    }
+                }
+            }
+            if (save) DevicesChanged();
+            return caller;
+        }
+
+        bool Paired(const httplib::Request& a_req, httplib::Response* a_res = nullptr)
+        {
+            return Identify(a_req, a_res).paired;
         }
 
         std::string ContentType(const std::filesystem::path& a_file)
@@ -358,9 +425,10 @@ namespace DovahHub::Web
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c0c0d;color:#e9e6df;font:16px system-ui,sans-serif}
 form{display:grid;gap:14px;padding:28px;border:1px solid #3a3836;max-width:320px;margin:16px}h1{margin:0;font-size:20px;letter-spacing:.3em}
 p{margin:0;color:#a9a49b;line-height:1.5}input{font:28px monospace;letter-spacing:.3em;padding:10px;background:#141416;color:#fff;border:1px solid #57534d;text-align:center}
-button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padding:12px;background:#e9e6df;color:#111;border:0;cursor:pointer}.bad{color:#e0645a}</style></head>
+button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padding:12px;background:#e9e6df;color:#111;border:0;cursor:pointer}.bad{color:#e0645a}
+input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></head>
 <body><form method="post" action="/pair"><h1>DOVAHHUB</h1><p>%PROMPT%</p>
-<input name="code" inputmode="numeric" autocomplete="off" maxlength="6" autofocus>%MESSAGE%<button>%CONNECT%</button></form></body></html>)";
+<input name="code" inputmode="numeric" autocomplete="off" maxlength="6" autofocus><p>%NAMEPROMPT%</p><input name="name" class="name" maxlength="40" autocomplete="off" value="%NAME%">%MESSAGE%<p>%READONLY%</p><button>%CONNECT%</button></form></body></html>)";
 
         // The pairing page comes before DovahHub's page and its catalogue: its lines are the catalogue's,
         // in DovahHub's language, read natively (NativeText.h).
@@ -379,7 +447,7 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
             return out;
         }
 
-        std::string PairPage(const char* a_message)
+        std::string PairPage(const char* a_message, std::string_view a_name = {})
         {
             const auto line = [](const char* a_english) { return HtmlText(NativeText::Phrase(a_english)); };
             std::string page(kPairPage);
@@ -389,6 +457,9 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
             put("%LANG%", NativeText::Language());
             put("%PROMPT%", line("Enter the access code shown in DovahHub's Settings in the game."));
             put("%MESSAGE%", a_message ? "<p class=\"bad\">" + line(a_message) + "</p>" : std::string{});
+            put("%NAMEPROMPT%", line("Name this device"));
+            put("%NAME%", HtmlText(a_name));
+            put("%READONLY%", line("It can look at DovahHub. To use quick actions from it, turn on its Actions in DovahHub's Settings."));
             put("%CONNECT%", line("Connect"));
             return page;
         }
@@ -454,7 +525,7 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
                     a_res.status = 403;
                     return httplib::Server::HandlerResponse::Handled;
                 }
-                if (a_req.path == "/pair" || Paired(a_req)) {
+                if (a_req.path == "/pair" || Paired(a_req, &a_res)) {
                     return httplib::Server::HandlerResponse::Unhandled;
                 }
                 if (a_req.method == "GET" && !a_req.path.starts_with("/api/")) {
@@ -473,26 +544,28 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
                 const std::lock_guard lock{ accessMutex };
                 auto& [count, when] = failures[a_req.remote_addr];
                 if (count >= kMaxFailures && Clock::now() - when < std::chrono::minutes(1)) {
-                    a_res.set_content(PairPage("Too many tries. Wait a minute."), "text/html; charset=utf-8");
+                    a_res.set_content(PairPage("Too many tries. Wait a minute.", a_req.get_param_value("name")), "text/html; charset=utf-8");
                     return;
                 }
                 if (!networkAllowed || accessCode.empty() || code != accessCode) {
                     count = count >= kMaxFailures ? 1 : count + 1;
                     when = Clock::now();
-                    a_res.set_content(PairPage("That code isn't right."), "text/html; charset=utf-8");
+                    a_res.set_content(PairPage("That code isn't right.", a_req.get_param_value("name")), "text/html; charset=utf-8");
                     return;
                 }
-                const auto cookie = Pairing::MakeCookie(accessKey, accessCode);
-                if (cookie.empty()) {
+                // DHUB-101: a device of its own, with its own random token; the cookie carries the token, never the code,
+                // and only the token's HMAC is kept. The cookie of 0.98.7 and older (the code itself) goes.
+                const auto paired = Devices::Pair(devices, accessKey, a_req.get_param_value("name"), a_req.remote_addr, Now());
+                if (paired.token.empty()) {
                     a_res.status = 500;
                     return;
                 }
                 failures.erase(a_req.remote_addr);
-                // A signed random value, never the code; the old cookie (the code itself) goes.
-                a_res.set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + cookie + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
+                a_res.set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
                 a_res.set_header("Set-Cookie", std::string(Pairing::kOldCookie) + "=" + "; Path=/; Max-Age=0; SameSite=Strict");
                 a_res.set_redirect("/");
-                logger::info("DovahHub: web access: {} paired", a_req.remote_addr);
+                logger::info("DovahHub: web access: {} paired as a device of its own", a_req.remote_addr);
+                std::thread([] { DevicesChanged(); }).detach();  // outside the access lock
             });
 
             a_server.Get("/api/events", [](const httplib::Request& a_req, httplib::Response& a_res) {
@@ -581,7 +654,44 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
                     return;
                 }
                 const auto name = request["name"].get<std::string>();
-                a_res.status = Queue(name, request.value("payload", std::string{})) ? 204 : 404;
+                auto payload = request.value("payload", std::string{});
+                const auto caller = Identify(a_req);
+                // DHUB-101: a device can only look until its Actions are on.
+                if (!caller.actions && !kBrowserReads.contains(name)) {
+                    a_res.status = 403;
+                    a_res.set_content(R"({"reason":"read-only"})", "application/json");
+                    return;
+                }
+                // DHUB-102: the module relay and the quick actions learn the call came from a browser, and whether that
+                // device may act. Set here, so a page can't claim otherwise.
+                if (name == "dovahhubModuleCall" || name == "dovahhubRemoteAction") {
+                    auto call = Json::parse(payload, nullptr, false);
+                    if (!call.is_object()) {
+                        a_res.status = 400;
+                        return;
+                    }
+                    call["origin"] = "remote";
+                    call["actions"] = caller.actions;
+                    call["device"] = caller.name;
+                    payload = call.dump();
+                }
+                // DHUB-102: a device's call that changes something waits for the game to allow it.
+                if (!caller.local && !kBrowserReads.contains(name) && hooks.remoteCall) {
+                    Host::View::ListenerCallback callback = nullptr;
+                    {
+                        const std::lock_guard lock{ listenersMutex };
+                        const auto it = listeners.find(name);
+                        if (it != listeners.end() && !kInGameOnly.contains(name)) callback = it->second;
+                    }
+                    if (!callback) {
+                        a_res.status = 404;
+                        return;
+                    }
+                    hooks.remoteCall(callback, std::move(payload), name, caller.name);
+                    a_res.status = 204;
+                    return;
+                }
+                a_res.status = Queue(name, std::move(payload)) ? 204 : 404;
             });
 
             a_server.Post("/api/refresh", [](const httplib::Request& a_req, httplib::Response& a_res) {
@@ -677,6 +787,13 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
         {
             const std::lock_guard access{ accessMutex };
             networkAllowed = a_settings.network;
+            if (!devicesLoaded) {
+                devices = Devices::Decode(a_settings.devices);
+                devicesLoaded = true;
+            } else if (!accessCode.empty() && a_settings.code != accessCode && !devices.empty()) {
+                devices.clear();  // a new access code signs every device out, as it always has
+                std::thread([] { DevicesChanged(); }).detach();
+            }
             accessCode = a_settings.code;
             // Without a saved key (a test, or before the first save) a random one for this run.
             static const std::string runKey = Pairing::RandomHex(32);
@@ -749,6 +866,34 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
         }
         const std::lock_guard lock{ addressesMutex };
         return addresses;
+    }
+
+    std::string DevicesJson()
+    {
+        const std::lock_guard lock{ accessMutex };
+        return Devices::View(devices).dump(-1, ' ', false, Json::error_handler_t::replace);
+    }
+
+    bool RevokeDevice(const std::string& a_id)
+    {
+        bool done = false;
+        {
+            const std::lock_guard lock{ accessMutex };
+            done = Devices::Revoke(devices, a_id);
+        }
+        if (done) DevicesChanged();
+        return done;
+    }
+
+    bool SetDeviceActions(const std::string& a_id, bool a_on)
+    {
+        bool done = false;
+        {
+            const std::lock_guard lock{ accessMutex };
+            done = Devices::SetActions(devices, a_id, a_on);
+        }
+        if (done) DevicesChanged();
+        return done;
     }
 
     void PublishNow(const std::string& a_full, const std::string& a_diff)

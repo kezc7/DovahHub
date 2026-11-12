@@ -56,7 +56,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.js') -Destinat
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.css') -Force
 # 0.99.0: Loadouts, the Ledger, the Map's layers and the phone layout (DHUB-91..103).
-foreach ($asset in @('loadouts.js', 'loadouts.css', 'ledger.js', 'ledger.css', 'atlas.js', 'atlas.css', 'phone.js', 'phone.css', 'now.js', 'now.css', 'manifest.webmanifest')) {
+foreach ($asset in @('loadouts.js', 'loadouts.css', 'ledger.js', 'ledger.css', 'atlas.js', 'atlas.css', 'phone.js', 'phone.css', 'now.js', 'now.css', 'remote.js', 'manifest.webmanifest')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\' + $asset)) -Destination (Join-Path $outputRoot ('PrismaUI\views\DovahHub\' + $asset)) -Force
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules') | Out-Null

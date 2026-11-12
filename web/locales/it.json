@@ -2690,5 +2690,17 @@
   "s_e47e804262aa": "Azioni rapide",
   "s_78eaabf4a629": "Seguaci",
   "s_2c2d1610143e": "Combattimento",
-  "s_09d58aa5bd4a": "DovahHub adesso"
+  "s_09d58aa5bd4a": "DovahHub adesso",
+  "s_85777c03b725": "mai",
+  "s_3bb4251cd9f9": "Visto ora",
+  "s_f169a5c2a79b": "Visto {0} minuti fa",
+  "s_843206029222": "Visto {0} ore fa",
+  "s_8833b49b5c1a": "Visto {0} giorni fa",
+  "s_f24843c4d482": "Nessun telefono o tablet è ancora associato.",
+  "s_0be720759ff0": "Revoca",
+  "s_269a7ce883e4": "Questo dispositivo può solo guardare. Attiva le sue Azioni nelle Impostazioni di DovahHub, nel gioco.",
+  "s_4d603e28586f": "Dai un nome a questo dispositivo",
+  "s_478016a97ceb": "Può vedere DovahHub. Per usare le azioni rapide, attiva le sue Azioni nelle Impostazioni di DovahHub.",
+  "s_9559df71ea12": "Dispositivi associati",
+  "s_184d57dd5e38": "Ogni telefono o tablet si associa una volta con il codice e riceve una propria chiave. Revoca ne disconnette uno; Nuovo codice li disconnette tutti. Un dispositivo può solo guardare finché non attivi le sue Azioni."
 }

@@ -2690,5 +2690,17 @@
   "s_e47e804262aa": "Actions rapides",
   "s_78eaabf4a629": "Compagnons",
   "s_2c2d1610143e": "Combat",
-  "s_09d58aa5bd4a": "DovahHub maintenant"
+  "s_09d58aa5bd4a": "DovahHub maintenant",
+  "s_85777c03b725": "jamais",
+  "s_3bb4251cd9f9": "Vu à l'instant",
+  "s_f169a5c2a79b": "Vu il y a {0} minutes",
+  "s_843206029222": "Vu il y a {0} heures",
+  "s_8833b49b5c1a": "Vu il y a {0} jours",
+  "s_f24843c4d482": "Aucun téléphone ni tablette n'est encore appairé.",
+  "s_0be720759ff0": "Révoquer",
+  "s_269a7ce883e4": "Cet appareil peut seulement regarder. Activez ses Actions dans les Paramètres de DovahHub, en jeu.",
+  "s_4d603e28586f": "Nommez cet appareil",
+  "s_478016a97ceb": "Il peut consulter DovahHub. Pour y utiliser les actions rapides, activez ses Actions dans les Paramètres de DovahHub.",
+  "s_9559df71ea12": "Appareils appairés",
+  "s_184d57dd5e38": "Chaque téléphone ou tablette s'appaire une fois avec le code et reçoit sa propre clé. Révoquer en déconnecte un ; Nouveau code les déconnecte tous. Un appareil peut seulement regarder tant que ses Actions sont désactivées."
 }

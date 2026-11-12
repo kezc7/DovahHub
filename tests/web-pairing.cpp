@@ -5,6 +5,8 @@
 // Always on, whatever the build defines: a failed check prints its line and exits 1.
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include "WebPairing.h"
+#include "WebDevices.h"
+#include <vector>
 #include <set>
 #include <string>
 
@@ -62,5 +64,30 @@ int main()
     CHECK(CookieValue("theme=dark; dovahhub_pair=" + good + "; other=1", kCookie) == good && CookieValue("dovahhub_pair=" + good, kCookie) == good);
     CHECK(CookieValid(CookieValue("dovahhub_code=481516; dovahhub_pair=" + good, kCookie), key, code));
     std::cout << "PASS an old code cookie no longer works, and only the dovahhub_pair cookie is read" << std::endl;
+
+    // DHUB-101: devices. Each pairing a token of its own; only its HMAC kept; found again by its token; revoked alone.
+    namespace D = DovahHub::Web::Devices;
+    std::vector<D::Device> devices;
+    const auto kitchen = D::Pair(devices, key, "  Kitchen <tablet>  ", "192.168.1.40", 1000);
+    const auto phone = D::Pair(devices, key, "", "192.168.1.23", 1001);
+    CHECK(D::ValidToken(kitchen.token) && kitchen.token != phone.token && devices.size() == 2);
+    CHECK(devices[0].name == "Kitchen tablet" && devices[1].name == "192.168.1.23" && !devices[0].actions);
+    CHECK(D::Find(devices, key, kitchen.token) == &devices[0] && D::Find(devices, key, phone.token) == &devices[1]);
+    CHECK(!D::Find(devices, other, kitchen.token) && !D::Find(devices, key, "") && !D::Find(devices, key, code) && !D::Find(devices, key, std::string(64, 'a')));
+    const auto saved = D::Encode(devices);
+    CHECK(saved.find(kitchen.token) == std::string::npos && saved.find(devices[0].tokenHash) != std::string::npos);  // never the token
+    auto loaded = D::Decode(saved);
+    CHECK(loaded.size() == 2 && D::Find(loaded, key, kitchen.token) && loaded[0].name == "Kitchen tablet");
+    CHECK(D::Decode("{").empty() && D::Decode(R"([{"id":"x","hash":"00"}])").empty());
+    // "Last seen": saved on a new address, or at most every ten minutes.
+    CHECK(!D::Seen(loaded[0], "192.168.1.40", 1100) && D::Seen(loaded[0], "192.168.1.41", 1101) && !D::Seen(loaded[0], "192.168.1.41", 1200) && D::Seen(loaded[0], "192.168.1.41", 1701 + 600));
+    CHECK(D::SetActions(loaded, loaded[1].id, true) && loaded[1].actions && !D::SetActions(loaded, "nobody", true));
+    CHECK(D::Revoke(loaded, loaded[0].id) && loaded.size() == 1 && !D::Find(loaded, key, kitchen.token) && D::Find(loaded, key, phone.token));
+    // At most 16: the one seen longest ago makes way.
+    std::vector<D::Device> many;
+    for (int i = 0; i < 17; ++i) D::Pair(many, key, "D" + std::to_string(i), "192.168.1.2", 2000 + i);
+    CHECK(many.size() == D::kMaxDevices && many.front().name == "D1");
+    CHECK(!D::View(many)[0].contains("hash"));
+    std::cout << "PASS devices: a token each, only its HMAC kept, found again, last seen saved sparingly, revoked alone, sixteen at most" << std::endl;
     return 0;
 }

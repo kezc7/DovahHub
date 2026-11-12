@@ -2690,5 +2690,17 @@
   "s_e47e804262aa": "Acciones rápidas",
   "s_78eaabf4a629": "Seguidores",
   "s_2c2d1610143e": "Combate",
-  "s_09d58aa5bd4a": "DovahHub ahora"
+  "s_09d58aa5bd4a": "DovahHub ahora",
+  "s_85777c03b725": "nunca",
+  "s_3bb4251cd9f9": "Visto ahora",
+  "s_f169a5c2a79b": "Visto hace {0} minutos",
+  "s_843206029222": "Visto hace {0} horas",
+  "s_8833b49b5c1a": "Visto hace {0} días",
+  "s_f24843c4d482": "Aún no se ha emparejado ningún teléfono ni tableta.",
+  "s_0be720759ff0": "Revocar",
+  "s_269a7ce883e4": "Este dispositivo solo puede mirar. Activa sus Acciones en los Ajustes de DovahHub, dentro del juego.",
+  "s_4d603e28586f": "Pon nombre a este dispositivo",
+  "s_478016a97ceb": "Puede ver DovahHub. Para usar las acciones rápidas, activa sus Acciones en los Ajustes de DovahHub.",
+  "s_9559df71ea12": "Dispositivos emparejados",
+  "s_184d57dd5e38": "Cada teléfono o tableta se empareja una vez con el código y recibe su propia clave. Revocar desconecta uno; Nuevo código los desconecta a todos. Un dispositivo solo puede mirar hasta que actives sus Acciones."
 }

@@ -2113,6 +2113,14 @@
                   <button type="button" class="hearth-proof-button" id="setting-web-new-code"><span data-i18n="s_6499c7afe865">New code</span></button>
                 </div>
               </div>
+              <!-- DHUB-101: the paired devices, filled by remote.js. -->
+              <div class="hearth-setting-row dv-setting-row wf-web-devices-row" id="setting-web-devices-row" hidden>
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_9559df71ea12">Paired devices</span></b>
+                  <small><span data-i18n="s_184d57dd5e38">Each phone or tablet pairs once with the code and gets its own key. Revoke signs one out; New code signs out all of them. A device can only look until you turn on its Actions.</span></small>
+                </div>
+              </div>
+              <div class="wf-web-devices" id="setting-web-devices" hidden></div>
               <p class="hearth-setting-status" id="setting-web-status" aria-live="polite"></p>
 
               <div class="hearth-rule"></div>
@@ -4247,6 +4255,7 @@
           if (route === 'museum') enterMuseumTab();
           if (route === 'stats' && typeof window.dovahhubGetStats === 'function') window.dovahhubGetStats('');
           if (route === 'settings') showMenuKey();
+          if (route === 'settings' && window.dovahhubWebDevicesEnter) window.dovahhubWebDevicesEnter();
           if (route === 'story' && window.dovahhubStoryEnter) window.dovahhubStoryEnter();
           if (route === 'homes' && window.dovahhubHomesEnter) window.dovahhubHomesEnter();
           if (route === 'ledger' && window.dovahhubLedgerEnter) window.dovahhubLedgerEnter();
@@ -14508,6 +14517,7 @@
   <script src="ledger.js"></script>
   <script src="atlas.js"></script>
   <script src="now.js"></script>
+  <script src="remote.js"></script>
   <script src="phone.js"></script>
   <script src="story.js"></script>
   <script src="together.js"></script>

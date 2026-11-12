@@ -2690,5 +2690,17 @@
   "s_e47e804262aa": "Szybkie akcje",
   "s_78eaabf4a629": "Towarzysze",
   "s_2c2d1610143e": "Walka",
-  "s_09d58aa5bd4a": "DovahHub teraz"
+  "s_09d58aa5bd4a": "DovahHub teraz",
+  "s_85777c03b725": "nigdy",
+  "s_3bb4251cd9f9": "Widziany teraz",
+  "s_f169a5c2a79b": "Widziany {0} min temu",
+  "s_843206029222": "Widziany {0} godz. temu",
+  "s_8833b49b5c1a": "Widziany {0} dni temu",
+  "s_f24843c4d482": "Żaden telefon ani tablet nie jest jeszcze sparowany.",
+  "s_0be720759ff0": "Odbierz dostęp",
+  "s_269a7ce883e4": "To urządzenie może tylko przeglądać. Włącz jego Akcje w Ustawieniach DovahHub w grze.",
+  "s_4d603e28586f": "Nazwij to urządzenie",
+  "s_478016a97ceb": "Może przeglądać DovahHub. Aby używać szybkich akcji, włącz jego Akcje w Ustawieniach DovahHub.",
+  "s_9559df71ea12": "Sparowane urządzenia",
+  "s_184d57dd5e38": "Każdy telefon lub tablet paruje się raz kodem i dostaje własny klucz. Odbierz dostęp wylogowuje jedno urządzenie; Nowy kod wylogowuje wszystkie. Urządzenie może tylko przeglądać, dopóki nie włączysz jego Akcji."
 }

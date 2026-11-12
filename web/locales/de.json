@@ -2690,5 +2690,17 @@
   "s_e47e804262aa": "Schnellaktionen",
   "s_78eaabf4a629": "Gefolge",
   "s_2c2d1610143e": "Kampf",
-  "s_09d58aa5bd4a": "DovahHub jetzt"
+  "s_09d58aa5bd4a": "DovahHub jetzt",
+  "s_85777c03b725": "nie",
+  "s_3bb4251cd9f9": "Gerade gesehen",
+  "s_f169a5c2a79b": "Vor {0} Minuten gesehen",
+  "s_843206029222": "Vor {0} Stunden gesehen",
+  "s_8833b49b5c1a": "Vor {0} Tagen gesehen",
+  "s_f24843c4d482": "Noch kein Handy oder Tablet ist gekoppelt.",
+  "s_0be720759ff0": "Entziehen",
+  "s_269a7ce883e4": "Dieses Gerät kann nur ansehen. Schalte seine Aktionen im Spiel in den Einstellungen von DovahHub ein.",
+  "s_4d603e28586f": "Benenne dieses Gerät",
+  "s_478016a97ceb": "Es kann DovahHub ansehen. Für Schnellaktionen schalte seine Aktionen in den Einstellungen von DovahHub ein.",
+  "s_9559df71ea12": "Gekoppelte Geräte",
+  "s_184d57dd5e38": "Jedes Handy oder Tablet koppelt sich einmal mit dem Code und erhält einen eigenen Schlüssel. Entziehen meldet eines ab; Neuer Code meldet alle ab. Ein Gerät kann nur ansehen, bis du seine Aktionen einschaltest."
 }

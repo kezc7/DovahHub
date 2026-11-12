@@ -10,6 +10,7 @@
 #include "WebAccess.h"
 #include "third_party/httplib/httplib.h"
 #include "WebPairing.h"
+#include "WebDevices.h"
 #include <atomic>
 #include <iostream>
 #include <mutex>
@@ -70,6 +71,7 @@ int main(int argc, char** argv)
     api->RegisterListener(1, "dovahhubSetNote", [](const char* p) { Remember("dovahhubSetNote", p); });
     api->RegisterListener(1, "dovahhubClose", [](const char* p) { Remember("dovahhubClose", p); });
     api->RegisterListener(1, "dovahhubSetWebAccess", [](const char* p) { Remember("dovahhubSetWebAccess", p); });
+    api->RegisterListener(1, "dovahhubModuleCall", [](const char* p) { Remember("dovahhubModuleCall", p); });
     DovahHub::Web::Configure({ [] { return std::filesystem::path("web"); }, [] { ++refreshes; std::thread([] { SendSample(); }).detach(); } });
     DovahHub::Web::Apply({ true, 18710, false, "" });
     CHECK(DovahHub::Web::Running() && DovahHub::Web::Problem().empty());
@@ -194,17 +196,31 @@ int main(int argc, char** argv)
     DovahHub::Web::Apply({ false, 18712, false, "" });
     std::cout << "PASS turning it off stops it, and a busy port is reported" << std::endl;
 
-    // DHUB-109: pairing hands out a signed random value, never the code, and clears the old code cookie.
+    // DHUB-109/101: pairing gives each device its own random token, never the code; the old code cookie goes.
     {
         const auto key = DovahHub::Web::NewKey();
         CHECK(DovahHub::Web::ValidKey(key));
+        std::string savedDevices;
+        std::mutex savedMutex;
+        std::vector<std::string> queued;
+        std::mutex queuedMutex;
+        DovahHub::Web::Configure({ [] { return std::filesystem::path("web"); }, [] {},
+                                   [&](const std::string& a_json) { const std::lock_guard lock{ savedMutex }; savedDevices = a_json; },
+                                   [&](Host::View::ListenerCallback, std::string a_payload, std::string a_name, std::string a_device) {
+                                       const std::lock_guard lock{ queuedMutex };
+                                       queued.push_back(a_name + "|" + a_device + "|" + a_payload);
+                                   } });
         DovahHub::Web::Apply({ true, 18713, true, "481516", key });
         CHECK(DovahHub::Web::Running());
-        httplib::Client pair("127.0.0.1", 18713);
+        httplib::Client phone("127.0.0.1", 18713);
+        const httplib::Headers asPhone{ { "X-Test-Device", "1" } };
         const auto form = "application/x-www-form-urlencoded";
-        const auto wrong = pair.Post("/pair", "code=000000", form);
-        CHECK(wrong && wrong->status == 200 && !wrong->has_header("Set-Cookie"));
-        const auto right = pair.Post("/pair", "code=481516", form);
+        CHECK(phone.Get("/", asPhone)->status == 302);  // not paired: to the pairing page
+        const auto pageText = phone.Get("/pair", asPhone)->body;
+        CHECK(pageText.find("name=\"name\"") != std::string::npos);
+        const auto wrong = phone.Post("/pair", asPhone, "code=000000&name=Kitchen", form);
+        CHECK(wrong && wrong->status == 200 && !wrong->has_header("Set-Cookie") && wrong->body.find("value=\"Kitchen\"") != std::string::npos);
+        const auto right = phone.Post("/pair", asPhone, "code=481516&name=Kitchen%20tablet", form);
         CHECK(right && right->status == 302);
         std::string paired, cleared;
         for (auto [at, end] = right->headers.equal_range("Set-Cookie"); at != end; ++at) {
@@ -213,13 +229,60 @@ int main(int argc, char** argv)
             if (at->second.starts_with("dovahhub_code=")) cleared = at->second;
         }
         CHECK(!paired.empty() && paired.find("HttpOnly") != std::string::npos && paired.find("SameSite=Strict") != std::string::npos);
-        const auto value = paired.substr(14, paired.find(';') - 14);
-        CHECK(DovahHub::Web::Pairing::CookieValid(value, key, "481516") && !DovahHub::Web::Pairing::CookieValid(value, key, "481517"));
+        const auto token = paired.substr(14, paired.find(';') - 14);
+        CHECK(DovahHub::Web::Devices::ValidToken(token));
         CHECK(cleared.starts_with("dovahhub_code=;") && cleared.find("Max-Age=0") != std::string::npos);
-        DovahHub::Web::Apply({ false, 18713, true, "481516", key });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        {
+            const std::lock_guard lock{ savedMutex };
+            CHECK(savedDevices.find("Kitchen tablet") != std::string::npos && savedDevices.find(token) == std::string::npos);  // only its HMAC is kept
+        }
+        const auto list = nlohmann::json::parse(DovahHub::Web::DevicesJson());
+        CHECK(list.size() == 1 && list[0]["name"] == "Kitchen tablet" && list[0]["actions"] == false && !list[0].contains("hash"));
+        const std::string id = list[0]["id"];
+        httplib::Headers asPaired{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + token } };
+        CHECK(phone.Get("/", asPaired)->status == 200);
+        // Read-only until its Actions are on; reads always.
+        const auto webToken = [&] {
+            const auto body = phone.Get("/", asPaired)->body;
+            const auto at = body.find("\"token\":\"") + 9;
+            return body.substr(at, body.find('"', at) - at);
+        }();
+        asPaired.emplace("X-DovahHub-Token", webToken);
+        CHECK(phone.Post("/api/call", asPaired, R"({"name":"dovahhubSetNote","payload":"x"})", "application/json")->status == 403);
+        CHECK(phone.Post("/api/call", asPaired, R"({"name":"dovahhubGetHomes","payload":"{}"})", "application/json")->status == 204);
+        CHECK(DovahHub::Web::SetDeviceActions(id, true));
+        CHECK(phone.Post("/api/call", asPaired, R"({"name":"dovahhubSetNote","payload":"x"})", "application/json")->status == 204);
+        {
+            const std::lock_guard lock{ queuedMutex };
+            CHECK(queued.size() == 1 && queued[0] == "dovahhubSetNote|Kitchen tablet|x");  // a device's change waits for the game
+        }
+        // The module relay is told it came from a device, and whether that device may act; the page can't say otherwise.
+        CHECK(phone.Post("/api/call", asPaired, R"({"name":"dovahhubModuleCall","payload":"{\"module\":\"m\",\"request\":\"r\",\"origin\":\"local\",\"actions\":true,\"token\":\"t\"}"})",
+                         "application/json")->status == 204);
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        {
+            const std::lock_guard lock{ seenMutex };
+            CHECK(!seen.empty() && seen.back().starts_with("dovahhubModuleCall:"));
+            const auto relayed = nlohmann::json::parse(seen.back().substr(19));
+            CHECK(relayed["origin"] == "remote" && relayed["actions"] == true && relayed["device"] == "Kitchen tablet");
+        }
+        // Revoke signs that one device out.
+        CHECK(DovahHub::Web::RevokeDevice(id) && !DovahHub::Web::RevokeDevice(id));
+        CHECK(phone.Get("/", asPaired)->status == 302);
+        // A 0.98.8 pairing (the signed cookie) becomes a device of its own, read-only, without typing the code again.
+        const auto old = DovahHub::Web::Pairing::MakeCookie(key, "481516");
+        const auto moved = phone.Get("/", httplib::Headers{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + old } });
+        CHECK(moved->status == 200 && moved->get_header_value("Set-Cookie").starts_with("dovahhub_pair="));
+        CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).size() == 1);
+        // A new access code signs every device out.
+        DovahHub::Web::Apply({ true, 18713, true, "999999", key });
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).empty());
+        DovahHub::Web::Apply({ false, 18713, true, "999999", key });
         CHECK(!DovahHub::Web::Running());
     }
-    std::cout << "PASS pairing sets a signed cookie that never holds the code, and clears the old code cookie" << std::endl;
+    std::cout << "PASS pairing gives each device its own token (never the code), read-only until its Actions are on, revoked alone, signed out by a new code" << std::endl;
     const auto code = DovahHub::Web::NewCode();
     CHECK(code.size() == 6 && code.find_first_not_of("0123456789") == std::string::npos);
     std::cout << "PASS access codes are six digits" << std::endl;

@@ -37,3 +37,9 @@
 .wf-now-confirm__sheet p { margin: 0 0 .4rem; color: var(--ink-soft); }
 .wf-now-confirm__sheet .hearth-proof-button { justify-content: center; align-self: stretch; min-height: 3rem; }
 html.is-phone .wf-now__grid { grid-template-columns: 1fr; }
+/* DHUB-101: Settings > Web access > Paired devices. */
+.wf-web-devices { display: grid; gap: .35rem; margin: .2rem 0 .8rem; }
+.wf-web-device { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 1.2rem; align-items: center; padding: .55rem .8rem; border: 1px solid var(--line-soft); }
+.wf-web-device__name b { display: block; font-weight: 500; }
+.wf-web-device__name small, .wf-web-device__actions small { color: var(--muted); font-size: .78rem; }
+.wf-web-device__actions { display: flex; align-items: center; gap: .5rem; }

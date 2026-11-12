@@ -16,6 +16,7 @@
 
   // A line at the top: while the game can't be reached, or for a moment when it refuses a call.
   let banner = null;
+  let readOnlyShown = 0;
   let bannerTimer = 0;
   function status(text, forMs) {
     if (!banner) {
@@ -34,6 +35,12 @@
       post('/api/call', JSON.stringify({ name: name, payload: typeof payload === 'string' ? payload : '' })).then(function (response) {
         if (response.ok) return;
         if (response.status === 401) { location.reload(); return; }
+        // DHUB-101: a device can only look until its Actions are on; said once in a while, not for every call.
+        if (response.status === 403) {
+          if (Date.now() - readOnlyShown > 30000) status(DovahHubI18n.phrase('This device can only look. Turn on its Actions in DovahHub’s Settings in the game.'), 6000);
+          readOnlyShown = Date.now();
+          return;
+        }
         status(response.status === 404 ? DovahHubI18n.phrase('That only works in the game.') : DovahHubI18n.phrase('Skyrim didn’t accept that.'), 4000);
       }).catch(function () { status(DovahHubI18n.phrase('Can’t reach Skyrim.'), 4000); });
     };

@@ -234,6 +234,8 @@ namespace
             { "dovahhubLoadoutsGet", OnWebLoadoutsGet },
             { "dovahhubLoadoutChange", OnWebLoadoutChange },
             { "dovahhubLedgerGet", OnWebLedgerGet },
+            { "dovahhubWebDevices", OnWebWebDevices },
+            { "dovahhubWebDeviceChange", OnWebWebDeviceChange },
             { "dovahhubLedgerChange", OnWebLedgerChange },
             { "dovahhubAtlasGet", OnWebAtlasGet },
             { "dovahhubAtlasChange", OnWebAtlasChange },
@@ -403,7 +405,7 @@ namespace
                 }
                 DovahHub::Web::BrowsersOnly(false);
             });
-        } });
+        }, WebDevicesChanged });
         // HUD lines and the browser pairing page, in DovahHub's language, from the page's catalogue.
         DovahHub::NativeText::Configure({ GetWritableWebDirectory, []() { return std::string(DovahHub::Core::LanguageCode()); } });
         ApplyWebAccess();

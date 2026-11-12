@@ -45,6 +45,7 @@
         bool webNetwork = false;
         std::string webCode;  // six digits, for phones and tablets
         std::string webKey;   // DHUB-109: signs the browsers' pairing cookies; never shown
+        std::string webDevices;  // DHUB-101: the paired devices (WebDevices.h), one line of JSON
         // Museum tab. Off by default.
         bool museumTab = false;
     };
@@ -323,6 +324,8 @@
                     if (DovahHub::Web::ValidKey(std::string(value))) {
                         loaded.webKey = value;
                     }
+                } else if (key == "WebDevices") {
+                    loaded.webDevices = std::string(value).substr(0, 16384);
                 } else if (key == "GameRenderer") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.nativeItem3D = value == "true" || value == "1";
@@ -495,6 +498,8 @@
              << "WebCode=" << g_settings.webCode << '\n'
              << "; signs the browsers that typed the code; delete it to make every browser pair again\n"
              << "WebKey=" << g_settings.webKey << '\n'
+             << "; the phones and tablets paired with web access; Settings > Web access lists them, with Revoke\n"
+             << "WebDevices=" << g_settings.webDevices << '\n'
              << DovahHub::DebugSettings::Section(g_settings.debug)
              << "[Session]\n"
              << "; where DovahHub was when it last closed\n";
@@ -848,7 +853,44 @@
                 logger::info("DovahHub: web access pairing key made{}", SaveSettings() ? "" : " (save failed)");
             }
         }
-        DovahHub::Web::Apply({ g_settings.webAccess, g_settings.webPort, g_settings.webNetwork, g_settings.webCode, g_settings.webKey });
+        DovahHub::Web::Apply({ g_settings.webAccess, g_settings.webPort, g_settings.webNetwork, g_settings.webCode, g_settings.webKey, g_settings.webDevices });
+    }
+
+    // DHUB-101: the paired devices, for Settings > Web access (in game only).
+    void SendWebDevices()
+    {
+        DovahHub::Core::RunScript("window.dovahhubSetWebDevices && window.dovahhubSetWebDevices(" + DovahHub::Web::DevicesJson() + ");");
+    }
+
+    void OnWebWebDevices(const char*)
+    {
+        DovahHub::GameThread::Defer([]() { SendWebDevices(); });
+    }
+
+    // {id, action: "revoke" | "actions", on}
+    void OnWebWebDeviceChange(const char* a_payload)
+    {
+        const auto request = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
+        if (!request.is_object()) return;
+        const auto id = request.value("id", std::string()).substr(0, 16);
+        const auto action = request.value("action", std::string());
+        const bool on = request.value("on", false);
+        DovahHub::GameThread::Defer([id, action, on]() {
+            const bool done = action == "revoke" ? DovahHub::Web::RevokeDevice(id) : action == "actions" ? DovahHub::Web::SetDeviceActions(id, on) : false;
+            logger::info("DovahHub: web access device {} {}{}", id, action == "revoke" ? "revoked" : on ? "may act" : "can only look", done ? "" : " (no such device)");
+            SendWebDevices();
+        });
+    }
+
+    // DHUB-101: web access says the devices changed (any thread): saved to DovahHub.ini on the game thread.
+    void WebDevicesChanged(const std::string& a_json)
+    {
+        DovahHub::GameThread::Defer([a_json]() {
+            if (g_settings.webDevices == a_json) return;
+            g_settings.webDevices = a_json;
+            if (!SaveSettings()) logger::warn("DovahHub: web access devices couldn't be saved");
+            SendWebDevices();
+        });
     }
 
     // In game only (web access refuses it): turn web access on or off, change the port, let the
