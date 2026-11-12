@@ -6769,13 +6769,71 @@
       }
       return steps;
     }
+    // 0.99.0: the Map pans with its layers on (frame times while a zoomed-in view moves), and the Ledger opens and draws.
+    function selfTestFrames(count, each) {
+      return new Promise(function (resolve) {
+        const times = [];
+        let last = performance.now(), n = 0;
+        (function frame() {
+          requestAnimationFrame(function () {
+            const now = performance.now();
+            times.push(now - last);
+            last = now;
+            each(n);
+            if (++n < count) frame(); else resolve(times);
+          });
+        })();
+      });
+    }
+    async function selfTestFeatures() {
+      const steps = [];
+      const settings = document.querySelector('.hearth-route-tab[data-route="settings"]');
+      const mapTab = document.querySelector('.hearth-route-tab[data-route="map"]');
+      if (!mapTab || mapTab.hidden || mapTab.classList.contains('wf-module-off')) {
+        steps.push({ step: 'atlas.pan', result: 'skip', detail: 'the Map tab is off' });
+      } else {
+        mapTab.click();
+        const ready = await selfTestWait(5000, function () { return !!(mapPlane && mapView && document.getElementById('location-map-layers')); });
+        if (!ready) {
+          steps.push({ step: 'atlas.pan', result: 'fail', detail: 'the Map did not open within 5 s' });
+        } else {
+          await selfTestWait(1500, function () { return false; });  // the layers arrive
+          const layers = document.getElementById('location-map-layers');
+          const drawn = layers.querySelectorAll('path, circle').length;
+          const saved = { cx: mapView.cx, cy: mapView.cy, unitsPerPx: mapView.unitsPerPx };
+          mapView.unitsPerPx = fitUnitsPerPx(mapSize()) / 3;
+          scheduleMapView();
+          const step = mapSize().w * mapView.unitsPerPx / 90;
+          const times = (await selfTestFrames(61, function (n) { mapView.cx += (n < 30 ? step : -step); scheduleMapView(); })).slice(1).sort(function (a, b) { return a - b; });
+          const median = times[Math.floor(times.length / 2)], p90 = times[Math.floor(times.length * 0.9)];
+          await selfTestWait(MAP_SETTLE_MS + 400, function () { return !locationMap.classList.contains('is-moving'); });
+          const back = layers.querySelectorAll('path, circle').length;
+          mapView = saved;
+          scheduleMapView();
+          steps.push({ step: 'atlas.pan', result: p90 <= 50 && back === drawn ? 'pass' : 'fail',
+            detail: 'a pan over ' + drawn + ' drawn trail and layer shapes: median frame ' + median.toFixed(1) + ' ms, 90% within ' + p90.toFixed(1) + ' ms' +
+              (back === drawn ? ', the layers back when it settled' : ', but ' + back + ' shapes after it settled, not ' + drawn) });
+        }
+      }
+      const ledgerTab = document.querySelector('.hearth-route-tab[data-route="ledger"]');
+      if (!ledgerTab || ledgerTab.hidden || typeof window.dovahhubLedgerShown !== 'function') {
+        steps.push({ step: 'ledger.page', result: 'skip', detail: 'the Ledger tab is off' });
+      } else {
+        const began = Date.now();
+        ledgerTab.click();
+        const shown = await selfTestWait(5000, function () { return window.dovahhubLedgerShown(); });
+        steps.push({ step: 'ledger.page', result: shown ? 'pass' : 'fail', detail: shown ? 'drawn in ' + (Date.now() - began) + ' ms' : 'not drawn within 5 s' });
+      }
+      if (settings) settings.click();
+      return steps;
+    }
     window.dovahhubSelfTestAsk = function (ask) {
       if (!ask || typeof ask.token !== 'string' || typeof window.dovahhubSelfTestPage !== 'function') return;
-      const run = ask.kind === 'theme' ? selfTestTheme(String(ask.lang || 'en')) : ask.kind === 'tabs' ? selfTestTabs() : Promise.resolve([]);
+      const run = ask.kind === 'theme' ? selfTestTheme(String(ask.lang || 'en')) : ask.kind === 'tabs' ? selfTestTabs() : ask.kind === 'features' ? selfTestFeatures() : Promise.resolve([]);
       run.then(function (steps) {
         window.dovahhubSelfTestPage(JSON.stringify({ token: ask.token, steps: steps }));
       }, function (error) {
-        window.dovahhubSelfTestPage(JSON.stringify({ token: ask.token, steps: [{ step: ask.kind === 'tabs' ? 'tabs' : 'theme', result: 'fail', detail: 'the page threw: ' + String(error && error.message || error) }] }));
+        window.dovahhubSelfTestPage(JSON.stringify({ token: ask.token, steps: [{ step: ask.kind === 'tabs' ? 'tabs' : ask.kind === 'features' ? 'atlas.pan' : 'theme', result: 'fail', detail: 'the page threw: ' + String(error && error.message || error) }] }));
       });
     };
     function stopModuleActorPreview() {

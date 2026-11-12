@@ -358,7 +358,13 @@
       "nothing to show here (no one chosen, or no one nearby)",
       "drawn in ",
       "the preview failed",
-      "not drawn within 12 s"
+      "not drawn within 12 s",
+      "the Map tab is off",
+      "the Map did not open within 5 s",
+      "a pan over ",
+      " drawn trail and layer shapes: median frame ",
+      "the Ledger tab is off",
+      "not drawn within 5 s"
     ]
   },
   "native": {
@@ -450,7 +456,20 @@
       " (its skin)",
       "Busy",
       "Refused",
-      "DovahHub closed"
+      "DovahHub closed",
+      "no save is loaded",
+      ", read back the same",
+      ", but they don't read back the same",
+      "DovahWheel isn't installed",
+      "{0} DovahWheel slices for {1} loadouts",
+      "{0} sessions, {1} trail points (at most {2}), {3} kill cells, {4} bytes{5}",
+      "indoors: interiors have no map",
+      "GetMapPinsJson answers for {0}: {1} layers from other mods",
+      "GetMapPinsJson's answer isn't what the API describes",
+      "the snapshot is missing its health or place",
+      "{0} paired devices, {1} may act",
+      "the device list doesn't read",
+      "HasLoadouts {0}, HasAtlas {1}, HasRemote {2}"
     ],
     "ModuleHost.cpp": [
       "Duplicate",
@@ -563,7 +582,9 @@
       "the session (safe, but not freed); {0}",
       "look {0} wasn't drawn within 8 s",
       "no horse to build",
-      "off the surface, and the handle is gone"
+      "off the surface, and the handle is gone",
+      "the 0.99.0 checks didn't answer",
+      "the page didn't answer within 40 s"
     ]
   },
   "_why": {

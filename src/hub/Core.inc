@@ -530,6 +530,110 @@ namespace DovahHub::Core
 
     std::string MapPinsJson(const std::string& a_world) { return AtlasImpl::PinsJson(a_world); }
 
+    // The self-test's 0.99.0 steps (SelfTestChecks.cpp): each reads state back and changes nothing. Game thread.
+    std::string SelfTestFeaturesJson()
+    {
+        using Json = nlohmann::json;
+        Json steps = Json::array();
+        const auto add = [&steps](const char* a_step, bool a_ok, std::string a_detail, bool a_skip = false) {
+            steps.push_back({ { "step", a_step }, { "result", a_skip ? "skip" : a_ok ? "pass" : "fail" }, { "detail", std::move(a_detail) } });
+        };
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player || !player->Is3DLoaded()) {
+            add("features", false, "no save is loaded", true);
+            return Json{ { "steps", std::move(steps) } }.dump();
+        }
+
+        // Loadouts (DHUB-91/92): the co-save record reads back the same; one DovahWheel slice per loadout (DHUB-93).
+        std::size_t loadouts = 0;
+        {
+            std::string text;
+            {
+                const std::lock_guard lock{ LoadoutsImpl::mutex };
+                text = DovahHub::Loadouts::Encode(LoadoutsImpl::state);
+                loadouts = LoadoutsImpl::state.loadouts.size();
+            }
+            DovahHub::Loadouts::State back;
+            const bool same = DovahHub::Loadouts::Decode(text, back) && DovahHub::Loadouts::Encode(back) == text;
+            add("loadouts.record", same, std::format("{} loadouts, {} bytes{}", loadouts, text.size(), same ? ", read back the same" : ", but they don't read back the same"));
+        }
+        if (const auto* wheel = DOVAHWHEEL_API::RequestApi(); !wheel || !wheel->RegisterAction) {
+            add("loadouts.wheel", false, "DovahWheel isn't installed", true);
+        } else {
+            const auto slices = LoadoutsImpl::wheelActions.size();
+            add("loadouts.wheel", slices == loadouts, std::format("{} DovahWheel slices for {} loadouts", slices, loadouts));
+        }
+
+        // The Ledger (DHUB-104/105/107): the record reads back the same.
+        {
+            std::string text;
+            std::size_t entries = 0, runs = 0;
+            std::uint32_t session = 0;
+            {
+                const std::lock_guard lock{ LedgerImpl::mutex };
+                text = DovahHub::Ledger::Encode(LedgerImpl::state);
+                entries = LedgerImpl::state.entries.size();
+                runs = LedgerImpl::state.runs.size();
+                session = LedgerImpl::state.session;
+            }
+            DovahHub::Ledger::State back;
+            const bool same = DovahHub::Ledger::Decode(text, back) && DovahHub::Ledger::Encode(back) == text;
+            add("ledger.record", same, std::format("{} entries, {} runs, session {}, {} bytes{}", entries, runs, session, text.size(),
+                                                   same ? ", read back the same" : ", but they don't read back the same"));
+        }
+
+        // The Map's layers (DHUB-95/96/98): the record reads back the same; GetMapPinsJson answers for where you are.
+        {
+            std::string text;
+            std::size_t sessions = 0, points = 0, kills = 0;
+            {
+                const std::lock_guard lock{ AtlasImpl::mutex };
+                text = DovahHub::Atlas::Encode(AtlasImpl::state);
+                sessions = AtlasImpl::state.sessions.size();
+                points = DovahHub::Atlas::PointCount(AtlasImpl::state);
+                kills = AtlasImpl::state.kills.size();
+            }
+            DovahHub::Atlas::State back;
+            const bool same = DovahHub::Atlas::Decode(text, back) && DovahHub::Atlas::Encode(back) == text;
+            add("atlas.record", same, std::format("{} sessions, {} trail points (at most {}), {} kill cells, {} bytes{}", sessions, points, DovahHub::Atlas::kMaxPoints, kills,
+                                                  text.size(), same ? ", read back the same" : ", but they don't read back the same"));
+        }
+        if (!player->GetWorldspace()) {
+            add("atlas.pins", false, "indoors: interiors have no map", true);
+        } else {
+            const auto pins = Json::parse(AtlasImpl::PinsJson(std::string()), nullptr, false);
+            const bool ok = pins.is_object() && pins.value("worldspace", std::string()).size() && pins.contains("layers") && pins["layers"].is_array();
+            add("atlas.pins", ok, ok ? std::format("GetMapPinsJson answers for {}: {} layers from other mods", pins["worldspace"].get<std::string>(), pins["layers"].size())
+                                     : "GetMapPinsJson's answer isn't what the API describes");
+        }
+
+        // Hub Remote (DHUB-99..103): the Now snapshot builds; the paired devices list reads.
+        {
+            const auto snapshot = NowImpl::Build(player);
+            const bool ok = snapshot.is_object() && snapshot.contains("health") && snapshot.contains("place");
+            add("now.snapshot", ok, ok ? std::format("{} bytes, {} followers", snapshot.dump(-1, ' ', false, Json::error_handler_t::replace).size(),
+                                                     snapshot.value("followers", Json::array()).size())
+                                       : "the snapshot is missing its health or place");
+        }
+        {
+            const auto devices = Json::parse(DovahHub::Web::DevicesJson(), nullptr, false);
+            std::size_t acting = 0;
+            if (devices.is_array()) {
+                for (const auto& d : devices) acting += d.value("actions", false) ? 1 : 0;
+            }
+            add("remote.devices", devices.is_array(), devices.is_array() ? std::format("{} paired devices, {} may act", devices.size(), acting) : "the device list doesn't read");
+        }
+
+        // The API: what siblings check before using the 0.99.0 calls.
+        {
+            const auto* api = DOVAHHUB_API::RequestApi();
+            const bool loadoutsOk = DOVAHHUB_API::HasLoadouts(api), atlasOk = DOVAHHUB_API::HasAtlas(api), remoteOk = DOVAHHUB_API::HasRemote(api);
+            add("api", loadoutsOk && atlasOk && remoteOk,
+                std::format("HasLoadouts {}, HasAtlas {}, HasRemote {}", loadoutsOk ? "yes" : "no", atlasOk ? "yes" : "no", remoteOk ? "yes" : "no"));
+        }
+        return Json{ { "steps", std::move(steps) } }.dump(-1, ' ', false, Json::error_handler_t::replace);
+    }
+
     // DHUB-106: a sibling's Ledger entry.
     Result LedgerEntry(const std::string& a_module, const char* a_json) { return LedgerImpl::Accept(a_module, a_json); }
 

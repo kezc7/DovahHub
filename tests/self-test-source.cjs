@@ -57,6 +57,16 @@ for (const step of ['"thread"', '"pump"', '"preview.records"', '"preview.request
   assert(checks.includes(step), 'DovahHub checks ' + step);
 }
 assert(checks.includes('LookupForm<RE::TESRace>(0x131FD, "Skyrim.esm")'), 'a vanilla horse from the load order');
+// 0.99.0: after the tab sweep, a turn of its own: the new records read back, the wheel slices, GetMapPinsJson, Now, the
+// devices and the API (native, changing nothing), then the Map pan and the Ledger page.
+const core = require('./lib/source.cjs').readSource('src/hub/Core.inc').replace(/\r\n/g, '\n');
+assert((checks.match(/Features\(a_turn\);/g) || []).length === 2 && !/Step\("tabs\.leave"[\s\S]{0,300}Done\(a_turn\);\s*\}\);\s*\}\);/.test(checks), 'the 0.99.0 turn follows the tab sweep, open or not');
+for (const step of ['"loadouts.record"', '"loadouts.wheel"', '"ledger.record"', '"atlas.record"', '"atlas.pins"', '"now.snapshot"', '"remote.devices"', '"api"']) {
+  assert(core.includes('add(' + step), 'DovahHub checks ' + step);
+}
+assert(/std::string SelfTestFeaturesJson\(\)[\s\S]*?Decode\(text, back\) && DovahHub::Loadouts::Encode\(back\) == text/.test(core), 'a record reads back the same');
+assert(!/SelfTestFeaturesJson[\s\S]{0,6000}(Start\(|SetLayer\(|RevokeDevice|SetDeviceActions|EquipLoadout)/.test(core.slice(core.indexOf('std::string SelfTestFeaturesJson()'), core.indexOf('std::string SelfTestFeaturesJson()') + 6000)), 'and changes nothing');
+assert(page.includes("ask.kind === 'features' ? selfTestFeatures()") && page.includes("step: 'atlas.pan'") && page.includes("step: 'ledger.page'"), 'the page times the Map pan and opens the Ledger');
 assert(checks.includes('PngSize(path)') && checks.includes('width == kCaptureSide && height == kCaptureSide'), 'the PNG is read back');
 assert(checks.includes('Core::ReadSelfTestSurface(handle, kCoat)') && main.includes('if (!wanted.empty() && diffuse && norm(diffuse) == wanted) ++out.matching;'), 'the coat is read from the shown copy');
 assert(!/AddTask|AddUITask/.test(run + checks), 'game work through the pump only');

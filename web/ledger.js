@@ -284,4 +284,6 @@
   };
   window.dovahhubLedgerEnter = function () { if (data) render(); ask(); };
   window.dovahhubLedgerReset = function () { data = null; category = 'all'; };
+  // The self-test: the Ledger has its data and is drawn.
+  window.dovahhubLedgerShown = function () { return !!data && !route.hidden; };
 }());

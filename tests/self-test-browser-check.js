@@ -111,5 +111,26 @@ module.exports = async function () {
   verify(sweep.find(s => s.step === 'tabs.character').result === 'pass', 'Character draws the player: ' + sweep.find(s => s.step === 'tabs.character').detail);
   verify(sweep.filter(s => s.result === 'skip').every(s => /nothing to show|is off/.test(s.detail)), 'an empty tab is a SKIP with the reason, not a FAIL');
   verify(!document.querySelector('[data-route-panel="settings"]').hidden, 'back on Settings at the end');
+
+  // 0.99.0: the Map pans with its layers on (frame times), the Ledger opens and draws, back on Settings.
+  const W = 'Skyrim.esm|0x3C';
+  window.dovahhubAtlasGet = () => setTimeout(() => window.dovahhubSetAtlas({ epoch: 1, world: W, list: [{ id: 'trail', source: 'hub', default: true }, { id: 'kills', source: 'hub', default: true }],
+    layers: { trail: true, kills: true }, story: [], homes: [], modules: [], sessions: [],
+    trail: { sessions: [1, 2, 3].map(n => ({ id: n, start: n, end: n, open: n === 3, legs: [[[-40000 + n * 9000, -20000], [-30000 + n * 9000, 0], [-20000 + n * 9000, 10000]]] })), grid: [], cell: 4096 },
+    kills: { cell: 2048, cells: [[3, 4, 2], [-2, 1, 5]] } }), 10);
+  window.dovahhubAtlasChange = () => {};
+  window.dovahhubLedgerGet = () => setTimeout(() => window.dovahhubSetLedger({ rows: [], range: 'session', category: 'all' }), 10);
+  window.dovahhubLedgerChange = () => {};
+  window.dovahhubSetMap({ markers: [{ name: 'Whiterun', x: 0, y: 0, world: W, type: 'city', known: true, canTravel: true },
+    { name: 'Riften', x: 150000, y: -100000, world: W, type: 'city', known: true, canTravel: true }],
+    worlds: [{ id: W, name: 'Skyrim', map: null }], player: { x: 0, y: 0, world: W, heading: 0 } });
+  window.dovahhubSelfTestAsk({ token: 't4', kind: 'features', lang });
+  await until(() => answers.some(a => a.token === 't4'), 'the 0.99.0 page checks', 30000);
+  const features = answers.find(a => a.token === 't4').steps;
+  verify(features.map(s => s.step).join() === 'atlas.pan,ledger.page', 'the Map pan, then the Ledger: ' + features.map(s => s.step + ' ' + s.result + ' (' + s.detail + ')').join(', '));
+  const pan = features[0];
+  verify(/median frame [\d.]+ ms, 90% within [\d.]+ ms/.test(pan.detail) && /the layers back when it settled/.test(pan.detail) && /pan over (\d+)/.exec(pan.detail)[1] > 0, 'the pan reports its frame times over the drawn layers: ' + pan.detail);
+  verify(features[1].result === 'pass' && /drawn in \d+ ms/.test(features[1].detail), 'the Ledger opens and draws: ' + features[1].detail);
+  verify(!document.querySelector('[data-route-panel="settings"]').hidden, 'back on Settings after the 0.99.0 checks');
   return checks;
 };

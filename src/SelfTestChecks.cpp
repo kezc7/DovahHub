@@ -22,6 +22,10 @@
 //   preview.*           a vanilla horse built from records, with a coat override, shown, captured to a PNG and released
 //   preview.cycle       (DHUB-77) twelve more looks built, shown and released: no more than 8 are kept, the rest let go
 //   tabs.*              (the page) every tab with a 3D preview opens, draws and closes; nothing is left on the surface
+//   loadouts.*, ledger.record, atlas.*, now.snapshot, remote.devices, api
+//                       (0.99.0) each new record reads back the same, one DovahWheel slice per loadout, GetMapPinsJson
+//                       answers, the Now snapshot builds, the paired devices read, and the API says what it serves
+//   atlas.pan, ledger.page  (the page) the Map pans smoothly with its layers on; the Ledger opens and draws
 // Game thread throughout; every wait is a frame-by-frame check, so the game keeps running.
 namespace DovahHub::SelfTestChecks
 {
@@ -145,13 +149,31 @@ namespace DovahHub::SelfTestChecks
             SelfTestHost::FinishHost();
         }
 
+        // ---- 0.99.0: loadouts, the Ledger, the Map's layers, Now and paired devices; then the Map pan and the Ledger page ----
+        void Features(std::uint64_t a_turn)
+        {
+            if (!Live(a_turn)) return;
+            ReportPageSteps(Json::parse(Core::SelfTestFeaturesJson(), nullptr, false), { "features" }, "the 0.99.0 checks didn't answer");
+            if (!ModuleHost::IsOpen()) {
+                Step("atlas.pan", Outcome::Skip, "DovahHub isn't open");
+                Step("ledger.page", Outcome::Skip, "DovahHub isn't open");
+                Done(a_turn);
+                return;
+            }
+            AskPage(a_turn, "features", 40000, [a_turn](const Json& a_reply) {
+                if (!Live(a_turn)) return;
+                ReportPageSteps(a_reply, { "atlas.pan", "ledger.page" }, "the page didn't answer within 40 s");
+                Done(a_turn);
+            });
+        }
+
         // ---- tabs: the page opens each tab with a 3D preview, waits for it, and comes back to Settings ----
         void Tabs(std::uint64_t a_turn)
         {
             if (!Live(a_turn)) return;
             if (!ModuleHost::IsOpen()) {
                 Step("tabs", Outcome::Skip, "DovahHub isn't open");
-                Done(a_turn);
+                Features(a_turn);
                 return;
             }
             AskPage(a_turn, "tabs", 100000, [a_turn](const Json& a_reply) {
@@ -160,7 +182,7 @@ namespace DovahHub::SelfTestChecks
                 WaitFor(a_turn, 3000, []() { return !Core::ReadSelfTestSurface(0, {}).anyShown; }, [a_turn](bool a_clear) {
                     Step("tabs.leave", a_clear ? Outcome::Pass : Outcome::Fail,
                          a_clear ? "back on Settings, nothing is left on the 3D surface" : "back on Settings, but the 3D surface still holds a preview after 3 s");
-                    Done(a_turn);
+                    Features(a_turn);
                 });
             });
         }

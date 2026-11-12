@@ -91,6 +91,8 @@ namespace DovahHub::Core
     std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race);
     // DHUB-98: GetMapPinsJson. Game thread.
     std::string MapPinsJson(const std::string& a_world);
+    // The self-test's 0.99.0 steps, {"steps":[{"step","result","detail"}]}. Game thread.
+    std::string SelfTestFeaturesJson();
     // DHUB-106: AddLedgerEntry. Any thread.
     DOVAHHUB_API::Result LedgerEntry(const std::string& a_module, const char* a_json);
     // DHUB-102: a phone's action waits for the game to allow it (hub/Remote.inc). Any thread; false when too many wait.
