@@ -6,6 +6,7 @@
 // Always on, whatever the build defines: a failed check prints its line and exits 1.
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 #include "AtlasState.h"
+#include "MapLayers.h"
 
 using namespace DovahHub::Atlas;
 
@@ -77,5 +78,22 @@ int main()
     }
     CHECK(Encode(loaded) == Encode(untouched));
     std::cout << "PASS the co-save round trip, and a malformed record changes nothing" << std::endl;
+
+    // DHUB-97: a fake provider's answers, as DovahHub cleans them before the page sees them.
+    {
+        using DovahHub::MapLayers::Clean;
+        const auto good = Clean(nlohmann::json::parse(R"({"pins":[{"x":1234.5,"y":-678.9,"title":"Frost","icon":"horse","open":"stable"},
+            {"x":1,"y":2,"title":"Odd","icon":"dragon","open":"Not a tab!"},{"x":"far","y":2},{"y":3}],
+            "lines":[{"points":[[0,0],[10,10],["x",1],[20,20]],"style":"route"},{"points":[[0,0]]},{"points":[[0,0],[5,5]],"style":"sparkly"}]})"));
+        CHECK(good["pins"].size() == 2 && good["pins"][0]["icon"] == "horse" && good["pins"][0]["open"] == "stable");
+        CHECK(good["pins"][1]["icon"] == "dot" && !good["pins"][1].contains("open"));  // an unknown icon is a dot; a bad tab id is dropped
+        CHECK(good["lines"].size() == 2 && good["lines"][0]["points"].size() == 3 && good["lines"][0]["style"] == "route" && good["lines"][1]["style"] == "link");
+        CHECK(Clean(nlohmann::json::parse("[]"))["pins"].empty() && Clean(nlohmann::json())["lines"].empty());
+        nlohmann::json many{ { "pins", nlohmann::json::array() } };
+        for (int i = 0; i < 600; ++i) many["pins"].push_back({ { "x", i }, { "y", i }, { "title", std::string(200, 'n') } });
+        const auto capped = Clean(many);
+        CHECK(capped["pins"].size() == DovahHub::MapLayers::kMaxPins && capped["pins"][0]["title"].get<std::string>().size() == 80);
+    }
+    std::cout << "PASS a provider's map layer is cleaned: known icons, tab ids, finite points, capped counts" << std::endl;
     return 0;
 }

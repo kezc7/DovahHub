@@ -202,6 +202,7 @@ local native_tests = {
     { 'missing-model-regression', {}, {}, 'missing-model-source.cjs' },
     { 'module-registry', { 'src/ModuleRegistry.cpp' }, { 'DOVAHHUB_MODULE_TEST' } },
     { 'native-text' },
+    { 'now-sections' },
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
     { 'pump-hook-site' },
     { 'preview-lifetime' },

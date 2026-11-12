@@ -182,6 +182,11 @@
     else draw();
   };
   window.dovahhubAtlasRescale = function (k) { rescale(k); };
+  // DHUB-97: a module's pins moved: ask again while the Map is on screen and that layer is on.
+  window.dovahhubAtlasLayerChanged = function (module, layer) {
+    const route = document.querySelector('[data-route-panel="map"]');
+    if (route && !route.hidden && on(module + '.' + layer)) ask();
+  };
   window.dovahhubAtlasSettled = function () { if (pending) draw(); };
   window.dovahhubAtlasShowSession = function (id) {
     sessionId = id;

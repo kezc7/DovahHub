@@ -151,6 +151,23 @@ namespace DovahHub::Modules
         return RemoteVerdict::Refused;
     }
 
+    Result Registry::SetMapLayer(ModuleId a_module, std::string_view a_layer, std::string_view a_title)
+    {
+        if (!IsSlug(a_layer) || a_title.size() > kMaxTextLength) return Result::InvalidArgument;
+        const std::lock_guard lock{ mutex_ };
+        const auto it = std::find_if(modules_.begin(), modules_.end(), [a_module](const Module& m) { return m.handle == a_module; });
+        if (a_module == 0 || it == modules_.end()) return Result::InvalidModule;
+        const auto title = Clip(a_title, kMaxTextLength);
+        if (title.find_first_not_of(' ') == std::string::npos) {
+            it->mapLayers.erase(std::string(a_layer));
+        } else {
+            if (!it->mapLayers.contains(std::string(a_layer)) && it->mapLayers.size() >= kMaxMapLayers) return Result::InvalidArgument;
+            it->mapLayers[std::string(a_layer)] = title;
+        }
+        ++generation_;
+        return Result::Ok;
+    }
+
     Result Registry::SetRemote(ModuleId a_module, std::string_view a_json)
     {
         auto remote = ParseRemote(a_json);

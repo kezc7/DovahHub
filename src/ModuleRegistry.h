@@ -27,7 +27,9 @@ namespace DovahHub::Modules
     inline constexpr std::size_t kMaxSettingsBytes = 64 * 1024;
     inline constexpr std::size_t kMaxStatusLength = 200;
     // The tabs AddSection can put a module's block on.
-    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people", "family" };
+    // "now" (DHUB-103): a phone's Now page, asked by the snapshot builder rather than by the page.
+    inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people", "family", "now" };
+    inline constexpr std::size_t kMaxMapLayers = 8;  // per module (DHUB-97)
 
     // DHUB-102: what a module lets a phone or tablet ask of it (SetRemote, or "remote" in module.json). Reads may be
     // asked by any paired device; actions only by a device whose Actions are on, through the action queue, and a
@@ -68,6 +70,7 @@ namespace DovahHub::Modules
         std::map<std::string, std::string> sections;  // AddSection: tab id -> block title
         std::map<std::string, std::string> statuses;  // SetSettingStatus: "status" setting key -> text
         Remote remote;  // DHUB-102
+        std::map<std::string, std::string> mapLayers;  // DHUB-97 AddMapLayer: layer id -> title
     };
 
     // [a-z0-9_-], 1..32.
@@ -93,6 +96,9 @@ namespace DovahHub::Modules
         Result SetStatus(ModuleId a_module, std::string_view a_key, std::string_view a_text, std::string* a_moduleId = nullptr);
         // DHUB-102: SetRemote. InvalidArgument for malformed JSON (ParseRemote); the last call wins.
         Result SetRemote(ModuleId a_module, std::string_view a_json);
+        // DHUB-97: AddMapLayer. InvalidArgument for a layer id that isn't a slug or a title over 64 bytes; an empty title
+        // removes the layer; at most 8 layers a module.
+        Result SetMapLayer(ModuleId a_module, std::string_view a_layer, std::string_view a_title);
 
         // PushJson's checks, and the script that delivers it: InvalidArgument for nullptr, over 1 MiB
         // or not JSON; InvalidModule for an unknown module; NotReady before the view exists.

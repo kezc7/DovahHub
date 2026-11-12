@@ -220,6 +220,8 @@
   };
 
   window.dovahhubModulePush = function (id, json) {
+    // DHUB-97: {"mapLayerChanged":"horses"}: the module's map pins moved; the Map asks again.
+    if (json && typeof json === 'object' && typeof json.mapLayerChanged === 'string' && window.dovahhubAtlasLayerChanged) window.dovahhubAtlasLayerChanged(String(id), json.mapLayerChanged);
     const entry = modules.get(String(id));
     if (!entry) return;
     entry.pushHandlers.forEach(function (fn) { safe(fn, entry.id + ' push handler', json); });

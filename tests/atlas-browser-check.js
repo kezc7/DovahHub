@@ -11,8 +11,11 @@ module.exports = async function () {
   const asks = [], changes = [];
   const route = n => ({ id: n, start: n, end: n + 0.1, open: n === 5, legs: [[[-40000 + n * 9000, -20000], [-30000 + n * 9000, 0], [-20000 + n * 9000, 10000]]] });
   const atlas = () => ({
-    epoch: 2, world: W, list: [{ id: 'story', source: 'hub', default: true }, { id: 'homes', source: 'hub', default: true }, { id: 'trail', source: 'hub', default: true }, { id: 'session', source: 'hub', default: false }],
-    layers: { story: true, homes: true, trail: true, session: false },
+    epoch: 2, world: W, list: [{ id: 'story', source: 'hub', default: true }, { id: 'homes', source: 'hub', default: true }, { id: 'trail', source: 'hub', default: true }, { id: 'session', source: 'hub', default: false },
+      { id: 'stable.horses', source: 'stable', title: 'Horses', moduleTitle: 'DovahStable', default: true }],
+    layers: { story: true, homes: true, trail: true, session: false, 'stable.horses': true },
+    // DHUB-97: a fake provider's layer, as native cleaned it.
+    modules: [{ id: 'stable.horses', title: 'Horses', pins: [{ x: 15000, y: -12000, title: 'Frost', icon: 'horse', open: 'people' }], lines: [{ points: [[0, 0], [15000, -12000]], style: 'link' }] }],
     story: [{ x: 20000, y: 30000, id: 7, kind: 'discovery', subject: 'Bleak Falls Barrow', location: 'Bleak Falls Barrow', date: 'Tirdas, 3rd of Last Seed, 4E 201' }],
     homes: [{ x: 5000, y: -5000, name: 'Breezehome', people: ['Lydia'], here: false }],
     trail: { sessions: [1, 2, 3, 4, 5].map(route), grid: [[-12, -6], [-11, -6]], cell: 4096 },
@@ -29,7 +32,7 @@ module.exports = async function () {
     worlds: [{ id: W, name: 'Skyrim', map: null }], player: { x: 0, y: 0, world: W, heading: 0 } });
   await until(() => asks.length >= 1, 'the ask');
   verify(asks[0].world === W, 'it asks for the world the map shows');
-  await until(() => !document.getElementById('atlas-panel').hidden && document.querySelectorAll('[data-atlas-layer]').length === 4, 'the panel');
+  await until(() => !document.getElementById('atlas-panel').hidden && document.querySelectorAll('[data-atlas-layer]').length === 5, 'the panel');
   verify(document.querySelector('[data-atlas-layer="story"]').checked && !document.querySelector('[data-atlas-layer="session"]').checked, 'the switches are the remembered ones');
   await wait(400);
   const host = document.getElementById('location-map-layers');
@@ -51,6 +54,21 @@ module.exports = async function () {
   document.getElementById('location-map').classList.remove('is-moving');
   window.dovahhubAtlasSettled();
   verify(host.querySelectorAll('.wf-atlas-pin--story').length === 0, 'it redraws once settled');
+
+  // DHUB-97: another mod's layer: its switch named with its mod, its pins and lines drawn, a pin opens its tab, and a
+  // "mapLayerChanged" push asks again.
+  const horses = document.querySelector('[data-atlas-layer="stable.horses"]');
+  verify(horses && horses.checked && /Horses/.test(horses.parentNode.textContent) && /DovahStable/.test(horses.parentNode.textContent), 'another mod layer is listed under its mod');
+  verify(host.querySelectorAll('.wf-atlas-pin--module').length === 1 && host.querySelectorAll('.wf-atlas-line--link').length === 1, 'its pins and lines are drawn');
+  verify(/Frost/.test(host.querySelector('.wf-atlas-pin--module title').textContent), 'a pin is titled');
+  const asked = asks.length;
+  window.dovahhubModulePush('stable', { mapLayerChanged: 'horses' });
+  verify(asks.length === asked + 1, 'its "mapLayerChanged" push asks again');
+  await wait(60);
+  host.querySelector('.wf-atlas-pin--module').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  verify(document.querySelector('.hearth-route-tab[data-route="people"]').classList.contains('is-active'), 'a pin opens the tab it names');
+  document.querySelector('.hearth-route-tab[data-route="map"]').click();
+  await wait(60);
 
   // Journey > Sessions: the list, and a route on the map.
   document.querySelector('.hearth-route-tab[data-route="journey"]').click();

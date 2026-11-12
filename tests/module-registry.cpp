@@ -204,6 +204,9 @@ int main()
               registry.SetSection(module, "", "Arms") == Result::InvalidArgument && !registry.Get(module)->sections.contains("families"));
         CHECK(registry.SetSection(module, "people", "Letters") == Result::Ok && registry.SetSection(module, "people", "") == Result::Ok);  // 0.97.0
         CHECK(registry.SetSection(module, "family", "Coat of arms") == Result::Ok && registry.SetSection(module, "family", "") == Result::Ok);  // the family gallery hook
+        // DHUB-103: "now", the phone's Now page; "Now" and "nowadays" stay refused.
+        CHECK(registry.SetSection(module, "now", "Horses") == Result::Ok && registry.Get(module)->sections.at("now") == "Horses" && registry.SetSection(module, "now", "") == Result::Ok);
+        CHECK(registry.SetSection(module, "Now", "Horses") == Result::InvalidArgument && registry.SetSection(module, "nowadays", "Horses") == Result::InvalidArgument);
         CHECK(registry.SetSection(module, "character", std::string(65, 'x')) == Result::InvalidArgument);
         CHECK(registry.SetSection(4242, "character", "Horse") == Result::InvalidModule);
         CHECK(registry.SetSection(module, "bestiary", "") == Result::Ok && !registry.Get(module)->sections.contains("bestiary"));
@@ -248,6 +251,18 @@ int main()
         CHECK(registry.Get(module)->remote.actions.size() == 3);  // a bad call changes nothing
         CHECK(registry.SetRemote(4242, "{}") == Result::InvalidModule);
         CHECK(registry.SetRemote(module, "{}") == Result::Ok && JudgeRemote(registry.Get(module)->remote, "call") == RemoteVerdict::Refused);
+    }
+
+    // DHUB-97: map layers, a slug each, a title, eight at most; an empty title removes one.
+    {
+        const auto module = registry.Find("stable")->handle;
+        const auto before = registry.Generation();
+        CHECK(registry.SetMapLayer(module, "horses", "Horses") == Result::Ok && registry.Get(module)->mapLayers.at("horses") == "Horses" && registry.Generation() > before);
+        CHECK(registry.SetMapLayer(module, "Horses!", "x") == Result::InvalidArgument && registry.SetMapLayer(module, "horses", std::string(65, 'x')) == Result::InvalidArgument);
+        CHECK(registry.SetMapLayer(4242, "horses", "Horses") == Result::InvalidModule);
+        for (int i = 0; i < 7; ++i) CHECK(registry.SetMapLayer(module, "l" + std::to_string(i), "L") == Result::Ok);
+        CHECK(registry.SetMapLayer(module, "ninth", "Too many") == Result::InvalidArgument && registry.SetMapLayer(module, "horses", "Stables") == Result::Ok);
+        CHECK(registry.SetMapLayer(module, "horses", "") == Result::Ok && !registry.Get(module)->mapLayers.contains("horses"));
     }
 
     // Callbacks are only ever called by the caller, with copies.

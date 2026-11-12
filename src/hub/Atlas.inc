@@ -104,6 +104,29 @@
                 for (const auto& person : home.value("people", Json::array())) people.push_back(person.value("name", std::string()));
                 out["homes"].push_back({ { "x", at.x }, { "y", at.y }, { "name", home["name"] }, { "people", std::move(people) }, { "here", home.value("here", false) } });
             }
+            // DHUB-97: other mods' layers, asked on the game thread while on; they answer from positions they keep.
+            out["modules"] = Json::array();
+            for (const auto& module : DovahHub::Modules::Modules().List()) {
+                for (const auto& [layer, title] : module.mapLayers) {
+                    const auto id = module.id + "." + layer;
+                    bool on = true;
+                    {
+                        const std::lock_guard lock{ mutex };
+                        on = LayerOn(state, id, true);
+                    }
+                    out["list"].push_back({ { "id", id }, { "source", module.id }, { "title", title }, { "moduleTitle", module.tab.empty() ? module.id : module.tab }, { "default", true } });
+                    out["layers"][id] = on;
+                    if (!on || a_world.empty() || !module.onRequest) continue;
+                    const Json ask{ { "layer", layer }, { "worldspace", DovahHub::ApiKey(a_world) }, { "language", DovahHub::Core::LanguageCode() } };
+                    const auto payload = ask.dump();
+                    const char* raw = module.onRequest("mapLayer", payload.c_str(), module.user);
+                    const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)), nullptr, false) : Json();
+                    auto clean = DovahHub::MapLayers::Clean(reply);
+                    clean["id"] = id;
+                    clean["title"] = title;
+                    out["modules"].push_back(std::move(clean));
+                }
+            }
             if (g_moduleLayers) g_moduleLayers(a_world, out);
             DovahHub::Core::RunScript("window.dovahhubSetAtlas && window.dovahhubSetAtlas(" + out.dump(-1, ' ', false, Json::error_handler_t::replace) + ");");
         }

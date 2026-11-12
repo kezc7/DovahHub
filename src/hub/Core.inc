@@ -513,6 +513,24 @@ namespace DovahHub::Core
         return Result::Ok;
     }
 
+    // DHUB-108: a Kill Log entry's keys; for a kill from before 0.99.0, the first race with that name.
+    std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race)
+    {
+        {
+            const std::lock_guard lock{ g_bestiaryMutex };
+            if (const auto it = g_bestiaryKeys.find(BestiaryKeyOf(a_name, a_race)); it != g_bestiaryKeys.end()) return it->second;
+        }
+        if (auto* data = RE::TESDataHandler::GetSingleton(); data && !a_race.empty()) {
+            for (auto* race : data->GetFormArray<RE::TESRace>()) {
+                if (race && race->GetName() && a_race == race->GetName()) return { ApiKey(FormKey(race)), std::string() };
+            }
+        }
+        return {};
+    }
+
+    // DHUB-106: a sibling's Ledger entry. DHUB-97: is DovahHub's Map installed?
+    Result LedgerEntry(const std::string& a_module, const char* a_json) { return LedgerImpl::Accept(a_module, a_json); }
+
     bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run) { return RemoteImpl::Enqueue(std::move(a_title), std::move(a_device), std::move(a_run)); }
     Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId) { return LoadoutsImpl::ApiSave(a_actor, a_name, a_outId); }
     Result EquipLoadout(const char* a_actor, std::uint32_t a_id) { return LoadoutsImpl::ApiEquip(a_actor, a_id); }

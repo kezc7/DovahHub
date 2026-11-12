@@ -159,9 +159,41 @@
             Publish(std::move(snapshot));
         }
 
+        // DHUB-103: each module with a "now" section, asked at most once a second on the game thread; rows from the cache.
+        DovahHub::NowSections::Cache sections;
+        Json ModuleSections(bool)
+        {
+            const auto now = static_cast<std::int64_t>(GetTickCount64());
+            std::map<std::string, std::string> titles;
+            for (const auto& module : DovahHub::Modules::Modules().List()) {
+                const auto section = module.sections.find("now");
+                if (section == module.sections.end() || !module.onRequest) continue;
+                titles[module.id] = section->second;
+                if (!sections.ShouldAsk(module.id, now)) continue;
+                const Json ask{ { "tab", "now" }, { "language", DovahHub::Core::LanguageCode() } };
+                const auto payload = ask.dump();
+                const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxSettingsBytes)), nullptr, false) : Json();
+                Json rows = Json();
+                if (reply.is_array()) {
+                    rows = Json::array();
+                    for (const auto& row : reply) {
+                        if (rows.size() >= 16 || !row.is_object()) continue;
+                        const auto label = row.value("label", std::string()).substr(0, 40);
+                        if (label.empty()) continue;
+                        const auto& value = row.contains("value") ? row["value"] : Json();
+                        rows.push_back({ { "label", label }, { "value", (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump() : std::string()).substr(0, 120) } });
+                    }
+                }
+                sections.Answer(module.id, rows, now);
+            }
+            return sections.View(titles, now);
+        }
+
         void Reset()
         {
             last = Json::object();
             ticks = 0;
+            sections = {};
         }
     }

@@ -2,6 +2,7 @@
     // feature, so it always matches the loaded save. Strings are a 32-bit length then the bytes. ---
     constexpr std::uint32_t kCosaveId = 'WYFR';
     constexpr std::uint32_t kBestiaryRecord = 'BSTY';
+    constexpr std::uint32_t kBestiaryKeysRecord = 'BKEY';  // DHUB-108
     constexpr std::uint32_t kBestiaryVersion = 1;
     constexpr std::uint32_t kJourneyRecord = 'JRNY';
     constexpr std::uint32_t kJourneyVersion = 1;
@@ -45,6 +46,28 @@
                  WriteCosaveString(a_intfc, entry.lastLocation);
         }
         logger::info("DovahHub: bestiary saved ({} entries{})", count, ok ? "" : ", write failed");
+        // DHUB-108: the foe keys, in a record of their own.
+        nlohmann::json keys = nlohmann::json::object();
+        for (const auto& [entry, pair] : g_bestiaryKeys) keys[entry] = { pair.first, pair.second };
+        const auto text = keys.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        if (!a_intfc->OpenRecord(kBestiaryKeysRecord, 1) || !a_intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
+            logger::error("DovahHub: bestiary keys could not be written to the co-save");
+        }
+    }
+
+    void LoadBestiaryKeys(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length)
+    {
+        if (a_version != 1 || a_length > 4 * 1024 * 1024) return;
+        std::string text(a_length, '\0');
+        if (a_intfc->ReadRecordData(text.data(), a_length) != a_length) return;
+        const auto keys = nlohmann::json::parse(text, nullptr, false);
+        if (!keys.is_object()) return;
+        const std::lock_guard lock{ g_bestiaryMutex };
+        for (const auto& [entry, pair] : keys.items()) {
+            if (pair.is_array() && pair.size() == 2 && pair[0].is_string() && pair[1].is_string() && g_bestiaryKeys.size() < 10000) {
+                g_bestiaryKeys[entry] = { pair[0].get<std::string>().substr(0, 120), pair[1].get<std::string>().substr(0, 120) };
+            }
+        }
     }
 
     void LoadBestiary(SKSE::SerializationInterface* a_intfc, std::uint32_t version)
@@ -348,6 +371,8 @@
                 } else logger::warn("DovahHub: invalid character choices record ignored");
             } else if (type == kBestiaryRecord) {
                 LoadBestiary(a_intfc, version);
+            } else if (type == kBestiaryKeysRecord) {
+                LoadBestiaryKeys(a_intfc, version, length);
             } else if (type == kJourneyRecord) {
                 LoadJourney(a_intfc, version);
             } else if (type == kModuleLibraryRecord) {
@@ -409,6 +434,7 @@
         {
             const std::lock_guard lock{ g_bestiaryMutex };
             g_bestiary.clear();
+            g_bestiaryKeys.clear();
             g_recordedDeaths.clear();
             g_bestiaryDropped = 0;
         }

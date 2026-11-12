@@ -19,6 +19,11 @@
     constexpr std::size_t kMaxBestiaryEntries = 2000;
     constexpr std::size_t kMaxRecordedDeaths = 4096;
     std::mutex g_bestiaryMutex;
+    // DHUB-108: each Kill Log entry's stable keys for other mods (the bestiary section request): the race's FormKey and,
+    // for a unique foe, its base NPC's, in the API's form. Kept in a co-save record of their own (BKEY) so the bestiary's
+    // own record, and older DovahHub versions reading it, stay as they were. Under g_bestiaryMutex.
+    std::map<std::string, std::pair<std::string, std::string>> g_bestiaryKeys;
+    std::string BestiaryKeyOf(const std::string& a_name, const std::string& a_race) { return a_name + "\n" + a_race; }
     std::vector<BestiaryEntry> g_bestiary;
     // The death event can arrive more than once per actor (dying, then
     // dead); each death is counted once per session.
@@ -107,6 +112,12 @@
             it = std::prev(g_bestiary.end());
         }
         ++it->kills;
+        if (race) {
+            auto& keys = g_bestiaryKeys[BestiaryKeyOf(it->name, it->race)];
+            if (keys.first.empty()) keys.first = DovahHub::ApiKey(FormKey(race));
+            auto* base = victim->GetActorBase();
+            if (keys.second.empty() && base && base->IsUnique()) keys.second = DovahHub::ApiKey(FormKey(base));
+        }
         if (it->category == "Dragons") {
             // Every dragon slain goes in the journey log.
             AddJourneyEntry("dragon", it->name, "", "");

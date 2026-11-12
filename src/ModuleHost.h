@@ -87,6 +87,10 @@ namespace DovahHub::Core
     DOVAHHUB_API::Result EquipOutfit(const char* a_actor, std::uint32_t a_id);
     DOVAHHUB_API::Result SetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id);
     const char* GetOutfitsJson(const char* a_actor);
+    // DHUB-108: a Kill Log entry's foe keys (race, and base NPC for a unique), in the API's form. Game thread.
+    std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race);
+    // DHUB-106: AddLedgerEntry. Any thread.
+    DOVAHHUB_API::Result LedgerEntry(const std::string& a_module, const char* a_json);
     // DHUB-102: a phone's action waits for the game to allow it (hub/Remote.inc). Any thread; false when too many wait.
     bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run);
     // DHUB-91: the player's loadouts (DovahHub_API.h, from 0.99.0).

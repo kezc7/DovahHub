@@ -23,6 +23,9 @@
 // (HasFreedPreviews). Nothing in the table changes.
 // DovahHub 0.98.3 appends GetFamilyJson (HasFamily): the spouse and children of DovahHub's Family tab, and sends
 // kMsgFamilyChanged when they change.
+// DovahHub 0.99.0 appends the player's loadouts (HasLoadouts), what phones may ask of a module (SetRemote, HasRemote),
+// map layers and Ledger entries (AddMapLayer, AddLedgerEntry, HasAtlas), the "now" section tab, the bestiary section's
+// foe keys, and kMsgLoadoutChanged.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -203,6 +206,16 @@ namespace DOVAHHUB_API
     //     phone is told why. "confirm": the phone asks first. Your reply's "message" (or "error") is shown on the phone.
     //   - Actions are also the phone's quick actions on its Now page, unless "quick":false.
     inline constexpr std::uint32_t kHostWithRemote = 9900;
+    // PackVersion(0, 99, 0): AddMapLayer (your layer on DovahHub's Map), AddLedgerEntry (your gold changes in the Ledger),
+    // the "now" section tab (rows on a phone's Now page), and the bestiary section's foe keys:
+    //   - AddSection(module, "bestiary", title)'s request gains "raceKey" (the foe's race, "Skyrim.esm|0x13797") and, for
+    //     a unique foe, "baseKey" (its base NPC), beside "actor" and "race". Recorded when the kill was; for a kill from
+    //     before 0.99.0, raceKey is the first race with that name. Older hosts send neither.
+    //   - AddSection(module, "now", title): while a phone or tablet has web access open, DovahHub asks onRequest("section",
+    //     {"tab":"now","language":"en"}) on the game thread, at most once a second, and shows the rows on the phone's Now
+    //     page. Return [] for nothing. A module that doesn't answer keeps its last rows, marked "not updated" after 5
+    //     seconds. Nothing is asked while no browser is connected. Older hosts return InvalidArgument for "now".
+    inline constexpr std::uint32_t kHostWithAtlas = 9900;
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;
@@ -583,6 +596,30 @@ namespace DOVAHHUB_API
         // 40 bytes, required. payload: a JSON object up to 2 KiB, sent with the request. At most 32 reads and 16 actions.
         // InvalidArgument for anything malformed (nothing changes); InvalidModule for an unknown module.
         Result (*SetRemote)(ModuleId module, const char* remoteJson);
+
+        // ---- appended in 0.99.0: check HasAtlas(api) first ----------------------------------------------------------
+        // Any thread. A layer of yours on DovahHub's Map: a switch in its layer list, titled `title`, remembered per
+        // character (on until the player turns it off). layerId: [a-z0-9_-], 1..32. An empty title removes the layer.
+        // While the layer is on and the Map shows a world, DovahHub asks, on the game thread,
+        //   onRequest("mapLayer", {"layer":"horses","worldspace":"Skyrim.esm|0x3C","language":"en"})
+        // and you answer from positions you keep, never by looking references up in the request:
+        //   {"pins":[{"x":1234.5,"y":-678.9,"title":"Frost","icon":"horse","open":"stable"}],
+        //    "lines":[{"points":[[x,y],[x,y]],"style":"link"}]}
+        // x and y are world units in that worldspace (DovahHub projects them). icon: one of "horse", "chest", "home",
+        // "camp", "flag", "person", "trophy", "star", "dot" (DovahHub draws it; no text in icons, DovahHub draws the
+        // title). open: a tab id, yours or DovahHub's, opened when the pin is clicked. style: "link" (dashed) or "route".
+        // At most 500 pins, 100 lines and 500 points a line; the rest is left out. When your pins move, PushJson
+        // {"mapLayerChanged":"horses"} and the Map asks again. NotFound when DovahHub's Map isn't installed; carry on.
+        Result (*AddMapLayer)(ModuleId module, const char* layerId, const char* title);
+        // Any thread. A gold change of yours, for the Ledger. The JSON is copied and queued, and matched on the game
+        // thread:
+        //   {"amount":-1000,"category":"horses","note":"Bought Frost","key":"horse:Skyrim.esm|0x109C5"}
+        // An entry that arrives within a moment of a gold change of that amount labels the change with your category
+        // and note (the Ledger lists it under your category). One with no matching change (credits, a foal born) is
+        // kept for the Ledger's Assets only. category: [a-z0-9_-], 1..32; note and key up to 120 bytes; amount: whole
+        // gold, + received and - spent. InvalidArgument for anything else; NoSave before a save is loaded; Busy when
+        // 64 wait.
+        Result (*AddLedgerEntry)(ModuleId module, const char* entryJson);
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -647,6 +684,12 @@ namespace DOVAHHUB_API
     inline bool HasLoadouts(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithLoadouts && api->SaveLoadout && api->EquipLoadout && api->GetLoadoutsJson;
+    }
+
+    // True when the host serves AddMapLayer and AddLedgerEntry, the "now" section tab and the bestiary foe keys.
+    inline bool HasAtlas(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithAtlas && api->AddMapLayer && api->AddLedgerEntry;
     }
 
     // True when the host serves SetRemote and tells modules a browser call came from a phone ("origin":"remote").

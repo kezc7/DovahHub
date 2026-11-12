@@ -33,6 +33,8 @@ using DovahHub::Ui;
 #include "LoadoutState.h"
 #include "LedgerState.h"
 #include "AtlasState.h"
+#include "MapLayers.h"
+#include "NowSections.h"
 #include "IconKey.h"
 #include "OStimInterface.h"
 #include "RuntimeCompatibility.h"
@@ -409,6 +411,7 @@ namespace
             });
         }, WebDevicesChanged, RemoteImpl::WebCall });
         NowImpl::g_quickActions = RemoteImpl::QuickActions;
+        NowImpl::g_moduleSections = NowImpl::ModuleSections;
         // HUD lines and the browser pairing page, in DovahHub's language, from the page's catalogue.
         DovahHub::NativeText::Configure({ GetWritableWebDirectory, []() { return std::string(DovahHub::Core::LanguageCode()); } });
         ApplyWebAccess();

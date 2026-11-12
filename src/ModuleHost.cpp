@@ -627,6 +627,29 @@ namespace DovahHub::ModuleHost
             return result;
         }
 
+        // DHUB-97: a module's layer on the Map. Any thread.
+        Result ApiAddMapLayer(Modules::ModuleId a_module, const char* a_layer, const char* a_title)
+        {
+            if (!a_layer) return Result::InvalidArgument;
+            if (!Core::CoreRouteAvailable("map")) return Result::NotFound;  // DovahHub's Map isn't installed
+            const std::string_view layer(a_layer, strnlen(a_layer, 33));
+            const std::string_view title = a_title ? std::string_view(a_title, strnlen(a_title, Modules::kMaxTextLength + 1)) : std::string_view();
+            const auto result = Modules::Modules().SetMapLayer(a_module, layer, title);
+            const auto module = Modules::Modules().Get(a_module);
+            logger::info("DovahHub: module {} map layer {}: {} ({})", module ? module->id : std::string("?"), std::string(layer), title.empty() ? std::string("removed") : std::string(title), ResultName(result));
+            return result;
+        }
+
+        // DHUB-106: a module's gold change for the Ledger. Any thread: copied and queued.
+        Result ApiAddLedgerEntry(Modules::ModuleId a_module, const char* a_json)
+        {
+            const auto module = Modules::Modules().Get(a_module);
+            if (!module) return Result::InvalidModule;
+            const auto result = Core::LedgerEntry(module->id, a_json);
+            if (result != Result::Ok) logger::info("DovahHub: module {} ledger entry refused ({})", module->id, ResultName(result));
+            return result;
+        }
+
         // DHUB-91: loadouts, with the outfit calls' rules.
         Result ApiSaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_out)
         {
@@ -699,6 +722,8 @@ namespace DovahHub::ModuleHost
                 g_api.EquipLoadout = &ApiEquipLoadout;
                 g_api.GetLoadoutsJson = &ApiGetLoadoutsJson;
                 g_api.SetRemote = &ApiSetRemote;
+                g_api.AddMapLayer = &ApiAddMapLayer;
+                g_api.AddLedgerEntry = &ApiAddLedgerEntry;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();
@@ -1255,6 +1280,10 @@ namespace DovahHub::ModuleHost
             } else {
                 ask["actor"] = name;
                 ask["race"] = race;
+                // DHUB-108: stable keys beside the names, so a module can match what it computes from an actor in a fight.
+                const auto keys = Core::BestiaryKeys(name, race);
+                if (!keys.first.empty()) ask["raceKey"] = keys.first;
+                if (!keys.second.empty()) ask["baseKey"] = keys.second;
             }
             const auto payload = Dump(ask);
             Json blocks = Json::array();

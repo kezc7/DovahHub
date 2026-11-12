@@ -7,7 +7,8 @@ const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8').replace(/\r\n/g, '\n'
 const api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8').replace(/\r\n/g, '\n');
 const family = fs.readFileSync('web/family.js', 'utf8'), modules = fs.readFileSync('web/modules.js', 'utf8');
 
-assert(/kSectionTabs\[\] = \{ "companions", "character", "bestiary", "people", "family" \};/.test(registry), '"family" appended to the section tabs');
+// Re-pinned for 0.99.0 (DHUB-103): "now" comes after "family"; the order of the ones before it is unchanged.
+assert(/kSectionTabs\[\] = \{ "companions", "character", "bestiary", "people", "family", "now" \};/.test(registry), '"family" appended to the section tabs');
 assert(host.includes('if (role != "spouse" && role != "child" && role != "parent") role.clear();'), 'only the three roles');
 assert(host.includes('} else if (tab == "people" || tab == "family") {') && host.includes('ask["actor"] = key.empty() ? key : ApiKey(key);') &&
        host.includes('if (tab == "family") ask["role"] = role.empty() ? std::string("parent") : role;'), 'the API key, as GetFamilyJson gives it, and the role');
