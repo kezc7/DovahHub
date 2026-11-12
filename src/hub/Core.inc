@@ -513,6 +513,7 @@ namespace DovahHub::Core
         return Result::Ok;
     }
 
+    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run) { return RemoteImpl::Enqueue(std::move(a_title), std::move(a_device), std::move(a_run)); }
     Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId) { return LoadoutsImpl::ApiSave(a_actor, a_name, a_outId); }
     Result EquipLoadout(const char* a_actor, std::uint32_t a_id) { return LoadoutsImpl::ApiEquip(a_actor, a_id); }
     std::string LoadoutsJson(const char* a_actor) { return LoadoutsImpl::ApiJson(a_actor); }

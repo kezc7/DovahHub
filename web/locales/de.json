@@ -2702,5 +2702,15 @@
   "s_4d603e28586f": "Benenne dieses Gerät",
   "s_478016a97ceb": "Es kann DovahHub ansehen. Für Schnellaktionen schalte seine Aktionen in den Einstellungen von DovahHub ein.",
   "s_9559df71ea12": "Gekoppelte Geräte",
-  "s_184d57dd5e38": "Jedes Handy oder Tablet koppelt sich einmal mit dem Code und erhält einen eigenen Schlüssel. Entziehen meldet eines ab; Neuer Code meldet alle ab. Ein Gerät kann nur ansehen, bis du seine Aktionen einschaltest."
+  "s_184d57dd5e38": "Jedes Handy oder Tablet koppelt sich einmal mit dem Code und erhält einen eigenen Schlüssel. Entziehen meldet eines ab; Neuer Code meldet alle ab. Ein Gerät kann nur ansehen, bis du seine Aktionen einschaltest.",
+  "s_cd3eaca9872d": "das Spiel lud gerade",
+  "s_16caa691c024": "du warst im Gespräch",
+  "s_6e52f898a638": "ein Spielmenü war offen",
+  "s_c9917e8ad30c": "{0} lief nicht: {1}, 5 Sekunden lang.",
+  "s_7f2d5907852d": "{0} lief nicht: Zu viele Aktionen warten.",
+  "s_2c4c1c002282": "Dieses Gerät kann nur ansehen. Schalte seine Aktionen im Spiel in den Einstellungen von DovahHub ein.",
+  "s_0c1bd78ae5d8": "{0} muss erst bestätigt werden.",
+  "s_b4a7db4d9042": "Von Handy oder Tablet aus nicht erlaubt.",
+  "s_836a4f927fce": "{0} hat nicht geklappt.",
+  "s_7a23d9b74b35": "{0}: erledigt."
 }

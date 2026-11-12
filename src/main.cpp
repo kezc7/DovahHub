@@ -133,6 +133,7 @@ namespace
 #include "hub/Ledger.inc"
 #include "hub/Atlas.inc"
 #include "hub/Now.inc"
+#include "hub/Remote.inc"
 #include "hub/Wheels.inc"
     void OnDataLoaded()
     {
@@ -235,6 +236,7 @@ namespace
             { "dovahhubLoadoutChange", OnWebLoadoutChange },
             { "dovahhubLedgerGet", OnWebLedgerGet },
             { "dovahhubWebDevices", OnWebWebDevices },
+            { "dovahhubRemoteAction", OnWebRemoteAction },
             { "dovahhubWebDeviceChange", OnWebWebDeviceChange },
             { "dovahhubLedgerChange", OnWebLedgerChange },
             { "dovahhubAtlasGet", OnWebAtlasGet },
@@ -405,7 +407,8 @@ namespace
                 }
                 DovahHub::Web::BrowsersOnly(false);
             });
-        }, WebDevicesChanged });
+        }, WebDevicesChanged, RemoteImpl::WebCall });
+        NowImpl::g_quickActions = RemoteImpl::QuickActions;
         // HUD lines and the browser pairing page, in DovahHub's language, from the page's catalogue.
         DovahHub::NativeText::Configure({ GetWritableWebDirectory, []() { return std::string(DovahHub::Core::LanguageCode()); } });
         ApplyWebAccess();

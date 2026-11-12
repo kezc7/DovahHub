@@ -93,6 +93,76 @@ namespace DovahHub::Modules
         return nlohmann::json::accept(text);
     }
 
+    namespace
+    {
+        bool IsRequestName(const nlohmann::json& a_value)
+        {
+            if (!a_value.is_string()) return false;
+            const auto& text = a_value.get_ref<const std::string&>();
+            return !text.empty() && text.size() <= 64 &&
+                   std::all_of(text.begin(), text.end(), [](unsigned char c) { return std::isalnum(c) || c == '_' || c == '.' || c == '-'; });
+        }
+    }
+
+    std::optional<Remote> ParseRemote(std::string_view a_json)
+    {
+        const auto json = nlohmann::json::parse(a_json, nullptr, false);
+        if (!json.is_object()) return std::nullopt;
+        Remote out;
+        if (json.contains("reads")) {
+            if (!json["reads"].is_array() || json["reads"].size() > 32) return std::nullopt;
+            for (const auto& read : json["reads"]) {
+                if (!IsRequestName(read)) return std::nullopt;
+                const auto name = read.get<std::string>();
+                if (name == "setting" || name == "action" || name == "sectionAction") return std::nullopt;  // writes are never reads
+                out.reads.push_back(name);
+            }
+        }
+        if (json.contains("actions")) {
+            if (!json["actions"].is_array() || json["actions"].size() > kMaxRemoteActions) return std::nullopt;
+            for (const auto& row : json["actions"]) {
+                if (!row.is_object() || !row.contains("request") || !IsRequestName(row["request"])) return std::nullopt;
+                RemoteAction action;
+                action.request = row["request"].get<std::string>();
+                action.title = row.value("title", std::string());
+                if (action.title.find_first_not_of(' ') == std::string::npos || action.title.size() > 40) return std::nullopt;
+                action.confirmText = row.value("confirmText", std::string());
+                if (action.confirmText.size() > 160) return std::nullopt;
+                action.confirm = row.value("confirm", false);
+                action.quick = row.value("quick", true);
+                if (row.contains("payload")) {
+                    if (!row["payload"].is_object()) return std::nullopt;
+                    action.payload = row["payload"].dump();
+                    if (action.payload.size() > 2048) return std::nullopt;
+                }
+                out.actions.push_back(std::move(action));
+            }
+        }
+        return out;
+    }
+
+    RemoteVerdict JudgeRemote(const Remote& a_remote, std::string_view a_request)
+    {
+        if (a_request == "settings") return RemoteVerdict::Read;
+        if (std::find(a_remote.reads.begin(), a_remote.reads.end(), a_request) != a_remote.reads.end()) return RemoteVerdict::Read;
+        for (const auto& action : a_remote.actions) {
+            if (action.request == a_request) return RemoteVerdict::Action;
+        }
+        return RemoteVerdict::Refused;
+    }
+
+    Result Registry::SetRemote(ModuleId a_module, std::string_view a_json)
+    {
+        auto remote = ParseRemote(a_json);
+        if (!remote) return Result::InvalidArgument;
+        const std::lock_guard lock{ mutex_ };
+        const auto it = std::find_if(modules_.begin(), modules_.end(), [a_module](const Module& m) { return m.handle == a_module; });
+        if (a_module == 0 || it == modules_.end()) return Result::InvalidModule;
+        it->remote = std::move(*remote);
+        ++generation_;
+        return Result::Ok;
+    }
+
     Result Registry::Register(const DOVAHHUB_API::ModuleDesc* a_desc, ModuleId* a_out, bool a_fromManifest)
     {
         using Desc = DOVAHHUB_API::ModuleDesc;

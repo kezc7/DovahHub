@@ -26,7 +26,7 @@ const BROWSER = [
   'dovahhubGetTalk', 'dovahhubGetTogether', 'dovahhubHomesAction', 'dovahhubImportLegacyChoices', 'dovahhubInventoryAction',
   'dovahhubItemDetail', 'dovahhubItemIcon', 'dovahhubKeyOwner', 'dovahhubLedgerChange', 'dovahhubLedgerGet', 'dovahhubLibraryAction', 'dovahhubLoadoutChange', 'dovahhubLoadoutsGet', 'dovahhubLog', 'dovahhubMagicAction', 'dovahhubMarkPortraitsKnown',
   'dovahhubMenuText', 'dovahhubModuleCall', 'dovahhubModuleFiles', 'dovahhubModuleSections', 'dovahhubMuseumPage', 'dovahhubPingNative',
-  'dovahhubPlayerOutfitChange', 'dovahhubPlayerOutfitsGet', 'dovahhubRemovePortrait', 'dovahhubSaveSettings', 'dovahhubSetAlchemyProbe',
+  'dovahhubPlayerOutfitChange', 'dovahhubPlayerOutfitsGet', 'dovahhubRemoteAction', 'dovahhubRemovePortrait', 'dovahhubSaveSettings', 'dovahhubSetAlchemyProbe',
   'dovahhubSetAlchemyScreen', 'dovahhubSetAutoPortraits', 'dovahhubSetBarterTest', 'dovahhubSetContainerTest', 'dovahhubSetCraftingTakeover',
   'dovahhubSetCustomRanks', 'dovahhubSetEnchantTest', 'dovahhubSetGiftTest', 'dovahhubSetHideEncounterCounts', 'dovahhubSetImproveTest',
   'dovahhubSetLanguage', 'dovahhubSetMuseumMarkers', 'dovahhubSetMuseumTab', 'dovahhubSetNativeItem3D', 'dovahhubSetNote',

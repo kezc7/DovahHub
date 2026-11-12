@@ -29,6 +29,29 @@ namespace DovahHub::Modules
     // The tabs AddSection can put a module's block on.
     inline constexpr std::string_view kSectionTabs[] = { "companions", "character", "bestiary", "people", "family" };
 
+    // DHUB-102: what a module lets a phone or tablet ask of it (SetRemote, or "remote" in module.json). Reads may be
+    // asked by any paired device; actions only by a device whose Actions are on, through the action queue, and a
+    // "confirm" action only after the phone's confirm tap. Anything else from a browser is refused.
+    inline constexpr std::size_t kMaxRemoteActions = 16;
+    struct RemoteAction
+    {
+        std::string request, title, confirmText;
+        std::string payload = "{}";  // JSON object sent with the request
+        bool confirm = false;        // destructive: the phone asks first
+        bool quick = true;           // shown on the Now page's quick actions
+    };
+    struct Remote
+    {
+        std::vector<std::string> reads;
+        std::vector<RemoteAction> actions;
+    };
+    // nullopt for anything malformed: not an object, a name that isn't [A-Za-z0-9_.-]{1,64}, a write ("setting",
+    // "action", "sectionAction") listed as a read, an action without a title, over 16 actions, a payload over 2 KiB.
+    std::optional<Remote> ParseRemote(std::string_view json);
+    enum class RemoteVerdict { Read, Action, Refused };
+    // "settings" (the page's settings read) is always a read; the rest as the module listed it.
+    RemoteVerdict JudgeRemote(const Remote& remote, std::string_view request);
+
     struct Module
     {
         ModuleId handle = 0;
@@ -44,6 +67,7 @@ namespace DovahHub::Modules
         bool menuRow = false;       // gets a "DovahHub > tab" DovahMenu entry (page-only modules always do)
         std::map<std::string, std::string> sections;  // AddSection: tab id -> block title
         std::map<std::string, std::string> statuses;  // SetSettingStatus: "status" setting key -> text
+        Remote remote;  // DHUB-102
     };
 
     // [a-z0-9_-], 1..32.
@@ -67,6 +91,8 @@ namespace DovahHub::Modules
         // SetSettingStatus: NotFound unless the module's settings have a "status" setting with that key.
         // Not a registry change for Generation(): the page is told directly.
         Result SetStatus(ModuleId a_module, std::string_view a_key, std::string_view a_text, std::string* a_moduleId = nullptr);
+        // DHUB-102: SetRemote. InvalidArgument for malformed JSON (ParseRemote); the last call wins.
+        Result SetRemote(ModuleId a_module, std::string_view a_json);
 
         // PushJson's checks, and the script that delivers it: InvalidArgument for nullptr, over 1 MiB
         // or not JSON; InvalidModule for an unknown module; NotReady before the view exists.

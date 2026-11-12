@@ -2702,5 +2702,15 @@
   "s_4d603e28586f": "Name this device",
   "s_478016a97ceb": "It can look at DovahHub. To use quick actions from it, turn on its Actions in DovahHub's Settings.",
   "s_9559df71ea12": "Paired devices",
-  "s_184d57dd5e38": "Each phone or tablet pairs once with the code and gets its own key. Revoke signs one out; New code signs out all of them. A device can only look until you turn on its Actions."
+  "s_184d57dd5e38": "Each phone or tablet pairs once with the code and gets its own key. Revoke signs one out; New code signs out all of them. A device can only look until you turn on its Actions.",
+  "s_cd3eaca9872d": "the game was loading",
+  "s_16caa691c024": "you were in dialogue",
+  "s_6e52f898a638": "a game menu was open",
+  "s_c9917e8ad30c": "{0} didn't run: {1} for 5 seconds.",
+  "s_7f2d5907852d": "{0} didn't run: too many actions are waiting.",
+  "s_2c4c1c002282": "This device can only look. Turn on its Actions in DovahHub's Settings in the game.",
+  "s_0c1bd78ae5d8": "{0} needs a confirm tap.",
+  "s_b4a7db4d9042": "Not allowed from a phone or tablet.",
+  "s_836a4f927fce": "{0} didn't work.",
+  "s_7a23d9b74b35": "{0}: done."
 }

@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -86,6 +87,8 @@ namespace DovahHub::Core
     DOVAHHUB_API::Result EquipOutfit(const char* a_actor, std::uint32_t a_id);
     DOVAHHUB_API::Result SetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id);
     const char* GetOutfitsJson(const char* a_actor);
+    // DHUB-102: a phone's action waits for the game to allow it (hub/Remote.inc). Any thread; false when too many wait.
+    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run);
     // DHUB-91: the player's loadouts (DovahHub_API.h, from 0.99.0).
     DOVAHHUB_API::Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId);
     DOVAHHUB_API::Result EquipLoadout(const char* a_actor, std::uint32_t a_id);

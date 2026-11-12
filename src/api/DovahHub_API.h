@@ -193,6 +193,16 @@ namespace DOVAHHUB_API
     // PackVersion(0, 99, 0): SaveLoadout, EquipLoadout, GetLoadoutsJson and kMsgLoadoutChanged (the player's loadouts).
     // kMsgOutfitChanged gains the reason "loadout": a loadout that names one of the player's outfits put it on.
     inline constexpr std::uint32_t kHostWithLoadouts = 9900;
+    // PackVersion(0, 99, 0): SetRemote, what a phone or tablet paired with web access may ask of your module.
+    //   - Every browser call through your page's relay now carries "origin":"remote" in the payload DovahHub hands your
+    //     onRequest when it came from a phone or tablet (never from the in-game page or this PC's browser).
+    //   - From a phone or tablet DovahHub passes on only "settings" (your page's settings read), the reads you list, and
+    //     the actions you list; anything else gets {"error":...} without reaching you.
+    //   - An action runs only when that device's Actions switch is on (DovahHub's Settings), and only once the game allows
+    //     it (a save loaded, no game menu open, not in dialogue); one that can't run within 5 seconds is dropped and the
+    //     phone is told why. "confirm": the phone asks first. Your reply's "message" (or "error") is shown on the phone.
+    //   - Actions are also the phone's quick actions on its Now page, unless "quick":false.
+    inline constexpr std::uint32_t kHostWithRemote = 9900;
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;
@@ -562,6 +572,17 @@ namespace DOVAHHUB_API
         // when none. last: the loadout last equipped. {"error":"..."} for another actor, before a save is loaded, or
         // off the game thread. The pointer is valid until the next call on the game thread.
         const char* (*GetLoadoutsJson)(const char* actorKey);
+
+        // ---- appended in 0.99.0: check HasRemote(api) first ------------------------------------------------------
+        // Any thread. What a phone or tablet may ask of your module (see kHostWithRemote above). The last call wins; "{}"
+        // takes everything back. A page-only module puts the same object under "remote" in its module.json.
+        //   {"reads":["status"],
+        //    "actions":[{"request":"dumpAll","title":"Dump all","confirm":true,"confirmText":"Everything not worn goes in.",
+        //                "payload":{"from":"phone"},"quick":true}]}
+        // reads and request: [A-Za-z0-9_.-], 1..64 chars; "setting", "action" and "sectionAction" can't be reads. title: up to
+        // 40 bytes, required. payload: a JSON object up to 2 KiB, sent with the request. At most 32 reads and 16 actions.
+        // InvalidArgument for anything malformed (nothing changes); InvalidModule for an unknown module.
+        Result (*SetRemote)(ModuleId module, const char* remoteJson);
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -626,6 +647,12 @@ namespace DOVAHHUB_API
     inline bool HasLoadouts(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithLoadouts && api->SaveLoadout && api->EquipLoadout && api->GetLoadoutsJson;
+    }
+
+    // True when the host serves SetRemote and tells modules a browser call came from a phone ("origin":"remote").
+    inline bool HasRemote(const DovahHubApi1* api)
+    {
+        return api && api->hostVersionNumber >= kHostWithRemote && api->SetRemote;
     }
 
     inline std::uint32_t PackVersion(std::uint32_t major, std::uint32_t minor, std::uint32_t patch)

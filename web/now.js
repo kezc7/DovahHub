@@ -84,6 +84,10 @@
   }
 
   // ---- DHUB-102: quick actions -------------------------------------------------------------------------------------
+  function canAct() {
+    if (state.canAct !== undefined) return state.canAct !== false;
+    return !(window.__dovahhubWeb && window.__dovahhubWeb.canAct === false);  // this device's Actions, as the page was served
+  }
   function renderActions(actions) {
     $('now-actions-card').hidden = !actions.length;
     const host = $('now-actions');
@@ -91,8 +95,8 @@
     actions.forEach(function (action) {
       const button = el('button', 'hearth-proof-button' + (action.available === false ? ' is-off' : ''), action.title);
       button.type = 'button';
-      button.disabled = action.available === false || state.canAct === false;
-      if (state.canAct === false) DovahHubI18n.setAttribute(button, 'title', P('Turn on Actions for this device in DovahHub’s Settings.'));
+      button.disabled = action.available === false || !canAct();
+      if (!canAct()) DovahHubI18n.setAttribute(button, 'title', P('Turn on Actions for this device in DovahHub’s Settings.'));
       button.addEventListener('click', function () {
         if (action.confirm) { ask(action); return; }
         run(action, false);

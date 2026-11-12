@@ -2702,5 +2702,15 @@
   "s_4d603e28586f": "Nommez cet appareil",
   "s_478016a97ceb": "Il peut consulter DovahHub. Pour y utiliser les actions rapides, activez ses Actions dans les Paramètres de DovahHub.",
   "s_9559df71ea12": "Appareils appairés",
-  "s_184d57dd5e38": "Chaque téléphone ou tablette s'appaire une fois avec le code et reçoit sa propre clé. Révoquer en déconnecte un ; Nouveau code les déconnecte tous. Un appareil peut seulement regarder tant que ses Actions sont désactivées."
+  "s_184d57dd5e38": "Chaque téléphone ou tablette s'appaire une fois avec le code et reçoit sa propre clé. Révoquer en déconnecte un ; Nouveau code les déconnecte tous. Un appareil peut seulement regarder tant que ses Actions sont désactivées.",
+  "s_cd3eaca9872d": "le jeu chargeait",
+  "s_16caa691c024": "vous étiez en dialogue",
+  "s_6e52f898a638": "un menu du jeu était ouvert",
+  "s_c9917e8ad30c": "{0} n'a pas été exécuté : {1} pendant 5 secondes.",
+  "s_7f2d5907852d": "{0} n'a pas été exécuté : trop d'actions attendent.",
+  "s_2c4c1c002282": "Cet appareil peut seulement regarder. Activez ses Actions dans les Paramètres de DovahHub, en jeu.",
+  "s_0c1bd78ae5d8": "{0} doit être confirmé d'un toucher.",
+  "s_b4a7db4d9042": "Non autorisé depuis un téléphone ou une tablette.",
+  "s_836a4f927fce": "{0} n'a pas marché.",
+  "s_7a23d9b74b35": "{0} : fait."
 }

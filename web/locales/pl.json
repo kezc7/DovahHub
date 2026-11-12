@@ -2702,5 +2702,15 @@
   "s_4d603e28586f": "Nazwij to urządzenie",
   "s_478016a97ceb": "Może przeglądać DovahHub. Aby używać szybkich akcji, włącz jego Akcje w Ustawieniach DovahHub.",
   "s_9559df71ea12": "Sparowane urządzenia",
-  "s_184d57dd5e38": "Każdy telefon lub tablet paruje się raz kodem i dostaje własny klucz. Odbierz dostęp wylogowuje jedno urządzenie; Nowy kod wylogowuje wszystkie. Urządzenie może tylko przeglądać, dopóki nie włączysz jego Akcji."
+  "s_184d57dd5e38": "Każdy telefon lub tablet paruje się raz kodem i dostaje własny klucz. Odbierz dostęp wylogowuje jedno urządzenie; Nowy kod wylogowuje wszystkie. Urządzenie może tylko przeglądać, dopóki nie włączysz jego Akcji.",
+  "s_cd3eaca9872d": "gra się wczytywała",
+  "s_16caa691c024": "trwała rozmowa",
+  "s_6e52f898a638": "otwarte było menu gry",
+  "s_c9917e8ad30c": "{0} się nie wykonało: {1} przez 5 sekund.",
+  "s_7f2d5907852d": "{0} się nie wykonało: czeka zbyt wiele akcji.",
+  "s_2c4c1c002282": "To urządzenie może tylko przeglądać. Włącz jego Akcje w Ustawieniach DovahHub w grze.",
+  "s_0c1bd78ae5d8": "{0} wymaga potwierdzenia.",
+  "s_b4a7db4d9042": "Niedozwolone z telefonu ani tabletu.",
+  "s_836a4f927fce": "{0} nie zadziałało.",
+  "s_7a23d9b74b35": "{0}: gotowe."
 }

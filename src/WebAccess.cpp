@@ -490,7 +490,8 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             std::string content = body.str();
             if (rel == "index.html") {
                 // The bridge and what it needs: the session token and the calls it may make.
-                const Json config{ { "token", Token() }, { "calls", BrowserCalls() } };
+                // DHUB-102: whether this device may act, so the Now page greys its quick actions when it can't.
+                const Json config{ { "token", Token() }, { "calls", BrowserCalls() }, { "canAct", Identify(a_req).actions } };
                 const auto inject = "<script>window.__dovahhubWeb=" + config.dump() + ";</script><script src=\"web-bridge.js\"></script>";
                 const auto head = content.find("<head>");
                 content.insert(head == std::string::npos ? 0 : head + 6, inject);

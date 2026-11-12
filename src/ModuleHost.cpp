@@ -616,6 +616,17 @@ namespace DovahHub::ModuleHost
             return out.c_str();
         }
 
+        // DHUB-102: what a phone may ask of a module. Any thread.
+        Result ApiSetRemote(Modules::ModuleId a_module, const char* a_json)
+        {
+            if (!a_json) return Result::InvalidArgument;
+            const std::string_view json(a_json, strnlen(a_json, 64 * 1024 + 1));
+            const auto result = Modules::Modules().SetRemote(a_module, json);
+            const auto module = Modules::Modules().Get(a_module);
+            logger::info("DovahHub: module {} remote requests: {}", module ? module->id : std::string("?"), ResultName(result));
+            return result;
+        }
+
         // DHUB-91: loadouts, with the outfit calls' rules.
         Result ApiSaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_out)
         {
@@ -687,6 +698,7 @@ namespace DovahHub::ModuleHost
                 g_api.SaveLoadout = &ApiSaveLoadout;
                 g_api.EquipLoadout = &ApiEquipLoadout;
                 g_api.GetLoadoutsJson = &ApiGetLoadoutsJson;
+                g_api.SetRemote = &ApiSetRemote;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();
@@ -898,6 +910,9 @@ namespace DovahHub::ModuleHost
             }
             ManifestModule state;
             state.handle = handle;
+            if (manifest.contains("remote") && Modules::Modules().SetRemote(handle, Dump(manifest["remote"])) != Result::Ok) {
+                logger::warn("DovahHub: modules/{}/module.json: \"remote\" isn't what DovahHub_API.h describes; nothing is allowed from phones", folderName);
+            }
             if (manifest.contains("settings") && manifest["settings"].is_object()) {
                 const auto& schema = manifest["settings"];
                 if (Modules::Modules().SetSettings(handle, Dump(schema)) == Result::Ok) {
@@ -1102,7 +1117,41 @@ namespace DovahHub::ModuleHost
         }
         const auto module = text("module").substr(0, 40);
         const auto request = text("request").substr(0, 64);
-        const auto sent = call.contains("payload") ? Dump(call["payload"]) : std::string("{}");
+        auto sent = call.contains("payload") ? Dump(call["payload"]) : std::string("{}");
+        // DHUB-102: a phone or tablet (web access sets these; a page can't). Only the module's listed reads and actions.
+        if (text("origin") == "remote") {
+            const auto found = Modules::Modules().Find(module);
+            const auto verdict = found ? Modules::JudgeRemote(found->remote, request) : Modules::RemoteVerdict::Refused;
+            const bool mayAct = call.value("actions", false);
+            const auto refuse = [&](const std::string& a_why) {
+                Later([token, a_why]() { Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(Json{ { "error", a_why }, { "refused", true } }) + ");"); });
+            };
+            if (verdict == Modules::RemoteVerdict::Refused) {
+                logger::info("DovahHub: module {} request {} from a phone refused: not listed", module, request);
+                return refuse(UiText::Ui("Not allowed from a phone or tablet."));
+            }
+            auto values = Json::parse(sent, nullptr, false);
+            if (!values.is_object()) values = Json::object();
+            values["origin"] = "remote";
+            sent = Dump(values);
+            if (verdict == Modules::RemoteVerdict::Action) {
+                if (!mayAct) return refuse(UiText::Ui("This device can only look. Turn on its Actions in DovahHub's Settings in the game."));
+                const auto listed = std::find_if(found->remote.actions.begin(), found->remote.actions.end(), [&](const auto& a) { return a.request == request; });
+                if (listed->confirm && !values.value("confirmed", false)) return refuse(UiText::Ui("{0} needs a confirm tap.", listed->title));
+                const auto title = listed->title;
+                const auto device = text("device").substr(0, 40);
+                const bool queued = Core::RemoteEnqueue(title, device, [token, module, request, sent]() {
+                    const auto again = Modules::Modules().Find(module);
+                    if (!again || !again->onRequest) return;
+                    const char* raw = again->onRequest(request.c_str(), sent.c_str(), again->user);
+                    auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxPushBytes + 1)), nullptr, false) : Json{ { "error", "unknown request" } };
+                    if (reply.is_discarded()) reply = { { "error", "bad reply" } };
+                    Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(reply) + ");");
+                });
+                if (!queued) refuse(UiText::Ui("{0} didn't run: too many actions are waiting.", title));
+                return;
+            }
+        }
         Later([token, module, request, sent]() {
             // DovahHub's language goes with every "settings" request, so a module can follow it. Read here
             // on the game thread, after a language change the page sent before this call.

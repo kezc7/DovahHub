@@ -226,6 +226,30 @@ int main()
         CHECK(registry.Get(module)->statuses.empty());
     }
 
+    // DHUB-102: what a module lets a phone ask: reads, actions (some to confirm), refused otherwise.
+    {
+        using DovahHub::Modules::JudgeRemote;
+        using DovahHub::Modules::ParseRemote;
+        using DovahHub::Modules::RemoteVerdict;
+        const auto module = registry.Find("stable")->handle;
+        CHECK(registry.Get(module)->remote.reads.empty() && JudgeRemote(registry.Get(module)->remote, "call") == RemoteVerdict::Refused);
+        CHECK(JudgeRemote(registry.Get(module)->remote, "settings") == RemoteVerdict::Read);  // the page's own settings read, always
+        CHECK(registry.SetRemote(module, R"({"reads":["status","horses"],"actions":[{"request":"call","title":"Call horse"},
+            {"request":"release","title":"Release Frost","confirm":true,"confirmText":"Frost goes free.","payload":{"horse":"frost"}},
+            {"request":"rename","title":"Rename","quick":false}]})") == Result::Ok);
+        const auto remote = registry.Get(module)->remote;
+        CHECK(JudgeRemote(remote, "status") == RemoteVerdict::Read && JudgeRemote(remote, "call") == RemoteVerdict::Action);
+        CHECK(JudgeRemote(remote, "setting") == RemoteVerdict::Refused && JudgeRemote(remote, "action") == RemoteVerdict::Refused && JudgeRemote(remote, "sectionAction") == RemoteVerdict::Refused);
+        CHECK(remote.actions[1].confirm && remote.actions[1].payload == R"({"horse":"frost"})" && !remote.actions[2].quick && remote.actions[0].quick);
+        for (const auto* bad : { "[]", "{", R"({"reads":["setting"]})", R"({"reads":["a b"]})", R"({"actions":[{"request":"x"}]})", R"({"actions":[{"request":"x","title":"T","payload":[]}]})",
+                                 R"({"actions":[{"request":"","title":"T"}]})" }) {
+            CHECK(!ParseRemote(bad) && registry.SetRemote(module, bad) == Result::InvalidArgument);
+        }
+        CHECK(registry.Get(module)->remote.actions.size() == 3);  // a bad call changes nothing
+        CHECK(registry.SetRemote(4242, "{}") == Result::InvalidModule);
+        CHECK(registry.SetRemote(module, "{}") == Result::Ok && JudgeRemote(registry.Get(module)->remote, "call") == RemoteVerdict::Refused);
+    }
+
     // Callbacks are only ever called by the caller, with copies.
     CHECK(g_requests == 0);
     std::cout << "PASS module registry: register, duplicate, short descs, groups, settings, sections, statuses, unregister, order\n";
