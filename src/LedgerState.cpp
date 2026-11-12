@@ -337,7 +337,13 @@ namespace DovahHub::Ledger
             runs.push_back({ { "place", r.place }, { "start", r.start }, { "end", r.end }, { "goldIn", r.goldIn }, { "goldOut", r.goldOut }, { "valueIn", r.valueIn },
                              { "valueOut", r.valueOut }, { "bought", r.boughtBefore }, { "cleared", r.cleared } });
         }
-        const Json out = { { "runs", std::move(runs) }, { "nextId", a_state.nextId }, { "session", a_state.session }, { "entries", std::move(entries) }, { "daily", std::move(daily) },
+        // DHUB-111: the run under way, so a save and load inside the dungeon carries on with it.
+        Json openRun = nullptr;
+        if (a_state.inRun) {
+            openRun = { { "place", a_state.open.place }, { "start", a_state.open.start }, { "goldIn", a_state.open.goldIn }, { "valueIn", a_state.open.valueIn },
+                        { "bought", a_state.open.boughtBefore }, { "location", a_state.open.locationKey } };
+        }
+        const Json out = { { "runs", std::move(runs) }, { "openRun", std::move(openRun) }, { "nextId", a_state.nextId }, { "session", a_state.session }, { "entries", std::move(entries) }, { "daily", std::move(daily) },
                            { "notes", std::move(notes) }, { "settings", { { "enabled", a_state.settings.enabled }, { "keepDays", a_state.settings.keepDays } } },
                            { "records", { { "passed10k", a_state.records.passed10k }, { "passed100k", a_state.records.passed100k },
                                           { "biggestPurchase", a_state.records.biggestPurchase }, { "biggestPurchaseName", a_state.records.biggestPurchaseName } } } };
@@ -405,6 +411,16 @@ namespace DovahHub::Ledger
                 r.boughtBefore = Int(row, "bought");
                 r.cleared = row.value("cleared", false);
                 loaded.runs.push_back(std::move(r));
+            }
+            // DHUB-111: a run under way when the game was saved. A record from before has none: no run is open.
+            if (const auto it = json.find("openRun"); it != json.end() && it->is_object()) {
+                loaded.inRun = true;
+                loaded.open.place = Text(*it, "place", 120);
+                loaded.open.start = Days(*it, "start");
+                loaded.open.goldIn = Int(*it, "goldIn");
+                loaded.open.valueIn = Int(*it, "valueIn");
+                loaded.open.boughtBefore = Int(*it, "bought");
+                loaded.open.locationKey = Text(*it, "location", 120);
             }
             const auto& settings = json.at("settings");
             loaded.settings.enabled = settings.value("enabled", true);

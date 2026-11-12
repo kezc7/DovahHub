@@ -23,4 +23,6 @@ assert(main.includes('{ "dovahhubLedgerGet", OnWebLedgerGet }') && main.includes
 assert(/void Tick\(\)[\s\S]{0,700}WatchRuns\(player\);/.test(inc) && /HasKeywordString\("LocTypeDungeon"\) \|\| a_location->HasKeywordString\("LocTypeClearable"\)/.test(inc), 'a run: into a dungeon interior');
 assert(/if \(!cell->IsExteriorCell\(\) && IsDungeon\(location\) && !state\.inRun\)[\s\S]{0,400}\} else if \(cell->IsExteriorCell\(\) && state\.inRun\)/.test(inc), 'out to any exterior');
 assert(/module\.sections\.find\("ledger"\)/.test(inc) && inc.includes('out["netWorth"] = worth;'), 'Assets: "ledger" rows from other mods count in the net worth');
+// DHUB-111: a run under way survives a load; its location comes back from its saved key, so 'cleared' still counts.
+assert(inc.includes('state.open.locationKey = location ? FormKey(location) : std::string();') && /if \(!runLocation && !state\.open\.locationKey\.empty\(\)\)[\s\S]{0,160}As<RE::BGSLocation>\(\)/.test(inc), 'a run under way survives a load, with its location');
 console.log('PASS ledger: the sink only records, drained on the game thread, rolled up at save, a session per load, Your Story moments');

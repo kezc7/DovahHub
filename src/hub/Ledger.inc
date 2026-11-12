@@ -302,8 +302,8 @@
             return false;
         }
 
-        // Each wardrobe poll: going into a dungeon's interior starts a run; coming out to any exterior ends it. A run
-        // isn't saved across a load: going in again starts a new one.
+        // Each wardrobe poll: going into a dungeon's interior starts a run; coming out to any exterior ends it. A run under
+        // way is in the co-save (DHUB-111), so loading a save made inside the dungeon carries on with it.
         void WatchRuns(RE::PlayerCharacter* a_player)
         {
             auto* cell = a_player->GetParentCell();
@@ -317,8 +317,14 @@
                 runLocation = location;
                 const char* name = location && location->GetName() ? location->GetName() : "";
                 BeginRun(state, name, now, GoldCarried(a_player), CarriedValue(a_player));
+                state.open.locationKey = location ? FormKey(location) : std::string();
                 logger::info("DovahHub: ledger run began in {}", name);
             } else if (cell->IsExteriorCell() && state.inRun) {
+                // After a load the location comes from the run's saved key.
+                if (!runLocation && !state.open.locationKey.empty()) {
+                    auto* form = FormFromKey(state.open.locationKey);
+                    runLocation = form ? form->As<RE::BGSLocation>() : nullptr;
+                }
                 const bool cleared = runLocation && runLocation->IsCleared();
                 const bool kept = EndRun(state, now, GoldCarried(a_player), CarriedValue(a_player), cleared);
                 logger::info("DovahHub: ledger run in {} ended{}", state.runs.empty() ? std::string() : state.runs.back().place, kept ? "" : " (nothing to show)");
@@ -438,7 +444,8 @@
             }
             const std::lock_guard lock{ mutex };
             state = std::move(loaded);
-            logger::info("DovahHub: ledger loaded: {} entries, {} daily totals", state.entries.size(), state.daily.size());
+            logger::info("DovahHub: ledger loaded: {} entries, {} daily totals{}", state.entries.size(), state.daily.size(),
+                         state.inRun ? ", a run in " + state.open.place + " under way" : std::string());
         }
 
         void Revert()

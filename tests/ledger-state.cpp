@@ -137,8 +137,25 @@ int main()
             EndRun(runs, 200.5 + i, 10, 0, false);
         }
         CHECK(runs.runs.size() == kMaxRuns);
+
+        // DHUB-111: a save and load inside the dungeon carries on with the run under way.
+        BeginRun(runs, "Bleak Falls Barrow", 300.0, 500, 1000);
+        runs.open.locationKey = "Skyrim.esm|0001A2B3";
+        State midRun;
+        CHECK(Decode(Encode(runs), midRun) && midRun.inRun && midRun.open.place == "Bleak Falls Barrow" && midRun.open.start == 300.0 &&
+              midRun.open.goldIn == 500 && midRun.open.valueIn == 1000 && midRun.open.boughtBefore == runs.open.boughtBefore && midRun.open.locationKey == "Skyrim.esm|0001A2B3");
+        CHECK(Encode(midRun) == Encode(runs));
+        const auto before = midRun.runs.size();
+        CHECK(EndRun(midRun, 300.4, 900, 1200, true) && midRun.runs.size() == before && midRun.runs.back().Haul() == 400 + 200 - midRun.runs.back().boughtBefore);
+        // Saved outside a run: none open after the load. A record from 0.99.0 or before has no "openRun": none open either.
+        State outside;
+        CHECK(Decode(Encode(midRun), outside) && !outside.inRun);
+        auto old = nlohmann::json::parse(Encode(runs));
+        old.erase("openRun");
+        State fromOld;
+        CHECK(Decode(old.dump(), fromOld) && !fromOld.inRun && fromOld.runs.size() == runs.runs.size());
     }
-    std::cout << "PASS a run: gold found plus value carried out, less a day's trading before; several cells one run; best hauls" << std::endl;
+    std::cout << "PASS a run: gold found plus value carried out, less a day's trading before; several cells one run; best hauls; a run under way survives a save and load" << std::endl;
 
     // The co-save round trip; a malformed record changes nothing.
     const auto text = Encode(state);

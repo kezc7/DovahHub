@@ -111,6 +111,7 @@ namespace DovahHub::Ledger
         double start = 0, end = 0;
         std::int64_t goldIn = 0, goldOut = 0, valueIn = 0, valueOut = 0, boughtBefore = 0;
         bool cleared = false;
+        std::string locationKey;  // DHUB-111: the open run's location (DovahHub's FormKey), so "cleared" is known after a load
         std::int64_t Haul() const { return (goldOut - goldIn) + (valueOut - valueIn) - boughtBefore; }
     };
 
