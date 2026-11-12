@@ -393,6 +393,9 @@ namespace DovahGameThread
         {
             auto& s = S();
             const auto runtime = REL::Module::IsVR() ? Runtime::VR : REL::Module::IsAE() ? Runtime::AE : Runtime::SE;
+            // Once, before anything can fail: which game this is and which relocations the pump uses for it.
+            const auto game = REL::Module::get().version();
+            SKSE::log::info("{}: game-thread pump: game {}.{}.{}, relocations {}", s.name, game.major(), game.minor(), game.patch(), RuntimeName(runtime));
             const auto expected = SiteFor(runtime);
             const auto loopId = expected.loopId, updateId = expected.updateId;
             auto callOffset = expected.callOffset;

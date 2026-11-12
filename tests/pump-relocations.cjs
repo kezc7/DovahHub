@@ -26,6 +26,12 @@ assert(/const auto runtime = REL::Module::IsVR\(\) \? Runtime::VR : REL::Module:
 assert(header.includes('const auto at = FindUpdateCall(reinterpret_cast<const std::uint8_t*>(loop), kLoopScanBytes, loop, update);') &&
        header.includes('if (at == kNoCall) {'), 'found by its target when not at its offset, or nothing written');
 num('kCallOffsetVR');
+// The first line on each install says which game and which relocations, before anything can fail.
+{
+  const install = header.slice(header.indexOf('inline bool InstallHook(std::string& a_why)'));
+  const line = install.indexOf('SKSE::log::info("{}: game-thread pump: game {}.{}.{}, relocations {}", s.name, game.major(), game.minor(), game.patch(), RuntimeName(runtime));');
+  assert(line > 0 && line < install.indexOf('HasIds('), 'the game and its relocations are logged first');
+}
 
 const library = process.env.DOVAH_ADDRESS_LIBRARY ||
   '<modlist>/mods/Address Library for SKSE Plugins/SKSE/Plugins/versionlib-1-6-1170-0.bin';
