@@ -860,6 +860,7 @@
                     WardrobePollSituations();
                     PlayerAutoOutfitTick(false);
                     LoadoutsImpl::Tick();
+                    LedgerImpl::Tick();
                     SeenPeopleTick();
                 });
             }

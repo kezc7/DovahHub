@@ -1,0 +1,405 @@
+    // ---- DHUB-104/105/106: the Ledger, where the gold goes ------------------------------------------------
+    // The rules are LedgerState.h's. Here: the gold watcher (an event sink that only records the change, the game time
+    // and the open-menu flags into a lock-guarded ring), the drain on the game thread that finds the place and the
+    // merchant and classifies, the co-save record, Your Story's moments, siblings' entries, and the page.
+    namespace LedgerImpl
+    {
+        using namespace DovahHub::Ledger;
+        using Json = nlohmann::json;
+
+        constexpr std::uint32_t kRecord = 0x4C444752;  // LDGR
+        constexpr std::uint32_t kMaxBytes = 4 * 1024 * 1024;
+        constexpr std::size_t kRingSize = 512;
+        constexpr std::uint64_t kQuestWindowMs = 3000;
+
+        // What the sink records: nothing more.
+        struct Raw
+        {
+            double days = 0;
+            std::int64_t amount = 0;  // gold: + to the player, - from; 0 for an item record
+            std::uint32_t flags = 0;
+            std::uint64_t tick = 0;
+            // An item that moved during barter (amount 0): its base form, count and direction.
+            RE::FormID item = 0;
+            std::int32_t count = 0;
+            bool toPlayer = false;
+        };
+
+        std::mutex ringMutex;
+        std::deque<Raw> ring;
+        std::atomic<std::uint64_t> lastQuestTick{ 0 };
+        std::atomic<std::uint64_t> dropped{ 0 };
+
+        std::mutex mutex;  // the state: the drain and the page on the game thread, the co-save on its own
+        State state;
+        std::atomic<std::uint64_t> epoch{ 1 };
+        // Game thread only.
+        bool barterWasOpen = false;
+        std::int64_t lastBounty = -1;
+
+        std::uint32_t MenuFlags()
+        {
+            std::uint32_t flags = 0;
+            auto* ui = RE::UI::GetSingleton();
+            if (!ui) return flags;
+            if (ui->IsMenuOpen(RE::BarterMenu::MENU_NAME)) flags |= kBarter;
+            if (ui->IsMenuOpen(RE::TrainingMenu::MENU_NAME)) flags |= kTraining;
+            if (ui->IsMenuOpen(RE::ContainerMenu::MENU_NAME) || ui->IsMenuOpen("LootMenu")) flags |= kContainer;  // LootMenu: QuickLoot
+            if (ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) flags |= kDialogue;
+            return flags;
+        }
+
+        class Sink final : public RE::BSTEventSink<RE::TESContainerChangedEvent>, public RE::BSTEventSink<RE::TESQuestStageEvent>
+        {
+        public:
+            RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
+            {
+                if (!a_event || a_event->itemCount <= 0 || a_event->oldContainer == a_event->newContainer) return RE::BSEventNotifyControl::kContinue;
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                if (!player) return RE::BSEventNotifyControl::kContinue;
+                const auto me = player->GetFormID();
+                const bool in = a_event->newContainer == me, out = a_event->oldContainer == me;
+                if (!in && !out) return RE::BSEventNotifyControl::kContinue;
+                auto* object = RE::TESForm::LookupByID<RE::TESBoundObject>(a_event->baseObj);
+                if (!object) return RE::BSEventNotifyControl::kContinue;
+                Raw raw;
+                raw.flags = MenuFlags();
+                raw.tick = GetTickCount64();
+                if (auto* calendar = RE::Calendar::GetSingleton()) raw.days = calendar->GetDaysPassed();
+                if (object->IsGold()) {
+                    raw.amount = in ? a_event->itemCount : -static_cast<std::int64_t>(a_event->itemCount);
+                    if (in && !a_event->oldContainer && a_event->reference) raw.flags |= kWorld;
+                } else if (raw.flags & kBarter) {
+                    raw.item = a_event->baseObj;
+                    raw.count = a_event->itemCount;
+                    raw.toPlayer = in;
+                } else {
+                    return RE::BSEventNotifyControl::kContinue;
+                }
+                const std::lock_guard lock{ ringMutex };
+                if (ring.size() >= kRingSize) {
+                    ring.pop_front();
+                    ++dropped;
+                }
+                ring.push_back(raw);
+                return RE::BSEventNotifyControl::kContinue;
+            }
+
+            RE::BSEventNotifyControl ProcessEvent(const RE::TESQuestStageEvent*, RE::BSTEventSource<RE::TESQuestStageEvent>*) override
+            {
+                lastQuestTick = GetTickCount64();
+                return RE::BSEventNotifyControl::kContinue;
+            }
+        };
+
+        void Register()
+        {
+            static Sink sink;
+            if (auto* events = RE::ScriptEventSourceHolder::GetSingleton()) {
+                events->AddEventSink<RE::TESContainerChangedEvent>(&sink);
+                events->AddEventSink<RE::TESQuestStageEvent>(&sink);
+                logger::info("DovahHub: ledger (gold) sink registered");
+            }
+        }
+
+        std::string PlaceName(RE::PlayerCharacter* a_player)
+        {
+            if (auto* location = a_player->GetCurrentLocation(); location && location->GetName() && *location->GetName()) return location->GetName();
+            if (auto* cell = a_player->GetParentCell(); cell && cell->GetName() && *cell->GetName()) return cell->GetName();
+            return {};
+        }
+
+        std::string SpeakerName()
+        {
+            auto* topics = RE::MenuTopicManager::GetSingleton();
+            if (!topics) return {};
+            const auto speaker = topics->speaker.get();
+            const char* name = speaker ? speaker->GetDisplayFullName() : nullptr;
+            return name && *name ? name : "";
+        }
+
+        std::int64_t Bounty(RE::PlayerCharacter* a_player)
+        {
+            std::int64_t total = 0;
+            for (const auto& [faction, gold] : a_player->GetPlayerRuntimeData().crimeGoldMap) {
+                (void)faction;
+                total += static_cast<std::int64_t>(gold.violentCur + gold.nonViolentCur);
+            }
+            return total;
+        }
+
+        std::int64_t GoldCarried(RE::PlayerCharacter* a_player)
+        {
+            std::int64_t gold = 0;
+            for (const auto& [object, entry] : a_player->GetInventory([](RE::TESBoundObject& o) { return o.IsGold(); })) {
+                if (object && entry.first > 0) gold += entry.first;
+            }
+            return gold;
+        }
+
+        void TellStory(const std::vector<Moment>& a_moments)
+        {
+            for (const auto& moment : a_moments) {
+                const Json json{ { "kind", moment.kind }, { "key", moment.key }, { "subject", moment.subject }, { "value", (std::min<std::int64_t>)(moment.value, 1000000) } };
+                std::string why;
+                auto read = DovahHub::Biography::ReadModuleMoment("ledger", json.dump(), &why);
+                if (!read) {
+                    logger::info("DovahHub: ledger story moment not told: {}", why);
+                    continue;
+                }
+                if (DovahHub::Biography::Accept(*read) == DovahHub::Biography::ModuleAnswer::Ok) {
+                    DovahHub::Biography::Tell(std::move(*read), &DovahHub::Core::GameDate);
+                }
+            }
+        }
+
+        void SendState();
+
+        // Game thread: the ring's records become entries.
+        void Drain()
+        {
+            std::deque<Raw> taken;
+            {
+                const std::lock_guard lock{ ringMutex };
+                taken.swap(ring);
+            }
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            auto* ui = RE::UI::GetSingleton();
+            if (!g_saveReady.load() || !player || !player->Is3DLoaded()) return;
+            const bool barterOpen = ui && ui->IsMenuOpen(RE::BarterMenu::MENU_NAME);
+            std::vector<Moment> moments;
+            const auto bounty = Bounty(player);
+            const bool bountyDropped = lastBounty >= 0 && bounty < lastBounty;
+            lastBounty = bounty;
+            if (!taken.empty()) {
+                const auto place = PlaceName(player);
+                const auto who = SpeakerName();
+                const auto quest = lastQuestTick.load();
+                std::int64_t balance = GoldCarried(player);
+                // The balance after each change, counted back from now.
+                std::int64_t after = balance;
+                std::vector<std::int64_t> balances(taken.size(), 0);
+                for (std::size_t i = taken.size(); i-- > 0;) {
+                    balances[i] = after;
+                    after -= taken[i].amount;
+                }
+                std::vector<ItemMove> items;
+                const std::lock_guard lock{ mutex };
+                for (std::size_t i = 0; i < taken.size(); ++i) {
+                    const auto& raw = taken[i];
+                    if (raw.amount == 0) {
+                        auto* object = RE::TESForm::LookupByID<RE::TESBoundObject>(raw.item);
+                        if (!object) continue;
+                        const char* name = object->GetName();
+                        items.push_back({ name && *name ? name : "Item", raw.count, static_cast<std::int64_t>(object->GetGoldValue()) * raw.count, raw.toPlayer });
+                        continue;
+                    }
+                    Change change;
+                    change.days = raw.days;
+                    change.amount = raw.amount;
+                    change.balance = balances[i];
+                    change.flags = raw.flags;
+                    if (quest && raw.tick >= quest && raw.tick - quest <= kQuestWindowMs) change.flags |= kQuest;
+                    if (quest && quest > raw.tick && quest - raw.tick <= kQuestWindowMs) change.flags |= kQuest;
+                    if (bountyDropped && raw.amount < 0) change.flags |= kBounty;
+                    change.place = place;
+                    change.who = (raw.flags & (kBarter | kTraining | kDialogue)) ? who : "";
+                    change.items = std::move(items);
+                    items.clear();
+                    auto earned = Add(state, change);
+                    moments.insert(moments.end(), earned.begin(), earned.end());
+                }
+            }
+            if (barterWasOpen && !barterOpen) {
+                const std::lock_guard lock{ mutex };
+                auto closed = CloseOpen(state);
+                moments.insert(moments.end(), closed.begin(), closed.end());
+            }
+            barterWasOpen = barterOpen;
+            if (!moments.empty()) TellStory(moments);
+            if (!taken.empty() || !moments.empty()) SendState();
+        }
+
+        // ---- DHUB-106: siblings' entries ---------------------------------------------------------------------------
+        struct Pending
+        {
+            std::string module, json;
+        };
+        std::mutex pendingMutex;
+        std::deque<Pending> pending;
+
+        // Game thread: a sibling's entry, a moment after its gold change (so the change is in the ledger first).
+        void Match(const Pending& a_entry)
+        {
+            const auto json = Json::parse(a_entry.json, nullptr, false);
+            if (!json.is_object()) return;
+            const auto amount = json.value("amount", static_cast<std::int64_t>(0));
+            const auto category = json.value("category", std::string("other"));
+            const auto note = json.value("note", std::string());
+            const auto key = json.value("key", std::string());
+            auto* calendar = RE::Calendar::GetSingleton();
+            const double now = calendar ? calendar->GetDaysPassed() : 0;
+            Drain();  // the gold change it names may still be in the ring
+            bool labelled = false;
+            {
+                const std::lock_guard lock{ mutex };
+                labelled = Label(state, a_entry.module, category, note, key, amount, now);
+            }
+            logger::info("DovahHub: ledger entry from {} ({} {}): {}", a_entry.module, category, amount, labelled ? "labelled a gold change" : "kept for Assets");
+            SendState();
+        }
+
+        // Any thread. The JSON is copied and queued; matched on the game thread.
+        DOVAHHUB_API::Result Accept(const std::string& a_module, const char* a_json)
+        {
+            if (!a_json) return DOVAHHUB_API::Result::InvalidArgument;
+            const std::string text(a_json, strnlen(a_json, 4096 + 1));
+            if (text.size() > 4096) return DOVAHHUB_API::Result::InvalidArgument;
+            const auto json = Json::parse(text, nullptr, false);
+            if (!json.is_object()) return DOVAHHUB_API::Result::InvalidArgument;
+            const auto category = json.value("category", std::string());
+            if (category.empty() || category.size() > 32 || category.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_") != std::string::npos) return DOVAHHUB_API::Result::InvalidArgument;
+            if (json.contains("amount") && !json["amount"].is_number_integer()) return DOVAHHUB_API::Result::InvalidArgument;
+            if (json.contains("note") && (!json["note"].is_string() || json["note"].get<std::string>().size() > 120)) return DOVAHHUB_API::Result::InvalidArgument;
+            if (json.contains("key") && (!json["key"].is_string() || json["key"].get<std::string>().size() > 120)) return DOVAHHUB_API::Result::InvalidArgument;
+            if (!g_saveReady.load()) return DOVAHHUB_API::Result::NoSave;
+            {
+                const std::lock_guard lock{ pendingMutex };
+                if (pending.size() >= 64) return DOVAHHUB_API::Result::Busy;
+                pending.push_back({ a_module, text });
+            }
+            DovahHub::GameThread::After(std::chrono::milliseconds(150), []() {
+                std::deque<Pending> taken;
+                {
+                    const std::lock_guard lock{ pendingMutex };
+                    taken.swap(pending);
+                }
+                for (const auto& entry : taken) Match(entry);
+            });
+            return DOVAHHUB_API::Result::Ok;
+        }
+
+        // ---- the page ---------------------------------------------------------------------------------------------
+        std::string pageRange = "week", pageCategory = "all";
+
+        void SendState()
+        {
+            if (!g_viewApi || !PageShowing()) return;
+            auto* calendar = RE::Calendar::GetSingleton();
+            const double now = calendar ? calendar->GetDaysPassed() : 0;
+            Json view;
+            {
+                const std::lock_guard lock{ mutex };
+                view = Query(state, pageRange, pageCategory, now, 200, 0);
+            }
+            view["epoch"] = epoch.load();
+            view["now"] = now;
+            view["available"] = g_saveReady.load();
+            // Dates in the game's calendar, for the rows and the days the chart spans.
+            for (auto& row : view["rows"]) row["date"] = DovahHub::Core::GameDate(row.value("days", 0.0));
+            if (!view["balance"].empty()) {
+                view["firstDate"] = DovahHub::Core::GameDate(view["balance"].front()[0].get<double>());
+            }
+            DovahHub::Core::RunScript("window.dovahhubSetLedger && window.dovahhubSetLedger(" + view.dump(-1, ' ', false, Json::error_handler_t::replace) + ");");
+        }
+
+        void Change(const std::string& a_payload)
+        {
+            const auto request = Json::parse(a_payload, nullptr, false);
+            if (!request.is_object()) return;
+            const auto action = request.value("action", std::string());
+            if (action == "view") {
+                const auto range = request.value("range", std::string("week"));
+                if (range == "session" || range == "week" || range == "all") pageRange = range;
+                const auto category = request.value("category", std::string("all"));
+                if (category.size() <= 32) pageCategory = category;
+            } else if (action == "settings") {
+                const std::lock_guard lock{ mutex };
+                if (request.contains("enabled") && request["enabled"].is_boolean()) state.settings.enabled = request["enabled"].get<bool>();
+                if (request.contains("keepDays") && request["keepDays"].is_number_unsigned()) state.settings.keepDays = (std::min)(request["keepDays"].get<std::uint32_t>(), 100000u);
+            }
+            Drain();
+            SendState();
+        }
+
+        // ---- co-save ----------------------------------------------------------------------------------------------
+        void Save(SKSE::SerializationInterface* a_intfc)
+        {
+            const std::lock_guard lock{ mutex };
+            if (auto* calendar = RE::Calendar::GetSingleton()) RollUp(state, calendar->GetDaysPassed());
+            const auto text = Encode(state);
+            if (text.size() > kMaxBytes || !a_intfc->OpenRecord(kRecord, 1) || !a_intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
+                logger::error("DovahHub: ledger co-save write failed");
+            }
+        }
+
+        void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length)
+        {
+            if (a_version != 1 || a_length > kMaxBytes) return;
+            std::string text(a_length, '\0');
+            State loaded;
+            if (a_intfc->ReadRecordData(text.data(), a_length) != a_length || !Decode(text, loaded)) {
+                logger::warn("DovahHub: invalid ledger co-save record ignored");
+                return;
+            }
+            const std::lock_guard lock{ mutex };
+            state = std::move(loaded);
+            logger::info("DovahHub: ledger loaded: {} entries, {} daily totals", state.entries.size(), state.daily.size());
+        }
+
+        void Revert()
+        {
+            {
+                const std::lock_guard lock{ ringMutex };
+                ring.clear();
+            }
+            const std::lock_guard lock{ mutex };
+            state = {};
+            epoch.fetch_add(1);
+            barterWasOpen = false;
+            lastBounty = -1;
+        }
+
+        // A save loaded or a new game began: a new session.
+        void AfterLoad()
+        {
+            {
+                const std::lock_guard lock{ mutex };
+                ++state.session;
+            }
+            DovahHub::GameThread::Defer([]() {
+                if (auto* player = RE::PlayerCharacter::GetSingleton()) lastBounty = Bounty(player);
+                const std::lock_guard lock{ ringMutex };
+                ring.clear();  // loading moves gold about; none of it is spending
+            });
+        }
+
+        void Tick()
+        {
+            bool any = false;
+            {
+                const std::lock_guard lock{ ringMutex };
+                any = !ring.empty();
+            }
+            auto* ui = RE::UI::GetSingleton();
+            const bool barterOpen = ui && ui->IsMenuOpen(RE::BarterMenu::MENU_NAME);
+            if (any || barterOpen != barterWasOpen) Drain();
+        }
+    }
+
+    void OnWebLedgerGet(const char* a_payload)
+    {
+        const std::string payload = a_payload && *a_payload ? a_payload : "{}";
+        DovahHub::GameThread::Defer([payload]() {
+            auto request = nlohmann::json::parse(payload, nullptr, false);
+            if (!request.is_object()) request = nlohmann::json::object();
+            request["action"] = "view";
+            LedgerImpl::Change(request.dump());
+        });
+    }
+
+    void OnWebLedgerChange(const char* a_payload)
+    {
+        const std::string payload = a_payload ? a_payload : "";
+        DovahHub::GameThread::Defer([payload]() { LedgerImpl::Change(payload); });
+    }

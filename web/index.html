@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="family.css">
   <link rel="stylesheet" href="loadouts.css">
+  <link rel="stylesheet" href="ledger.css">
   <link rel="stylesheet" href="story.css">
   <link rel="stylesheet" href="together.css">
   <link rel="stylesheet" href="talk.css">
@@ -245,6 +246,7 @@
           <button type="button" data-group="journey" class="hearth-route-tab" data-route="story" data-module="story" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-library"/></svg><span><span data-i18n="s_b10528f5a3ba">Your Story</span></span></button>
           <button type="button" data-group="journey" class="hearth-route-tab" data-route="quests" data-module="quests" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-quests"/></svg><span><span data-i18n="s_eca701b5e1d8">Quests</span></span></button>
           <button type="button" data-group="journey" class="hearth-route-tab" data-route="map" data-module="map" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-map"/></svg><span><span data-i18n="s_ab478f3efc84">Map</span></span></button>
+          <button type="button" data-group="journey" class="hearth-route-tab" data-route="ledger" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#st-gold"/></svg><span><span data-i18n="s_1aa2f31ee7cc">Ledger</span></span></button>
           <button type="button" data-group="collections" class="hearth-route-tab" data-route="library" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-library"/></svg><span><span data-i18n="s_b8100f5ba8bd">Library</span></span></button>
           <button type="button" data-group="collections" class="hearth-route-tab" data-route="bestiary" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-bestiary"/></svg><span><span data-i18n="s_3126495af049">Kill Log</span></span></button>
           <button type="button" data-group="collections" class="hearth-route-tab" data-route="museum" role="tab" aria-selected="false" id="museum-tab" hidden><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-museum"/></svg><span><span data-i18n="s_69d9f3e5ae95">Museum</span></span></button>
@@ -1678,6 +1680,78 @@
               <div><dt><span data-i18n="s_ac9539d9ff34">Skill milestones</span></dt><dd id="journey-fact-skill">0</dd></div>
               <div><dt><span data-i18n="s_9fef2589e534">First entry</span></dt><dd id="journey-fact-since">&mdash;</dd></div>
             </dl>
+          </aside>
+        </div>
+      </section>
+      <!-- ================================ LEDGER =============================== -->
+      <!-- DHUB-104/105/107: every change to your gold, with charts. Filled by ledger.js. -->
+      <section class="hearth-route" data-route-panel="ledger" aria-label="DovahHub ledger" data-i18n-aria-label="s_b837a7c1d63a" hidden>
+        <div class="hearth-workspace hearth-workspace--loot">
+          <aside class="hearth-panel hearth-rail-panel">
+            <div class="hearth-panel-heading"><span data-i18n="s_1aa2f31ee7cc">Ledger</span></div>
+            <nav class="hearth-rail" id="ledger-rail" aria-label="Ledger categories" data-i18n-aria-label="s_61a37c3ca550">
+              <button type="button" class="hearth-rail-item is-selected" data-ledger-category="all"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#st-gold"/></svg><span><b><span data-i18n="s_82d180593b66">All gold</span></b><small><span data-i18n="s_8dfadfa7b4d4">This character</span></small></span><small class="hearth-rail-count" data-ledger-count="all">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="trade"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#cat-all"/></svg><span><b><span data-i18n="s_b0811e470d6b">Trade</span></b></span><small class="hearth-rail-count" data-ledger-count="trade">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="training"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-skills"/></svg><span><b><span data-i18n="s_b6fe7f5e7917">Training</span></b></span><small class="hearth-rail-count" data-ledger-count="training">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="loot"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-loot"/></svg><span><b><span data-i18n="s_e8fef4b91ca3">Loot</span></b></span><small class="hearth-rail-count" data-ledger-count="loot">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="found"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#ui-search"/></svg><span><b><span data-i18n="s_bbba84135de6">Found</span></b></span><small class="hearth-rail-count" data-ledger-count="found">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="reward"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#nav-quests"/></svg><span><b><span data-i18n="s_2f4f4b7fbc81">Rewards</span></b></span><small class="hearth-rail-count" data-ledger-count="reward">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="payment"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#ui-gold"/></svg><span><b><span data-i18n="s_44357ae55a21">Payments</span></b></span><small class="hearth-rail-count" data-ledger-count="payment">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="fines"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#st-resist"/></svg><span><b><span data-i18n="s_de8ce29ca219">Fines</span></b></span><small class="hearth-rail-count" data-ledger-count="fines">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="stashed"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#cat-misc"/></svg><span><b><span data-i18n="s_73eaa90f2c4a">Stashed</span></b></span><small class="hearth-rail-count" data-ledger-count="stashed">0</small></button>
+              <button type="button" class="hearth-rail-item" data-ledger-category="other"><svg class="hearth-rail-item__icon" aria-hidden="true"><use href="#cat-misc"/></svg><span><b><span data-i18n="s_6e6a6f2086bb">Other</span></b></span><small class="hearth-rail-count" data-ledger-count="other">0</small></button>
+              <div id="ledger-rail-modules"></div>
+            </nav>
+            <div class="hearth-rail-note">
+              <svg class="hearth-rail-sigil" viewBox="0 0 64 100" aria-hidden="true"><use href="#emblem"/></svg>
+              <div class="hearth-rail-note__text">
+                <div><span data-i18n="s_a9749253c369">Coin</span></div>
+                <small><span data-i18n="s_a49485be645c">Every septim in and out, and why.</span></small>
+              </div>
+            </div>
+          </aside>
+
+          <section class="hearth-panel hearth-list-panel" aria-label="Ledger entries" data-i18n-aria-label="s_cfe64f10af96">
+            <div class="hearth-panel-toolbar">
+              <div>
+                <h2><span data-i18n="s_9c9216a34a58">Where the gold goes</span></h2>
+                <p class="hearth-panel-description"><span data-i18n="s_5d2d54552593">Every change to your gold, newest first, saved with your game.</span></p>
+              </div>
+              <div class="hearth-toolbar-side">
+                <div class="hearth-companion-filters" id="ledger-range">
+                  <button type="button" class="hearth-filter-chip" data-ledger-range="session"><span data-i18n="s_48c2a13dc621">This session</span></button>
+                  <button type="button" class="hearth-filter-chip is-selected" data-ledger-range="week"><span data-i18n="s_7b72883e078a">This week</span></button>
+                  <button type="button" class="hearth-filter-chip" data-ledger-range="all"><span data-i18n="s_dbad49d89123">All time</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="wf-ledger-charts">
+              <canvas id="ledger-balance" class="wf-ledger-balance" width="900" height="220" aria-label="Gold by game day" data-i18n-aria-label="s_5a0d38858af5"></canvas>
+              <canvas id="ledger-bars" class="wf-ledger-bars" width="520" height="220" aria-label="Earned and spent by category" data-i18n-aria-label="s_835182f61ac9"></canvas>
+            </div>
+            <div class="wf-ledger-legend"><span><i class="is-line"></i><span data-i18n="s_dd93b8979363">Gold, by game day</span></span><span><i class="is-in"></i><span data-i18n="s_257f305b043a">Earned</span></span><span><i class="is-out"></i><span data-i18n="s_c0d3c936adcd">Spent</span></span></div>
+            <div class="hearth-table-head wf-ledger-head">
+              <span><span data-i18n="s_19172e9e47fe">Entry</span></span><span class="wf-ledger-num"><span data-i18n="s_c57604db5869">Gold</span></span><span><span data-i18n="s_525f61b67292">Where</span></span><span><span data-i18n="s_769bb19e615b">When</span></span>
+            </div>
+            <div class="hearth-list" id="ledger-list" aria-live="polite"></div>
+          </section>
+
+          <aside class="hearth-panel hearth-detail-panel" id="ledger-side-panel">
+            <div class="hearth-detail-kicker"><span data-i18n="s_48c2a13dc621">This session</span></div>
+            <dl class="hearth-facts">
+              <div><dt><span data-i18n="s_257f305b043a">Earned</span></dt><dd id="ledger-fact-earned">0</dd></div>
+              <div><dt><span data-i18n="s_c0d3c936adcd">Spent</span></dt><dd id="ledger-fact-spent">0</dd></div>
+              <div><dt><span data-i18n="s_41c7b362177b">Best sale</span></dt><dd id="ledger-fact-best">&mdash;</dd></div>
+            </dl>
+            <div id="ledger-assets" hidden></div>
+            <div id="ledger-runs" hidden></div>
+            <div class="hearth-rule"></div>
+            <div class="hearth-detail-kicker"><span data-i18n="s_c7f73bb54d92">Settings</span></div>
+            <label class="wf-family-check"><input type="checkbox" id="ledger-enabled"><span data-i18n="s_b9a11919c0f3">Keep a ledger of my gold</span></label>
+            <label class="wf-family-field"><span data-i18n="s_ac7e682e7b5a">Keep each entry for</span><select class="hearth-select" id="ledger-keep">
+              <option value="30"><span data-i18n="s_4c75c86fafa3">30 game days</span></option><option value="90"><span data-i18n="s_705ddb165f9b">90 game days</span></option><option value="365"><span data-i18n="s_133ff6f032fa">A game year</span></option><option value="0"><span data-i18n="s_a91bcce893b5">Always</span></option>
+            </select></label>
+            <p class="hearth-detail-note"><span data-i18n="s_5529866bfc61">Older entries are added into daily totals, so the charts keep them. The category comes from what you were doing when the gold changed: trading, training, looting, a quest or a conversation.</span></p>
           </aside>
         </div>
       </section>
@@ -4138,6 +4212,7 @@
           if (route === 'settings') showMenuKey();
           if (route === 'story' && window.dovahhubStoryEnter) window.dovahhubStoryEnter();
           if (route === 'homes' && window.dovahhubHomesEnter) window.dovahhubHomesEnter();
+          if (route === 'ledger' && window.dovahhubLedgerEnter) window.dovahhubLedgerEnter();
           if (route === 'wheels' && window.dovahhubWheelsEnter) window.dovahhubWheelsEnter();
           if (route === 'milestones' && window.dovahhubMilestonesEnter) window.dovahhubMilestonesEnter();
         }
@@ -12635,6 +12710,7 @@
       if (window.dovahhubTalkReset) window.dovahhubTalkReset();
       if (window.dovahhubCardClosed) window.dovahhubCardClosed();
       if (window.dovahhubHomesReset) window.dovahhubHomesReset();
+      if (window.dovahhubLedgerReset) window.dovahhubLedgerReset();
       if (window.dovahhubMilestonesReset) window.dovahhubMilestonesReset();
       clearPersonOBody();
       if (window.dovahhubStoryClosed) window.dovahhubStoryClosed();
@@ -12650,6 +12726,7 @@
       if (window.dovahhubFamilyReset) window.dovahhubFamilyReset();
       if (window.dovahhubPlayerOutfitsReset) window.dovahhubPlayerOutfitsReset();
       if (window.dovahhubStoryClosed) window.dovahhubStoryClosed();
+      if (window.dovahhubLedgerReset) window.dovahhubLedgerReset();
       if (window.dovahhubCardClosed) window.dovahhubCardClosed();
       clearPersonOBody();
       containerLoading = true;
@@ -14373,6 +14450,7 @@
   <script src="family.js"></script>
   <script src="player-outfits.js"></script>
   <script src="loadouts.js"></script>
+  <script src="ledger.js"></script>
   <script src="story.js"></script>
   <script src="together.js"></script>
   <script src="talk.js"></script>

@@ -325,6 +325,7 @@
         DovahHub::Talk::Save(a_intfc);
         DovahHub::Homes::Save(a_intfc);
         LoadoutsImpl::Save(a_intfc);
+        LedgerImpl::Save(a_intfc);
     }
 
     void OnCosaveLoad(SKSE::SerializationInterface* a_intfc)
@@ -370,6 +371,8 @@
                 DovahHub::Homes::Load(a_intfc, version, length);
             } else if (type == 0x4C4F5554) {  // LOUT: loadouts
                 LoadoutsImpl::Load(a_intfc, version, length);
+            } else if (type == 0x4C444752) {  // LDGR: the ledger
+                LedgerImpl::Load(a_intfc, version, length);
             }
         }
     }
@@ -397,6 +400,7 @@
         DovahHub::Family::Revert();
         DovahHub::PlayerOutfits::Revert();
         LoadoutsImpl::Revert();
+        LedgerImpl::Revert();
         {
             const std::lock_guard lock{ g_bestiaryMutex };
             g_bestiary.clear();

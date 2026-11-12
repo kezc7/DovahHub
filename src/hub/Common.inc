@@ -31,6 +31,16 @@
         void Tick();
         void AfterLoad();  // a save loaded or a new game began: DovahWheel's slices (DHUB-93)
     }
+    // DHUB-104..107: the Ledger (hub/Ledger.inc).
+    namespace LedgerImpl
+    {
+        void Save(SKSE::SerializationInterface* a_intfc);
+        void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length);
+        void Revert();
+        void AfterLoad();
+        void Tick();
+        void Register();
+    }
     // This character's choices, kept in the co-save. Written by game-thread work (rank and wardrobe
     // saves from the page's tasks and the module API, which refuses other threads, and the legacy
     // import) and by the co-save load and revert callbacks; read by those and the save callback.

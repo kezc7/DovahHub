@@ -31,6 +31,7 @@ using DovahHub::Ui;
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
 #include "LoadoutState.h"
+#include "LedgerState.h"
 #include "IconKey.h"
 #include "OStimInterface.h"
 #include "RuntimeCompatibility.h"
@@ -127,6 +128,7 @@ namespace
 #include "hub/Wardrobe.inc"
 #include "hub/PageCalls.inc"
 #include "hub/Loadouts.inc"
+#include "hub/Ledger.inc"
 #include "hub/Wheels.inc"
     void OnDataLoaded()
     {
@@ -227,6 +229,8 @@ namespace
             { "dovahhubPlayerOutfitChange", OnWebPlayerOutfitChange },
             { "dovahhubLoadoutsGet", OnWebLoadoutsGet },
             { "dovahhubLoadoutChange", OnWebLoadoutChange },
+            { "dovahhubLedgerGet", OnWebLedgerGet },
+            { "dovahhubLedgerChange", OnWebLedgerChange },
             { "dovahhubWardrobeSearch", OnWebWardrobeSearch },
             { "dovahhubWardrobeSave", OnWebWardrobeSave },
             { "dovahhubWardrobeDelete", OnWebWardrobeDelete },
@@ -414,6 +418,7 @@ namespace
             static ActivateSink activateSink;
             scriptEvents->AddEventSink<RE::TESActivateEvent>(&activateSink);
             logger::info("DovahHub: loot (activation) sink registered for world pickups");
+            LedgerImpl::Register();
         } else {
             logger::error("DovahHub: failed to register loot sink; Loot history will stay empty");
         }
@@ -606,6 +611,7 @@ namespace
             if (g_saveReady.load()) DovahHub::Family::OnLoaded();  // DHUB-79: kMsgFamilyChanged {"reason":"load"}
             if (g_saveReady.load()) DovahHub::GameThread::Defer([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
             if (g_saveReady.load()) LoadoutsImpl::AfterLoad();
+            if (g_saveReady.load()) LedgerImpl::AfterLoad();
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("save loaded");
@@ -628,6 +634,7 @@ namespace
             DovahHub::Homes::SetReady(true);
             DovahHub::Family::OnLoaded();  // DHUB-79: a new game's family is empty; modules hear {"reason":"load"}
             LoadoutsImpl::AfterLoad();
+            LedgerImpl::AfterLoad();
             ShowServedFolderWarning();
             ResetMcm();
             ResetLootHistory("new game");

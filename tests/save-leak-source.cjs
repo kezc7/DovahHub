@@ -13,7 +13,7 @@ const revert = body(main, 'void OnCosaveRevert(SKSE::SerializationInterface*)');
 const pairs = { 'SaveBestiary(': 'g_bestiary.clear();', 'SaveJourney(': 'g_journey.clear();', 'SaveModuleLibrary(': 'g_moduleLibrary.clear();',
   'SaveEncounters(': 'g_encounters.clear();', 'SaveSeenPeople(': 'g_seenPeople.clear();', 'Family::Save(': 'Family::Revert();',
   'PlayerOutfits::Save(': 'PlayerOutfits::Revert();', 'Biography::Save(': 'Biography::Revert();', 'Together::Save(': 'Together::Revert();',
-  'Scrapbook::Save(': 'Scrapbook::Revert();', 'Talk::Save(': 'Talk::Revert();', 'Homes::Save(': 'Homes::Revert();', 'LoadoutsImpl::Save(': 'LoadoutsImpl::Revert();', 'kChoicesRecord': 'g_saveRanks.clear();' };
+  'Scrapbook::Save(': 'Scrapbook::Revert();', 'Talk::Save(': 'Talk::Revert();', 'Homes::Save(': 'Homes::Revert();', 'LoadoutsImpl::Save(': 'LoadoutsImpl::Revert();', 'LedgerImpl::Save(': 'LedgerImpl::Revert();', 'kChoicesRecord': 'g_saveRanks.clear();' };
 for (const [written, cleared] of Object.entries(pairs)) {
   assert(save.includes(written), 'saved: ' + written);
   assert(revert.includes(cleared), written + ' is cleared on Revert by ' + cleared);

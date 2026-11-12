@@ -54,7 +54,7 @@
     }
     const when = state.options.dates ? (row.dateEnd && row.dateEnd !== row.date ? DovahHubI18n.join([N(row.date), ' – ', N(row.dateEnd)]) : N(row.date)) : '';
     // Another mod's moment is labelled with that mod's tab.
-    const kind = row.kind === 'module' ? ((window.dovahhubModuleTitle && window.dovahhubModuleTitle(row.module)) || P('Another mod')) : kinds[row.kind];
+    const kind = row.kind === 'module' ? (row.module === 'ledger' ? P('Ledger') : (window.dovahhubModuleTitle && window.dovahhubModuleTitle(row.module)) || P('Another mod')) : kinds[row.kind];  // DHUB-105: the Ledger's own moments
     item.appendChild(el('small', '', dotted([when, kind || P('Observed event'), row.location])));
     item.appendChild(el('p', '', (N(row.text) || row.subject || DovahHubI18n.message("s_c66fcdaa1e54"))));
     // A line someone in the quest said to the player.

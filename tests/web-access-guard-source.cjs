@@ -24,7 +24,7 @@ const BROWSER = [
   'dovahhubCharge', 'dovahhubFamilyChange', 'dovahhubFamilyGet', 'dovahhubFamilySearch', 'dovahhubGetArms', 'dovahhubGetHomes',
   'dovahhubGetImage', 'dovahhubGetMods', 'dovahhubGetMuseum', 'dovahhubGetOBodyPreset', 'dovahhubGetStats', 'dovahhubGetStory',
   'dovahhubGetTalk', 'dovahhubGetTogether', 'dovahhubHomesAction', 'dovahhubImportLegacyChoices', 'dovahhubInventoryAction',
-  'dovahhubItemDetail', 'dovahhubItemIcon', 'dovahhubKeyOwner', 'dovahhubLibraryAction', 'dovahhubLoadoutChange', 'dovahhubLoadoutsGet', 'dovahhubLog', 'dovahhubMagicAction', 'dovahhubMarkPortraitsKnown',
+  'dovahhubItemDetail', 'dovahhubItemIcon', 'dovahhubKeyOwner', 'dovahhubLedgerChange', 'dovahhubLedgerGet', 'dovahhubLibraryAction', 'dovahhubLoadoutChange', 'dovahhubLoadoutsGet', 'dovahhubLog', 'dovahhubMagicAction', 'dovahhubMarkPortraitsKnown',
   'dovahhubMenuText', 'dovahhubModuleCall', 'dovahhubModuleFiles', 'dovahhubModuleSections', 'dovahhubMuseumPage', 'dovahhubPingNative',
   'dovahhubPlayerOutfitChange', 'dovahhubPlayerOutfitsGet', 'dovahhubRemovePortrait', 'dovahhubSaveSettings', 'dovahhubSetAlchemyProbe',
   'dovahhubSetAlchemyScreen', 'dovahhubSetAutoPortraits', 'dovahhubSetBarterTest', 'dovahhubSetContainerTest', 'dovahhubSetCraftingTakeover',
