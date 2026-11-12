@@ -1590,6 +1590,9 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 .wf-suite-table tr.is-absent th, .wf-suite-table tr.is-absent td { color: var(--muted); }
 .wf-suite-table tr.is-warning td:last-child { color: var(--accent, #d98b5f); }
 .wf-suite-table tr.is-other th { font-style: italic; }
+/* DHUB-81: mod.itemIcon on module pages. The placeholder is the plain misc icon, dimmed. */
+.wf-item-icon { width: 1.25em; height: 1.25em; fill: currentColor; vertical-align: -0.2em; }
+.wf-item-icon--none { opacity: .35; color: var(--muted); }
 /* DHUB-74: Diagnostics > Run self-test. The box DovahHub's own preview check draws and captures in, and the list. */
 .wf-selftest .hearth-proof-button { margin-top: .6rem; }
 .wf-selftest-stage { width: 200px; height: 200px; margin: .8rem 0; border: 1px solid var(--line-soft); }

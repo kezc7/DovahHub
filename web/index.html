@@ -3162,6 +3162,15 @@
       return item.subtype ? SUBTYPES[item.subtype].icon : (ITEM_ICONS[item.category] || 'cat-misc');
     }
 
+    // DHUB-81: the same icons for module pages (modules.js, mod.itemIcon). found false: a plain placeholder.
+    window.dovahhubItemIconSvg = function (info, className) {
+      const found = !!(info && info.found);
+      const id = !found ? 'cat-misc' : info.subtype && SUBTYPES[info.subtype] ? SUBTYPES[info.subtype].icon : (ITEM_ICONS[info.category] || 'cat-misc');
+      const svg = icon(id, (className ? className + ' ' : '') + 'wf-item-icon' + (found ? '' : ' wf-item-icon--none'));
+      svg.dataset.icon = found ? id : '';
+      return svg;
+    };
+
     const tooltip = document.createElement('div');
     tooltip.className = 'hearth-tooltip';
     tooltip.setAttribute('role', 'tooltip');

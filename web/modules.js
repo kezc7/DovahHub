@@ -70,7 +70,71 @@
       // or {status: "failed", reason}. The preview must be showing; the picture is the frame's centre, never scaled up.
       capturePreview: function (handle, size) {
         return window.dovahhubModuleCapturePreview(handle, size);
+      },
+      // DHUB-81 (DovahHub 0.98.5): itemIcon(element, formKey, className) puts the item's icon in element, from the
+      // icons DovahHub's own lists use (by its Inventory category and kind). A plain placeholder shows at once, and
+      // stays when DovahHub has no icon for it (no such item, or outside the game). Promise of true when it found one.
+      itemIcon: function (element, formKey, className) {
+        return itemIconInto(element, formKey, className);
       }
+    });
+  }
+
+  // ---- mod.itemIcon: one native read per form key for the page's life, asked in batches (a list asking for many
+  // icons at once is one call). ----
+  const ITEM_KEY = /^[^|\\/:*?"<>]{1,100}\|(0x)?[0-9A-Fa-f]{1,8}$/;
+  const itemIconCache = new Map();  // key -> Promise of {found, category, subtype}
+  const itemIconAsks = new Map();   // token -> {resolvers, timer}
+  let itemIconBatch = null, itemIconNext = 0;
+  function flushItemIcons() {
+    const batch = itemIconBatch;
+    itemIconBatch = null;
+    const keys = Array.from(batch.keys());
+    for (let i = 0; i < keys.length; i += 200) {
+      const part = new Map(keys.slice(i, i + 200).map(function (key) { return [key, batch.get(key)]; }));
+      const token = 'ii-' + pageToken + '-' + (++itemIconNext);
+      const timer = setTimeout(function () {
+        itemIconAsks.delete(token);
+        part.forEach(function (resolve, key) { itemIconCache.delete(key); resolve({ found: false }); });  // asked again next time
+      }, CALL_TIMEOUT_MS);
+      itemIconAsks.set(token, { part: part, timer: timer });
+      window.dovahhubItemIcon(JSON.stringify({ token: token, keys: Array.from(part.keys()) }));
+    }
+  }
+  function itemIconInfo(key) {
+    if (typeof key !== 'string' || !ITEM_KEY.test(key)) return Promise.resolve({ found: false });
+    if (itemIconCache.has(key)) return itemIconCache.get(key);
+    const promise = new Promise(function (resolve) {
+      if (typeof window.dovahhubItemIcon !== 'function') { resolve({ found: false }); return; }
+      if (!itemIconBatch) { itemIconBatch = new Map(); setTimeout(flushItemIcons, 0); }
+      itemIconBatch.set(key, resolve);
+    });
+    itemIconCache.set(key, promise);
+    return promise;
+  }
+  window.dovahhubItemIconReply = function (token, rows) {
+    const ask = itemIconAsks.get(token);
+    if (!ask) return;
+    itemIconAsks.delete(token);
+    clearTimeout(ask.timer);
+    const byKey = new Map((Array.isArray(rows) ? rows : []).filter(function (r) { return r && typeof r.key === 'string'; }).map(function (r) { return [r.key, r]; }));
+    ask.part.forEach(function (resolve, key) {
+      const row = byKey.get(key);
+      resolve(row && row.found ? { found: true, category: String(row.category || ''), subtype: String(row.subtype || '') } : { found: false });
+    });
+  };
+  function itemIconInto(element, formKey, className) {
+    if (!element || typeof window.dovahhubItemIconSvg !== 'function') return Promise.resolve(false);
+    const draw = function (info) {
+      element.replaceChildren(window.dovahhubItemIconSvg(info, className));
+      element.dataset.itemKey = String(formKey);
+    };
+    draw({ found: false });
+    return itemIconInfo(formKey).then(function (info) {
+      // A newer call for another item owns the element now.
+      if (element.dataset.itemKey !== String(formKey)) return false;
+      draw(info);
+      return !!info.found;
     });
   }
 

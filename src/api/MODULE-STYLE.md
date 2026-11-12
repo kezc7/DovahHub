@@ -148,6 +148,20 @@ if (result === 'Ok') {
 - Make one capture at a time, of the preview that is showing. A capture is the centre of the frame in the shape you ask for, scaled down, never up: ask for the frame's size or smaller. `{width: 0, height: 0}` keeps the frame's size.
 - Limits per module per session: 2 loaded actors copied live (a third request is `Refused`: ask with `base`), and 48 different looks built from records (the same look again reuses its copy). Handles are dropped on every load and when DovahHub closes, so ask again on `tabShown`.
 
+## Item icons
+
+From DovahHub 0.98.5, `mod.itemIcon(element, formKey, className)` puts an item's icon in `element`. It uses the same icons as DovahHub's own lists (Inventory, Loot), chosen by the item's Inventory category and kind (a sword, a ring, a potion...). `formKey` is the usual `"Plugin.esp|0x1234"`.
+
+```js
+const cell = row.querySelector('.icon');
+mod.itemIcon(cell, 'Skyrim.esm|0x12EB7', 'my-icon').then(found => { /* false: the placeholder stays */ });
+```
+
+- A dimmed placeholder (the plain misc icon) shows at once, so rows don't jump. It stays when DovahHub has no icon for the key: the item isn't in the load order, the key isn't a form key, or the page isn't in the game.
+- Each key is asked for once for the page's life, and keys asked for together are asked in one call, so a list of 200 items costs one or two.
+- Calling it again on the same element for another item replaces the icon; a late answer for the old item is ignored.
+- The icon is an SVG with the classes `wf-item-icon` (and `wf-item-icon--none` for the placeholder) plus your `className`. It takes `currentColor`, so it follows your text's colour and the theme.
+
 ## Controller
 
 DovahHub drives the controller for your page; you don't need any input code.

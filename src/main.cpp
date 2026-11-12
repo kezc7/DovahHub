@@ -102,6 +102,7 @@ namespace
 #include "hub/PeopleNearby.inc"
 #include "hub/PersonSurface.inc"
 #include "hub/ModulePreviews.inc"
+#include "hub/ItemIcons.inc"
 #include "hub/FreezeProbes.inc"
 #include "hub/Loot.inc"
 #include "hub/Character.inc"
@@ -244,6 +245,7 @@ namespace
             { "dovahhubCaptureModulePreview", OnWebCaptureModulePreview },
             { "dovahhubSelfTestRun", OnWebSelfTestRun },
             { "dovahhubSelfTestPage", OnWebSelfTestPage },
+            { "dovahhubItemIcon", OnWebItemIcon },
             { "dovahhubCardPicture", OnWebCardPicture },
             { "dovahhubSaveCard", OnWebSaveCard },
             { "dovahhubSetPeopleRect", OnWebSetPeopleRect },
