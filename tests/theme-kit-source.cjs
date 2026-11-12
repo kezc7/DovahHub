@@ -65,7 +65,7 @@ assert(!/<div class="hearth-setting-label">/.test(index) && index.includes("labe
 assert(index.includes("toggle.className = 'hearth-toggle dv-toggle';") && index.includes("track.className = 'hearth-toggle__track dv-toggle__track';"));
 assert(modules.includes("row.className = 'hearth-setting-row dv-setting-row';") && modules.includes("label.className = 'hearth-setting-label dv-setting-row__label';"));
 // DHUB-70: the kit's art and fixed colours wear the theme too. SVG data can't read a var(), so each of DovahHub's
-// themes carries its own corners and select arrow. Since DHUB-85 (The player's answers to the 0.97.6 look questions) the whole
+// themes carries its own corners and select arrow. Since DHUB-85 (the answers to the 0.97.6 look questions) the whole
 // corner is the theme's accent, in the kit's shapes, and the arrow is DovahHub's own off-white wedge in every theme.
 // Nothing gold is left for a module's tab.
 assert(/body \{[\s\S]*?--dv-ring: 0 0 \.9rem rgba\(var\(--dv-accent-rgb\), \.35\);[\s\S]*?\}/.test(themes), 'the pad ring is composed again from the theme\'s accent');
