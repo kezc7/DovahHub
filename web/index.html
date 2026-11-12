@@ -11921,7 +11921,7 @@
     let selectedBestiaryKey = null;
 
     function bestiaryKey(entry) {
-      return entry.name + '|' + entry.race;
+      return entry.name + '|' + entry.race + (entry.raceKey ? '|' + entry.raceKey : '');  // DHUB-108: two race forms, one name
     }
 
     function setBestiaryFact(id, value) {
@@ -11951,7 +11951,7 @@
 
     function showBestiaryDetails(entry) {
       showBestiaryDamage(entry);
-      if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('bestiary', entry ? { name: entry.name, race: entry.race || '' } : null);
+      if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('bestiary', entry ? Object.assign({ name: entry.name, race: entry.race || '' }, entry.raceKey ? { raceKey: entry.raceKey } : {}) : null);
       setBestiaryFact('bestiary-detail-name', entry ? entry.name : '—');
       setBestiaryFact('bestiary-detail-kind', entry ? [entry.category, entry.race].filter(Boolean).join(' · ') : DovahHubI18n.message("s_3797d2e0d394"));
       setBestiaryFact('bestiary-detail-kills', entry ? entry.kills.toLocaleString('en-US') + (entry.kills === 1 ? ' time' : ' times') : '—');
@@ -12068,7 +12068,8 @@
           lastDays: Number.isFinite(e.lastDays) ? e.lastDays : 0,
           lastDate: text(e.lastDate),
           lastLocation: text(e.lastLocation),
-          damage: bestiaryDamage(e.damage)
+          damage: bestiaryDamage(e.damage),
+          raceKey: typeof e.raceKey === 'string' && /^[^|]{1,100}\|0x[0-9A-F]{1,8}$/.test(e.raceKey) ? e.raceKey : ''  // DHUB-108
         };
       });
       latestBestiaryDropped = payload && Number.isFinite(payload.dropped) ? payload.dropped : 0;

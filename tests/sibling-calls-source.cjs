@@ -41,7 +41,15 @@ assert(/pending\.push_back\(\{ a_module, text \}\)/.test(accept) && /GameThread:
 assert(main.includes('NowImpl::g_moduleSections = NowImpl::ModuleSections;') && /if \(DovahHub::Web::Clients\(\) == 0\) \{[\s\S]{0,80}return;  \/\/ nobody is watching/.test(now), 'no "now" ask without the snapshot running');
 assert(/if \(!sections\.ShouldAsk\(module\.id, now\)\) continue;/.test(now), 'each module at most once a second');
 // DHUB-108: the foe keys, beside the names.
-assert(/const auto keys = Core::BestiaryKeys\(name, race\);\s*if \(!keys\.first\.empty\(\)\) ask\["raceKey"\] = keys\.first;\s*if \(!keys\.second\.empty\(\)\) ask\["baseKey"\] = keys\.second;/.test(host), 'the bestiary request carries raceKey and, for a unique, baseKey');
-assert(read('src/hub/Bestiary.inc').includes('if (keys.second.empty() && base && base->IsUnique())'), 'baseKey only for a unique foe');
-assert(read('src/hub/CoSave.inc').includes("kBestiaryKeysRecord = 'BKEY';"), 'kept in a record of their own, so the bestiary record stays as it was');
+assert(/const auto keys = Core::BestiaryKeys\(name, race, raceKey\);\s*if \(!keys\.first\.empty\(\)\) ask\["raceKey"\] = keys\.first;\s*if \(!keys\.second\.empty\(\)\) ask\["baseKey"\] = keys\.second;/.test(host), 'the bestiary request carries raceKey and, for a unique, baseKey');
+// DovahDamage's rules (DHUB-108's comment): recorded at the kill, never guessed from a race name; the victim's race at
+// the kill; baseKey only for a unique, a leveled unique's real NPC; raceKey part of an entry's identity.
+const bestiary = read('src/hub/Bestiary.inc'), core = read('src/hub/Core.inc'), cosave = read('src/hub/CoSave.inc');
+const lookup = core.slice(core.indexOf('std::pair<std::string, std::string> BestiaryKeys('), core.indexOf('std::pair<std::string, std::string> BestiaryKeys(') + 700);
+assert(!/GetFormArray<RE::TESRace>|GetName\(\)/.test(lookup) && /entry\.raceKey == a_raceKey\) return \{ entry\.raceKey, entry\.baseKey \}/.test(lookup), 'the keys are the entry\'s own; a race name is never looked up');
+assert(/const auto\* race = victim->GetRace\(\);[\s\S]{0,1600}const std::string raceKey = race && race->GetFile\(0\) \? DovahHub::ApiKey\(FormKey\(race\)\)/.test(bestiary), 'raceKey: the victim\'s race at the kill, in the API\'s form');
+assert(/if \(!base \|\| !base->IsUnique\(\)\) return \{\};[\s\S]{0,200}if \(\(base->GetFormID\(\) >> 24\) == 0xFF\) npc = base->GetRootFaceNPC\(\);\s*if \(!npc \|\| \(npc->GetFormID\(\) >> 24\) == 0xFF \|\| !npc->GetFile\(0\)\) return \{\};/.test(bestiary), 'baseKey: only a unique; a leveled one\'s root face NPC; no file, no key');
+assert(/return entry\.name == displayName && entry\.race == raceName && entry\.raceKey == raceKey;[\s\S]{0,300}entry\.raceKey\.empty\(\);/.test(bestiary), 'two race forms with one name are two entries; an older entry takes its next kill\'s key');
+assert(cosave.includes("kBestiaryKeysRecord = 'BKEY';") && cosave.includes('OpenRecord(kBestiaryKeysRecord, 2)') && /g_bestiary\[at\]\.name != row\[1\][\s\S]{0,80}g_bestiary\[at\]\.race != row\[2\]/.test(cosave), 'kept in a record of their own, matched to its entry by place, name and race');
+assert(core.includes('add("bestiary.keys"') && core.includes("isn't a unique NPC from a plugin"), 'the self-test checks each key names its form, never a 0xFF one');
 console.log('PASS sibling calls: AddMapLayer and AddLedgerEntry appended, layers asked only while on, "now" only while watched, the foe keys');

@@ -109,9 +109,8 @@
             if (a_world.empty()) {
                 auto* player = RE::PlayerCharacter::GetSingleton();
                 a_world = player ? RootWorldKey(player->GetWorldspace()) : std::string();
-            } else {
-                // The API's key form back to DovahHub's own ("Skyrim.esm|0x3C" -> "Skyrim.esm|0000003C").
-                if (auto* form = FormFromKey(a_world)) a_world = FormKey(form);
+            } else if (auto* form = FormFromKey(a_world)) {
+                a_world = RootWorldKey(form->As<RE::TESWorldSpace>());  // Core::MapPinsJson made it DovahHub's key form
             }
             Json out = { { "worldspace", a_world.empty() ? std::string() : DovahHub::ApiKey(a_world) }, { "layers", Json::array() } };
             if (a_world.empty()) return out.dump();

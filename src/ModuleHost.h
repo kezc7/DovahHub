@@ -88,7 +88,7 @@ namespace DovahHub::Core
     DOVAHHUB_API::Result SetSituationOutfit(const char* a_actor, DOVAHHUB_API::Situation a_situation, std::uint32_t a_id);
     const char* GetOutfitsJson(const char* a_actor);
     // DHUB-108: a Kill Log entry's foe keys (race, and base NPC for a unique), in the API's form. Game thread.
-    std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race);
+    std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race, const std::string& a_raceKey);
     // DHUB-98: GetMapPinsJson. Game thread.
     std::string MapPinsJson(const std::string& a_world);
     // The self-test's 0.99.0 steps, {"steps":[{"step","result","detail"}]}. Game thread.

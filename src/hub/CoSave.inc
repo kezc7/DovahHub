@@ -46,28 +46,38 @@
                  WriteCosaveString(a_intfc, entry.lastLocation);
         }
         logger::info("DovahHub: bestiary saved ({} entries{})", count, ok ? "" : ", write failed");
-        // DHUB-108: the foe keys, in a record of their own.
-        nlohmann::json keys = nlohmann::json::object();
-        for (const auto& [entry, pair] : g_bestiaryKeys) keys[entry] = { pair.first, pair.second };
+        // DHUB-108: the foe keys, in a record of their own: [name, race, raceKey, baseKey] per keyed entry, in the
+        // bestiary's order, so loading matches each to its entry by place and checks the name and race.
+        nlohmann::json keys = nlohmann::json::array();
+        for (std::size_t i = 0; i < g_bestiary.size(); ++i) {
+            const auto& entry = g_bestiary[i];
+            if (!entry.raceKey.empty() || !entry.baseKey.empty()) keys.push_back({ i, entry.name, entry.race, entry.raceKey, entry.baseKey });
+        }
         const auto text = keys.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-        if (!a_intfc->OpenRecord(kBestiaryKeysRecord, 1) || !a_intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
+        if (!a_intfc->OpenRecord(kBestiaryKeysRecord, 2) || !a_intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
             logger::error("DovahHub: bestiary keys could not be written to the co-save");
         }
     }
 
     void LoadBestiaryKeys(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length)
     {
-        if (a_version != 1 || a_length > 4 * 1024 * 1024) return;
+        // Version 2 (0.99.0). Version 1 was only in builds before the first 0.99.0 beta: dropped.
+        if (a_version != 2 || a_length > 4 * 1024 * 1024) return;
         std::string text(a_length, '\0');
         if (a_intfc->ReadRecordData(text.data(), a_length) != a_length) return;
         const auto keys = nlohmann::json::parse(text, nullptr, false);
-        if (!keys.is_object()) return;
-        const std::lock_guard lock{ g_bestiaryMutex };
-        for (const auto& [entry, pair] : keys.items()) {
-            if (pair.is_array() && pair.size() == 2 && pair[0].is_string() && pair[1].is_string() && g_bestiaryKeys.size() < 10000) {
-                g_bestiaryKeys[entry] = { pair[0].get<std::string>().substr(0, 120), pair[1].get<std::string>().substr(0, 120) };
-            }
+        if (!keys.is_array()) return;
+        const std::lock_guard lock{ g_bestiaryMutex };  // the bestiary record is written, so read, before this one
+        std::size_t kept = 0;
+        for (const auto& row : keys) {
+            if (!row.is_array() || row.size() != 5 || !row[0].is_number_unsigned() || !row[1].is_string() || !row[2].is_string() || !row[3].is_string() || !row[4].is_string()) continue;
+            const auto at = row[0].get<std::size_t>();
+            if (at >= g_bestiary.size() || g_bestiary[at].name != row[1].get<std::string>() || g_bestiary[at].race != row[2].get<std::string>()) continue;
+            g_bestiary[at].raceKey = row[3].get<std::string>().substr(0, 120);
+            g_bestiary[at].baseKey = row[4].get<std::string>().substr(0, 120);
+            ++kept;
         }
+        logger::info("DovahHub: bestiary keys loaded ({} of {} entries keyed)", kept, g_bestiary.size());
     }
 
     void LoadBestiary(SKSE::SerializationInterface* a_intfc, std::uint32_t version)
@@ -434,7 +444,6 @@
         {
             const std::lock_guard lock{ g_bestiaryMutex };
             g_bestiary.clear();
-            g_bestiaryKeys.clear();
             g_recordedDeaths.clear();
             g_bestiaryDropped = 0;
         }

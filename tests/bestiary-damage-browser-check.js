@@ -44,5 +44,21 @@ module.exports = async function () {
   await wait(20);
   verify(fact('bestiary-damage-kills') === '0' && fact('bestiary-damage-dealt') === '0' && fact('bestiary-damage-biggest') === '8' &&
          fact('bestiary-damage-first') === '—', 'bad values become 0 or a dash');
+
+  // DHUB-108: two race forms with one name (NordRace, NordRaceVampire) are two rows; the section request names the
+  // selected one by its raceKey; an entry from before 0.99.0 has none and sends none.
+  const asked = [], realFor = window.dovahhubModuleSectionsFor;
+  window.dovahhubModuleSectionsFor = (tab, who) => { asked.push({ tab, who }); if (realFor) realFor(tab, who); };
+  window.dovahhubSetBestiary({ entries: [Object.assign({ name: 'Bandit', race: 'Nord', kills: 9, raceKey: 'Skyrim.esm|0x13746' }, base),
+    Object.assign({ name: 'Bandit', race: 'Nord', kills: 5, raceKey: 'Skyrim.esm|0x88794' }, base),
+    Object.assign({ name: 'Bandit', race: 'Nord', kills: 2 }, base)], dropped: 0 });
+  await wait(30);
+  const banditRows = Array.from(document.querySelectorAll('#bestiary-list .hearth-list-row'));
+  verify(banditRows.length === 3, 'two race forms with one name, and an older entry, are three rows');
+  for (const row of banditRows) { row.click(); await wait(20); }
+  const keysAsked = asked.filter(a => a.tab === 'bestiary' && a.who).slice(-3).map(a => a.who.raceKey || '');
+  verify(keysAsked.slice().sort().join() === ',Skyrim.esm|0x13746,Skyrim.esm|0x88794', 'each row asks with its own raceKey, the older one with none: ' + keysAsked.join(' / '));
+  verify(document.querySelectorAll('#bestiary-list .hearth-list-row.is-selected').length === 1, 'and only the clicked one is selected');
+  window.dovahhubModuleSectionsFor = realFor;
   return checks;
 };

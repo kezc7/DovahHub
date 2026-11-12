@@ -513,22 +513,19 @@ namespace DovahHub::Core
         return Result::Ok;
     }
 
-    // DHUB-108: a Kill Log entry's keys; for a kill from before 0.99.0, the first race with that name.
-    std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race)
+    // DHUB-108: a Kill Log entry's keys, as recorded at its kills: the page names the entry by name, race and the
+    // raceKey it was sent. An entry from before 0.99.0 has none until its next kill; a race name is never looked up.
+    std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race, const std::string& a_raceKey)
     {
-        {
-            const std::lock_guard lock{ g_bestiaryMutex };
-            if (const auto it = g_bestiaryKeys.find(BestiaryKeyOf(a_name, a_race)); it != g_bestiaryKeys.end()) return it->second;
-        }
-        if (auto* data = RE::TESDataHandler::GetSingleton(); data && !a_race.empty()) {
-            for (auto* race : data->GetFormArray<RE::TESRace>()) {
-                if (race && race->GetName() && a_race == race->GetName()) return { ApiKey(FormKey(race)), std::string() };
-            }
+        const std::lock_guard lock{ g_bestiaryMutex };
+        for (const auto& entry : g_bestiary) {
+            if (entry.name == a_name && entry.race == a_race && entry.raceKey == a_raceKey) return { entry.raceKey, entry.baseKey };
         }
         return {};
     }
 
-    std::string MapPinsJson(const std::string& a_world) { return AtlasImpl::PinsJson(a_world); }
+    // The API's key form ("Skyrim.esm|0x3C") and DovahHub's own both work.
+    std::string MapPinsJson(const std::string& a_world) { return AtlasImpl::PinsJson(a_world.empty() ? a_world : CanonicalKey(a_world)); }
 
     // The self-test's 0.99.0 steps (SelfTestChecks.cpp): each reads state back and changes nothing. Game thread.
     std::string SelfTestFeaturesJson()
@@ -605,6 +602,33 @@ namespace DovahHub::Core
             const bool ok = pins.is_object() && pins.value("worldspace", std::string()).size() && pins.contains("layers") && pins["layers"].is_array();
             add("atlas.pins", ok, ok ? std::format("GetMapPinsJson answers for {}: {} layers from other mods", pins["worldspace"].get<std::string>(), pins["layers"].size())
                                      : "GetMapPinsJson's answer isn't what the API describes");
+        }
+
+        // The Kill Log's foe keys (DHUB-108): each names a race, and each baseKey a unique NPC from a plugin (for a
+        // leveled unique, the real NPC, never its 0xFF stand-in).
+        {
+            std::vector<std::pair<std::string, std::string>> keyed;
+            std::size_t total = 0;
+            {
+                const std::lock_guard lock{ g_bestiaryMutex };
+                total = g_bestiary.size();
+                for (const auto& entry : g_bestiary) {
+                    if (!entry.raceKey.empty()) keyed.emplace_back(entry.raceKey, entry.baseKey);
+                }
+            }
+            std::size_t uniques = 0;
+            std::string wrong;
+            for (const auto& [raceKey, baseKey] : keyed) {
+                auto* race = FormFromKey(CanonicalKey(raceKey));
+                if (!race || !race->Is(RE::FormType::Race)) wrong = "raceKey " + raceKey + " isn't a race";
+                if (baseKey.empty()) continue;
+                ++uniques;
+                auto* npc = FormFromKey(CanonicalKey(baseKey));
+                auto* base = npc ? npc->As<RE::TESNPC>() : nullptr;
+                if (!base || (base->GetFormID() >> 24) == 0xFF || !base->IsUnique()) wrong = "baseKey " + baseKey + " isn't a unique NPC from a plugin";
+            }
+            if (keyed.empty()) add("bestiary.keys", false, std::format("no kills recorded since 0.99.0 among {} Kill Log entries", total), true);
+            else add("bestiary.keys", wrong.empty(), wrong.empty() ? std::format("{} of {} Kill Log entries keyed, {} unique foes, every key names its form", keyed.size(), total, uniques) : wrong);
         }
 
         // Hub Remote (DHUB-99..103): the Now snapshot builds; the paired devices list reads.
@@ -773,6 +797,8 @@ namespace DovahHub::Core
             items.push_back({ { "name", e.name }, { "race", e.race }, { "category", e.category }, { "kills", e.kills }, { "maxLevel", e.maxLevel },
                 { "first", { { "days", e.firstDays }, { "date", e.firstDate }, { "place", e.firstLocation } } },
                 { "last", { { "days", e.lastDays }, { "date", e.lastDate }, { "place", e.lastLocation } } } });
+            if (!e.raceKey.empty()) items.back()["raceKey"] = e.raceKey;  // DHUB-108, from 0.99.0
+            if (!e.baseKey.empty()) items.back()["baseKey"] = e.baseKey;
         }
         return Text(Page(items, a_limit, a_offset));
     }

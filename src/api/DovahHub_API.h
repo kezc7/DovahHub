@@ -208,9 +208,12 @@ namespace DOVAHHUB_API
     inline constexpr std::uint32_t kHostWithRemote = 9900;
     // PackVersion(0, 99, 0): AddMapLayer (your layer on DovahHub's Map), AddLedgerEntry (your gold changes in the Ledger),
     // the "now" section tab (rows on a phone's Now page), and the bestiary section's foe keys:
-    //   - AddSection(module, "bestiary", title)'s request gains "raceKey" (the foe's race, "Skyrim.esm|0x13797") and, for
-    //     a unique foe, "baseKey" (its base NPC), beside "actor" and "race". Recorded when the kill was; for a kill from
-    //     before 0.99.0, raceKey is the first race with that name. Older hosts send neither.
+    //   - AddSection(module, "bestiary", title)'s request gains "raceKey" (the foe's race at the kill, so a beast form
+    //     is keyed under its beast race: "Skyrim.esm|0x13797") and, for a unique foe, "baseKey" (its base NPC; for a
+    //     leveled unique the real NPC, never a 0xFF form), beside "actor" and "race". Both are recorded at the kill: a
+    //     Kill Log entry from before 0.99.0 has neither until its next kill, and they're left out rather than guessed.
+    //     Two race forms with one name (NordRace, NordRaceVampire) are separate entries. GetBestiaryJson's items carry
+    //     the same "raceKey" and "baseKey" when they have them. Older hosts send neither.
     //   - AddSection(module, "now", title): while a phone or tablet has web access open, DovahHub asks onRequest("section",
     //     {"tab":"now","language":"en"}) on the game thread, at most once a second, and shows the rows on the phone's Now
     //     page. Return [] for nothing. A module that doesn't answer keeps its last rows, marked "not updated" after 5

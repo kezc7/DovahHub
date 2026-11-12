@@ -73,7 +73,7 @@ assert(!all.some(({ s }) => /tasks->AddTask|task->AddTask/.test(s)), 'no AddTask
 assert(!/GetTaskInterface\(\)->AddTask\(|tasks->AddTask\(/.test(host), 'ModuleHost queues nothing with AddTask');
 assert(/void Dispatch\(std::uint32_t a_type, const std::string& a_json\)\s*\{\s*GameThread::Run\(/.test(host), 'messages are sent on the game thread');
 assert(/void Fire\(const Module& a_module, const char\* a_event\)[\s\S]{0,200}GameThread::Run\(\[onEvent = a_module\.onEvent/.test(host), 'onEvent on the game thread');
-assert(/Later\(\[token, module, request, sent\]\(\) \{/.test(host) && /Later\(\[tab, token, refId, name, race, role\]\(\) \{/.test(host), 'onRequest ("call", "section") on the game thread');
+assert(/Later\(\[token, module, request, sent\]\(\) \{/.test(host) && /Later\(\[tab, token, refId, name, race, raceKey, role\]\(\) \{/.test(host), 'onRequest ("call", "section") on the game thread');
 assert(bio.includes('if (!message.empty()) ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message);'), 'story messages through Dispatch');
 // No task queues its own function again straight away (same pass); waiting goes through After.
 function close(s, j, open, shut) { let d = 0, k = j; for (; k < s.length; ++k) { if (s[k] === open) d++; else if (s[k] === shut) { d--; if (d === 0) break; } } return k; }

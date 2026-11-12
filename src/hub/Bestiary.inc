@@ -14,16 +14,28 @@
         float lastDays = 0.0f;
         std::string lastDate;
         std::string lastLocation;
+        // DHUB-108: the stable keys other mods match on, in the API's form ("Skyrim.esm|0x13BAB"). Only from kills
+        // recorded by 0.99.0 or later: an older entry has none until its next kill keys it (never guessed from a
+        // name). raceKey is the victim's race at the kill (a werewolf is keyed under the werewolf race); baseKey only
+        // for a unique foe. Kept in the BKEY record, so the bestiary record and older DovahHub versions are as they were.
+        std::string raceKey;
+        std::string baseKey;
     };
 
     constexpr std::size_t kMaxBestiaryEntries = 2000;
     constexpr std::size_t kMaxRecordedDeaths = 4096;
     std::mutex g_bestiaryMutex;
-    // DHUB-108: each Kill Log entry's stable keys for other mods (the bestiary section request): the race's FormKey and,
-    // for a unique foe, its base NPC's, in the API's form. Kept in a co-save record of their own (BKEY) so the bestiary's
-    // own record, and older DovahHub versions reading it, stay as they were. Under g_bestiaryMutex.
-    std::map<std::string, std::pair<std::string, std::string>> g_bestiaryKeys;
-    std::string BestiaryKeyOf(const std::string& a_name, const std::string& a_race) { return a_name + "\n" + a_race; }
+    // DHUB-108: a unique foe's base NPC, in the API's form; "" for anyone else. A leveled unique's base is a temporary
+    // 0xFF form, so its root face NPC (the real one in a plugin) names it; with no file there either, there's no key.
+    std::string BestiaryBaseKey(RE::Actor* a_victim)
+    {
+        auto* base = a_victim ? a_victim->GetActorBase() : nullptr;
+        if (!base || !base->IsUnique()) return {};
+        RE::TESNPC* npc = base;
+        if ((base->GetFormID() >> 24) == 0xFF) npc = base->GetRootFaceNPC();
+        if (!npc || (npc->GetFormID() >> 24) == 0xFF || !npc->GetFile(0)) return {};
+        return DovahHub::ApiKey(FormKey(npc));
+    }
     std::vector<BestiaryEntry> g_bestiary;
     // The death event can arrive more than once per actor (dying, then
     // dead); each death is counted once per session.
@@ -92,10 +104,20 @@
         const std::string location = PlayerLocationName();
         const std::uint32_t level = victim->GetLevel();
 
+        // DHUB-108: the race's key is part of an entry's identity, so two race forms with one name (NordRace and
+        // NordRaceVampire are both "Nord") are entries of their own. An entry from before 0.99.0 (no key yet) takes the
+        // key of its first kill from now on.
+        const std::string raceKey = race && race->GetFile(0) ? DovahHub::ApiKey(FormKey(race)) : std::string();
+        const std::string baseKey = BestiaryBaseKey(victim);
         const std::lock_guard lock{ g_bestiaryMutex };
         auto it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
-            return entry.name == displayName && entry.race == raceName;
+            return entry.name == displayName && entry.race == raceName && entry.raceKey == raceKey;
         });
+        if (it == g_bestiary.end() && !raceKey.empty()) {
+            it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
+                return entry.name == displayName && entry.race == raceName && entry.raceKey.empty();
+            });
+        }
         if (it == g_bestiary.end()) {
             if (g_bestiary.size() >= kMaxBestiaryEntries) {
                 ++g_bestiaryDropped;
@@ -113,11 +135,10 @@
         }
         ++it->kills;
         AtlasImpl::NoteKill(victim);  // DHUB-98: where you fight
-        if (race) {
-            auto& keys = g_bestiaryKeys[BestiaryKeyOf(it->name, it->race)];
-            if (keys.first.empty()) keys.first = DovahHub::ApiKey(FormKey(race));
-            auto* base = victim->GetActorBase();
-            if (keys.second.empty() && base && base->IsUnique()) keys.second = DovahHub::ApiKey(FormKey(base));
+        if (it->raceKey.empty() && !raceKey.empty()) it->raceKey = raceKey;
+        if (it->baseKey.empty() && !baseKey.empty()) {
+            it->baseKey = baseKey;
+            logger::info("DovahHub: bestiary: {} keyed {} (race {})", it->name, baseKey, it->raceKey);
         }
         if (it->category == "Dragons") {
             // Every dragon slain goes in the journey log.
@@ -301,6 +322,7 @@
             script += ",\"lastDays\":" + FormatRecordValue(entry.lastDays);
             script += ",\"lastDate\":" + EscapeJavaScriptString(entry.lastDate);
             script += ",\"lastLocation\":" + EscapeJavaScriptString(entry.lastLocation);
+            if (!entry.raceKey.empty()) script += ",\"raceKey\":" + EscapeJavaScriptString(entry.raceKey);  // DHUB-108
             if (const auto it = damage.find(entry.race); it != damage.end()) {
                 script += ",\"damage\":" + DovahHub::BestiaryRaces::ToJson(it->second).dump();
             }

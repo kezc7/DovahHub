@@ -469,7 +469,13 @@
       "the snapshot is missing its health or place",
       "{0} paired devices, {1} may act",
       "the device list doesn't read",
-      "HasLoadouts {0}, HasAtlas {1}, HasRemote {2}"
+      "HasLoadouts {0}, HasAtlas {1}, HasRemote {2}",
+      "raceKey ",
+      " isn't a race",
+      "baseKey ",
+      " isn't a unique NPC from a plugin",
+      "no kills recorded since 0.99.0 among {0} Kill Log entries",
+      "{0} of {1} Kill Log entries keyed, {2} unique foes, every key names its form"
     ],
     "ModuleHost.cpp": [
       "Duplicate",

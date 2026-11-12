@@ -1273,10 +1273,11 @@ namespace DovahHub::ModuleHost
         const auto refId = request.contains("refId") && request["refId"].is_number_unsigned() ? request["refId"].get<std::uint32_t>() : 0u;
         const auto name = text("name", 120);
         const auto race = text("race", 120);
+        const auto raceKey = text("raceKey", 120);  // DHUB-108: which entry, when two share a name and race
         // The Family page: who the person is to the player (DHR family gallery).
         auto role = text("role", 8);
         if (role != "spouse" && role != "child" && role != "parent") role.clear();
-        Later([tab, token, refId, name, race, role]() {
+        Later([tab, token, refId, name, race, raceKey, role]() {
             Json ask{ { "tab", tab }, { "language", Core::LanguageCode() } };
             if (tab == "character") {
                 ask["actor"] = "player";
@@ -1291,7 +1292,7 @@ namespace DovahHub::ModuleHost
                 ask["actor"] = name;
                 ask["race"] = race;
                 // DHUB-108: stable keys beside the names, so a module can match what it computes from an actor in a fight.
-                const auto keys = Core::BestiaryKeys(name, race);
+                const auto keys = Core::BestiaryKeys(name, race, raceKey);
                 if (!keys.first.empty()) ask["raceKey"] = keys.first;
                 if (!keys.second.empty()) ask["baseKey"] = keys.second;
             }
