@@ -9,6 +9,11 @@ Release candidate.
 - The Kill Log keeps foes that share a name but not a race apart (a vampire Nord bandit and a Nord bandit), from your first kill on 0.99.0.
 - The self-test gains a step for each new piece: the new save records read back, one wheel slice per loadout, the map's pins, the Now snapshot, the paired devices, the Kill Log's foe keys, a timed pan of the map with its layers on, and the Ledger page.
 - For mod authors: SaveLoadout, EquipLoadout, GetLoadoutsJson and kMsgLoadoutChanged (`HasLoadouts`); SetRemote (`HasRemote`); AddMapLayer, AddLedgerEntry and GetMapPinsJson, the "now" and "ledger" section tabs, and the Bestiary's foe keys, also in GetBestiaryJson (`HasAtlas`); the "familyGallery" section tab (`kHostWithFamilyGallery`), in DovahHub_API.h.
+- Known limits:
+  - A Kill Log entry from before 0.99.0 takes its race key from its first kill on 0.99.0. If it already held kills of two races with one name (a vampire Nord and a Nord), those stay together in it.
+  - A dungeon run for Best hauls doesn't survive a save and load in the middle of it.
+  - Assets prices the vanilla homes by their English names, so in a game in another language they show without a price.
+  - A phone's quick actions wait while you're in dialogue or a menu, and give up after 5 seconds.
 - Checked with the build and the native, source and browser tests. Not yet run in the game.
 
 # 0.98.8-beta

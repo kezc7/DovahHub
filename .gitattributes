@@ -7,3 +7,7 @@ web/theme/fonts/** -text
 
 # xmake writes its lock file with LF on every build: keep it LF in the checkout too, so a build never leaves it changed.
 xmake-requires.lock text eol=lf
+
+# DovahFollowerControl's .pex header tools (TEAM-RULES): copied byte for byte and pinned by hash in tools/SOURCE.
+tools/pex-header.py -text
+tools/test-pex-header.py -text

@@ -81,6 +81,17 @@ try {
     $zip = "$stage.zip"
     Write-ReleaseZip $stage $zip
 
+    # TEAM-RULES: no .pex may carry the compiling PC's user or machine name (DovahFollowerControl's tools, tools/SOURCE).
+    # DovahHub ships no Papyrus scripts, so its zip must hold none.
+    python tools/test-pex-header.py
+    if ($LASTEXITCODE -ne 0) {
+        throw "the .pex header tool's own tests failed ($LASTEXITCODE)"
+    }
+    python tools/pex-header.py check --allow-none $zip
+    if ($LASTEXITCODE -ne 0) {
+        throw "the .pex header check failed on $zip ($LASTEXITCODE)"
+    }
+
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $stage 'SKSE\Plugins\DovahHub.dll'))
     $file = '{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
     $product = '{0}.{1}.{2}.{3}' -f $info.ProductMajorPart, $info.ProductMinorPart, $info.ProductBuildPart, $info.ProductPrivatePart
