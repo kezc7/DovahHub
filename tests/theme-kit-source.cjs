@@ -65,8 +65,9 @@ assert(!/<div class="hearth-setting-label">/.test(index) && index.includes("labe
 assert(index.includes("toggle.className = 'hearth-toggle dv-toggle';") && index.includes("track.className = 'hearth-toggle__track dv-toggle__track';"));
 assert(modules.includes("row.className = 'hearth-setting-row dv-setting-row';") && modules.includes("label.className = 'hearth-setting-label dv-setting-row__label';"));
 // DHUB-70: the kit's art and fixed colours wear the theme too. SVG data can't read a var(), so each of DovahHub's
-// themes carries its own corners and select arrow: the kit's shapes, Skyrim's off-white hairline and hollow diamond,
-// and the theme's accent on the solid diamond and the arrow. Nothing gold is left for a module's tab.
+// themes carries its own corners and select arrow. Since DHUB-85 (The player's answers to the 0.97.6 look questions) the whole
+// corner is the theme's accent, in the kit's shapes, and the arrow is DovahHub's own off-white wedge in every theme.
+// Nothing gold is left for a module's tab.
 assert(/body \{[\s\S]*?--dv-ring: 0 0 \.9rem rgba\(var\(--dv-accent-rgb\), \.35\);[\s\S]*?\}/.test(themes), 'the pad ring is composed again from the theme\'s accent');
 assert(themes.includes('body .dv-select { border-color: rgba(var(--dv-line-rgb), .42); }'), 'the select\'s edge takes the theme\'s line');
 assert(/\n\.dv-select:hover, \.dv-select\.is-hover, \.dv-select:focus \{[^}]*border-color: var\(--dv-accent-bright\)/.test(kit), 'the kit\'s hover and focus edge (0,2,0) still outrank body .dv-select (0,1,1)');
@@ -92,13 +93,15 @@ for (const theme of THEMES) {
   for (const corner of ['tl', 'tr', 'bl', 'br']) {
     const ours = svgPaths(tokenIn(block, 'corner-' + corner)), kits = svgPaths(tokenIn(kit, 'corner-' + corner));
     assert.deepEqual(ours.map((p) => p.d), kits.map((p) => p.d), theme + ' corner-' + corner + ' is the kit\'s shape');
-    assert.equal(ours[0].attrs, " fill='none' stroke='#f4f1ea' stroke-opacity='.42'", theme + ' corner-' + corner + ': the hairline is Skyrim\'s');
-    assert.equal(ours[1].attrs, " fill='#08080a' stroke='#f4f1ea' stroke-opacity='.55'", theme + ' corner-' + corner + ': the hollow diamond is Skyrim\'s');
+    assert.equal(ours[0].attrs, " fill='none' stroke='#" + accent + "' stroke-opacity='.42'", theme + ' corner-' + corner + ': the hairline is the accent');
+    assert.equal(ours[1].attrs, " fill='#08080a' stroke='#" + accent + "' stroke-opacity='.55'", theme + ' corner-' + corner + ': the hollow diamond is the accent');
     assert.equal(ours[2].attrs, " fill='#" + accent + "'", theme + ' corner-' + corner + ': the solid diamond is the accent');
   }
   const arrow = svgPaths(tokenIn(block, 'select-arrow')), kitArrow = svgPaths(tokenIn(kit, 'select-arrow'));
-  assert.deepEqual(arrow.map((p) => p.d), kitArrow.map((p) => p.d), theme + ' select arrow is the kit\'s shape');
-  assert.equal(arrow[0].attrs, " fill='#" + accent + "'", theme + ' select arrow is the accent');
+  // DovahHub's own dropdown arrow: two .3rem halves, .6rem wide and .3rem tall, so a 10:5 wedge at the kit's .6rem.
+  assert(kitArrow.length === 1 && tokenIn(block, 'select-arrow').includes("viewBox='0 0 10 5'"), theme + ' select arrow is 10:5, as DovahHub\'s own');
+  assert.deepEqual(arrow.map((p) => p.d), ['M0 0h10L5 5Z'], theme + ' select arrow is DovahHub\'s wedge');
+  assert.equal(arrow[0].attrs, " fill='#f4f1ea'", theme + ' select arrow is off-white, as DovahHub\'s own');
 }
 assert(!/%23d8b46b|#d8b46b/i.test(themes), 'no gold art in themes.css');
 // The preview shows the kit in each of DovahHub's themes (?hub=), with DovahHub's stylesheets after the kit.
@@ -110,4 +113,4 @@ const pack = read('scripts/package.ps1');
 assert(pack.includes("'..\\web\\theme\\dovah-theme.css'") && pack.includes("'..\\web\\theme\\fonts\\*'"), 'packaged');
 const attributes = read('.gitattributes');
 assert(attributes.includes('web/theme/dovah-theme.css -text') && attributes.includes('web/theme/fonts/** -text'), 'never converted on checkout');
-console.log('PASS theme kit: dovah-theme.css and its fonts are the pinned kit; self-contained; every token, part and the ring; the preview shows them all; DovahHub takes its tokens, fonts, art and shared parts from it; each DovahHub theme recolours the kit\'s corners, select arrow, select edge and pad ring');
+console.log('PASS theme kit: dovah-theme.css and its fonts are the pinned kit; self-contained; every token, part and the ring; the preview shows them all; DovahHub takes its tokens, fonts, art and shared parts from it; each DovahHub theme recolours the kit\'s whole corners and gives it DovahHub\'s own select arrow, select edge and pad ring');
