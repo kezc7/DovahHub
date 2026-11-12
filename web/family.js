@@ -33,12 +33,21 @@
     }
     return box;
   }
+  // DHUB-83: DovahHeraldry's arms for a spouse or child, asked for as the player's and the companion's are. Without
+  // DovahHeraldry, or without arms for them, the image stays hidden. heraldry.js asks again on open and on
+  // kMsgArmsChanged.
+  function memberArms(node, actor) {
+    const image = el('img', 'wf-coat-of-arms wf-coat-of-arms--member');
+    image.alt = ''; image.hidden = true; node.appendChild(image);
+    if (window.dovahhubShowArms) window.dovahhubShowArms(image, actor);
+  }
   function card(member) {
     const button = el('button', 'wf-family-card' + (!selectedParent && selected === member.id ? ' is-selected' : ''));
     button.type = 'button'; button.dataset.meridianId = 'family-' + member.id;
     button.append(portrait(member), el('strong', '', member.name), el('small', '', member.role === 'spouse' ? DovahHubI18n.message("s_04aee080b498") : (labels[member.stage] || DovahHubI18n.message("s_6842c74c4d51"))));
     if (member.actorInfo && member.actorInfo.dead) button.appendChild(el('small', 'is-muted', DovahHubI18n.message("s_f13fa3438318")));
     else if (member.actorInfo && member.actorInfo.disabled) button.appendChild(el('small', 'is-muted', DovahHubI18n.message("s_5259016382b8")));
+    memberArms(button, member.actor);
     button.addEventListener('click', function () {
       if (pending) return;
       selected = member.id; selectedParent = 0; draft = null; removeArmed = 0; render();
@@ -69,6 +78,7 @@
     node.dataset.meridianId = 'family-parent-' + parent.actor;
     DovahHubI18n.setAttribute(node, 'aria-label', DovahHubI18n.message("s_83eb9745dd31", [parent.name]));
     node.append(portrait(parent), el('strong', '', parent.name), el('small', '', parent.spouse ? DovahHubI18n.message("s_a52655f6c0be") : DovahHubI18n.message("s_985c04dd9d9f")));
+    if (parent.spouse) memberArms(node, parent.actor);
     return node;
   }
   function renderParentDetails(parent) {

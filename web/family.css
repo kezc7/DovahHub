@@ -13,6 +13,9 @@
 .wf-family-card > strong { margin-top: .5rem; font-size: .95rem; font-weight: 400; overflow-wrap: anywhere; }
 .wf-family-card > small { margin-top: .2rem; color: var(--muted); font-size: .75rem; }
 .wf-family-player { border-color: var(--accent); }
+/* DHUB-83: a spouse's or child's arms, in the portrait's corner so the tree's rows keep their height. */
+.wf-coat-of-arms--member { position: absolute; z-index: 1; top: .75rem; right: .75rem; width: 1.9rem; height: 2.3rem; object-fit: contain; pointer-events: none; }
+.wf-coat-of-arms--member[hidden] { display: none; }
 .wf-family-tree .wf-family-card { background: var(--item3d-backdrop,#140f10); }
 .wf-family-tree .wf-family-card.is-selected { box-shadow: inset 0 0 0 1px var(--accent); }
 .wf-family-tree .wf-family-portrait { height: 6.5rem; }
