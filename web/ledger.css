@@ -1,4 +1,7 @@
-/* DHUB-104/105: the Ledger tab. Layout only; colours are the theme's (the canvases read them too). */
+/* DHUB-104/105: the Ledger tab. Layout only; colours are the theme's (the canvases read them too). The middle column is
+   a solid panel like the side ones (not the see-through list shelf), so the chart's lines read over any backdrop. */
+.wf-ledger-main { display: flex; flex-direction: column; }
+.wf-ledger-main #ledger-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .wf-ledger-charts { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.4rem; padding: .2rem 1.9rem .4rem; }
 .wf-ledger-balance, .wf-ledger-bars { width: 100%; height: 12rem; display: block; }
 .wf-ledger-legend { display: flex; gap: 1.2rem; padding: 0 1.9rem .6rem; color: var(--muted); font-size: .78rem; }

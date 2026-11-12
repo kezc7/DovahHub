@@ -17,7 +17,10 @@
 .wf-loadout-part .hearth-select { width: 100%; min-width: 0; text-transform: none; letter-spacing: normal; }
 .wf-loadout-picker { margin: -.1rem 0 .4rem 10rem; padding: .6rem; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, .3); display: grid; gap: .3rem; }
 .wf-loadout-picker .hearth-search { width: 100%; }
-.wf-loadout-picker-rows { display: grid; gap: .3rem; max-height: 18rem; overflow-y: auto; }
+.wf-loadout-picker-rows { display: grid; gap: .3rem; max-height: min(18rem, 38vh); overflow-y: auto; }
+/* The middle panel scrolls (it was cut off under "Using it"); the editor keeps its full height inside it. */
+.hearth-workspace--wardrobe.is-loadouts .wf-wardrobe-tab__edit { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), .45) transparent; }
+.hearth-workspace--wardrobe.is-loadouts #loadout-editor { flex: 0 0 auto; padding-bottom: 1.5rem; }
 .wf-loadout-picker .wf-wardrobe-item span { display: flex; align-items: baseline; gap: .7rem; min-width: 0; }
 .wf-loadout-picker .wf-wardrobe-item small { color: var(--muted); font-size: .78rem; }
 .wf-loadout-keys { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem 1rem; align-items: center; margin: .4rem 0 .6rem; }

@@ -61,5 +61,8 @@ module.exports = async function () {
   verify(changes.length === 2 && changes[0].keepDays === 365 && changes[1].enabled === false, 'the settings are sent');
   document.querySelector('#ledger-rail [data-ledger-category="all"]').click();
   await until(() => document.querySelectorAll('#ledger-list .wf-ledger-row').length === 5, 'back to all');
+  // The middle column is a solid panel like the side ones (the theme's panel fill, not the see-through list shelf).
+  const mainPanel = document.getElementById('ledger-main-panel'), sidePanel = document.getElementById('ledger-side-panel');
+  verify(!mainPanel.classList.contains('hearth-list-panel') && getComputedStyle(mainPanel).backgroundImage === getComputedStyle(sidePanel).backgroundImage, 'the middle column sits on the same solid panel as the side');
   return checks;
 };

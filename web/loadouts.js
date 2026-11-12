@@ -146,7 +146,10 @@
     picker.append(searchLabel, rows);
     host.appendChild(picker);
     renderPickerRows(rows, slot);
-    setTimeout(function () { input.focus(); }, 0);
+    setTimeout(function () {
+      input.focus({ preventScroll: true });
+      if (picker.scrollIntoView) picker.scrollIntoView({ block: 'nearest' });  // the panel scrolls to it; nothing is pushed off
+    }, 0);
   }
 
   function renderPickerRows(rows, slot) {

@@ -67,6 +67,25 @@ module.exports = async function () {
   searchBox.dispatchEvent(new Event('input'));
   pickerRows().find(r => /Steel Shield/.test(r.textContent)).querySelector('button').click();
   verify(/Steel Shield/.test(parts()[1].textContent) && !document.querySelector('.wf-loadout-picker'), 'choosing closes the picker and shows the part');
+  // The middle panel scrolls: "Using it" and the buttons are reachable, and an open picker is brought into view.
+  const middle = document.querySelector('.wf-wardrobe-tab__edit');
+  verify(getComputedStyle(middle).overflowY === 'auto', 'the middle panel scrolls');
+  const savedHeight = middle.style.height;
+  middle.style.height = '22rem';
+  middle.style.maxHeight = '22rem';
+  middle.scrollTop = middle.scrollHeight;
+  const bottomButton = document.getElementById('loadout-cancel').getBoundingClientRect(), box = middle.getBoundingClientRect();
+  verify(middle.scrollHeight > middle.clientHeight && bottomButton.bottom <= box.bottom + 1, 'in a short window the buttons under "Using it" scroll into reach');
+  middle.scrollTop = 0;
+  parts()[3].querySelector('button').click();
+  await until(() => document.querySelector('.wf-loadout-picker'), 'the shout picker');
+  await wait(60);
+  const pick = document.querySelector('.wf-loadout-picker').getBoundingClientRect(), box2 = middle.getBoundingClientRect();
+  verify(pick.top >= box2.top - 1 && pick.top < box2.bottom, 'an open picker is scrolled into view');
+  parts()[3].querySelector('button').click();  // Close: the shout stays as it was
+  await until(() => !document.querySelector('.wf-loadout-picker'), 'the picker closed');
+  middle.style.height = savedHeight;
+  middle.style.maxHeight = '';
   document.getElementById('loadout-temporary').click();
   verify(!document.getElementById('loadout-save').disabled, 'Save is ready');
   document.getElementById('loadout-save').click();
