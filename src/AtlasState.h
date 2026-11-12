@@ -55,7 +55,16 @@ namespace DovahHub::Atlas
         std::vector<Session> sessions;                                  // oldest first
         std::set<std::tuple<std::string, std::int32_t, std::int32_t>> grid;  // (world, cell x, cell y) ever walked
         std::map<std::string, bool> layers;                             // layer id -> shown
+        // DHUB-98: where the player's kills were, counted per cell of kKillCell units, for the "Where you fight" heat map.
+        std::map<std::tuple<std::string, std::int32_t, std::int32_t>, std::uint32_t> kills;
     };
+
+    inline constexpr float kKillCell = 2048.0f;
+    inline constexpr std::size_t kMaxKillCells = 6000;
+    // DHUB-98: a kill at that place. Past the cap, a new cell is left out (the old ones keep counting).
+    void Kill(State& state, std::string_view world, float x, float y);
+    // [[cell x, cell y, count], ...] in that worldspace, and the cell size.
+    nlohmann::json KillsJson(const State& state, std::string_view world);
 
     // A new session starts (a save loaded, a new game): the last one is finished and simplified.
     void BeginSession(State& state, double days);

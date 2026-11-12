@@ -12,20 +12,27 @@ const atlas = read('src/hub/Atlas.inc'), now = read('src/hub/Now.inc'), ledger =
 
 const table = header.slice(header.indexOf('struct DovahHubApi1'), header.indexOf('    };', header.indexOf('struct DovahHubApi1')));
 let at = table.indexOf('Result (*SetRemote)(ModuleId module, const char* remoteJson);');
-for (const call of ['Result (*AddMapLayer)(ModuleId module, const char* layerId, const char* title);', 'Result (*AddLedgerEntry)(ModuleId module, const char* entryJson);']) {
+for (const call of ['Result (*AddMapLayer)(ModuleId module, const char* layerId, const char* title);', 'Result (*AddLedgerEntry)(ModuleId module, const char* entryJson);',
+  'const char* (*GetMapPinsJson)(const char* worldspace);']) {
   const next = table.indexOf(call);
   assert(next > at, call + ' is appended in order');
   at = next;
 }
-assert(table.trimEnd().endsWith('Result (*AddLedgerEntry)(ModuleId module, const char* entryJson);'), 'and AddLedgerEntry is the last entry');
+assert(table.trimEnd().endsWith('const char* (*GetMapPinsJson)(const char* worldspace);'), 'and GetMapPinsJson (DHUB-98) is the last entry');
+assert(/return api && api->hostVersionNumber >= kHostWithAtlas && api->AddMapLayer && api->AddLedgerEntry && api->GetMapPinsJson;/.test(header), 'HasAtlas asks for all three');
 assert(header.includes('inline constexpr std::uint32_t kHostWithAtlas = 9900;') && header.includes('inline bool HasAtlas(const DovahHubApi1* api)'), 'behind 0.99.0');
-assert(host.includes('g_api.AddMapLayer = &ApiAddMapLayer;') && host.includes('g_api.AddLedgerEntry = &ApiAddLedgerEntry;'), 'in the table');
+assert(host.includes('g_api.AddMapLayer = &ApiAddMapLayer;') && host.includes('g_api.AddLedgerEntry = &ApiAddLedgerEntry;') && host.includes('g_api.GetMapPinsJson = &ApiGetMapPinsJson;'), 'in the table');
+// DHUB-98: GetMapPinsJson answers from the same cached provider answers as the Map, on the game thread only.
+assert(/ApiGetMapPinsJson[\s\S]{0,200}GameThreadOnly\("GetMapPinsJson"\)/.test(host), 'GetMapPinsJson: game thread only');
+assert(/std::string PinsJson\([\s\S]{0,1200}Provider\(module, layer, a_world, false\)/.test(atlas), 'and shares the Map\'s provider cache');
 assert(/if \(!Core::CoreRouteAvailable\("map"\)\) return Result::NotFound;/.test(host), 'AddMapLayer: NotFound without DovahHub\'s Map');
 
 // DHUB-97: asked only while on, cleaned, asked again on a push.
 const layers = atlas.slice(atlas.indexOf('// DHUB-97: other mods\' layers'), atlas.indexOf('if (g_moduleLayers)'));
-assert(/if \(!on \|\| a_world\.empty\(\) \|\| !module\.onRequest\) continue;[\s\S]{0,300}module\.onRequest\("mapLayer", payload\.c_str\(\), module\.user\)/.test(layers), 'a provider is asked only for a layer that is on');
-assert(layers.includes('DovahHub::MapLayers::Clean(reply)'), 'its answer is cleaned');
+const provider = atlas.slice(atlas.indexOf('Json Provider('), atlas.indexOf('std::string PinsJson('));
+assert(/if \(!on \|\| a_world\.empty\(\)\) continue;\s*auto clean = Provider\(module, layer, a_world, true\);/.test(layers), 'a provider is asked only for a layer that is on (fresh when the Map asks)');
+assert(/if \(a_module\.onRequest\)[\s\S]{0,400}a_module\.onRequest\("mapLayer", payload\.c_str\(\), a_module\.user\)/.test(provider), 'through its onRequest');
+assert(provider.includes('clean = DovahHub::MapLayers::Clean(reply);'), 'its answer is cleaned');
 assert(modules.includes("typeof json.mapLayerChanged === 'string' && window.dovahhubAtlasLayerChanged"), 'a "mapLayerChanged" push asks again');
 // DHUB-106: any thread, copied and queued, matched on the game thread a moment later.
 const accept = ledger.slice(ledger.indexOf('DOVAHHUB_API::Result Accept('), ledger.indexOf('// ---- the page'));

@@ -147,6 +147,27 @@ namespace DovahHub::Atlas
         }
     }
 
+    void Kill(State& a_state, std::string_view a_world, float a_x, float a_y)
+    {
+        if (a_world.empty() || !std::isfinite(a_x) || !std::isfinite(a_y)) return;
+        const auto cell = std::make_tuple(std::string(a_world), static_cast<std::int32_t>(std::floor(a_x / kKillCell)), static_cast<std::int32_t>(std::floor(a_y / kKillCell)));
+        const auto it = a_state.kills.find(cell);
+        if (it != a_state.kills.end()) {
+            ++it->second;
+        } else if (a_state.kills.size() < kMaxKillCells) {
+            a_state.kills.emplace(cell, 1u);
+        }
+    }
+
+    Json KillsJson(const State& a_state, std::string_view a_world)
+    {
+        Json cells = Json::array();
+        for (const auto& [cell, count] : a_state.kills) {
+            if (std::get<0>(cell) == a_world) cells.push_back({ std::get<1>(cell), std::get<2>(cell), count });
+        }
+        return { { "cells", std::move(cells) }, { "cell", kKillCell } };
+    }
+
     bool LayerOn(const State& a_state, std::string_view a_id, bool a_fallback)
     {
         const auto it = a_state.layers.find(std::string(a_id));
@@ -210,7 +231,9 @@ namespace DovahHub::Atlas
         }
         Json grid = Json::array();
         for (const auto& [world, gx, gy] : a_state.grid) grid.push_back({ world, gx, gy });
-        return Json{ { "nextId", a_state.nextId }, { "sessions", std::move(sessions) }, { "grid", std::move(grid) }, { "layers", a_state.layers } }
+        Json kills = Json::array();
+        for (const auto& [cell, count] : a_state.kills) kills.push_back({ std::get<0>(cell), std::get<1>(cell), std::get<2>(cell), count });
+        return Json{ { "nextId", a_state.nextId }, { "sessions", std::move(sessions) }, { "grid", std::move(grid) }, { "layers", a_state.layers }, { "kills", std::move(kills) } }
             .dump(-1, ' ', false, Json::error_handler_t::replace);
     }
 
@@ -247,6 +270,10 @@ namespace DovahHub::Atlas
             for (const auto& cell : json.value("grid", Json::array())) {
                 if (loaded.grid.size() >= 200000) break;
                 loaded.grid.insert({ cell.at(0).get<std::string>(), cell.at(1).get<std::int32_t>(), cell.at(2).get<std::int32_t>() });
+            }
+            for (const auto& cell : json.value("kills", Json::array())) {
+                if (loaded.kills.size() >= kMaxKillCells) break;
+                loaded.kills[{ cell.at(0).get<std::string>(), cell.at(1).get<std::int32_t>(), cell.at(2).get<std::int32_t>() }] = cell.at(3).get<std::uint32_t>();
             }
             for (const auto& [id, on] : json.value("layers", Json::object()).items()) {
                 if (on.is_boolean()) SetLayer(loaded, id, on.get<bool>());

@@ -55,6 +55,7 @@
         void Revert();
         void AfterLoad();
         void Tick();
+        void NoteKill(RE::Actor* a_victim);  // DHUB-98
     }
     // This character's choices, kept in the co-save. Written by game-thread work (rank and wardrobe
     // saves from the page's tasks and the module API, which refuses other threads, and the legacy

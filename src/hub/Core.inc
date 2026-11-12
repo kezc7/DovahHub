@@ -528,7 +528,9 @@ namespace DovahHub::Core
         return {};
     }
 
-    // DHUB-106: a sibling's Ledger entry. DHUB-97: is DovahHub's Map installed?
+    std::string MapPinsJson(const std::string& a_world) { return AtlasImpl::PinsJson(a_world); }
+
+    // DHUB-106: a sibling's Ledger entry.
     Result LedgerEntry(const std::string& a_module, const char* a_json) { return LedgerImpl::Accept(a_module, a_json); }
 
     bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run) { return RemoteImpl::Enqueue(std::move(a_title), std::move(a_device), std::move(a_run)); }

@@ -25,3 +25,11 @@
 .wf-atlas-session-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; padding: .6rem 1rem; }
 .wf-atlas-session-row small { display: block; color: var(--muted); font-size: .78rem; }
 .hearth-map-status:not([hidden]) ~ .wf-atlas-panel { top: 3.8rem; max-height: calc(100% - 4.8rem); }
+/* DHUB-98: where you fight, and the parchment style (drawn in code: the terrain desaturated, lines in ink). */
+.wf-atlas-heat__core { stop-color: var(--accent-bright); stop-opacity: .55; }
+.wf-atlas-heat__edge { stop-color: var(--accent); stop-opacity: 0; }
+.hearth-map.is-moving .wf-atlas-heat { display: none; }
+.hearth-map-view.is-parchment #location-map-image { filter: grayscale(.7) sepia(.6) contrast(.9) brightness(1.15); }
+.hearth-map-view.is-parchment .wf-atlas-route, .hearth-map-view.is-parchment .wf-atlas-session, .hearth-map-view.is-parchment .wf-atlas-line { stroke: rgba(0, 0, 0, .72); }
+.hearth-map-view.is-parchment .wf-atlas-pin__halo { fill: rgba(0, 0, 0, .55); stroke: rgba(0, 0, 0, .8); }
+.hearth-map-view.is-parchment .wf-atlas-heat__core { stop-color: var(--ink); }

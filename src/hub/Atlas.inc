@@ -62,11 +62,81 @@
             list.push_back({ { "id", "homes" }, { "source", "hub" }, { "default", true } });
             list.push_back({ { "id", "trail" }, { "source", "hub" }, { "default", true } });
             list.push_back({ { "id", "session" }, { "source", "hub" }, { "default", false } });
+            list.push_back({ { "id", "kills" }, { "source", "hub" }, { "default", true } });       // DHUB-98
+            list.push_back({ { "id", "parchment" }, { "source", "hub" }, { "default", false } });  // DHUB-98: a style
             return list;
         }
 
         // Extra layers from siblings (DHUB-97) add themselves here.
         std::function<void(const std::string&, Json&)> g_moduleLayers;
+
+        // DHUB-98: one provider answer, shared by the Map and by other mods (GetMapPinsJson, for DovahHUD's compass), so
+        // a mod describes its positions once. Kept for 2 seconds per layer and world; a "mapLayerChanged" push or the
+        // Map asking takes a fresh one. Game thread.
+        struct Answer
+        {
+            Json clean;
+            std::uint64_t when = 0;
+        };
+        std::map<std::string, Answer> answers;  // "<module>.<layer>|<world>"
+        constexpr std::uint64_t kAnswerFreshMs = 2000;
+
+        Json Provider(const DovahHub::Modules::Module& a_module, const std::string& a_layer, const std::string& a_world, bool a_fresh)
+        {
+            const auto id = a_module.id + "." + a_layer;
+            const auto key = id + "|" + a_world;
+            const auto now = GetTickCount64();
+            if (!a_fresh) {
+                if (const auto it = answers.find(key); it != answers.end() && now - it->second.when < kAnswerFreshMs) return it->second.clean;
+            }
+            Json clean = DovahHub::MapLayers::Clean(Json());
+            if (a_module.onRequest) {
+                const Json ask{ { "layer", a_layer }, { "worldspace", DovahHub::ApiKey(a_world) }, { "language", DovahHub::Core::LanguageCode() } };
+                const auto payload = ask.dump();
+                const char* raw = a_module.onRequest("mapLayer", payload.c_str(), a_module.user);
+                const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)), nullptr, false) : Json();
+                clean = DovahHub::MapLayers::Clean(reply);
+            }
+            clean["id"] = id;
+            if (answers.size() > 256) answers.clear();
+            answers[key] = { clean, now };
+            return clean;
+        }
+
+        // DHUB-98: GetMapPinsJson. The player's root worldspace when a_world is empty. Game thread.
+        std::string PinsJson(std::string a_world)
+        {
+            if (a_world.empty()) {
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                a_world = player ? RootWorldKey(player->GetWorldspace()) : std::string();
+            } else {
+                // The API's key form back to DovahHub's own ("Skyrim.esm|0x3C" -> "Skyrim.esm|0000003C").
+                if (auto* form = FormFromKey(a_world)) a_world = FormKey(form);
+            }
+            Json out = { { "worldspace", a_world.empty() ? std::string() : DovahHub::ApiKey(a_world) }, { "layers", Json::array() } };
+            if (a_world.empty()) return out.dump();
+            for (const auto& module : DovahHub::Modules::Modules().List()) {
+                for (const auto& [layer, title] : module.mapLayers) {
+                    auto clean = Provider(module, layer, a_world, false);
+                    clean["module"] = module.id;
+                    clean["layer"] = layer;
+                    clean["title"] = title;
+                    out["layers"].push_back(std::move(clean));
+                }
+            }
+            return out.dump(-1, ' ', false, Json::error_handler_t::replace);
+        }
+
+        // DHUB-98: a kill, for the "Where you fight" heat map (from the Kill Log's own record of kills).
+        void NoteKill(RE::Actor* a_victim)
+        {
+            auto* world = a_victim ? a_victim->GetWorldspace() : nullptr;
+            if (!world) return;  // interiors have no map
+            const auto key = RootWorldKey(world);
+            const auto at = a_victim->GetPosition();
+            const std::lock_guard lock{ mutex };
+            Kill(state, key, at.x, at.y);
+        }
 
         void Send(const std::string& a_world)
         {
@@ -80,6 +150,7 @@
                     out["layers"][id] = LayerOn(state, id, layer["default"].get<bool>());
                 }
                 out["trail"] = TrailJson(state, a_world);
+                out["kills"] = KillsJson(state, a_world);
                 out["sessions"] = SessionsJson(state);
             }
             for (auto& session : out["sessions"]) {
@@ -116,13 +187,8 @@
                     }
                     out["list"].push_back({ { "id", id }, { "source", module.id }, { "title", title }, { "moduleTitle", module.tab.empty() ? module.id : module.tab }, { "default", true } });
                     out["layers"][id] = on;
-                    if (!on || a_world.empty() || !module.onRequest) continue;
-                    const Json ask{ { "layer", layer }, { "worldspace", DovahHub::ApiKey(a_world) }, { "language", DovahHub::Core::LanguageCode() } };
-                    const auto payload = ask.dump();
-                    const char* raw = module.onRequest("mapLayer", payload.c_str(), module.user);
-                    const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)), nullptr, false) : Json();
-                    auto clean = DovahHub::MapLayers::Clean(reply);
-                    clean["id"] = id;
+                    if (!on || a_world.empty()) continue;
+                    auto clean = Provider(module, layer, a_world, true);
                     clean["title"] = title;
                     out["modules"].push_back(std::move(clean));
                 }

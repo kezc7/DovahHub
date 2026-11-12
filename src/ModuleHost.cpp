@@ -640,6 +640,15 @@ namespace DovahHub::ModuleHost
             return result;
         }
 
+        // DHUB-98: the provider answers, shared. Game thread.
+        const char* ApiGetMapPinsJson(const char* a_world)
+        {
+            if (!GameThreadOnly("GetMapPinsJson")) return R"({"error":"called off the game thread"})";
+            thread_local std::string out;
+            out = Core::MapPinsJson(a_world ? std::string(a_world, strnlen(a_world, 120)) : std::string());
+            return out.c_str();
+        }
+
         // DHUB-106: a module's gold change for the Ledger. Any thread: copied and queued.
         Result ApiAddLedgerEntry(Modules::ModuleId a_module, const char* a_json)
         {
@@ -724,6 +733,7 @@ namespace DovahHub::ModuleHost
                 g_api.SetRemote = &ApiSetRemote;
                 g_api.AddMapLayer = &ApiAddMapLayer;
                 g_api.AddLedgerEntry = &ApiAddLedgerEntry;
+                g_api.GetMapPinsJson = &ApiGetMapPinsJson;
             });
             // The UI host is found at kInputLoaded, after some callers have asked.
             g_api.host = Core::HostName();

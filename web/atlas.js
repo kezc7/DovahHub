@@ -21,7 +21,7 @@
     return {
       story: [P('Your Story'), P('A pin per moment')], homes: [P('Homes'), P('Who is there')],
       trail: [P('Trail'), P('Where you have walked, newest strongest')], session: [P('One session'), P('Picked here or from Journey')],
-      kills: [P('Where you fight'), 'DovahDamage'], parchment: [P('Parchment'), P('Ink on old paper')]
+      kills: [P('Where you fight'), P('Where your kills were')], parchment: [P('Parchment'), P('Ink on old paper')]
     };
   }
   function bridge() { return window.dovahhubMapBridge; }
@@ -51,10 +51,20 @@
     draw();
   }
 
+  // DHUB-98: in the parchment style lines look hand-drawn: each point moves a little, the same way every time.
+  function jitter(i, j) {
+    const h = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+    return (h - Math.floor(h) - 0.5) * 1.6;
+  }
   function pathOf(legs) {
     const b = bridge();
-    return legs.map(function (leg) {
-      return leg.map(function (point, i) { const q = b.toPlane(point[0], point[1]); return (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join('');
+    const ink = on('parchment');
+    return legs.map(function (leg, l) {
+      return leg.map(function (point, i) {
+        const q = b.toPlane(point[0], point[1]);
+        const x = q[0] + (ink ? jitter(i, l) : 0), y = q[1] + (ink ? jitter(l, i + 7) : 0);
+        return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+      }).join('');
     }).join('');
   }
   function pin(x, y, icon, cls, title) {
@@ -93,6 +103,24 @@
         routes.appendChild(el('path', { d: pathOf(session.legs), class: 'wf-atlas-route' + (age >= 3 ? ' is-old' : ''), opacity: String(Math.max(0.25, 1 - age * 0.18)) }));
       });
       host.appendChild(routes);
+    }
+    // DHUB-98: where you fight, a soft glow per cell, stronger where more kills were.
+    if (on('kills') && data.kills && data.kills.cells && data.kills.cells.length) {
+      const heat = el('g', { class: 'wf-atlas-heat' });
+      const defs = el('defs');
+      const gradient = el('radialGradient', { id: 'wf-atlas-heat-glow' });
+      gradient.append(el('stop', { offset: '0', class: 'wf-atlas-heat__core' }), el('stop', { offset: '1', class: 'wf-atlas-heat__edge' }));
+      defs.appendChild(gradient);
+      heat.appendChild(defs);
+      const most = Math.max.apply(null, data.kills.cells.map(function (c) { return c[2]; }));
+      const size = data.kills.cell;
+      data.kills.cells.forEach(function (c) {
+        const centre = b.toPlane((c[0] + 0.5) * size, (c[1] + 0.5) * size), edge = b.toPlane((c[0] + 1.6) * size, (c[1] + 0.5) * size);
+        const r = Math.abs(edge[0] - centre[0]);
+        heat.appendChild(el('circle', { cx: centre[0].toFixed(1), cy: centre[1].toFixed(1), r: r.toFixed(1), fill: 'url(#wf-atlas-heat-glow)',
+          opacity: (0.25 + 0.75 * Math.log(1 + c[2]) / Math.log(1 + most)).toFixed(2) }));
+      });
+      host.appendChild(heat);
     }
     if (on('session') && sessionId) {
       const chosen = (trail.sessions || []).find(function (s) { return s.id === sessionId; });
@@ -142,7 +170,7 @@
       return label;
     };
     (data.list || []).forEach(function (layer) {
-      if (layer.source !== 'hub') return;
+      if (layer.source !== 'hub' || layer.id === 'parchment') return;
       const name = names[layer.id] || [layer.id, ''];
       const label = row(layer.id, name[0], name[1]);
       if (layer.id === 'session') {
@@ -164,6 +192,11 @@
     if (modules.length) {
       body.appendChild(html('div', 'wf-atlas-sep'));
       modules.forEach(function (layer) { row(layer.id, layer.title || layer.id, layer.moduleTitle || ''); });
+    }
+    // DHUB-98: the parchment style, a switch of its own under the layers.
+    if ((data.list || []).some(function (layer) { return layer.id === 'parchment'; })) {
+      body.appendChild(html('div', 'wf-atlas-sep'));
+      row('parchment', names.parchment[0], names.parchment[1]);
     }
   }
 

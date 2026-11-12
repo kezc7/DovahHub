@@ -623,6 +623,14 @@ namespace DOVAHHUB_API
         // gold, + received and - spent. InvalidArgument for anything else; NoSave before a save is loaded; Busy when
         // 64 wait.
         Result (*AddLedgerEntry)(ModuleId module, const char* entryJson);
+        // Game thread. Every map layer's pins in a worldspace, from the same provider answers the Map draws (AddMapLayer),
+        // so a mod describes its positions once and another mod (DovahHUD's compass) can show them too:
+        //   {"worldspace":"Skyrim.esm|0x3C","layers":[{"module":"stable","layer":"horses","title":"Horses",
+        //     "pins":[{"x":..,"y":..,"title":"Frost","icon":"horse","open":"stable"}],"lines":[...]}]}
+        // worldspace: a root worldspace's key; nullptr or "" for the player's. Answers are kept for 2 seconds, so calling
+        // it every frame asks each provider at most twice a second. {"error":"called off the game thread"} off it. The
+        // pointer is valid until the next call on the game thread.
+        const char* (*GetMapPinsJson)(const char* worldspace);
     };
 
     // True when the host serves the 0.95.0 calls (Close, AddStoryEvent, AddSection, SetSettingStatus) and
@@ -689,10 +697,11 @@ namespace DOVAHHUB_API
         return api && api->hostVersionNumber >= kHostWithLoadouts && api->SaveLoadout && api->EquipLoadout && api->GetLoadoutsJson;
     }
 
-    // True when the host serves AddMapLayer and AddLedgerEntry, the "now" section tab and the bestiary foe keys.
+    // True when the host serves AddMapLayer, AddLedgerEntry and GetMapPinsJson, the "now" and "ledger" section tabs and the
+    // bestiary foe keys.
     inline bool HasAtlas(const DovahHubApi1* api)
     {
-        return api && api->hostVersionNumber >= kHostWithAtlas && api->AddMapLayer && api->AddLedgerEntry;
+        return api && api->hostVersionNumber >= kHostWithAtlas && api->AddMapLayer && api->AddLedgerEntry && api->GetMapPinsJson;
     }
 
     // True when the host serves SetRemote and tells modules a browser call came from a phone ("origin":"remote").

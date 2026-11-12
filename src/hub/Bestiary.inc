@@ -112,6 +112,7 @@
             it = std::prev(g_bestiary.end());
         }
         ++it->kills;
+        AtlasImpl::NoteKill(victim);  // DHUB-98: where you fight
         if (race) {
             auto& keys = g_bestiaryKeys[BestiaryKeyOf(it->name, it->race)];
             if (keys.first.empty()) keys.first = DovahHub::ApiKey(FormKey(race));

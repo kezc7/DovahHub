@@ -12,8 +12,10 @@ module.exports = async function () {
   const route = n => ({ id: n, start: n, end: n + 0.1, open: n === 5, legs: [[[-40000 + n * 9000, -20000], [-30000 + n * 9000, 0], [-20000 + n * 9000, 10000]]] });
   const atlas = () => ({
     epoch: 2, world: W, list: [{ id: 'story', source: 'hub', default: true }, { id: 'homes', source: 'hub', default: true }, { id: 'trail', source: 'hub', default: true }, { id: 'session', source: 'hub', default: false },
-      { id: 'stable.horses', source: 'stable', title: 'Horses', moduleTitle: 'DovahStable', default: true }],
-    layers: { story: true, homes: true, trail: true, session: false, 'stable.horses': true },
+      { id: 'stable.horses', source: 'stable', title: 'Horses', moduleTitle: 'DovahStable', default: true },
+      { id: 'kills', source: 'hub', default: true }, { id: 'parchment', source: 'hub', default: false }],
+    layers: { story: true, homes: true, trail: true, session: false, 'stable.horses': true, kills: true, parchment: false },
+    kills: { cell: 2048, cells: [[3, 4, 1], [3, 5, 12], [-2, 1, 3]] },
     // DHUB-97: a fake provider's layer, as native cleaned it.
     modules: [{ id: 'stable.horses', title: 'Horses', pins: [{ x: 15000, y: -12000, title: 'Frost', icon: 'horse', open: 'people' }], lines: [{ points: [[0, 0], [15000, -12000]], style: 'link' }] }],
     story: [{ x: 20000, y: 30000, id: 7, kind: 'discovery', subject: 'Bleak Falls Barrow', location: 'Bleak Falls Barrow', date: 'Tirdas, 3rd of Last Seed, 4E 201' }],
@@ -32,7 +34,7 @@ module.exports = async function () {
     worlds: [{ id: W, name: 'Skyrim', map: null }], player: { x: 0, y: 0, world: W, heading: 0 } });
   await until(() => asks.length >= 1, 'the ask');
   verify(asks[0].world === W, 'it asks for the world the map shows');
-  await until(() => !document.getElementById('atlas-panel').hidden && document.querySelectorAll('[data-atlas-layer]').length === 5, 'the panel');
+  await until(() => !document.getElementById('atlas-panel').hidden && document.querySelectorAll('[data-atlas-layer]').length === 7, 'the panel');
   verify(document.querySelector('[data-atlas-layer="story"]').checked && !document.querySelector('[data-atlas-layer="session"]').checked, 'the switches are the remembered ones');
   await wait(400);
   const host = document.getElementById('location-map-layers');
@@ -69,6 +71,19 @@ module.exports = async function () {
   verify(document.querySelector('.hearth-route-tab[data-route="people"]').classList.contains('is-active'), 'a pin opens the tab it names');
   document.querySelector('.hearth-route-tab[data-route="map"]').click();
   await wait(60);
+
+  // DHUB-98: where you fight, and the parchment style.
+  verify(host.querySelectorAll('.wf-atlas-heat circle').length === 3, 'a glow per cell with kills');
+  const glows = Array.from(host.querySelectorAll('.wf-atlas-heat circle')).map(c => Number(c.getAttribute('opacity')));
+  verify(glows[1] > glows[0], 'stronger where more kills were');
+  const routeBefore = host.querySelector('.wf-atlas-route').getAttribute('d');
+  document.querySelector('[data-atlas-layer="parchment"]').click();
+  await wait(60);
+  verify(document.querySelector('.hearth-map-view').classList.contains('is-parchment') && getComputedStyle(document.getElementById('location-map-image')).filter.includes('sepia'), 'parchment: the terrain in sepia');
+  verify(host.querySelector('.wf-atlas-route').getAttribute('d') !== routeBefore, 'and the lines drawn by hand');
+  document.querySelector('[data-atlas-layer="parchment"]').click();
+  await wait(60);
+  verify(host.querySelector('.wf-atlas-route').getAttribute('d') === routeBefore && !document.querySelector('.hearth-map-view').classList.contains('is-parchment'), 'off again: as before');
 
   // Journey > Sessions: the list, and a route on the map.
   document.querySelector('.hearth-route-tab[data-route="journey"]').click();

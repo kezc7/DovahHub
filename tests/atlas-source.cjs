@@ -20,4 +20,9 @@ assert(/if \(b\.moving\(\)\) \{ pending = true; return; \}/.test(js) && /window\
 assert(page.indexOf('<g id="location-map-layers"></g>') < page.indexOf('<g id="location-map-pins"></g>'), 'drawn under the place pins');
 assert(page.includes("if (window.dovahhubAtlasSettled) window.dovahhubAtlasSettled();") && page.includes("if (window.dovahhubAtlasRescale) window.dovahhubAtlasRescale(k);"), 'the map tells the layers when it settles and when it rescales');
 assert(page.includes('data-kind="sessions"') && page.includes("activeJourneyKind === 'sessions' && window.dovahhubRenderJourneySessions"), 'Journey > Sessions');
+// DHUB-98: where you fight (the Kill Log's kills, by place) and the parchment style.
+assert(/\+\+it->kills;\s*AtlasImpl::NoteKill\(victim\);/.test(read('src/hub/Bestiary.inc')), 'each kill the Kill Log counts is placed on the map');
+assert(/void NoteKill\(RE::Actor\* a_victim\)[\s\S]{0,200}if \(!world\) return;/.test(inc), 'interiors have no map: no kill placed');
+assert(inc.includes('out["kills"] = KillsJson(state, a_world);') && /"id", "kills" \}[\s\S]{0,80}"default", true/.test(inc) && /"id", "parchment" \}[\s\S]{0,80}"default", false/.test(inc), 'the kills layer on by default, parchment off');
+assert(/function jitter\(/.test(js) && /const ink = on\('parchment'\);/.test(js), 'parchment lines drawn by hand');
 console.log('PASS atlas: a sample every 3 seconds outdoors, a session per load, simplified and capped at save, pins at map markers, drawn only while settled');

@@ -89,6 +89,8 @@ namespace DovahHub::Core
     const char* GetOutfitsJson(const char* a_actor);
     // DHUB-108: a Kill Log entry's foe keys (race, and base NPC for a unique), in the API's form. Game thread.
     std::pair<std::string, std::string> BestiaryKeys(const std::string& a_name, const std::string& a_race);
+    // DHUB-98: GetMapPinsJson. Game thread.
+    std::string MapPinsJson(const std::string& a_world);
     // DHUB-106: AddLedgerEntry. Any thread.
     DOVAHHUB_API::Result LedgerEntry(const std::string& a_module, const char* a_json);
     // DHUB-102: a phone's action waits for the game to allow it (hub/Remote.inc). Any thread; false when too many wait.

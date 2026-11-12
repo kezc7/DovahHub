@@ -95,5 +95,31 @@ int main()
         CHECK(capped["pins"].size() == DovahHub::MapLayers::kMaxPins && capped["pins"][0]["title"].get<std::string>().size() == 80);
     }
     std::cout << "PASS a provider's map layer is cleaned: known icons, tab ids, finite points, capped counts" << std::endl;
+
+    // DHUB-98: kills counted per cell and worldspace, capped, kept in the co-save.
+    {
+        State fights;
+        Kill(fights, tamriel, 100, 100);
+        Kill(fights, tamriel, 2000, 2000);     // the same 2048-unit cell
+        Kill(fights, tamriel, -100, 100);      // the next cell west (floor, not truncation)
+        Kill(fights, solstheim, 100, 100);
+        Kill(fights, "", 0, 0);
+        Kill(fights, tamriel, std::nanf(""), 0);
+        const auto here = KillsJson(fights, tamriel);
+        CHECK(here["cell"] == kKillCell && here["cells"].size() == 2);
+        bool twice = false, west = false;
+        for (const auto& cell : here["cells"]) {
+            if (cell[0] == 0 && cell[1] == 0) twice = cell[2] == 2;
+            if (cell[0] == -1 && cell[1] == 0) west = cell[2] == 1;
+        }
+        CHECK(twice && west && KillsJson(fights, solstheim)["cells"].size() == 1);
+        for (std::size_t i = 0; i < kMaxKillCells + 50; ++i) Kill(fights, tamriel, static_cast<float>(i) * kKillCell, 50000);
+        CHECK(fights.kills.size() == kMaxKillCells);
+        Kill(fights, tamriel, 100, 100);  // past the cap, an old cell still counts
+        CHECK((fights.kills[{ tamriel, 0, 0 }] == 3));
+        State back;
+        CHECK(Decode(Encode(fights), back) && back.kills == fights.kills);
+    }
+    std::cout << "PASS kills are counted per cell and worldspace, capped at new cells, and kept in the co-save" << std::endl;
     return 0;
 }
