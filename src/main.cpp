@@ -32,6 +32,7 @@ using DovahHub::Ui;
 #include "PlayerOutfits.h"
 #include "LoadoutState.h"
 #include "LedgerState.h"
+#include "PreviewLight.h"
 #include "AtlasState.h"
 #include "MapLayers.h"
 #include "NowSections.h"

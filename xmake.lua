@@ -206,6 +206,7 @@ local native_tests = {
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
     { 'pump-hook-site' },
     { 'preview-lifetime' },
+    { 'preview-light' },
     { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' }, { 'build/scrapbook-test.jpg' } },
     { 'talk-state' },
     { 'together-state' },

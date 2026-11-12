@@ -475,7 +475,9 @@
       "baseKey ",
       " isn't a unique NPC from a plugin",
       "no kills recorded since 0.99.0 among {0} Kill Log entries",
-      "{0} of {1} Kill Log entries keyed, {2} unique foes, every key names its form"
+      "{0} of {1} Kill Log entries keyed, {2} unique foes, every key names its form",
+      " -> as the game lights it",
+      "no person preview drawn yet this session"
     ],
     "ModuleHost.cpp": [
       "Duplicate",

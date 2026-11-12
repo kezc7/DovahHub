@@ -36,6 +36,10 @@
         // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
         // and portraits only, so a session can run with no live copies at all.
         bool liveBodyPreviews = true;
+        // DHUB-19: the light people previews are drawn in: neutral daylight (the default) or as the game lights it,
+        // and a brightness for it (0.5 to 2).
+        DovahHub::PreviewLight::Mode personLight = DovahHub::PreviewLight::Mode::Daylight;
+        float personLightBrightness = DovahHub::PreviewLight::kDefaultBrightness;
         // DHUB-74 / DHUB-76: [Debug] bSelfTest (Settings > Diagnostics > Run self-test) and LockTracer. Both off by
         // default, so players never see them; written back under [Debug] so saving settings keeps them.
         DovahHub::DebugSettings::Values debug;
@@ -332,6 +336,20 @@
                     } else {
                         logger::warn("DovahHub: DovahHub.ini GameRenderer is not true or false; using false");
                     }
+                } else if (key == "PersonLight") {
+                    if (const auto mode = DovahHub::PreviewLight::ParseMode(value)) {
+                        loaded.personLight = *mode;
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini PersonLight is not daylight or game; using daylight");
+                    }
+                } else if (key == "PersonLightBrightness") {
+                    float brightness = 0.0f;
+                    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), brightness);
+                    if (error == std::errc{} && end == value.data() + value.size() && std::isfinite(brightness)) {
+                        loaded.personLightBrightness = DovahHub::PreviewLight::ClampBrightness(brightness);
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini PersonLightBrightness is not a number; using 1.0");
+                    }
                 } else if (key == "LiveBodyPreviews") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.liveBodyPreviews = value == "true" || value == "1";
@@ -417,6 +435,11 @@
         g_liveBodyPreviews.store(g_settings.liveBodyPreviews);
         logger::info("DovahHub: live body previews {} (DovahHub.ini [Preview] LiveBodyPreviews={})", g_settings.liveBodyPreviews ? "on" : "off",
                      g_settings.liveBodyPreviews ? 1 : 0);
+        g_personLightMode.store(static_cast<int>(g_settings.personLight));
+        g_personLightBrightness.store(g_settings.personLightBrightness);
+        logger::info("DovahHub: people previews lit by {} (DovahHub.ini [Preview] PersonLight={}, PersonLightBrightness={:.2f})",
+                     g_settings.personLight == DovahHub::PreviewLight::Mode::Daylight ? "neutral daylight" : "the game's inventory light",
+                     DovahHub::PreviewLight::ModeName(g_settings.personLight), g_settings.personLightBrightness);
         DovahHub::SelfTestHost::SetEnabled(g_settings.debug.selfTest);
         logger::info("DovahHub: suite self-test {} (DovahHub.ini [Debug] bSelfTest={})", g_settings.debug.selfTest ? "shown under Settings > Diagnostics" : "hidden",
                      g_settings.debug.selfTest ? 1 : 0);
@@ -489,6 +512,10 @@
              << "GameRenderer=" << (g_settings.nativeItem3D ? "true" : "false") << '\n'
              << "; 1: full-body and loaded-head previews copy the person's live 3D. 0: FaceGen heads and portraits only\n"
              << "LiveBodyPreviews=" << (g_settings.liveBodyPreviews ? "1" : "0") << '\n'
+             << "; the light people previews are drawn in: daylight (neutral white, as hair and skin look in the world) or game\n"
+             << "PersonLight=" << DovahHub::PreviewLight::ModeName(g_settings.personLight) << '\n'
+             << "; how bright that daylight is, 0.5 to 2\n"
+             << "PersonLightBrightness=" << std::format("{:.2f}", g_settings.personLightBrightness) << '\n'
              << "[Web]\n"
              << "; open DovahHub in a web browser while the game runs, on this port\n"
              << "WebAccess=" << (g_settings.webAccess ? "true" : "false") << '\n'

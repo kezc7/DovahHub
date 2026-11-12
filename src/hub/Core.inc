@@ -631,6 +631,17 @@ namespace DovahHub::Core
             else add("bestiary.keys", wrong.empty(), wrong.empty() ? std::format("{} of {} Kill Log entries keyed, {} unique foes, every key names its form", keyed.size(), total, uniques) : wrong);
         }
 
+        // DHUB-19: the light the last person preview was drawn in (the tabs step draws them first).
+        {
+            std::string rig;
+            {
+                const std::lock_guard lock{ g_personLightMutex };
+                rig = g_personLightInUse;
+            }
+            if (rig.empty()) add("preview.light", false, "no person preview drawn yet this session", true);
+            else add("preview.light", true, rig);
+        }
+
         // Hub Remote (DHUB-99..103): the Now snapshot builds; the paired devices list reads.
         {
             const auto snapshot = NowImpl::Build(player);

@@ -1740,14 +1740,89 @@
         }).detach();
     }
 
+    // ---- DHUB-19: the light a person is drawn in (src/PreviewLight.h) ----
+    // The game's inventory scene lights the person with its menu lights (UI3DSceneManager), which are the vanilla
+    // inventory's and tinted. Right before DovahHub's own Render of a person, each light becomes neutral daylight of the
+    // same strength (times PersonLightBrightness); right after, the exact values go back, so the game's own item menus
+    // never see the change. The hair and skin copies are untouched: only the lights change.
+    std::atomic<int> g_personLightMode{ static_cast<int>(DovahHub::PreviewLight::Mode::Daylight) };  // [Preview] PersonLight
+    std::atomic<float> g_personLightBrightness{ DovahHub::PreviewLight::kDefaultBrightness };       // [Preview] PersonLightBrightness
+    struct SavedMenuLight
+    {
+        RE::NiPointer<RE::NiLight> light;
+        RE::NiColor diffuse, ambient;
+    };
+    std::vector<SavedMenuLight> g_savedMenuLights;  // between one Render's before and after, on that thread
+    std::mutex g_personLightMutex;
+    std::string g_personLightInUse;  // the last rig logged, for the self-test (under g_personLightMutex)
+
+    const char* LightSchemeName(RE::INTERFACE_LIGHT_SCHEME a_scheme)
+    {
+        switch (a_scheme) {
+        case RE::INTERFACE_LIGHT_SCHEME::kJournal: return "Journal";
+        case RE::INTERFACE_LIGHT_SCHEME::kInventory: return "Inventory";
+        case RE::INTERFACE_LIGHT_SCHEME::kInventoryMagic: return "InventoryMagic";
+        case RE::INTERFACE_LIGHT_SCHEME::kBook: return "Book";
+        case RE::INTERFACE_LIGHT_SCHEME::kLoading: return "Loading";
+        case RE::INTERFACE_LIGHT_SCHEME::kStats: return "Stats";
+        case RE::INTERFACE_LIGHT_SCHEME::kLockpicking: return "Lockpicking";
+        default: return "other";
+        }
+    }
+
+    void ApplyPersonLight()
+    {
+        using namespace DovahHub::PreviewLight;
+        g_savedMenuLights.clear();
+        if (!g_person.wanted || !g_person.attached) return;
+        auto* scene = RE::UI3DSceneManager::GetSingleton();
+        if (!scene) return;
+        const auto mode = static_cast<Mode>(g_personLightMode.load());
+        const float brightness = ClampBrightness(g_personLightBrightness.load());
+        std::string rig = std::format("scheme {}, {} light(s)", LightSchemeName(scene->currentlightScheme), scene->menuLights.size());
+        for (auto* menuLight : scene->menuLights) {
+            auto* bsLight = menuLight ? menuLight->light.get() : nullptr;
+            auto* niLight = bsLight ? bsLight->light.get() : nullptr;
+            if (!niLight) continue;
+            auto& data = niLight->GetLightRuntimeData();
+            const Rgb diffuse{ data.diffuse.red, data.diffuse.green, data.diffuse.blue }, ambient{ data.ambient.red, data.ambient.green, data.ambient.blue };
+            rig += std::format("; {} diffuse {} ambient {} fade {:.2f} radius {:.0f}{}", bsLight->ambientLight ? "ambient" : bsLight->pointLight ? "point" : "light",
+                               Describe(diffuse), Describe(ambient), data.fade, data.radius.x, menuLight->castsShadows ? " shadows" : "");
+            if (mode != Mode::Daylight) continue;
+            g_savedMenuLights.push_back({ RE::NiPointer<RE::NiLight>(niLight), data.diffuse, data.ambient });
+            const auto day = Daylight(diffuse, brightness), dayAmbient = Daylight(ambient, brightness);
+            data.diffuse = { day.r, day.g, day.b };
+            data.ambient = { dayAmbient.r, dayAmbient.g, dayAmbient.b };
+        }
+        rig += mode == Mode::Daylight ? std::format(" -> neutral daylight, brightness {:.2f}", brightness) : std::string(" -> as the game lights it");
+        const std::lock_guard lock{ g_personLightMutex };
+        if (rig != g_personLightInUse) {
+            g_personLightInUse = rig;
+            logger::info("DovahHub: person preview light: {} (DovahHub.ini [Preview] PersonLight={}, PersonLightBrightness={:.2f})", rig, ModeName(mode), brightness);
+        }
+    }
+
+    void RestorePersonLight()
+    {
+        for (auto& saved : g_savedMenuLights) {
+            if (!saved.light) continue;
+            auto& data = saved.light->GetLightRuntimeData();
+            data.diffuse = saved.diffuse;
+            data.ambient = saved.ambient;
+        }
+        g_savedMenuLights.clear();
+    }
+
     void Game3DBeforeRender(RE::Inventory3DManager& a_manager)
     {
         ApplyItemFit(a_manager);
         UpdatePerson(a_manager);
+        ApplyPersonLight();  // DHUB-19, after UpdatePerson has placed the person
     }
 
     void Game3DAfterRender(RE::Inventory3DManager& a_manager)
     {
+        RestorePersonLight();  // DHUB-19: the game's lights back before anything else draws
         MeasureItemFit(a_manager);
         CapturePortraitIfAsked();
     }
