@@ -12,6 +12,12 @@
   <link rel="stylesheet" href="loadouts.css">
   <link rel="stylesheet" href="ledger.css">
   <link rel="stylesheet" href="atlas.css">
+  <link rel="stylesheet" href="now.css">
+  <link rel="stylesheet" href="phone.css">
+  <!-- DHUB-99: pinned to a phone's home screen, the page opens full screen. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="art/app-icon-192.png">
+  <meta name="theme-color" content="#0b0d10">
   <link rel="stylesheet" href="story.css">
   <link rel="stylesheet" href="together.css">
   <link rel="stylesheet" href="talk.css">
@@ -229,6 +235,7 @@
         </div>
         <div class="hearth-rule wf-nav-rule" aria-hidden="true"></div>
         <nav class="hearth-routes" aria-label="Sections" data-i18n-aria-label="s_7ff5a6dafd80" role="tablist">
+          <button type="button" data-group="people" class="hearth-route-tab" data-route="now" role="tab" aria-selected="false" hidden><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#ui-clock"/></svg><span><span data-i18n="s_e3b82040565b">Now</span></span></button>
           <button type="button" data-group="people" class="hearth-route-tab" data-route="people" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-people"/></svg><span><span data-i18n="s_b37554f695b1">People</span></span></button>
           <button type="button" data-group="people" class="hearth-route-tab" data-route="companions" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-companions"/></svg><span><span data-i18n="s_759f9cdcb417">Companions</span></span></button>
           <button type="button" data-group="people" class="hearth-route-tab" data-route="relationships" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-relationships"/></svg><span><span data-i18n="s_229981dd1dc4">Relationships</span></span></button>
@@ -1690,6 +1697,28 @@
             </dl>
           </aside>
         </div>
+      </section>
+      <!-- ================================= NOW ================================= -->
+      <!-- DHUB-100: in a browser only, live while the game runs, menu open or not. Filled by now.js. -->
+      <section class="hearth-route" data-route-panel="now" aria-label="DovahHub now" data-i18n-aria-label="s_09d58aa5bd4a" hidden>
+        <div class="wf-now" id="now-page">
+          <div class="wf-now__head">
+            <div><h2 id="now-place">&mdash;</h2><p class="hearth-panel-description" id="now-when"></p></div>
+            <span class="wf-now__live" id="now-live"><span data-i18n="s_65c821a596ce">Live</span></span>
+          </div>
+          <p class="wf-now__notice" id="now-notice" hidden></p>
+          <div class="wf-now__grid">
+            <section class="hearth-panel wf-now__card" id="now-bars-card"><div class="wf-now__bars" id="now-bars"></div></section>
+            <section class="hearth-panel wf-now__card" id="now-actions-card" hidden><div class="hearth-detail-kicker"><span data-i18n="s_e47e804262aa">Quick actions</span></div><div class="wf-now__actions" id="now-actions"></div></section>
+            <section class="hearth-panel wf-now__card" id="now-effects-card"><div class="hearth-detail-kicker"><span data-i18n="s_8f25a859269c">Effects</span></div><div id="now-effects"></div></section>
+            <section class="hearth-panel wf-now__card" id="now-followers-card"><div class="hearth-detail-kicker"><span data-i18n="s_78eaabf4a629">Followers</span></div><div id="now-followers"></div></section>
+            <section class="hearth-panel wf-now__card" id="now-fight-card"><div class="hearth-detail-kicker"><span data-i18n="s_2c2d1610143e">Fight</span> <small id="now-fight-state"></small></div><div id="now-fight"></div></section>
+            <section class="hearth-panel wf-now__card" id="now-chronicle-card" hidden><div class="hearth-detail-kicker">Chronicle</div><div id="now-chronicle"></div></section>
+            <div id="now-sections" class="wf-now__sections"></div>
+          </div>
+        </div>
+        <div class="wf-now-confirm" id="now-confirm" hidden><div class="wf-now-confirm__sheet"><h2 id="now-confirm-title"></h2><p id="now-confirm-text"></p>
+          <button type="button" class="hearth-proof-button" id="now-confirm-yes"></button><button type="button" class="hearth-proof-button" id="now-confirm-no"><span data-i18n="s_77dfd2135f4d">Cancel</span></button></div></div>
       </section>
       <!-- ================================ LEDGER =============================== -->
       <!-- DHUB-104/105/107: every change to your gold, with charts. Filled by ledger.js. -->
@@ -4221,6 +4250,7 @@
           if (route === 'story' && window.dovahhubStoryEnter) window.dovahhubStoryEnter();
           if (route === 'homes' && window.dovahhubHomesEnter) window.dovahhubHomesEnter();
           if (route === 'ledger' && window.dovahhubLedgerEnter) window.dovahhubLedgerEnter();
+          if (route === 'now' && window.dovahhubNowEnter) window.dovahhubNowEnter();
           if (route === 'wheels' && window.dovahhubWheelsEnter) window.dovahhubWheelsEnter();
           if (route === 'milestones' && window.dovahhubMilestonesEnter) window.dovahhubMilestonesEnter();
         }
@@ -14477,6 +14507,8 @@
   <script src="loadouts.js"></script>
   <script src="ledger.js"></script>
   <script src="atlas.js"></script>
+  <script src="now.js"></script>
+  <script src="phone.js"></script>
   <script src="story.js"></script>
   <script src="together.js"></script>
   <script src="talk.js"></script>

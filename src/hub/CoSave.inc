@@ -405,6 +405,7 @@
         LoadoutsImpl::Revert();
         LedgerImpl::Revert();
         AtlasImpl::Revert();
+        NowImpl::Reset();
         {
             const std::lock_guard lock{ g_bestiaryMutex };
             g_bestiary.clear();

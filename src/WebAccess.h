@@ -33,6 +33,9 @@ namespace DovahHub::Web
     std::string Problem();                     // why it isn't running, if it should be
     std::vector<std::string> Addresses();      // http://... addresses to open
     std::size_t Clients();
+    // DHUB-100: the Now snapshot for browsers: a_full is the whole snapshot (JSON) a browser gets when it connects or
+    // falls behind; a_diff is what changed since the last one. Any thread; holds a lock only for the pointer swap.
+    void PublishNow(const std::string& a_full, const std::string& a_diff);
     std::string NewCode();
     std::string NewKey();  // 64 hex for Settings::key; empty only if Windows gives no random bytes
     bool ValidKey(const std::string& key);

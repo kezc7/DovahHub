@@ -55,6 +55,10 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\milestones.css') -Destin
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.css') -Force
+# 0.99.0: Loadouts, the Ledger, the Map's layers and the phone layout (DHUB-91..103).
+foreach ($asset in @('loadouts.js', 'loadouts.css', 'ledger.js', 'ledger.css', 'atlas.js', 'atlas.css', 'phone.js', 'phone.css', 'now.js', 'now.css', 'manifest.webmanifest')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\' + $asset)) -Destination (Join-Path $outputRoot ('PrismaUI\views\DovahHub\' + $asset)) -Force
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules\story.module') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\story.module') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') | Out-Null
@@ -67,5 +71,7 @@ Copy-Item -Path (Join-Path $PSScriptRoot '..\web\theme\fonts\*') -Destination (J
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\theme\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\*.svg') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
+# DHUB-99: the home-screen icons, DovahHub's own emblem.
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\app-icon-*.png') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
 
 Write-Output "Packaged: $outputRoot"

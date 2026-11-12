@@ -66,11 +66,18 @@ namespace DovahHub::Web
 
         // --- Browsers listening for page updates.
         using Frame = std::shared_ptr<const std::string>;
+        // DHUB-100: a frame of the Now snapshot is marked, so a browser that hasn't taken the last one gets a full
+        // snapshot in its place instead of a pile of diffs.
+        struct Item
+        {
+            Frame frame;
+            bool now = false;
+        };
         struct Client
         {
             std::mutex mutex;
             std::condition_variable wake;
-            std::deque<Frame> queue;
+            std::deque<Item> queue;
             std::size_t bytes = 0;
             bool closed = false;
         };
@@ -91,6 +98,28 @@ namespace DovahHub::Web
             a_client.wake.notify_all();
         }
 
+        // One server-sent event: every line of the script is a "data:" line.
+        Frame MakeFrame(std::string_view a_script)
+        {
+            auto frame = std::make_shared<std::string>();
+            frame->reserve(a_script.size() + 16);
+            *frame += "data: ";
+            for (const char c : a_script) {
+                if (c == '\n') {
+                    *frame += "\ndata: ";
+                } else if (c != '\r') {
+                    *frame += c;
+                }
+            }
+            *frame += "\n\n";
+            return frame;
+        }
+
+        // DHUB-100: the last Now snapshot. Builders swap the pointer under this lock, held for the swap alone;
+        // the HTTP threads only read it.
+        std::mutex nowMutex;
+        Frame nowFull;
+
         void Broadcast(const char* a_script)
         {
             if (!a_script || !clientCount.load()) {
@@ -102,19 +131,7 @@ namespace DovahHub::Web
                     return;
                 }
             }
-            // One server-sent event: every line of the script is a "data:" line.
-            auto frame = std::make_shared<std::string>();
-            frame->reserve(script.size() + 16);
-            *frame += "data: ";
-            for (const char c : script) {
-                if (c == '\n') {
-                    *frame += "\ndata: ";
-                } else if (c != '\r') {
-                    *frame += c;
-                }
-            }
-            *frame += "\n\n";
-            const Frame shared = std::move(frame);
+            const Frame shared = MakeFrame(script);
             const std::lock_guard lock{ clientsMutex };
             for (const auto& client : clients) {
                 const std::lock_guard clientLock{ client->mutex };
@@ -126,7 +143,7 @@ namespace DovahHub::Web
                     client->queue.clear();
                 } else {
                     client->bytes += shared->size();
-                    client->queue.push_back(shared);
+                    client->queue.push_back({ shared, false });
                 }
                 client->wake.notify_all();
             }
@@ -331,7 +348,7 @@ namespace DovahHub::Web
                 { ".css", "text/css; charset=utf-8" }, { ".json", "application/json" }, { ".txt", "text/plain; charset=utf-8" },
                 { ".png", "image/png" }, { ".jpg", "image/jpeg" }, { ".jpeg", "image/jpeg" }, { ".webp", "image/webp" },
                 { ".gif", "image/gif" }, { ".svg", "image/svg+xml" }, { ".ico", "image/x-icon" },
-                { ".woff2", "font/woff2" }, { ".woff", "font/woff" }, { ".ttf", "font/ttf" }, { ".otf", "font/otf" },
+                { ".webmanifest", "application/manifest+json" }, { ".woff2", "font/woff2" }, { ".woff", "font/woff" }, { ".ttf", "font/ttf" }, { ".otf", "font/otf" },
             };
             const auto it = types.find(ext);
             return it != types.end() ? it->second : std::string{};
@@ -498,7 +515,7 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
                 a_res.set_header("X-Accel-Buffering", "no");
                 a_res.set_chunked_content_provider(
                     "text/event-stream",
-                    [client, first = true](std::size_t, httplib::DataSink& a_sink) mutable {
+                    [client, first = true, sendNow = true](std::size_t, httplib::DataSink& a_sink) mutable {
                         if (first) {
                             first = false;
                             const std::string hello = "retry: 3000\n\n";
@@ -507,21 +524,35 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
                             }
                             Refresh();
                         }
-                        std::deque<Frame> ready;
+                        std::deque<Item> ready;
+                        if (sendNow) {
+                            // DHUB-100: a new browser gets the whole Now snapshot first; diffs follow.
+                            sendNow = false;
+                            Frame full;
+                            {
+                                const std::lock_guard lock{ nowMutex };
+                                full = nowFull;
+                            }
+                            if (full) ready.push_back({ full, true });
+                        }
                         {
                             std::unique_lock lock{ client->mutex };
-                            client->wake.wait_for(lock, std::chrono::seconds(15), [&] { return client->closed || !client->queue.empty(); });
+                            if (ready.empty()) {
+                                client->wake.wait_for(lock, std::chrono::seconds(15), [&] { return client->closed || !client->queue.empty(); });
+                            }
                             if (client->closed) {
                                 return false;
                             }
-                            ready.swap(client->queue);
+                            for (auto& item : client->queue) ready.push_back(std::move(item));
+                            client->queue.clear();
                             client->bytes = 0;
                         }
                         if (ready.empty()) {
                             static const Frame heartbeat = std::make_shared<const std::string>(": still here\n\n");
-                            ready.push_back(heartbeat);
+                            ready.push_back({ heartbeat, false });
                         }
-                        for (const auto& message : ready) {
+                        for (const auto& item : ready) {
+                            const auto& message = item.frame;
                             if (!a_sink.write(message->data(), message->size())) {
                                 Close(*client);
                                 return false;
@@ -718,6 +749,37 @@ button{font:600 14px system-ui;letter-spacing:.2em;text-transform:uppercase;padd
         }
         const std::lock_guard lock{ addressesMutex };
         return addresses;
+    }
+
+    void PublishNow(const std::string& a_full, const std::string& a_diff)
+    {
+        const Frame full = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},{});", a_full, "true"));
+        {
+            const std::lock_guard lock{ nowMutex };
+            nowFull = full;  // the pointer swap, and nothing else, under the lock
+        }
+        if (!clientCount.load()) {
+            return;
+        }
+        const Frame diff = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},{});", a_diff, "false"));
+        const std::lock_guard lock{ clientsMutex };
+        for (const auto& client : clients) {
+            const std::lock_guard clientLock{ client->mutex };
+            if (client->closed) {
+                continue;
+            }
+            // A browser still holding an unsent snapshot frame gets the whole snapshot in its place: one frame, never
+            // a backlog, so a slow phone never holds anything up.
+            const auto waiting = std::find_if(client->queue.begin(), client->queue.end(), [](const Item& a_item) { return a_item.now; });
+            if (waiting != client->queue.end()) {
+                client->bytes += full->size() - (std::min)(client->bytes, waiting->frame->size());
+                waiting->frame = full;
+            } else if (client->bytes + diff->size() <= kMaxBacklog) {
+                client->bytes += diff->size();
+                client->queue.push_back({ diff, true });
+            }
+            client->wake.notify_all();
+        }
     }
 
     std::size_t Clients()

@@ -862,6 +862,7 @@
                     LoadoutsImpl::Tick();
                     LedgerImpl::Tick();
                     AtlasImpl::Tick();
+                    NowImpl::Tick();
                     SeenPeopleTick();
                 });
             }

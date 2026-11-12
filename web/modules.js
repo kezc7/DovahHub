@@ -402,6 +402,8 @@
     (files && Array.isArray(files.css) ? files.css : []).forEach(function (file) {
       const style = document.createElement('style');
       style.dataset.moduleFiles = entry.id;
+      // DHUB-99: a module's phone.css applies only in the phone layout.
+      if (String(file.name || '').toLowerCase() === 'phone.css') style.media = window.dovahhubPhoneQuery || '(max-width: 760px)';
       DovahHubI18n.setText(style, String(file.text || ''));
       document.head.appendChild(style);
     });

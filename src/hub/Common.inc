@@ -41,6 +41,12 @@
         void Tick();
         void Register();
     }
+    // DHUB-100: the Now snapshot for browsers (hub/Now.inc).
+    namespace NowImpl
+    {
+        void Tick();
+        void Reset();
+    }
     // DHUB-95..98: the Map's layers and the trail (hub/Atlas.inc).
     namespace AtlasImpl
     {

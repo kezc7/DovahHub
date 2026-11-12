@@ -148,11 +148,42 @@ int main(int argc, char** argv)
     CHECK(refreshes.load() == 1);
     std::cout << "PASS updates stream to browsers, a new browser gets everything, the menu's open/close calls stay in game" << std::endl;
 
+    // DHUB-100: the Now snapshot. A connected browser gets what changed; one that connects later gets it all first.
+    DovahHub::Web::PublishNow(R"({"place":"Riverwood","health":[100,240]})", R"({"place":"Riverwood","health":[100,240]})");
+    DovahHub::Web::PublishNow(R"({"place":"Riverwood","health":[90,240]})", R"({"health":[90,240]})");
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        const std::lock_guard lock{ streamMutex };
+        // The second either followed as its diff or, if the first was still waiting, took its place as the whole snapshot.
+        CHECK(stream.find(R"(window.dovahhubNow({"health":[90,240]},false);)") != std::string::npos ||
+              stream.find(R"(window.dovahhubNow({"place":"Riverwood","health":[90,240]},true);)") != std::string::npos);
+    }
+    std::string late;
+    std::mutex lateMutex;
+    std::thread second([&] {
+        httplib::Client sse("127.0.0.1", 18710);
+        sse.Get("/api/events?t=" + token, [&](const char* data, std::size_t size) {
+            const std::lock_guard lock{ lateMutex };
+            late.append(data, size);
+            return !stop.load() && late.size() < 64 * 1024;
+        });
+    });
+    for (int i = 0; i < 50 && DovahHub::Web::Clients() < 2; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        const std::lock_guard lock{ lateMutex };
+        const auto at = late.find("window.dovahhubNow(");
+        CHECK(at != std::string::npos && late.find(R"({"place":"Riverwood","health":[90,240]},true);)", at) != std::string::npos);
+        CHECK(late.find("dovahhubSetPeople") == std::string::npos || at < late.find("dovahhubSetPeople"));  // the snapshot comes first
+    }
+    std::cout << "PASS the Now snapshot: browsers get what changed, a new one gets the whole snapshot first" << std::endl;
+
     // Off stops it; a busy port says so.
     stop = true;
     api->ExecuteJavaScript(1, "window.wake && window.wake();");
     DovahHub::Web::Apply({ false, 18710, false, "" });
     listener.join();
+    second.join();
     CHECK(!DovahHub::Web::Running() && DovahHub::Web::Clients() == 0);
     httplib::Server blocker;
     CHECK(blocker.bind_to_port("127.0.0.1", 18711));

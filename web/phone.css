@@ -1,0 +1,41 @@
+/* DHUB-99: web access on a phone. Chosen by width (phone.js sets html.is-phone in a browser narrower than 760 CSS px),
+   so a tablet in landscape keeps the full layout. One column, the page scrolls, touch-sized controls, no controller
+   glyphs, and a bottom tab bar: Now, People, Home, More. Colours are the theme's. */
+html.is-phone { font-size: 15px; }
+html.is-phone, html.is-phone body { height: auto; min-height: 100%; overflow: auto; }
+html.is-phone .hearth-shell { height: auto; min-height: 100vh; padding: 0 .75rem calc(4.6rem + env(safe-area-inset-bottom)); overflow: visible; }
+html.is-phone .hearth-topbar { grid-template-columns: 1fr; min-height: 0; padding: .9rem 0 .4rem; }
+html.is-phone .wf-nav, html.is-phone .hearth-footer-prompts, html.is-phone .wf-nav-glyph, html.is-phone .hearth-controller-prompt,
+html.is-phone .hearth-keycap.is-pad, html.is-phone .wf-pad-prompt { display: none !important; }
+html.is-phone .hearth-brand-sigil { width: 1.6rem; height: 2.4rem; }
+html.is-phone .hearth-brand { font-size: 1.05rem; letter-spacing: .4em; }
+html.is-phone .hearth-route:not([hidden]) { display: block; }
+html.is-phone .hearth-workspace { display: flex !important; flex-direction: column; gap: .75rem; }
+html.is-phone .hearth-workspace > * { width: auto; min-width: 0; max-width: none; flex: 0 0 auto; }
+html.is-phone .hearth-panel { min-height: 0; max-height: none; overflow: visible; }
+html.is-phone .hearth-list, html.is-phone .hearth-rail { max-height: none; overflow: visible; }
+html.is-phone .hearth-panel-toolbar { flex-wrap: wrap; gap: .6rem; }
+html.is-phone .hearth-toolbar-side { flex-wrap: wrap; width: 100%; }
+html.is-phone .hearth-search { width: 100%; }
+html.is-phone .hearth-map-view { min-height: 60vh; }
+html.is-phone .hearth-statusbar { grid-template-columns: 1fr; height: auto; padding: .4rem 0; }
+html.is-phone .hearth-player-summary { flex-wrap: wrap; justify-content: center; gap: .4rem .8rem; }
+/* Touch targets: 44 CSS px. */
+html.is-phone button, html.is-phone select, html.is-phone input:not([type="checkbox"]), html.is-phone .hearth-rail-item,
+html.is-phone .hearth-list-row, html.is-phone .hearth-filter-chip { min-height: 44px; }
+html.is-phone input[type="checkbox"] { width: 22px; height: 22px; }
+
+/* The bottom tab bar. */
+.wf-phone-tabs { display: none; }
+html.is-phone .wf-phone-tabs { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+  padding-bottom: env(safe-area-inset-bottom); background: rgba(0, 0, 0, .88); border-top: 1px solid var(--line); }
+.wf-phone-tabs button { min-height: 56px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .82rem; letter-spacing: .2em; text-transform: uppercase; }
+.wf-phone-tabs button.is-on { color: var(--ink); box-shadow: inset 0 2px var(--accent); }
+.wf-phone-more { position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(0, 0, 0, .6); }
+.wf-phone-more[hidden] { display: none; }
+.wf-phone-more__sheet { max-height: 80vh; overflow-y: auto; padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--accent); background: var(--panel-fill), rgba(0, 0, 0, .92); }
+.wf-phone-more__group { margin: .8rem 0 .3rem; color: var(--muted); font-size: .78rem; letter-spacing: .26em; text-transform: uppercase; }
+.wf-phone-more__grid { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.wf-phone-more__grid button { min-height: 48px; padding: .4rem .6rem; border: 1px solid var(--line-soft); background: rgba(0, 0, 0, .3); color: var(--ink); font: inherit; font-size: .9rem; text-align: left; }
+.wf-phone-more__grid button.is-on { border-color: var(--accent); }
+html.is-phone .hearth-brand-block { padding-left: .5rem; gap: .9rem; }

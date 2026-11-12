@@ -44,6 +44,7 @@ using DovahHub::Ui;
 #include "api/DovahWheel_API.h"
 #include "api/DovahHeraldry_API.h"
 #include "api/DovahDamage_API.h"
+#include "api/Chronicle_API.h"
 #include "BestiaryRaces.h"
 #include "WorldMap.h"
 #include "plugin.h"
@@ -131,6 +132,7 @@ namespace
 #include "hub/Loadouts.inc"
 #include "hub/Ledger.inc"
 #include "hub/Atlas.inc"
+#include "hub/Now.inc"
 #include "hub/Wheels.inc"
     void OnDataLoaded()
     {
