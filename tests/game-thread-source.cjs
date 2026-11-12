@@ -40,7 +40,7 @@ assert(pump.includes('game-thread pump: first frame on thread {}; RE::Main\'s th
 assert(/drained\.ms > kSlowMs && !s\.slowTold\.exchange\(true\)/.test(pump), 'a slow frame is logged once');
 // The hook never stops the game: no CommonLib trampoline or ID lookup that fails hard, every check before writing.
 assert(!/write_call|write_branch|GetTrampoline|AllocTrampoline|REL::ID\(|RELOCATION_ID\(/.test(pump), 'patched by hand, IDs looked up safely');
-assert(/if \(!found\[0\]\)[\s\S]{0,4000}std::memcpy\(reinterpret_cast<void\*>\(site \+ 1\), &rel, sizeof\(rel\)\);/.test(pump), 'checks come before the write');
+assert(/if \(!found\[0\]\)[\s\S]{0,8000}std::memcpy\(reinterpret_cast<void\*>\(site \+ 1\), &rel, sizeof\(rel\)\);/.test(pump), 'checks come before the write');
 assert(/if \(DovahGameThread::detail::InstallHook|if \(detail::InstallHook\(why\)\)[\s\S]{0,300}s\.mode = detail::kFallback;\s*SKSE::log::warn\("\{\}: game-thread pump not installed: \{\}; SKSE's UI tasks run the work instead"/.test(pump), 'a hook that can\'t be installed falls back, with the reason');
 assert(/inline void Watch\(\)[\s\S]{0,800}ToFallback\("no frame has reached the hook for a minute"\)/.test(pump), 'frames stopping falls back');
 // Other mods: DovahHub's pump when it serves one, otherwise their own chained hook.

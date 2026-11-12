@@ -18,7 +18,14 @@ assert(!/REL::ID\(|RELOCATION_ID\(|REL::Relocation</.test(header), 'no failing l
 assert((header.match(/id2offset\(/g) || []).length === 2, 'id2offset only after the check');
 assert(/#if __has_include\(<REL\/IDDB\.h>\)\s*using AddressLibrary = REL::IDDB;\s*using IdsByOffset = REL::Offset2ID;\s*#else\s*using AddressLibrary = REL::IDDatabase;\s*using IdsByOffset = REL::IDDatabase::Offset2ID;\s*#endif/.test(header), 'builds on older and newer CommonLibSSE-NG');
 assert(!/REL::IDDB::|REL::Offset2ID ids/.test(header), 'only through the aliases');
-assert(/if \(code\[0\] != 0xE8\)/.test(header) && /target != base \+ AddressLibrary::get\(\)\.id2offset\(updateId\)/.test(header), 'the call and its target are checked');
+assert(header.includes('const bool atOffset = code[0] == 0xE8 &&') && header.includes('if (inGameTarget && target != update) {'), 'the call and its target are checked');
+// DHUB-82: SE and VR too. VR is tried (with its Address Library, keyed by SE's IDs); where the call isn't at its
+// offset it's found in the main loop by its target, and with no single such call nothing is written.
+assert(!header.includes("Skyrim VR isn't supported"), 'VR is tried');
+assert(/const auto runtime = REL::Module::IsVR\(\) \? Runtime::VR : REL::Module::IsAE\(\) \? Runtime::AE : Runtime::SE;/.test(header), 'the runtime decides the IDs');
+assert(header.includes('const auto at = FindUpdateCall(reinterpret_cast<const std::uint8_t*>(loop), kLoopScanBytes, loop, update);') &&
+       header.includes('if (at == kNoCall) {'), 'found by its target when not at its offset, or nothing written');
+num('kCallOffsetVR');
 
 const library = process.env.DOVAH_ADDRESS_LIBRARY ||
   '<modlist>/mods/Address Library for SKSE Plugins/SKSE/Plugins/versionlib-1-6-1170-0.bin';
@@ -35,7 +42,7 @@ function load(file) {
   const u32 = () => { const v = b.readUInt32LE(p); p += 4; return v; };
   const u64 = () => { const v = Number(b.readBigUInt64LE(p)); p += 8; return v; };
   const format = i32();
-  assert.equal(format, 2, 'an address library in format 2');
+  assert(format === 1 || format === 2, 'an address library in format 1 (SE) or 2 (AE)');
   const version = [i32(), i32(), i32(), i32()];
   const nameLength = i32();
   p += nameLength;
@@ -81,4 +88,14 @@ if (fs.existsSync(logs)) {
     assert(text.includes('SkyrimSE.exe+' + rva + ' -> ' + returnAt), 'the library and the crash log agree on the address');
   }
 }
-console.log(`PASS pump relocations: IDs ${loopAE} (main loop, SkyrimSE.exe+0x${loop.toString(16)}, call at +0x${offsetAE.toString(16)}) and ${updateAE} (Main::Update, +0x${update.toString(16)}) are in the ${lib.version} address library (${lib.ids.size} IDs); ${evidence}`);
+// SE 1.5.97's library (CommonLibSSE-NG ships one in its tests): both of SE's IDs are in it.
+let se = 'no SE 1.5.97 address library here';
+const seLibrary = process.env.DOVAH_ADDRESS_LIBRARY_SE || '<sdk folder>/CommonLibSSE-NG/tests/REL/version-1-5-97-0.bin';
+if (fs.existsSync(seLibrary)) {
+  const seLib = load(seLibrary);
+  const loopSE = num('kLoopIdSE'), updateSE = num('kUpdateIdSE');
+  assert.equal(seLib.version, '1.5.97.0', 'the 1.5.97 library');
+  assert(seLib.ids.has(loopSE) && seLib.ids.has(updateSE), `IDs ${loopSE} and ${updateSE} are in the 1.5.97 library`);
+  se = `SE 1.5.97's library has ${loopSE} (SkyrimSE.exe+0x${seLib.ids.get(loopSE).toString(16)}) and ${updateSE} (+0x${seLib.ids.get(updateSE).toString(16)})`;
+}
+console.log(`PASS pump relocations: ${se};  IDs ${loopAE} (main loop, SkyrimSE.exe+0x${loop.toString(16)}, call at +0x${offsetAE.toString(16)}) and ${updateAE} (Main::Update, +0x${update.toString(16)}) are in the ${lib.version} address library (${lib.ids.size} IDs); ${evidence}`);

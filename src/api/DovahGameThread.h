@@ -22,6 +22,11 @@
 // frame. If the hook can't be installed (an ID missing from the address library, or no call where there
 // should be one), the log says why and the work goes to SKSE's UI tasks instead, as before. It never stops
 // the game.
+//
+// Runtimes: Skyrim SE 1.5.97 and AE (1.6.1170 included) with their Address Libraries, and Skyrim VR 1.4.15 with
+// the VR Address Library (keyed by SE's IDs) when CommonLibSSE-NG is built with VR. The call is looked for where
+// it is in each runtime; if it isn't there, it's found in the main loop by its target (the one call to
+// Main::Update), and if that fails too nothing is written: the log says why and the work falls back as above.
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -109,6 +114,63 @@ namespace DovahGameThread::detail
     };
 }
 
+namespace DovahGameThread::detail
+{
+    // The main loop's call to Main::Update, by address library ID: Skyrim SE 1.5.97, then AE (1.6.1170
+    // included). VR's Address Library uses SE's IDs. Each is checked before anything is written.
+    inline constexpr std::uint64_t kLoopIdSE = 35551, kLoopIdAE = 36544;
+    inline constexpr std::uintptr_t kCallOffsetSE = 0x11F, kCallOffsetAE = 0x160;
+    inline constexpr std::uint64_t kUpdateIdSE = 35565, kUpdateIdAE = 36564;
+    // VR's main loop is built as SE's: this offset is tried first there, then the call is looked for.
+    inline constexpr std::uintptr_t kCallOffsetVR = 0x11F;
+    // How far into the main loop the call is looked for when it isn't at its offset.
+    inline constexpr std::size_t kLoopScanBytes = 0x400;
+    inline constexpr std::size_t kNoCall = static_cast<std::size_t>(-1);
+
+    enum class Runtime { SE, AE, VR };
+    struct Site
+    {
+        std::uint64_t loopId = 0;
+        std::uint64_t updateId = 0;
+        std::uintptr_t callOffset = 0;  // where the call is expected; tried first
+    };
+
+    // The IDs and the offset to try first, for each runtime.
+    inline constexpr Site SiteFor(Runtime a_runtime)
+    {
+        return a_runtime == Runtime::AE ? Site{ kLoopIdAE, kUpdateIdAE, kCallOffsetAE } :
+               a_runtime == Runtime::VR ? Site{ kLoopIdSE, kUpdateIdSE, kCallOffsetVR } :
+                                          Site{ kLoopIdSE, kUpdateIdSE, kCallOffsetSE };
+    }
+
+    inline const char* RuntimeName(Runtime a_runtime)
+    {
+        return a_runtime == Runtime::AE ? "AE" : a_runtime == Runtime::VR ? "VR" : "SE";
+    }
+
+    // Where the 5-byte call (E8 rel32) at a_code[a_at] goes; a_codeAddress is the address of a_code[0].
+    inline std::uintptr_t CallTarget(const std::uint8_t* a_code, std::uintptr_t a_codeAddress, std::size_t a_at)
+    {
+        std::int32_t displacement = 0;
+        std::memcpy(&displacement, a_code + a_at + 1, sizeof(displacement));
+        return static_cast<std::uintptr_t>(static_cast<std::intptr_t>(a_codeAddress + a_at + 5) + displacement);
+    }
+
+    // The main loop's call to Main::Update in a_code (its first a_size bytes, at a_codeAddress): the offset of the
+    // one 5-byte call whose target is a_update. kNoCall when there's none, or more than one (then nothing is
+    // certain, so nothing is written).
+    inline std::size_t FindUpdateCall(const std::uint8_t* a_code, std::size_t a_size, std::uintptr_t a_codeAddress, std::uintptr_t a_update)
+    {
+        std::size_t found = kNoCall;
+        for (std::size_t at = 0; at + 5 <= a_size; ++at) {
+            if (a_code[at] != 0xE8 || CallTarget(a_code, a_codeAddress, at) != a_update) continue;
+            if (found != kNoCall) return kNoCall;
+            found = at;
+        }
+        return found;
+    }
+}
+
 #ifndef DOVAH_GAME_THREAD_QUEUE_ONLY
 #include "DovahHub_API.h"
 
@@ -116,11 +178,6 @@ namespace DovahGameThread
 {
     namespace detail
     {
-        // The main loop's call to Main::Update, by address library ID: Skyrim SE 1.5.97, then AE (1.6.1170
-        // included). Each is checked before anything is written.
-        inline constexpr std::uint64_t kLoopIdSE = 35551, kLoopIdAE = 36544;
-        inline constexpr std::uintptr_t kCallOffsetSE = 0x11F, kCallOffsetAE = 0x160;
-        inline constexpr std::uint64_t kUpdateIdSE = 35565, kUpdateIdAE = 36564;
         inline constexpr double kSlowMs = 5.0;
 
         // The address library under either CommonLibSSE-NG's names: newer checkouts have REL::IDDB and
@@ -320,52 +377,76 @@ namespace DovahGameThread
         // Points the main loop's call to Main::Update at Hooked, keeping the call's old target (the game's, or
         // the mod that hooked it before) as the one Hooked calls. False with the reason when anything isn't as
         // expected; nothing is written then.
+        // Executable throughout [a_address, a_address + a_size).
+        inline bool ExecutableRange(std::uintptr_t a_address, std::size_t a_size)
+        {
+            for (std::uintptr_t at = a_address; at < a_address + a_size;) {
+                if (!Executable(at)) return false;
+                MEMORY_BASIC_INFORMATION info{};
+                if (!::VirtualQuery(reinterpret_cast<const void*>(at), &info, sizeof(info))) return false;
+                at = reinterpret_cast<std::uintptr_t>(info.BaseAddress) + info.RegionSize;
+            }
+            return true;
+        }
+
         inline bool InstallHook(std::string& a_why)
         {
             auto& s = S();
-            if (REL::Module::IsVR()) {
-                a_why = "Skyrim VR isn't supported yet";
-                return false;
-            }
-            const bool ae = REL::Module::IsAE();
-            const auto loopId = ae ? kLoopIdAE : kLoopIdSE;
-            const auto updateId = ae ? kUpdateIdAE : kUpdateIdSE;
-            const auto callOffset = ae ? kCallOffsetAE : kCallOffsetSE;
+            const auto runtime = REL::Module::IsVR() ? Runtime::VR : REL::Module::IsAE() ? Runtime::AE : Runtime::SE;
+            const auto expected = SiteFor(runtime);
+            const auto loopId = expected.loopId, updateId = expected.updateId;
+            auto callOffset = expected.callOffset;
             const auto found = HasIds({ loopId, updateId });
             if (!found[0]) {
-                a_why = std::format("the address library has no ID {} (the main loop)", loopId);
+                a_why = std::format("the {} address library has no ID {} (the main loop)", RuntimeName(runtime), loopId);
                 return false;
             }
             const auto base = REL::Module::get().base();
-            const auto site = base + AddressLibrary::get().id2offset(loopId) + callOffset;
+            const auto loop = base + AddressLibrary::get().id2offset(loopId);
+            const auto update = found[1] ? base + AddressLibrary::get().id2offset(updateId) : 0;
+            const auto text = REL::Module::get().segment(REL::Segment::textx);
+            const auto inGame = [&](std::uintptr_t a_address) { return a_address >= text.address() && a_address < text.address() + text.size(); };
+            auto site = loop + callOffset;
             if (!Executable(site)) {
                 a_why = std::format("ID {} +0x{:X} isn't code", loopId, callOffset);
                 return false;
             }
+            // The call is at its offset when it calls Main::Update, or another mod's hook chained on it (outside the
+            // game). Otherwise this runtime has it elsewhere: the one call to Main::Update in the main loop.
             const auto* code = reinterpret_cast<const std::uint8_t*>(site);
-            if (code[0] != 0xE8) {
-                a_why = std::format("ID {} +0x{:X} holds {:02X}, not a call", loopId, callOffset, code[0]);
-                return false;
+            const bool atOffset = code[0] == 0xE8 && (!inGame(CallTarget(code, site, 0)) || (update && CallTarget(code, site, 0) == update));
+            if (!atOffset) {
+                if (!update) {
+                    a_why = std::format("ID {} +0x{:X} isn't the call, and the address library has no ID {} (Main::Update) to look for it by",
+                                        loopId, callOffset, updateId);
+                    return false;
+                }
+                if (!ExecutableRange(loop, kLoopScanBytes)) {
+                    a_why = std::format("ID {} +0x{:X} isn't the call, and the main loop can't be read to look for it", loopId, callOffset);
+                    return false;
+                }
+                const auto at = FindUpdateCall(reinterpret_cast<const std::uint8_t*>(loop), kLoopScanBytes, loop, update);
+                if (at == kNoCall) {
+                    a_why = std::format("ID {} +0x{:X} isn't the call, and the main loop's first 0x{:X} bytes hold no single call to Main::Update (ID {})",
+                                        loopId, callOffset, kLoopScanBytes, updateId);
+                    return false;
+                }
+                SKSE::log::info("{}: game-thread pump: on {} the call to Main::Update is at ID {} +0x{:X}, not +0x{:X}", s.name, RuntimeName(runtime),
+                                loopId, at, callOffset);
+                callOffset = at;
+                site = loop + at;
+                code = reinterpret_cast<const std::uint8_t*>(site);
             }
-            std::int32_t displacement = 0;
-            std::memcpy(&displacement, code + 1, sizeof(displacement));
-            const auto target = static_cast<std::uintptr_t>(static_cast<std::intptr_t>(site + 5) + displacement);
+            const auto target = CallTarget(code, site, 0);
             if (!Executable(target)) {
                 a_why = std::format("ID {} +0x{:X} calls 0x{:X}, which isn't code", loopId, callOffset, target);
                 return false;
             }
             // Inside the game it must be Main::Update itself; outside, another mod's hook chained on it.
-            const auto text = REL::Module::get().segment(REL::Segment::textx);
-            const bool inGame = target >= text.address() && target < text.address() + text.size();
-            if (inGame) {
-                if (!found[1]) {
-                    a_why = std::format("the address library has no ID {} (Main::Update)", updateId);
-                    return false;
-                }
-                if (target != base + AddressLibrary::get().id2offset(updateId)) {
-                    a_why = std::format("ID {} +0x{:X} calls SkyrimSE.exe+0x{:X}, not Main::Update (ID {})", loopId, callOffset, target - base, updateId);
-                    return false;
-                }
+            const bool inGameTarget = inGame(target);
+            if (inGameTarget && target != update) {
+                a_why = std::format("ID {} +0x{:X} calls exe+0x{:X}, not Main::Update (ID {})", loopId, callOffset, target - base, updateId);
+                return false;
             }
             auto* stub = static_cast<std::uint8_t*>(AllocNear(site, 64));
             if (!stub) {
@@ -395,9 +476,9 @@ namespace DovahGameThread
             std::memcpy(reinterpret_cast<void*>(site + 1), &rel, sizeof(rel));
             ::VirtualProtect(reinterpret_cast<void*>(site + 1), 4, old, &old);
             ::FlushInstructionCache(::GetCurrentProcess(), reinterpret_cast<void*>(site), 5);
-            SKSE::log::info("{}: game-thread pump: hooked the main loop's call to Main::Update (ID {} +0x{:X}, SkyrimSE.exe+0x{:X}); it called {}",
-                            s.name, loopId, callOffset, site - base,
-                            inGame ? std::format("Main::Update (ID {})", updateId) : std::format("another mod's hook in {}", ModuleOf(reinterpret_cast<const void*>(target))));
+            SKSE::log::info("{}: game-thread pump: hooked the main loop's call to Main::Update on {} (ID {} +0x{:X}, exe+0x{:X}); it called {}",
+                            s.name, RuntimeName(runtime), loopId, callOffset, site - base,
+                            inGameTarget ? std::format("Main::Update (ID {})", updateId) : std::format("another mod's hook in {}", ModuleOf(reinterpret_cast<const void*>(target))));
             return true;
         }
 

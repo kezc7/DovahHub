@@ -199,6 +199,7 @@ local native_tests = {
     { 'module-registry', { 'src/ModuleRegistry.cpp' }, { 'DOVAHHUB_MODULE_TEST' } },
     { 'native-text' },
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
+    { 'pump-hook-site' },
     { 'preview-lifetime' },
     { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' }, { 'build/scrapbook-test.jpg' } },
     { 'talk-state' },
