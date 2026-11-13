@@ -1,3 +1,16 @@
+# 0.99.1-beta
+Release candidate.
+- A dungeon run for the Ledger's Best hauls now survives a save and load in the middle of it: load a save made inside the dungeon and the run carries on, and counts when you come out. Saves made outside a dungeon, and saves from 0.99.0, load with no run open, as before.
+- People previews (Character, People, Companions, Family, Wardrobe, and mods' previews of people and creatures) are lit by neutral daylight instead of the inventory's tinted light, so fair hair and skin look as they do in the world. Only the preview's lights change: the game's own item menus and DovahHub's item previews keep the game's light. DovahHub.ini [Preview] PersonLight=game puts the old light back, and PersonLightBrightness (1.0, from 0.5 to 2) makes it brighter or darker. DovahHub.log names the light in use.
+- The self-test brings its preview box into view before using it. Before, a box below the visible part of Settings was never drawn, so its capture failed. Leaving a tab with a 3D preview passes when nothing is drawn over Settings. A copy kept hidden for a quick return is fine.
+- A picture a mod asks for (CapturePreview) that can't be taken now says why, in DovahHub.log and to the mod: for example, its box isn't on screen. A mod's capture still waiting when a portrait was asked for is now answered instead of waiting for ever.
+- The self-test gains a step for the preview light.
+- Known limits:
+  - A Kill Log entry from before 0.99.0 takes its race key from its first kill on 0.99.0. If it already held kills of two races with one name (a vampire Nord and a Nord), those stay together in it.
+  - Assets prices the vanilla homes by their English names, so in a game in another language they show without a price.
+  - A phone's quick actions wait while you're in dialogue or a menu, and give up after 5 seconds.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.0-beta
 Release candidate.
 - **Loadouts.** Wardrobe > Loadouts saves what's in your hands (weapons, shield or torch, spells, a shout, ammo, and an outfit if you want one) and puts it all back on with one click, a key, or a DovahWheel slice (one per loadout, with DovahWheel 0.7.7 or later). A loadout can be temporary: the next time you sheathe, your hands go back to what they held before. Anything you no longer carry is left out, and it tells you what. In the middle of a swing, staggered, in a kill move, or on horseback with something that can't be used mounted, it says why instead.
