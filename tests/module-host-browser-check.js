@@ -329,7 +329,11 @@ const CHECKS = `
 async function main() {
   await new Promise((resolve) => server.listen(PORT, resolve));
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'dovahhub-check-'));
-  const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + DEBUG_PORT, '--user-data-dir=' + profile, '--window-size=2560,1440', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  // While the desktop is locked or the display is off, Windows reports the headless window as occluded (the page turns
+  // hidden) and stops vsync (animation frames drop to 1 or 2 a second): checks that wait on frames, such as the Map and
+  // the self-test's timed pan, then fail or time out. So no occlusion, no background throttling, no vsync.
+  const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + DEBUG_PORT, '--user-data-dir=' + profile, '--window-size=2560,1440', '--hide-scrollbars',
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=CalculateNativeWinOcclusion', '--disable-gpu-vsync', '--disable-frame-rate-limit', 'about:blank'], { stdio: 'ignore' });
   const done = (code) => { try { edge.kill(); } catch (e) { /* gone */ } server.close(); process.exitCode = code; };
   try {
     let target;
@@ -357,6 +361,10 @@ async function main() {
     await send('Emulation.setDeviceMetricsOverride', { width: Number(process.env.DHUB_TEST_WIDTH) || 2560, height: Number(process.env.DHUB_TEST_HEIGHT) || 1440, deviceScaleFactor: 1, mobile: false });
     await send('Runtime.enable');
     await send('Page.enable');
+    // Kept in front and focused, so the page stays visible and animation frames keep coming however long a check runs,
+    // even while the desktop is locked (Windows reports the headless window as occluded then).
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await send('Page.bringToFront');
     await send('Page.navigate', { url: 'http://localhost:' + PORT + '/index.html' });
     await sleep(2500);
     await run(STUB);
