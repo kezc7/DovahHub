@@ -131,10 +131,11 @@ int main()
     CHECK(captures.State(t1) == CaptureState::Pending && std::string(captures.Path(t1)).empty());
     CHECK(captures.PathOf(t1) == "modules/stable/captures/" + std::to_string(t1) + ".png");
     captures.Finish(t1, true);
-    captures.Finish(t2, false);
-    captures.Finish(t1, false);  // once finished it stays
-    CHECK(captures.State(t1) == CaptureState::Saved && captures.Path(t1) == captures.PathOf(t1));
+    captures.Finish(t2, false, "its box isn't on screen (scrolled out of view, or its tab is hidden)");
+    captures.Finish(t1, false, "late");  // once finished it stays
+    CHECK(captures.State(t1) == CaptureState::Saved && captures.Path(t1) == captures.PathOf(t1) && captures.Reason(t1).empty());
     CHECK(captures.State(t2) == CaptureState::Failed && std::string(captures.Path(t2)).empty());
+    CHECK(captures.Reason(t2) == "its box isn't on screen (scrolled out of view, or its tab is hidden)" && captures.Reason(12345).empty());  // DHUB-112: why
     CHECK(captures.State(12345) == CaptureState::Unknown);
 
     // Crop to the asked aspect, centred.

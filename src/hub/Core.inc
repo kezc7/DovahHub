@@ -24,6 +24,7 @@ namespace DovahHub::Core
         return static_cast<DOVAHHUB_API::CaptureStatus>(g_moduleCaptures.State(a_ticket));
     }
     const char* CapturePath(std::uint64_t a_ticket) { return g_moduleCaptures.Path(a_ticket); }
+    std::string CaptureReason(std::uint64_t a_ticket) { return g_moduleCaptures.Reason(a_ticket); }
     DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle) { return ReleaseModulePreview(a_handle); }
     DovahHub::PreviewLifetime::Stats RecordCopyStats(const std::string& a_module) { return g_moduleRecordCopies->Count(a_module); }
 
@@ -32,6 +33,7 @@ namespace DovahHub::Core
     {
         SelfTestSurface out;
         out.anyShown = PersonShown();
+        out.onScreen = out.anyShown && g_personBoxVisible.load() && g_item3DBox.valid;
         out.shown = a_handle && g_modulePreviewShown == a_handle && out.anyShown;
         out.ready = out.shown && g_personStatus.load() == static_cast<int>(PersonStatus::Ready);
         out.failed = g_personStatus.load() == static_cast<int>(PersonStatus::Failed);

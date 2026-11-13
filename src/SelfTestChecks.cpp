@@ -21,7 +21,7 @@
 //   theme, language     (the page) a module page gets the open theme through the kit's --dv-* tokens, and DovahHub's language
 //   preview.*           a vanilla horse built from records, with a coat override, shown, captured to a PNG and released
 //   preview.cycle       (DHUB-77) twelve more looks built, shown and released: no more than 8 are kept, the rest let go
-//   tabs.*              (the page) every tab with a 3D preview opens, draws and closes; nothing is left on the surface
+//   tabs.*              (the page) every tab with a 3D preview opens, draws and closes; nothing is drawn over Settings after
 //   loadouts.*, ledger.record, atlas.*, now.snapshot, remote.devices, api
 //                       (0.99.0) each new record reads back the same, one DovahWheel slice per loadout, GetMapPinsJson
 //                       answers, the Now snapshot builds, the paired devices read, and the API says what it serves
@@ -179,9 +179,14 @@ namespace DovahHub::SelfTestChecks
             AskPage(a_turn, "tabs", 100000, [a_turn](const Json& a_reply) {
                 if (!Live(a_turn)) return;
                 ReportPageSteps(a_reply, { "tabs" }, "the page didn't answer within 100 s");
-                WaitFor(a_turn, 3000, []() { return !Core::ReadSelfTestSurface(0, {}).anyShown; }, [a_turn](bool a_clear) {
+                // DHUB-112: leaving Character, Companions or Wardrobe hides the person and keeps the copy for a quick return
+                // (culled, not drawn). What must not happen is a preview still drawn over Settings.
+                WaitFor(a_turn, 3000, []() { return !Core::ReadSelfTestSurface(0, {}).onScreen; }, [a_turn](bool a_clear) {
+                    const bool kept = Core::ReadSelfTestSurface(0, {}).anyShown;
                     Step("tabs.leave", a_clear ? Outcome::Pass : Outcome::Fail,
-                         a_clear ? "back on Settings, nothing is left on the 3D surface" : "back on Settings, but the 3D surface still holds a preview after 3 s");
+                         !a_clear ? "back on Settings, but a preview is still drawn on screen after 3 s"
+                         : kept   ? "back on Settings, nothing is drawn; the last tab's copy is kept hidden for a quick return"
+                                  : "back on Settings, nothing is left on the 3D surface");
                     Features(a_turn);
                 });
             });
@@ -299,7 +304,9 @@ namespace DovahHub::SelfTestChecks
             WaitFor(a_turn, 20000, [ticket]() { return Core::CaptureStatus(ticket) != DOVAHHUB_API::CaptureStatus::Pending; }, [a_turn, ticket](bool) {
                 const auto status = Core::CaptureStatus(ticket);
                 if (status != DOVAHHUB_API::CaptureStatus::Saved) {
-                    Step("preview.capture", Outcome::Fail, status == DOVAHHUB_API::CaptureStatus::Pending ? "not saved within 20 s" : "the capture failed (DovahHub.log says why)");
+                    const auto why = Core::CaptureReason(ticket);
+                    Step("preview.capture", Outcome::Fail, status == DOVAHHUB_API::CaptureStatus::Pending ? std::string("not saved within 20 s")
+                                                           : why.empty() ? std::string("the capture failed") : "the capture failed: " + why);
                     Release(a_turn);
                     return;
                 }
@@ -341,7 +348,9 @@ namespace DovahHub::SelfTestChecks
                 Step("preview.coat", surface.matching > 0 ? Outcome::Pass : Outcome::Fail,
                      surface.matching > 0 ? std::format("{} of {} shapes wear {}", surface.matching, surface.shapes, kCoat)
                                           : std::format("no shape wears {} ({} shapes)", kCoat, surface.shapes));
-                Capture(a_turn);
+                // DHUB-112: a capture needs the box on screen; the page scrolls it into view. Up to 3 s, then capture anyway,
+                // so a box that never shows fails with the capture's own reason.
+                WaitFor(a_turn, 3000, [handle]() { return Core::ReadSelfTestSurface(handle, {}).onScreen; }, [a_turn](bool) { Capture(a_turn); });
             });
         }
 

@@ -72,12 +72,33 @@ module.exports = async function () {
 
   // DovahHub's own preview goes in its box on Settings.
   stage.hidden = false;
+  // DHUB-112: below the fold, the box is brought into view first (a box off screen is never drawn, so never captured).
+  const spacer = document.createElement('div');
+  spacer.style.height = '4000px';
+  box.parentElement.insertBefore(spacer, box);
+  const scroller = (function find(node) { for (; node; node = node.parentElement) { if (node.scrollHeight > node.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node; } return null; })(stage.parentElement);
+  const scrolledBefore = scroller ? scroller.scrollTop : 0;
+  if (scroller) scroller.scrollTop = 0;
+  const below = stage.getBoundingClientRect();
+  verify(below.top > window.innerHeight, 'the box starts below the fold');
   window.dovahhubModulePreviewShow('dovahhub', 5, 'selftest-stage', false);
+  const brought = stage.getBoundingClientRect();
+  verify(brought.top >= 0 && brought.bottom <= window.innerHeight + 1, 'showing DovahHub\'s own preview brings its box into view: ' + Math.round(brought.top) + '..' + Math.round(brought.bottom));
   await until(() => loads.length === 1, 'the preview load');
   verify(loads[0].handle === 5 && stage.classList.contains('is-live'), 'ShowPreview for DovahHub\'s own check draws in Settings > Diagnostics');
   await until(() => !stage.classList.contains('is-loading'), 'the preview drawn');
   window.dovahhubModulePreviewHide('dovahhub', 5);
   verify(!stage.classList.contains('is-live'), 'and HidePreview takes it away');
+  // And a run's box comes into view as it appears.
+  if (scroller) scroller.scrollTop = 0;
+  stage.hidden = true;
+  window.dovahhubSelfTestState({ enabled: true, running: true, runId: 'r3', current: 'dovahhub', rows: [], totals: {} });
+  const appeared = stage.getBoundingClientRect();
+  verify(!stage.hidden && appeared.top >= 0 && appeared.bottom <= window.innerHeight + 1, 'a run\'s box comes into view as it appears');
+  window.dovahhubSelfTestState({ enabled: true, running: false, finished: true, runId: 'r3', rows: [], totals: {} });
+  spacer.remove();
+  if (scroller) scroller.scrollTop = scrolledBefore;
+  window.scrollTo(0, 0);
 
   // The page's checks: the theme bridge and the language, as a module page sees them.
   const lang = DovahHubI18n.getLanguage();

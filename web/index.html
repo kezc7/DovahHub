@@ -6650,6 +6650,17 @@
         window.dovahhubLoadModulePreview(JSON.stringify({ handle: handle }));
       }, options, { module: options.module, handle: handle });
     };
+    // DHUB-112: scrolls only the nearest scrolling panel, and only as far as it takes to show the element whole
+    // (scrollIntoView would also move the page's own frame, whose overflow is hidden).
+    window.dovahhubBringIntoView = function (element) {
+      for (let node = element && element.parentElement; node; node = node.parentElement) {
+        if (!/(auto|scroll)/.test(getComputedStyle(node).overflowY) || node.scrollHeight <= node.clientHeight) continue;
+        const box = node.getBoundingClientRect(), rect = element.getBoundingClientRect();
+        if (rect.top < box.top) node.scrollTop -= box.top - rect.top + 8;
+        else if (rect.bottom > box.bottom) node.scrollTop += Math.min(rect.bottom - box.bottom + 8, rect.top - box.top);
+        return;
+      }
+    };
     // Native's ShowPreview and HidePreview: an element of the module's tab, by id. Skipped while the tab isn't open.
     function modulePanel(module) {
       if (module === 'dovahhub') return document.querySelector('[data-route-panel="settings"]');  // DHUB-74: the self-test's box
@@ -6659,6 +6670,9 @@
       const route = modulePanel(module);
       const frame = route && /^[A-Za-z0-9_-]{1,64}$/.test(String(elementId)) ? document.getElementById(elementId) : null;
       if (!modulePreviewFrameOk(route, frame)) return;
+      // DHUB-112: the self-test's box sits under Run self-test, often below the fold: a box off screen is never drawn,
+      // so its capture could never be taken. Bring it into view first.
+      if (module === 'dovahhub') window.dovahhubBringIntoView(frame);
       window.dovahhubPreviewModule(route, frame, handle, { module: module, head: !!head });
     };
     window.dovahhubModulePreviewHide = function (module, handle) {

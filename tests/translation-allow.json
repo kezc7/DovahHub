@@ -477,7 +477,17 @@
       "no kills recorded since 0.99.0 among {0} Kill Log entries",
       "{0} of {1} Kill Log entries keyed, {2} unique foes, every key names its form",
       " -> as the game lights it",
-      "no person preview drawn yet this session"
+      "no person preview drawn yet this session",
+      "its box isn't on screen (scrolled out of view, or its tab is hidden)",
+      "its box is {0} x {1} on screen; it needs 64 x 64",
+      "the preview wasn't drawn",
+      "the preview wasn't placed in its box",
+      "not taken in 600 frames: ",
+      "the frame couldn't be read (no render target)",
+      "the frame couldn't be read (no renderer)",
+      "the frame is multisampled ({0} samples)",
+      "frame format {0} can't be read",
+      "a newer picture was asked for before it was taken"
     ],
     "ModuleHost.cpp": [
       "Duplicate",
@@ -592,7 +602,11 @@
       "no horse to build",
       "off the surface, and the handle is gone",
       "the 0.99.0 checks didn't answer",
-      "the page didn't answer within 40 s"
+      "the page didn't answer within 40 s",
+      "back on Settings, but a preview is still drawn on screen after 3 s",
+      "back on Settings, nothing is drawn; the last tab's copy is kept hidden for a quick return",
+      "the capture failed",
+      "the capture failed: "
     ]
   },
   "_why": {

@@ -118,13 +118,15 @@ namespace DovahHub::Core
     DOVAHHUB_API::Result HidePreview(std::uint32_t a_handle);
     DOVAHHUB_API::Result CapturePreview(std::uint32_t a_handle, std::uint32_t a_width, std::uint32_t a_height, std::uint64_t* a_ticket);
     DOVAHHUB_API::CaptureStatus CaptureStatus(std::uint64_t a_ticket);
+    std::string CaptureReason(std::uint64_t a_ticket);  // why a capture failed ("" otherwise); any thread
     const char* CapturePath(std::uint64_t a_ticket);
     DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle);
     // DHUB-74: DovahHub's own self-test reads the person surface back: is the preview with that handle shown and
     // drawn, how many of its shapes have a texture set, and how many of those have a_diffuse as their diffuse.
     struct SelfTestSurface
     {
-        bool anyShown = false;  // something is on the person surface
+        bool anyShown = false;  // something is on the person surface (perhaps hidden, kept for a quick return)
+        bool onScreen = false;  // and its box is on screen, so it's drawn (DHUB-112)
         bool shown = false;     // that handle is
         bool ready = false;     // and drawn
         bool failed = false;    // the surface's last load failed

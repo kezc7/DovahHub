@@ -294,12 +294,20 @@ namespace DovahHub::ModulePreviews
             item.path = "modules/" + a_module + "/captures/" + std::to_string(ticket) + ".png";
             return ticket;
         }
-        void Finish(std::uint64_t a_ticket, bool a_saved)
+        // a_reason: why it failed, for the log and the self-test ("" when saved).
+        void Finish(std::uint64_t a_ticket, bool a_saved, std::string_view a_reason = {})
         {
             std::lock_guard lock(mutex);
             if (const auto it = items.find(a_ticket); it != items.end() && it->second.state == CaptureState::Pending) {
                 it->second.state = a_saved ? CaptureState::Saved : CaptureState::Failed;
+                if (!a_saved) it->second.reason = std::string(a_reason.substr(0, 200));
             }
+        }
+        std::string Reason(std::uint64_t a_ticket) const
+        {
+            std::lock_guard lock(mutex);
+            const auto it = items.find(a_ticket);
+            return it == items.end() ? std::string{} : it->second.reason;
         }
         CaptureState State(std::uint64_t a_ticket) const
         {
@@ -326,6 +334,7 @@ namespace DovahHub::ModulePreviews
         {
             CaptureState state = CaptureState::Unknown;
             std::string path;
+            std::string reason;
         };
         mutable std::mutex mutex;
         std::uint64_t seed = 0;

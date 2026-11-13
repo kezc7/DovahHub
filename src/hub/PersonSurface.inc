@@ -1524,7 +1524,7 @@
     // The page's capture call gets {status, path, reason}; the ticket's state is what the module's DLL reads.
     void FinishModuleCapture(const PortraitRequest& a_request, bool a_ok, std::string_view a_reason)
     {
-        g_moduleCaptures.Finish(a_request.moduleTicket, a_ok);
+        g_moduleCaptures.Finish(a_request.moduleTicket, a_ok, a_reason);
         const auto path = g_moduleCaptures.PathOf(a_request.moduleTicket);
         logger::info("DovahHub: module {}: preview {} capture {} {}{}", a_request.module, a_request.moduleHandle, a_request.moduleTicket,
                      a_ok ? "saved as " : "failed: ", a_ok ? path : std::string(a_reason));
@@ -1572,6 +1572,26 @@
         }
     }
 
+    void FailCapture(const PortraitRequest& a_request, std::string_view a_why)
+    {
+        if (a_request.moduleTicket) {
+            FinishModuleCapture(a_request, false, a_why);
+            return;
+        }
+        logger::info("DovahHub: {} of {:08X} not saved: {}", a_request.card ? "card picture" : "portrait", a_request.formId, a_why);
+        ReplyPortrait(a_request, {}, "failed");
+    }
+
+    // Why a capture still waiting can't be taken yet: the reason it gives if it never can (DHUB-112).
+    std::string CaptureNotReadyReason()
+    {
+        if (!g_personBoxVisible.load()) return "its box isn't on screen (scrolled out of view, or its tab is hidden)";
+        if (!g_item3DBox.valid || g_item3DBox.w < 64 || g_item3DBox.h < 64)
+            return std::format("its box is {:.0f} x {:.0f} on screen; it needs 64 x 64", g_item3DBox.w, g_item3DBox.h);
+        if (g_personStatus.load() != static_cast<int>(PersonStatus::Ready)) return "the preview wasn't drawn";
+        return "the preview wasn't placed in its box";
+    }
+
     void CapturePortraitIfAsked()
     {
         if (!g_portraitRequest.pending) {
@@ -1595,7 +1615,7 @@
             if (!ready && ++g_portraitRequest.frames > 600) {
                 const auto failed = g_portraitRequest;
                 g_portraitRequest = PortraitRequest{};
-                ReplyPortrait(failed, {}, "failed");
+                FailCapture(failed, "not taken in 600 frames: " + CaptureNotReadyReason());
             }
             return;
         }
@@ -1615,7 +1635,7 @@
         ID3D11Texture2D* texture = nullptr;
         if (!resource || FAILED(resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&texture))) || !texture) {
             if (resource) resource->Release();
-            ReplyPortrait(request, {}, "failed");
+            FailCapture(request, context ? "the frame couldn't be read (no render target)" : "the frame couldn't be read (no renderer)");
             return;
         }
         D3D11_TEXTURE2D_DESC desc{};
@@ -1680,8 +1700,8 @@
         texture->Release();
         resource->Release();
         if (rgba.empty()) {
-            logger::warn("DovahHub: portrait of {:08X} not saved: frame format {} couldn't be read", request.formId, format);
-            ReplyPortrait(request, {}, "failed");
+            FailCapture(request, desc.SampleDesc.Count != 1 ? std::format("the frame is multisampled ({} samples)", desc.SampleDesc.Count)
+                                 : std::format("frame format {} can't be read", format));
             return;
         }
         auto path = GetPortraitDirectory() / request.name;
@@ -1920,7 +1940,7 @@
                 return;
             }
             if (g_portraitRequest.pending) {
-                ReplyPortrait(g_portraitRequest, {}, "failed");
+                FailCapture(g_portraitRequest, "a newer picture was asked for before it was taken");
             }
             g_portraitRequest = PortraitRequest{ true, 0x14, CardPictureName(), 0, true, g_characterGeneration.load() };
         });
@@ -2067,7 +2087,8 @@
                 return;
             }
             if (g_portraitRequest.pending) {
-                SendPortraitSaved(g_portraitRequest.formId, {}, "failed");
+                // A module's capture waiting here is answered too (its ticket would otherwise stay Pending).
+                FailCapture(g_portraitRequest, "a newer picture was asked for before it was taken");
             }
             g_portraitRequest = PortraitRequest{ true, formId, name, 0, false, generation };
         });

@@ -57,6 +57,16 @@ for (const step of ['"thread"', '"pump"', '"preview.records"', '"preview.request
   assert(checks.includes(step), 'DovahHub checks ' + step);
 }
 assert(checks.includes('LookupForm<RE::TESRace>(0x131FD, "Skyrim.esm")'), 'a vanilla horse from the load order');
+// DHUB-112 (the first Beta set 2 run): tabs.leave asks only that nothing is drawn over Settings (a copy kept hidden for a quick
+// return is fine); a capture waits for its box on screen and a failure says why.
+assert(/WaitFor\(a_turn, 3000, \[\]\(\) \{ return !Core::ReadSelfTestSurface\(0, \{\}\)\.onScreen; \}/.test(checks), 'tabs.leave: nothing drawn over Settings');
+assert(/return Core::ReadSelfTestSurface\(handle, \{\}\)\.onScreen; \}, \[a_turn\]\(bool\) \{ Capture\(a_turn\); \}/.test(checks), 'the capture waits for its box on screen');
+assert(checks.includes('"the capture failed: " + why'), 'a failed capture says why');
+const surfaceSrc = require('./lib/source.cjs').readSource('src/hub/PersonSurface.inc');
+assert(surfaceSrc.includes('FailCapture(failed, "not taken in 600 frames: " + CaptureNotReadyReason());') && !/FinishModuleCapture\([^)]*"failed"\)/.test(surfaceSrc), 'a capture that never happens names why, never just "failed"');
+assert(/if \(g_portraitRequest\.pending\) \{\s*\/\/[^\n]*\n\s*FailCapture\(g_portraitRequest, "a newer picture was asked for before it was taken"\);/.test(surfaceSrc.replace(/\r\n/g, '\n')), 'a module capture replaced by a portrait request is answered too');
+assert(page.includes("if (module === 'dovahhub') window.dovahhubBringIntoView(frame);") && modules.includes("if (was && !selfTestStage.hidden && window.dovahhubBringIntoView) window.dovahhubBringIntoView(selfTestStage);") &&
+       !/scrollIntoView\(/.test(page.slice(page.indexOf('window.dovahhubBringIntoView = function'), page.indexOf('window.dovahhubModulePreviewShow = function'))), 'the self-test box is brought into view, scrolling only its own panel');
 // 0.99.0: after the tab sweep, a turn of its own: the new records read back, the wheel slices, GetMapPinsJson, Now, the
 // devices and the API (native, changing nothing), then the Map pan and the Ledger page.
 const core = require('./lib/source.cjs').readSource('src/hub/Core.inc').replace(/\r\n/g, '\n');

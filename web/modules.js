@@ -1061,7 +1061,12 @@
     if (!selfTest || !state || typeof state !== 'object') return;
     selfTest.hidden = !state.enabled;
     if (selfTestRun) selfTestRun.disabled = !!state.running;
-    if (selfTestStage) selfTestStage.hidden = !state.running;
+    if (selfTestStage) {
+      const was = selfTestStage.hidden;
+      selfTestStage.hidden = !state.running;
+      // DHUB-112: a run's box comes into view as it appears, so its previews are drawn.
+      if (was && !selfTestStage.hidden && window.dovahhubBringIntoView) window.dovahhubBringIntoView(selfTestStage);
+    }
     if (state.runId !== selfTestRunId || !Array.isArray(state.rows) || state.rows.length < selfTestCount) {
       selfTestRunId = String(state.runId || '');
       selfTestCount = 0;
