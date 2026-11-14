@@ -3,7 +3,7 @@
 // Serves web/ with the sample module (tests/fixtures/modules/sample) at modules/sample/, stubs
 // dovahhubModuleCall / dovahhubModuleFiles the way native answers them, and checks the tab, its
 // group, the relay, a push, the tab events, LB/RB order, module settings and the Dovah suite table.
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -334,7 +334,19 @@ async function main() {
   // the self-test's timed pan, then fail or time out. So no occlusion, no background throttling, no vsync.
   const edge = spawn(EDGE, ['--headless=new', '--remote-debugging-port=' + DEBUG_PORT, '--user-data-dir=' + profile, '--window-size=2560,1440', '--hide-scrollbars',
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-features=CalculateNativeWinOcclusion', '--disable-gpu-vsync', '--disable-frame-rate-limit', 'about:blank'], { stdio: 'ignore' });
-  const done = (code) => { try { edge.kill(); } catch (e) { /* gone */ } server.close(); process.exitCode = code; };
+  // On Windows the process spawned here hands over to a browser that runs as a tree of its own, so killing it left
+  // about ten Edge processes behind every run. End every Edge using this run's profile, then remove the profile.
+  const done = (code) => {
+    try { edge.kill(); } catch (e) { /* gone */ }
+    if (process.platform === 'win32') {
+      const mine = "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*" + profile.replace(/'/g, "''") +
+        "*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
+      try { spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', mine], { stdio: 'ignore', timeout: 20000 }); } catch (e) { /* best effort */ }
+    }
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* still locked: the temp folder keeps it */ }
+    server.close();
+    process.exitCode = code;
+  };
   try {
     let target;
     for (let i = 0; i < 60 && !target; i++) {
