@@ -1,3 +1,13 @@
+# 0.99.3-beta
+Release candidate.
+- The suite self-test: a game menu one module leaves open no longer spoils the modules after it. Half a second after each module's turn, DovahHub looks for the Journal Menu or any menu that pauses the game and wasn't open when the run started. It closes it, writes "module X left <menu> open", and counts a FAIL (menu.left-open) for that module. The next module starts once the menu has gone. The console and the game's loading and main-menu screens are never counted. DovahHub.log lists the menus open when the run started.
+- Known limits:
+  - A Kill Log entry from before 0.99.0 takes its race key from its first kill on 0.99.0. If it already held kills of two races with one name (a vampire Nord and a Nord), those stay together in it.
+  - Assets prices the vanilla homes by their English names, so in a game in another language they show without a price.
+  - A phone's quick actions wait while you're in dialogue or a menu, and give up after 5 seconds.
+  - The self-test checks for leftover menus only between modules, not between one module's own steps.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.2-beta
 Release candidate.
 - Settings with a controller: Up and Down on the D-pad now always go to the next or previous row. Before, Down stopped at Theme, because the row under it starts further left, and only Left got past it. Left and Right stay in their row (the open chord's two buttons, a paired device's Actions and Revoke, the DovahHub screens ticks).
