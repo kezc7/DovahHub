@@ -1,3 +1,12 @@
+# 0.99.6-beta
+Release candidate. Everything in 0.99.5-beta, and:
+- People, Location (DHUB-121): the picture is now a crop of DovahHub's own map of that world, centred on where the person is, with a pin. Inside, it shows the door out of that interior, with the interior named under the picture; failing that, their location's own map marker. With nowhere known (a dragon's "Unknown location"), or a world DovahHub has no map of, there's no picture and no Show on Map. The Map's location details use the same crop. The stock location pictures are gone.
+- The self-test gains people.place.known and people.place.unknown.
+- Known limits:
+  - The pictures come from DovahHub's own map renders, so a world shows one only once its map has been drawn (the first time a save is loaded with that world's mods).
+  - Inside an interior that isn't loaded, the door out may not be known; the location's map marker is used instead.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.5-beta
 Release candidate.
 - Wardrobe, Castle and Cold (DHUB-116): two more situations beside Town, Home and Bed. Castle is a jarl's palace or keep, and uses Town's outfit when it has none of its own. Cold is outdoors in rain or snow, or anywhere outdoors in a region whose weather is mostly snow. Where more than one fits, the first wins: Bed, Castle, Home, Town, Cold, then Everyday. Followers wear their Everyday outfit in every fight.
