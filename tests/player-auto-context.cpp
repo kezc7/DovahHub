@@ -32,7 +32,8 @@ bool g_isOpen=false, g_closePending=false, inventoryBusy=false;
 constexpr int kWardrobeSleep=3;
 bool PlayerOutfitInventoryBusy(){return inventoryBusy;}
 void PlayerAutoOutfitAnnounce(bool,const std::string&){}
-int WardrobeSituationOf(RE::PlayerCharacter* player){return player->situation;}
+// DHUB-116: the player's outfits know four situations; PlayerSituationOf maps Castle and Cold onto them.
+int PlayerSituationOf(RE::PlayerCharacter* player){return player->situation;}
 std::vector<int> requests;
 int applied=0;
 namespace DovahHub::PlayerOutfits {

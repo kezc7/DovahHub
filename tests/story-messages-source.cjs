@@ -15,12 +15,13 @@ assert(/if \(!module && e\.kind=="milestone" && milestone\.starts_with\("milesto
 assert(/message=StoryMessage\(store\.events\.back\(\),store\.options\.perspective\)/.test(bio), 'built from the event the story kept');
 assert(bio.includes('if (!message.empty()) ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message);'), 'sent outside the story lock; Dispatch takes it to the game thread');
 // Outfits: why, and the player's own outfit.
-assert(main.includes('{ "situation", kNames[std::clamp(a_situation, 0, 3)] }, { "reason", a_reason } };'), 'reason on the Wardrobe message');
+// DHUB-116: still the four names DovahHub_API.h gives; Castle goes as town, Cold and a fight as everyday.
+assert(main.includes('{ "situation", kNames[WardrobeLegacySituation(a_situation)] }, { "reason", a_reason } };'), 'reason on the Wardrobe message');
 assert(main.includes('{ "reason", a_reason }, { "playerOutfit", worn.id }, { "name", worn.name },') && main.includes('{ "how", worn.automatic ? "automatic" : "manual" }'), 'and on the player\'s, with the outfit');
 assert(main.includes('QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach");') && main.includes('QueueWardrobeReapply(actor, std::chrono::milliseconds(500) + NextWardrobeStagger(), "load");'), 'cell attach and load say so');
 assert(main.includes('WardrobeApplyAssigned(actor, false, "situation");') && main.includes('WardrobeApplyAssigned(actor.get(), true, "api");'), 'situation ticks and other mods say so');
 assert(!main.includes('DispatchOutfitChanged("player"'), 'the player goes through its own message');
-assert(main.includes('DispatchPlayerOutfitChanged(WardrobeSituationOf(player), "situation");') && main.includes('PlayerOutfitEquipResultFrom(a_ok, a_message, "api");') && main.includes('PlayerOutfitEquipResultFrom(ok,message,"wardrobe");'), 'the player\'s three paths');
+assert(main.includes('DispatchPlayerOutfitChanged(PlayerSituationOf(player), "situation");') && main.includes('PlayerOutfitEquipResultFrom(a_ok, a_message, "api");') && main.includes('PlayerOutfitEquipResultFrom(ok,message,"wardrobe");'), 'the player\'s three paths');
 assert(outfits.includes('if(ok){const std::lock_guard lock{mutex};lastWorn={op->preset,op->presetName,op->kind==OperationKind::Automatic};}'));
 assert(outfits.includes('op->preset=preset.id;op->presetName=preset.name;') && outfits.includes('op->preset=id;op->presetName=name;'), 'manual and automatic changes say what they put on');
 console.log('PASS story messages: kMsgStoryEvent with source, category, tier and title; reason on every outfit message; table unchanged');

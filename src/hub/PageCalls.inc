@@ -98,7 +98,7 @@
     {
         if(!g_viewApi || !g_viewApi->IsValid(g_view))return;
         auto data=DovahHub::PlayerOutfits::Snapshot(PlayerOutfitInventoryBusy);
-        if(auto* player=RE::PlayerCharacter::GetSingleton(); player && player->Is3DLoaded() && data.contains("auto")) data["auto"]["situation"]=WardrobeSituationOf(player);
+        if(auto* player=RE::PlayerCharacter::GetSingleton(); player && player->Is3DLoaded() && data.contains("auto")) data["auto"]["situation"]=PlayerSituationOf(player);
         // Inventory busy: read it again shortly (a few times) rather than leave the page waiting.
         static std::atomic<int> retries{ 0 };
         if (data.value("available", false)) retries = 0;
@@ -124,7 +124,7 @@
     // An equip that finished: the player was re-dressed.
     void PlayerOutfitEquipResultFrom(bool ok,const std::string& message,const char* reason)
     {
-        if(auto* player=ok ? RE::PlayerCharacter::GetSingleton() : nullptr) DispatchPlayerOutfitChanged(WardrobeSituationOf(player),reason);
+        if(auto* player=ok ? RE::PlayerCharacter::GetSingleton() : nullptr) DispatchPlayerOutfitChanged(PlayerSituationOf(player),reason);
         PlayerOutfitResult(ok,message);
     }
     void PlayerOutfitEquipResult(bool ok,const std::string& message){PlayerOutfitEquipResultFrom(ok,message,"wardrobe");}
@@ -134,6 +134,9 @@
         const bool equip=ExtractJsonStringField(payload,"action")=="equip";
         DovahHub::GameThread::Defer([request,equip](){DovahHub::PlayerOutfits::Change(request,PlayerOutfitInventoryBusy,equip ? PlayerOutfitEquipResult : PlayerOutfitResult);});
     }
+
+    nlohmann::json WardrobePeopleNearby();                                  // WardrobeCalls.inc
+    bool WardrobeRedressIfChanged(RE::Actor* a_actor, bool a_reroll = false);  // WardrobeCalls.inc
 
     void SendWardrobeState(Host::View::ViewHandle a_view)
     {
@@ -158,6 +161,26 @@
         for (const auto& [person, ids] : g_wardrobe.situations) {
             state["situations"][person] = ids;
         }
+        // DHUB-116: Random pools, by slot name.
+        state["random"] = nlohmann::json::object();
+        for (const auto& [person, pools] : g_wardrobe.random) {
+            for (int i = 0; i < kWardrobeSlots; ++i) {
+                if (!pools[i].empty()) state["random"][person][kWardrobeSituationNames[i]] = pools[i];
+            }
+        }
+        // DHUB-120: the player's pieces each person has, by name.
+        state["moved"] = nlohmann::json::object();
+        for (const auto& [person, pieces] : g_wardrobe.moved) {
+            for (const auto& piece : pieces) state["moved"][person].push_back(piece.name);
+        }
+        // DHUB-117, DHUB-119, DHUB-120: the settings, and who nearby the Wardrobe may dress.
+        {
+            using namespace DovahHub::WardrobeRules;
+            state["settings"] = { { "emptySlots", EmptySlotsName(g_wardrobe.emptySlots) }, { "followers", AccessName(g_wardrobe.who.followers) },
+                                  { "friends", AccessName(g_wardrobe.who.friends) }, { "others", AccessName(g_wardrobe.who.others) },
+                                  { "keepFavourites", g_wardrobe.keepFavourites } };
+        }
+        state["people"] = WardrobePeopleNearby();
         state["wigs"] = nlohmann::json::object();
         for (const auto& [person, wig] : g_wardrobe.wigs) {
             state["wigs"][person] = { { "key", wig.key }, { "name", wig.name }, { "present", FormFromKey(wig.key) != nullptr } };
@@ -178,7 +201,8 @@
                 state["worn"][FormKey(actor)] = { { "situation", kWardrobeSituationNames[worn.first] }, { "id", worn.second } };
             }
         }
-        const std::string script = "window.dovahhubSetWardrobe && window.dovahhubSetWardrobe(" + state.dump() + ");";
+        const std::string script = "window.dovahhubSetWardrobe && window.dovahhubSetWardrobe(" +
+                                   state.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
         g_viewApi->ExecuteJavaScript(view, script.c_str());
     }
 
@@ -367,7 +391,9 @@
         });
     }
 
-    RE::Actor* WardrobeTarget(double a_refId, std::string* a_why)
+    // Someone the Wardrobe may dress (DHUB-119: who they are to the player decides, by the Wardrobe settings;
+    // never a child; unique characters only). a_saveOnly: saving what they wear is enough (Save only allows it).
+    RE::Actor* WardrobeTarget(double a_refId, std::string* a_why, bool a_saveOnly = false)
     {
         auto* actor = a_refId >= 1.0 ? RE::TESForm::LookupByID<RE::Actor>(static_cast<RE::FormID>(a_refId)) : nullptr;
         auto* npc = actor ? actor->GetActorBase() : nullptr;
@@ -375,8 +401,13 @@
             *a_why = "They aren't here.";
             return nullptr;
         }
-        if (!npc->IsUnique()) {
-            *a_why = "Only unique characters can be dressed: their outfit is shared with every copy.";
+        if (!g_wardrobeLoaded) {
+            LoadWardrobe();
+        }
+        const auto verdict = WardrobeAccessOf(actor);
+        if (verdict.access == DovahHub::WardrobeRules::Access::Off ||
+            (verdict.access == DovahHub::WardrobeRules::Access::SaveOnly && !a_saveOnly)) {
+            *a_why = verdict.why;
             return nullptr;
         }
         return actor;
@@ -492,6 +523,8 @@
             if (worn != g_wardrobeWorn.end() && worn->second.second != (outfit ? id : 0)) {
                 const std::string worn_name = wearing ? wearing->name : std::string("their own outfit");
                 SendWardrobeResult(ok, worn->second.first == kWardrobeTown ? Ui("{0} is now their usual; in town they wear {1}.", usual, worn_name) :
+                                       worn->second.first == kWardrobeCastle ? Ui("{0} is now their usual; in a castle they wear {1}.", usual, worn_name) :
+                                       worn->second.first == kWardrobeCold ? Ui("{0} is now their usual; in the cold they wear {1}.", usual, worn_name) :
                                        worn->second.first == kWardrobeHome ? Ui("{0} is now their usual; at home they wear {1}.", usual, worn_name) :
                                        worn->second.first == kWardrobeSleep ? Ui("{0} is now their usual; asleep they wear {1}.", usual, worn_name) :
                                        Ui("{0} is now their usual; adventuring they wear {1}.", usual, worn_name));
@@ -577,19 +610,19 @@
         });
     }
 
-    // Page: {refId, situation: "adventuring"|"town"|"home"|"sleep", id}. id 0 = their usual
-    // outfit, -1 = their own outfit, else an outfit. Saved, and they're re-dressed now if it
-    // changes what they wear.
+    // Page: {refId, situation: "adventuring"|"town"|"home"|"sleep"|"castle"|"cold", id}. id 0 = falls back
+    // (Castle to Town, the rest to their usual), -1 = their own outfit, else an outfit. Saved, and they're
+    // re-dressed now if it changes what they wear.
     void OnWebWardrobeSituation(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
         const std::string which = ExtractJsonStringField(a_payload, "situation");
         DovahHub::GameThread::Defer([refId, id, which]() {
-            const auto found = std::find(kWardrobeSituationNames.begin(), kWardrobeSituationNames.end(), which);
+            const auto found = std::find(kWardrobeSituationNames.begin(), kWardrobeSituationNames.begin() + kWardrobeSlots, which);
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
-            if (!actor || found == kWardrobeSituationNames.end()) {
+            if (!actor || found == kWardrobeSituationNames.begin() + kWardrobeSlots) {
                 SendWardrobeResult(false, actor ? "Unknown situation." : why);
                 return;
             }
@@ -601,7 +634,7 @@
             const auto person = FormKey(actor);
             auto slots = g_wardrobe.situations[person];
             slots[situation] = (std::max)(-1, id);
-            if (slots == std::array<int, 4>{}) {
+            if (slots == DovahHub::WardrobeRules::Slots{}) {
                 g_wardrobe.situations.erase(person);
             } else {
                 g_wardrobe.situations[person] = slots;
@@ -609,18 +642,8 @@
             SaveWardrobe();
             const char* name = actor->GetDisplayFullName();
             logger::info("DovahHub: wardrobe: {} ({}) {} outfit set to {}", name ? name : "?", person, which, id);
-            bool ok = true;
-            if (actor->Is3DLoaded() && !g_wardrobePreviewing.contains(actor->GetFormID())) {
-                const int now = WardrobeSituationOf(actor);
-                const auto worn = g_wardrobeWorn.find(actor->GetFormID());
-                const int target = WardrobeResolve(person, now);
-                if (worn == g_wardrobeWorn.end() || worn->second.first != now || worn->second.second != target) {
-                    ok = WardrobeApplyAssigned(actor, true);
-                    NotifyWhenDressed(actor->GetHandle());
-                }
-            }
             SendWardrobeState();
-            SendWardrobeResult(ok, "Saved.");
+            SendWardrobeResult(WardrobeRedressIfChanged(actor), "Saved.");
         });
     }
 
@@ -650,7 +673,16 @@
                 if (used) {
                     undressed.push_back(it->first);
                 }
-                it = it->second == std::array<int, 4>{} ? g_wardrobe.situations.erase(it) : std::next(it);
+                it = it->second == DovahHub::WardrobeRules::Slots{} ? g_wardrobe.situations.erase(it) : std::next(it);
+            }
+            // DHUB-116: and out of every Random pool.
+            for (auto it = g_wardrobe.random.begin(); it != g_wardrobe.random.end();) {
+                bool any = false;
+                for (auto& pool : it->second) {
+                    if (std::erase(pool, id) > 0) undressed.push_back(it->first);
+                    any = any || !pool.empty();
+                }
+                it = any ? std::next(it) : g_wardrobe.random.erase(it);
             }
             SaveWardrobe();
             for (const auto& person : undressed) {

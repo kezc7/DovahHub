@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const main=require('./lib/source.cjs').readSource('src/main.cpp');
-const start=main.indexOf('    int WardrobeSituationOf('),end=main.indexOf('    // What they should wear where they are now',start);
+const start=main.indexOf('    int WardrobeSituationOf('),end=main.indexOf("    // The player's own outfits know four situations",start);
 assert(start>0&&end>start);const production=main.slice(start,end);
 assert(production.includes('GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping'));
 assert(!/kWantToSleep|kWaitingForSleepAnim|kWantToWake|GetOccupiedFurniture|kCanSleep/.test(production));

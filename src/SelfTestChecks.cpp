@@ -149,6 +149,20 @@ namespace DovahHub::SelfTestChecks
             SelfTestHost::FinishHost();
         }
 
+        // ---- 0.100.0: the Wardrobe (DHUB-116, 117, 120). Each stage reports, then the next runs 1.5 s later so the
+        // equips have settled; the last puts the test follower back as they were. ----
+        void Wardrobe(std::uint64_t a_turn, int a_stage)
+        {
+            if (!Live(a_turn)) return;
+            const auto reply = Json::parse(Core::SelfTestWardrobeJson(a_stage), nullptr, false);
+            ReportPageSteps(reply, {}, "");
+            if (!reply.is_object() || !reply.value("more", false) || a_stage >= 3) {
+                Done(a_turn);
+                return;
+            }
+            WaitFor(a_turn, 1500, []() { return false; }, [a_turn, a_stage](bool) { Wardrobe(a_turn, a_stage + 1); });
+        }
+
         // ---- 0.99.0: loadouts, the Ledger, the Map's layers, Now and paired devices; then the Map pan and the Ledger page ----
         void Features(std::uint64_t a_turn)
         {
@@ -157,13 +171,13 @@ namespace DovahHub::SelfTestChecks
             if (!ModuleHost::IsOpen()) {
                 Step("atlas.pan", Outcome::Skip, "DovahHub isn't open");
                 Step("ledger.page", Outcome::Skip, "DovahHub isn't open");
-                Done(a_turn);
+                Wardrobe(a_turn, 0);
                 return;
             }
             AskPage(a_turn, "features", 40000, [a_turn](const Json& a_reply) {
                 if (!Live(a_turn)) return;
                 ReportPageSteps(a_reply, { "atlas.pan", "ledger.page" }, "the page didn't answer within 40 s");
-                Done(a_turn);
+                Wardrobe(a_turn, 0);
             });
         }
 

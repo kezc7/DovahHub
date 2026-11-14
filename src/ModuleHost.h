@@ -93,6 +93,8 @@ namespace DovahHub::Core
     std::string MapPinsJson(const std::string& a_world);
     // The self-test's 0.99.0 steps, {"steps":[{"step","result","detail"}]}. Game thread.
     std::string SelfTestFeaturesJson();
+    // DHUB-116, 117, 120: the self-test's Wardrobe steps, by stage (0 to 3), {"steps":[...],"more":bool}. Game thread.
+    std::string SelfTestWardrobeJson(int a_stage);
     // DHUB-106: AddLedgerEntry. Any thread.
     DOVAHHUB_API::Result LedgerEntry(const std::string& a_module, const char* a_json);
     // DHUB-102: a phone's action waits for the game to allow it (hub/Remote.inc). Any thread; false when too many wait.

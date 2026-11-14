@@ -30,6 +30,7 @@ using DovahHub::Ui;
 #include "CharacterChoices.h"
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
+#include "WardrobeRules.h"
 #include "LoadoutState.h"
 #include "LedgerState.h"
 #include "PreviewLight.h"
@@ -132,6 +133,7 @@ namespace
 #include "hub/Gifts.inc"
 #include "hub/Wardrobe.inc"
 #include "hub/PageCalls.inc"
+#include "hub/WardrobeCalls.inc"
 #include "hub/Loadouts.inc"
 #include "hub/Ledger.inc"
 #include "hub/Atlas.inc"
@@ -253,6 +255,13 @@ namespace
             { "dovahhubWardrobeSituation", OnWebWardrobeSituation },
             { "dovahhubWardrobeWig", OnWebWardrobeWig },
             { "dovahhubWardrobeHair", OnWebWardrobeHair },
+            { "dovahhubWardrobeRandom", OnWebWardrobeRandom },
+            { "dovahhubWardrobeReroll", OnWebWardrobeReroll },
+            { "dovahhubWardrobeSettings", OnWebWardrobeSettings },
+            { "dovahhubWardrobeSaveWorn", OnWebWardrobeSaveWorn },
+            { "dovahhubWardrobeMovable", OnWebWardrobeMovable },
+            { "dovahhubWardrobeMove", OnWebWardrobeMove },
+            { "dovahhubWardrobeRestore", OnWebWardrobeRestore },
             { "dovahhubDismissCompanion", OnWebDismissCompanion },
             { "dovahhubWheelGet", OnWebWheelGet },
             { "dovahhubItemDetail", OnWebItemDetail },
@@ -468,6 +477,7 @@ namespace
         if (auto* ui = RE::UI::GetSingleton()) {
             ui->AddEventSink<RE::MenuOpenCloseEvent>(&craftingMenuSink);
             logger::info("DovahHub: crafting menu sink registered");
+            WardrobeRegisterTradeSink();
         } else {
             logger::error("DovahHub: failed to register crafting menu sink; crafting stays vanilla");
         }

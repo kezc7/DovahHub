@@ -7,19 +7,28 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "WardrobeRules.h"
 namespace RE {
 enum class SIT_SLEEP_STATE {kNormal=0,kWantToSit=1,kWaitingForSitAnim=2,kIsSitting=3,kWantToStand=4,kWantToSleep=5,kWaitingForSleepAnim=6,kIsSleeping=7,kWantToWake=8};
 struct Keyword{int id;};
 struct Location {std::vector<int> tags;Location* parentLoc=nullptr;bool HasKeyword(Keyword* k){for(int id:tags)if(id==k->id)return true;return false;}};
 struct ActorState {SIT_SLEEP_STATE state=SIT_SLEEP_STATE::kNormal;SIT_SLEEP_STATE GetSitSleepState(){return state;}};
-struct Actor {ActorState state;Location* location=nullptr;ActorState* AsActorState(){return &state;}Location* GetCurrentLocation(){return location;}};
+struct Cell {bool exterior=false;bool IsExteriorCell(){return exterior;}};
+struct TESWeather {
+    enum class WeatherDataFlag {kRainy=4,kSnow=8};
+    struct Flags {int bits=0;bool any(WeatherDataFlag a,WeatherDataFlag b) const {return (bits&(static_cast<int>(a)|static_cast<int>(b)))!=0;}};
+    struct Data {Flags flags;} data;
+};
+struct Sky {TESWeather* currentWeather=nullptr;static Sky* GetSingleton(){static Sky sky;return &sky;}};
+struct Actor {ActorState state;Location* location=nullptr;Cell* cell=nullptr;ActorState* AsActorState(){return &state;}Location* GetCurrentLocation(){return location;}Cell* GetParentCell(){return cell;}};
 }
-enum {kWardrobeAdventuring,kWardrobeTown,kWardrobeHome,kWardrobeSleep};
-RE::Keyword house{1},town{2},inn{3};
+enum {kWardrobeAdventuring,kWardrobeTown,kWardrobeHome,kWardrobeSleep,kWardrobeCastle,kWardrobeCold};
+RE::Keyword house{1},town{2},inn{3},castle{4};
 RE::Keyword* g_kwPlayerHouse=&house;
+RE::Keyword* g_kwCastle=&castle;
 std::vector<RE::Keyword*> g_kwTownish{&town,&inn};
-struct {std::map<std::string,std::array<int,4>> situations;std::map<std::string,int> assignments;} g_wardrobe;
-const int* WardrobeOutfitById(int id){static const int present=1;return id>=1&&id<=6?&present:nullptr;}
+bool snowy=false;
+bool WardrobeSnowyRegion(RE::Cell*){return snowy;}
 #include "../build/wardrobe-sleep-production.inc"
 int main(){
     RE::Location home{{1}},city{{2}},tavern{{3}},wilds{{}};
@@ -28,16 +37,20 @@ int main(){
         CHECK(WardrobeSituationOf(&actor)==(state==7?kWardrobeSleep:kWardrobeHome));}
     for(auto state:{RE::SIT_SLEEP_STATE::kNormal,RE::SIT_SLEEP_STATE::kWantToSleep,RE::SIT_SLEEP_STATE::kWaitingForSleepAnim,RE::SIT_SLEEP_STATE::kNormal}){
         actor.state.state=state;CHECK(WardrobeSituationOf(&actor)==kWardrobeHome);}
-    g_wardrobe.assignments={{"Zora",1},{"Lydia",6}};
-    g_wardrobe.situations={{"Zora",{0,0,2,-1}},{"Lydia",{0,0,3,4}}};
+    // Zora and Lydia's slots, defaults and fallbacks, through the same rules production resolves with.
+    using namespace DovahHub::WardrobeRules;
+    const auto exists=[](int id){return id>=1&&id<=6;};
+    int noRoll=0;const auto none=[&noRoll](int){return noRoll;};
+    Plan zora;zora.usual=1;zora.slots={0,0,2,-1,0,0};
+    Plan lydia;lydia.usual=6;lydia.slots={0,0,3,4,0,0};
     actor.state.state=RE::SIT_SLEEP_STATE::kNormal;
-    CHECK(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==2);
-    CHECK(WardrobeResolve("Lydia",WardrobeSituationOf(&actor))==3);
+    CHECK(Resolve(zora,WardrobeSituationOf(&actor),false,exists,none)==2);
+    CHECK(Resolve(lydia,WardrobeSituationOf(&actor),false,exists,none)==3);
     actor.state.state=RE::SIT_SLEEP_STATE::kIsSleeping;
-    CHECK(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==0); // intentional own-outfit Bed choice
-    CHECK(WardrobeResolve("Lydia",WardrobeSituationOf(&actor))==4);
+    CHECK(Resolve(zora,WardrobeSituationOf(&actor),false,exists,none)==0); // intentional own-outfit Bed choice
+    CHECK(Resolve(lydia,WardrobeSituationOf(&actor),false,exists,none)==4);
     actor.state.state=RE::SIT_SLEEP_STATE::kWantToWake;
-    CHECK(WardrobeResolve("Zora",WardrobeSituationOf(&actor))==2);
+    CHECK(Resolve(zora,WardrobeSituationOf(&actor),false,exists,none)==2);
     actor.location=&city;CHECK(WardrobeSituationOf(&actor)==kWardrobeTown);
     actor.location=&tavern;CHECK(WardrobeSituationOf(&actor)==kWardrobeTown);
     actor.location=&wilds;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
@@ -47,8 +60,23 @@ int main(){
     actor.location=&district;CHECK(WardrobeSituationOf(&actor)==kWardrobeTown);
     cycle.parentLoc=&cycle;actor.location=&cycle;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
     actor.state.state=RE::SIT_SLEEP_STATE::kIsSleeping;CHECK(WardrobeSituationOf(&actor)==kWardrobeSleep);
-    g_wardrobe.situations["Lydia"][3]=0;CHECK(WardrobeResolve("Lydia",kWardrobeSleep)==6);
-    g_wardrobe.situations["Lydia"][3]=99;CHECK(WardrobeResolve("Lydia",kWardrobeSleep)==6);
-    CHECK(WardrobeResolve("unassigned",kWardrobeHome)==0);
-    std::cout<<"PASS production wardrobe classifier/resolver: only actual sleep uses Bed; pending/walk/sit/wake use location; Zora/Lydia slots, defaults and fallbacks unchanged\n";
+    lydia.slots[kSleep]=0;CHECK(Resolve(lydia,kWardrobeSleep,false,exists,none)==6);
+    lydia.slots[kSleep]=99;CHECK(Resolve(lydia,kWardrobeSleep,false,exists,none)==6);
+    CHECK(Resolve(Plan{},kWardrobeHome,false,exists,none)==0);
+    // DHUB-116: a palace in a city is a castle; outdoors in rain or snow, or in a snowy region, is cold; indoors never.
+    actor.state.state=RE::SIT_SLEEP_STATE::kNormal;
+    RE::Location palace{{4},&city};
+    actor.location=&palace;CHECK(WardrobeSituationOf(&actor)==kWardrobeCastle);
+    RE::Cell outside{true},inside{false};
+    RE::TESWeather rain,snow,clear;rain.data.flags.bits=4;snow.data.flags.bits=8;
+    actor.location=&wilds;actor.cell=&outside;
+    RE::Sky::GetSingleton()->currentWeather=&clear;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
+    RE::Sky::GetSingleton()->currentWeather=&rain;CHECK(WardrobeSituationOf(&actor)==kWardrobeCold);
+    RE::Sky::GetSingleton()->currentWeather=&snow;CHECK(WardrobeSituationOf(&actor)==kWardrobeCold);
+    RE::Sky::GetSingleton()->currentWeather=nullptr;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
+    snowy=true;CHECK(WardrobeSituationOf(&actor)==kWardrobeCold);
+    actor.cell=&inside;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring); // the snowy region's inns and caves aren't cold
+    actor.cell=nullptr;CHECK(WardrobeSituationOf(&actor)==kWardrobeAdventuring);
+    actor.cell=&outside;actor.location=&city;CHECK(WardrobeSituationOf(&actor)==kWardrobeTown); // snow in town is town
+    std::cout<<"PASS production wardrobe classifier: only actual sleep uses Bed; pending/walk/sit/wake use location; Castle, Cold outdoors only; Zora/Lydia slots, defaults and fallbacks unchanged\n";
 }

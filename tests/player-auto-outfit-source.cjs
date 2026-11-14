@@ -8,6 +8,8 @@ assert(main.includes('if (!bedMenu && ui->GameIsPaused()) return;')&&main.includ
 assert(main.includes('RE::SleepWaitMenu::MENU_NAME')&&main.includes('state == RE::SIT_SLEEP_STATE::kWaitingForSleepAnim) PlayerAutoOutfitTick(true)')&&main.includes('bedMenu ? static_cast<int>(kWardrobeSleep)'));
 const tick=main.slice(main.indexOf('    void PlayerAutoOutfitTick(bool sleepMenu)\n'),main.indexOf('    void StartWardrobePoll()'));
 assert(tick.includes('ui->IsMenuOpen(RE::SleepWaitMenu::MENU_NAME)') && tick.includes('g_saveReady.load()'));
+// DHUB-116: Castle is Town and Cold is Everyday for the player's own outfits.
+assert(tick.includes(': PlayerSituationOf(player)') && main.includes('return a_situation == kWardrobeCastle ? kWardrobeTown : a_situation >= kWardrobeSlots || a_situation == kWardrobeCold'));
 fs.writeFileSync('build/player-auto-context-production.inc',tick);
 // What you had on is remembered before the first change, without quest or scripted pieces (which stay on).
 assert(native.includes('if(piece.worn && !piece.blocked && !piece.protectedPiece)worn.push_back(piece);')&&native.includes('MakePlan(wanted,inventory.pieces,true)'));

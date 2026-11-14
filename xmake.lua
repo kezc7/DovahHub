@@ -170,6 +170,7 @@ target('dhub-wardrobe-context-tests')
 target('dhub-wardrobe-sleep-tests')
     set_kind('binary')
     add_files('tests/wardrobe-sleep.cpp')
+    add_includedirs('src')
     add_undefines('NDEBUG')
     before_build(function(target)
         os.execv('node', { 'tests/wardrobe-sleep-source.cjs' }, { curdir = os.projectdir() })
@@ -212,6 +213,7 @@ local native_tests = {
     { 'together-state' },
     { 'ui-text' },
     { 'vanilla-stats' },
+    { 'wardrobe-rules' },
     { 'web-access', { 'src/WebAccess.cpp' }, { 'DOVAHHUB_WEB_TEST', 'WIN32_LEAN_AND_MEAN', 'NOMINMAX' }, nil, { 'ws2_32' } },
     { 'web-pairing', {}, { 'WIN32_LEAN_AND_MEAN', 'NOMINMAX' }, nil, { 'ws2_32', 'bcrypt' } },
 }

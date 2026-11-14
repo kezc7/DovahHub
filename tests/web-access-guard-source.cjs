@@ -32,7 +32,10 @@ const BROWSER = [
   'dovahhubSetLanguage', 'dovahhubSetMuseumMarkers', 'dovahhubSetMuseumTab', 'dovahhubSetNativeItem3D', 'dovahhubSetNote',
   'dovahhubSetOStimEncounters', 'dovahhubSetPersonPrefs', 'dovahhubSetRelationshipsLayout', 'dovahhubSetTheme', 'dovahhubStoryAction',
   'dovahhubWardrobeAssign', 'dovahhubWardrobeDelete', 'dovahhubWardrobeGet', 'dovahhubWardrobeHair', 'dovahhubWardrobeSave',
-  'dovahhubWardrobeSearch', 'dovahhubWardrobeSituation', 'dovahhubWardrobeWig', 'dovahhubWheelEdit', 'dovahhubWheelGet',
+  'dovahhubWardrobeSearch', 'dovahhubWardrobeSituation', 'dovahhubWardrobeWig',
+  // DHUB-116 to DHUB-120: changes like the others, so a phone needs its Actions on.
+  'dovahhubWardrobeMovable', 'dovahhubWardrobeMove', 'dovahhubWardrobeRandom', 'dovahhubWardrobeReroll', 'dovahhubWardrobeRestore',
+  'dovahhubWardrobeSaveWorn', 'dovahhubWardrobeSettings', 'dovahhubWheelEdit', 'dovahhubWheelGet',
 ];
 const reachable = [...listeners.keys()].filter(name => !inGameOnly.has(name)).sort();
 assert.deepEqual(reachable, [...BROWSER].sort(), 'every listener is in-game only or on the browser list; put a new one on one of them');

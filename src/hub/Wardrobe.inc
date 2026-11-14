@@ -26,9 +26,17 @@
         std::vector<WardrobeOutfit> outfits;
         int nextId = 1;
         std::map<std::string, int> assignments;  // person FormKey -> outfit id
-        // Per person, by situation (adventuring, town, home, sleep): 0 = their usual (the assignment
-        // above), -1 = their own outfit, else an outfit id.
-        std::map<std::string, std::array<int, 4>> situations;
+        // Per person, by situation (adventuring, town, home, sleep, castle, cold; DHUB-116 added the last two):
+        // 0 = falls back (Castle to Town, the rest to their usual), -1 = their own outfit, else an outfit id.
+        std::map<std::string, DovahHub::WardrobeRules::Slots> situations;
+        // DHUB-116: Random on for a situation: the outfits it picks from, by the same slots.
+        std::map<std::string, std::array<std::vector<int>, DovahHub::WardrobeRules::kSlots>> random;
+        // DHUB-120: the player's own pieces moved to each person, still theirs to give back.
+        std::map<std::string, std::vector<DovahHub::WardrobeRules::Moved>> moved;
+        // DHUB-117, DHUB-119, DHUB-120: the Wardrobe's settings.
+        DovahHub::WardrobeRules::EmptySlots emptySlots = DovahHub::WardrobeRules::kDefaultEmptySlots;
+        DovahHub::WardrobeRules::Who who;
+        bool keepFavourites = true;
         // A wig (hair-slot armour) and hair colour (0xRRGGBB) per person.
         std::map<std::string, WardrobeItem> wigs;
         std::map<std::string, std::uint32_t> hair;
@@ -36,12 +44,24 @@
 
     enum WardrobeSituation : int
     {
-        kWardrobeAdventuring = 0,
-        kWardrobeTown,
-        kWardrobeHome,
-        kWardrobeSleep,
+        kWardrobeAdventuring = DovahHub::WardrobeRules::kAdventuring,
+        kWardrobeTown = DovahHub::WardrobeRules::kTown,
+        kWardrobeHome = DovahHub::WardrobeRules::kHome,
+        kWardrobeSleep = DovahHub::WardrobeRules::kSleep,
+        kWardrobeCastle = DovahHub::WardrobeRules::kCastle,
+        kWardrobeCold = DovahHub::WardrobeRules::kCold,
+        kWardrobeCombat = DovahHub::WardrobeRules::kCombat,  // not a slot: what g_wardrobeWorn says in a fight
     };
-    constexpr std::array<const char*, 4> kWardrobeSituationNames{ "adventuring", "town", "home", "sleep" };
+    constexpr int kWardrobeSlots = DovahHub::WardrobeRules::kSlots;
+    // Six slot names, then "combat".
+    constexpr auto kWardrobeSituationNames = DovahHub::WardrobeRules::kNames;
+
+    // The four situations the player's own outfits, the API and kMsgOutfitChanged know: Castle is Town, Cold and a
+    // fight are Everyday (adventuring).
+    int WardrobeLegacySituation(int a_situation)
+    {
+        return a_situation == kWardrobeCastle ? kWardrobeTown : a_situation >= kWardrobeSlots || a_situation == kWardrobeCold || a_situation < 0 ? kWardrobeAdventuring : a_situation;
+    }
 
     // Main thread (task queue) only.
     WardrobeState g_wardrobe;
@@ -57,9 +77,18 @@
     // ({situation, outfit id or 0 = their own}), and who is being previewed (left alone by the poll).
     std::vector<RE::FormID> g_wardrobeSituational;
     std::unordered_map<RE::FormID, std::pair<int, int>> g_wardrobeWorn;
+    // DHUB-116: each dressed actor's Random picks: the situation they were rolled in, and the pick per slot. A new
+    // situation rolls again; a fight doesn't.
+    struct WardrobeRolls
+    {
+        int situation = -1;
+        std::map<int, int> picks;
+    };
+    std::unordered_map<RE::FormID, WardrobeRolls> g_wardrobeRolls;
     std::unordered_set<RE::FormID> g_wardrobePreviewing;
     // Location types (Skyrim.esm), as Tailor reads them; checked by editor ID at load.
     RE::BGSKeyword* g_kwPlayerHouse = nullptr;
+    RE::BGSKeyword* g_kwCastle = nullptr;  // DHUB-116: LocTypeCastle, found by editor ID
     std::vector<RE::BGSKeyword*> g_kwTownish;
 
     RE::TESForm* FormFromKey(std::string_view a_key)
@@ -166,9 +195,9 @@
                 if (!slots.is_object()) {
                     continue;
                 }
-                std::array<int, 4> ids{};
+                DovahHub::WardrobeRules::Slots ids{};
                 bool any = false;
-                for (int i = 0; i < 4; ++i) {
+                for (int i = 0; i < kWardrobeSlots; ++i) {
                     const auto value = slots.find(kWardrobeSituationNames[i]);
                     if (value != slots.end() && value->is_number_integer()) {
                         ids[i] = (std::max)(-1, value->get<int>());
@@ -179,6 +208,53 @@
                     g_wardrobe.situations[person] = ids;
                 }
             }
+        }
+        if (const auto it = root.find("random"); it != root.end() && it->is_object()) {
+            for (const auto& [person, slots] : it->items()) {
+                if (!slots.is_object()) {
+                    continue;
+                }
+                std::array<std::vector<int>, kWardrobeSlots> pools{};
+                bool any = false;
+                for (int i = 0; i < kWardrobeSlots; ++i) {
+                    const auto value = slots.find(kWardrobeSituationNames[i]);
+                    if (value == slots.end() || !value->is_array()) {
+                        continue;
+                    }
+                    for (const auto& id : *value) {
+                        if (id.is_number_integer() && id.get<int>() > 0 && pools[i].size() < 16 &&
+                            std::find(pools[i].begin(), pools[i].end(), id.get<int>()) == pools[i].end()) {
+                            pools[i].push_back(id.get<int>());
+                        }
+                    }
+                    any = any || !pools[i].empty();
+                }
+                if (any) {
+                    g_wardrobe.random[person] = pools;
+                }
+            }
+        }
+        if (const auto it = root.find("moved"); it != root.end() && it->is_object()) {
+            for (const auto& [person, pieces] : it->items()) {
+                if (!pieces.is_array()) {
+                    continue;
+                }
+                for (const auto& piece : pieces) {
+                    if (piece.is_object() && piece.contains("key")) {
+                        DovahHub::WardrobeRules::AddMoved(g_wardrobe.moved[person],
+                                                          { piece.value("key", std::string()), piece.value("enchant", std::string()),
+                                                            piece.value("temper", 0), piece.value("name", std::string()) });
+                    }
+                }
+            }
+        }
+        if (const auto it = root.find("settings"); it != root.end() && it->is_object()) {
+            using namespace DovahHub::WardrobeRules;
+            g_wardrobe.emptySlots = EmptySlotsFrom(it->value("emptySlots", std::string()));
+            g_wardrobe.who.followers = AccessFrom(it->value("followers", std::string()), Access::Full);
+            g_wardrobe.who.friends = AccessFrom(it->value("friends", std::string()), Access::SaveOnly);
+            g_wardrobe.who.others = AccessFrom(it->value("others", std::string()), Access::Off);
+            g_wardrobe.keepFavourites = it->value("keepFavourites", true);
         }
         if (const auto it = root.find("wigs"); it != root.end() && it->is_object()) {
             for (const auto& [person, wig] : it->items()) {
@@ -225,12 +301,40 @@
         root["situations"] = nlohmann::json::object();
         for (const auto& [person, ids] : g_wardrobe.situations) {
             nlohmann::json slots = nlohmann::json::object();
-            for (int i = 0; i < 4; ++i) {
+            for (int i = 0; i < kWardrobeSlots; ++i) {
                 if (ids[i] != 0) {
                     slots[kWardrobeSituationNames[i]] = ids[i];
                 }
             }
             root["situations"][person] = slots;
+        }
+        root["random"] = nlohmann::json::object();
+        for (const auto& [person, pools] : g_wardrobe.random) {
+            nlohmann::json slots = nlohmann::json::object();
+            for (int i = 0; i < kWardrobeSlots; ++i) {
+                if (!pools[i].empty()) {
+                    slots[kWardrobeSituationNames[i]] = pools[i];
+                }
+            }
+            if (!slots.empty()) {
+                root["random"][person] = slots;
+            }
+        }
+        root["moved"] = nlohmann::json::object();
+        for (const auto& [person, pieces] : g_wardrobe.moved) {
+            nlohmann::json list = nlohmann::json::array();
+            for (const auto& piece : pieces) {
+                list.push_back({ { "key", piece.key }, { "enchant", piece.enchant }, { "temper", piece.temper }, { "name", piece.name } });
+            }
+            if (!list.empty()) {
+                root["moved"][person] = list;
+            }
+        }
+        {
+            using namespace DovahHub::WardrobeRules;
+            root["settings"] = { { "emptySlots", EmptySlotsName(g_wardrobe.emptySlots) }, { "followers", AccessName(g_wardrobe.who.followers) },
+                                 { "friends", AccessName(g_wardrobe.who.friends) }, { "others", AccessName(g_wardrobe.who.others) },
+                                 { "keepFavourites", g_wardrobe.keepFavourites } };
         }
         root["wigs"] = nlohmann::json::object();
         for (const auto& [person, wig] : g_wardrobe.wigs) {
@@ -254,6 +358,9 @@
         for (const auto& [person, ids] : g_wardrobe.situations) {
             people.insert(person);
         }
+        for (const auto& [person, pools] : g_wardrobe.random) {
+            people.insert(person);
+        }
         for (const auto& [person, wig] : g_wardrobe.wigs) {
             people.insert(person);
         }
@@ -271,12 +378,20 @@
                 ids.insert(form->GetFormID());
             }
         }
-        g_wardrobeSituational.clear();
+        // Polled for a new situation or a fight: anyone with situations or Random. Someone with only an usual
+        // outfit wears it everywhere, fights included (DHUB-116), so there's nothing to poll.
+        std::set<RE::FormID> polled;
         for (const auto& [person, slots] : g_wardrobe.situations) {
             if (auto* form = FormFromKey(person)) {
-                g_wardrobeSituational.push_back(form->GetFormID());
+                polled.insert(form->GetFormID());
             }
         }
+        for (const auto& [person, pools] : g_wardrobe.random) {
+            if (auto* form = FormFromKey(person)) {
+                polled.insert(form->GetFormID());
+            }
+        }
+        g_wardrobeSituational.assign(polled.begin(), polled.end());
         const std::lock_guard lock{ g_wardrobeAssignedMutex };
         g_wardrobeAssigned = std::move(ids);
     }
@@ -462,6 +577,131 @@
         return WardrobeDressInForms(a_actor, forms, nullptr, a_now);
     }
 
+    // --- DHUB-117, DHUB-118, DHUB-120: the copies of a record someone carries, told apart by what was done to
+    // them. A copy with no extra data at all has no ExtraDataList; it's counted from what's left over. ---
+    struct WardrobeCopy
+    {
+        RE::TESBoundObject* object = nullptr;
+        RE::ExtraDataList* extra = nullptr;
+        bool outfitItem = false;  // made by an outfit (ExtraOutfitItem): the engine's to remove
+        bool worn = false;
+        bool favourite = false;
+        bool quest = false;
+        std::string enchant;      // the enchantment's FormKey, "" for none
+        float health = 1.0f;      // tempering (ExtraHealth)
+        bool enchanted = false;   // its own enchantment, or the record's
+    };
+
+    WardrobeCopy WardrobeCopyOf(RE::TESBoundObject* a_object, RE::ExtraDataList* a_extra)
+    {
+        WardrobeCopy copy;
+        copy.object = a_object;
+        copy.extra = a_extra;
+        if (a_extra) {
+            copy.outfitItem = a_extra->HasType(RE::ExtraDataType::kOutfitItem);
+            copy.worn = a_extra->HasType(RE::ExtraDataType::kWorn) || a_extra->HasType(RE::ExtraDataType::kWornLeft);
+            copy.favourite = a_extra->HasType(RE::ExtraDataType::kHotkey);
+            if (auto* aliases = a_extra->GetByType<RE::ExtraAliasInstanceArray>()) {
+                for (auto* alias : aliases->aliases) {
+                    if (alias && alias->alias && alias->alias->IsQuestObject()) copy.quest = true;
+                }
+            }
+            if (auto* enchantment = a_extra->GetByType<RE::ExtraEnchantment>(); enchantment && enchantment->enchantment) {
+                copy.enchant = FormKey(enchantment->enchantment);
+            }
+            if (auto* health = a_extra->GetByType<RE::ExtraHealth>()) copy.health = health->health;
+        }
+        auto* armor = a_object ? a_object->As<RE::TESObjectARMO>() : nullptr;
+        copy.enchanted = !copy.enchant.empty() || (armor && armor->formEnchanting);
+        return copy;
+    }
+
+    std::vector<WardrobeCopy> WardrobeCopiesOf(RE::Actor* a_actor, RE::TESBoundObject* a_object)
+    {
+        std::vector<WardrobeCopy> out;
+        auto* changes = a_actor && a_object ? a_actor->GetInventoryChanges() : nullptr;
+        if (!changes || !changes->entryList) {
+            return out;
+        }
+        // The record's base count in their container, plus what's been added or taken.
+        std::int32_t count = 0;
+        if (auto* container = a_actor->GetContainer()) {
+            container->ForEachContainerObject([&](RE::ContainerObject& a_entry) {
+                if (a_entry.obj == a_object) count += a_entry.count;
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
+        }
+        for (auto* entry : *changes->entryList) {
+            if (!entry || entry->object != a_object) {
+                continue;
+            }
+            count += entry->countDelta;
+            if (entry->extraLists) {
+                for (auto* extra : *entry->extraLists) {
+                    if (!extra) continue;
+                    out.push_back(WardrobeCopyOf(a_object, extra));
+                    count -= (std::max)(1, static_cast<int>(extra->GetCount()));
+                }
+            }
+        }
+        if (count > 0) {
+            out.push_back(WardrobeCopyOf(a_object, nullptr));
+        }
+        return out;
+    }
+
+    DovahHub::WardrobeRules::Moved WardrobeMovedOf(const WardrobeCopy& a_copy, const std::string& a_key)
+    {
+        const char* name = a_copy.extra ? a_copy.extra->GetDisplayName(a_copy.object) : nullptr;
+        return { a_key, a_copy.enchant, static_cast<int>(std::lround(a_copy.health * 1000.0f)),
+                 name && *name ? std::string(name) : std::string(a_copy.object ? a_copy.object->GetName() : "") };
+    }
+
+    // A moved piece they still carry (never an outfit-made copy), or nothing.
+    std::optional<WardrobeCopy> WardrobeFindMoved(RE::Actor* a_actor, const DovahHub::WardrobeRules::Moved& a_piece)
+    {
+        auto* form = FormFromKey(a_piece.key);
+        auto* object = form ? form->As<RE::TESBoundObject>() : nullptr;
+        for (const auto& copy : WardrobeCopiesOf(a_actor, object)) {
+            if (!copy.outfitItem && WardrobeMovedOf(copy, a_piece.key).Same(a_piece)) return copy;
+        }
+        return std::nullopt;
+    }
+
+    // DHUB-120: an outfit with the player's moved pieces in it: the outfit makes only the records no moved piece
+    // still with them covers, and the moved pieces go on. A moved piece that's gone (taken back, sold) leaves the
+    // books, and its record is made again. Moved pieces are ordinary items, never outfit items, so re-dressing
+    // (after a load, a cell attach, a new situation) never removes them.
+    bool WardrobeDressInItems(RE::Actor* a_actor, const std::vector<std::string>& a_keys, bool a_now, std::string* a_missing);  // below
+
+    bool WardrobeDressOutfit(RE::Actor* a_actor, const std::string& a_person, const std::vector<std::string>& a_keys, bool a_now, std::string* a_missing)
+    {
+        const auto books = g_wardrobe.moved.find(a_person);
+        if (books == g_wardrobe.moved.end() || books->second.empty()) {
+            return WardrobeDressInItems(a_actor, a_keys, a_now, a_missing);
+        }
+        const auto plan = DovahHub::WardrobeRules::PlanMoved(a_keys, books->second,
+            [&](const DovahHub::WardrobeRules::Moved& a_piece) { return WardrobeFindMoved(a_actor, a_piece).has_value(); });
+        for (const auto& piece : plan.gone) {
+            logger::info("DovahHub: wardrobe: {:08X} no longer has the moved {}; their outfit makes that piece again", a_actor->GetFormID(), piece.name);
+            DovahHub::WardrobeRules::RemoveMoved(books->second, piece);
+        }
+        if (!plan.gone.empty()) {
+            if (books->second.empty()) g_wardrobe.moved.erase(books);
+            SaveWardrobe();
+        }
+        const bool ok = WardrobeDressInItems(a_actor, plan.make, a_now, a_missing);
+        auto* equip = RE::ActorEquipManager::GetSingleton();
+        for (const auto& piece : plan.wear) {
+            const auto copy = WardrobeFindMoved(a_actor, piece);
+            if (copy && equip && !a_actor->IsDisabled()) {
+                equip->EquipObject(a_actor, copy->object, copy->extra, 1, nullptr, !a_now, false, false, a_now);
+                logger::info("DovahHub: wardrobe: {:08X} wears the moved {} (the player's own)", a_actor->GetFormID(), piece.name);
+            }
+        }
+        return ok;
+    }
+
     bool WardrobeRestoreOriginal(RE::Actor* a_actor);  // below
 
     // Their own outfit -- with their wig, when they have one, through a
@@ -601,40 +841,106 @@
         return WardrobeDress(a_actor, it->second.first, it->second.second, false);
     }
 
-    // Bed only once the engine confirms actual sleep (intending to sleep or waiting for the
-    // animation isn't sleep). Otherwise the location type decides: player house = home; city,
-    // town, settlement, dwelling or inn = town; anywhere else = adventuring.
-    int WardrobeSituationOf(RE::Actor* a_actor)
+    // DHUB-116: is a snowy region's weather mostly snow? The cell's regions' weather lists, by chance.
+    bool WardrobeSnowyRegion(RE::TESObjectCELL* a_cell)
     {
-        if (a_actor->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping) {
-            return kWardrobeSleep;
+        auto* regions = a_cell ? a_cell->GetRegionList(false) : nullptr;
+        if (!regions) {
+            return false;
         }
-        bool town = false;
-        // A bedroom can be a dwelling inside a player-house location. Home wins
-        // over Town anywhere in the bounded parent chain.
-        auto* location = a_actor->GetCurrentLocation();
-        for (int depth = 0; location && depth < 8; ++depth, location = location->parentLoc) {
-            if (g_kwPlayerHouse && location->HasKeyword(g_kwPlayerHouse)) return kWardrobeHome;
-            for (auto* keyword : g_kwTownish) town |= location->HasKeyword(keyword);
+        int snow = 0, all = 0;
+        for (auto* region : *regions) {
+            if (!region || !region->dataList) {
+                continue;
+            }
+            for (auto* data : region->dataList->regionDataList) {
+                if (!data || data->GetType() != RE::TESRegionData::Type::kWeather) {
+                    continue;
+                }
+                for (auto* type : static_cast<RE::TESRegionDataWeather*>(data)->weatherTypes) {
+                    if (!type || !type->weather) {
+                        continue;
+                    }
+                    const int chance = static_cast<int>((std::min)(type->chance, 100u));
+                    all += chance;
+                    if (type->weather->data.flags.any(RE::TESWeather::WeatherDataFlag::kSnow)) snow += chance;
+                }
+            }
         }
-        return town ? kWardrobeTown : kWardrobeAdventuring;
+        return DovahHub::WardrobeRules::SnowyRegion(snow, all);
     }
 
-    // The outfit for that situation: its own slot, else their usual, else
-    // (0) their own outfit.
-    int WardrobeResolve(const std::string& a_person, int a_situation)
+    // Bed only once the engine confirms actual sleep (intending to sleep or waiting for the animation isn't sleep).
+    // Otherwise the location chain and the weather decide, by WardrobeRules::SituationOf: Sleep > Castle > Home >
+    // Town > Cold > Adventuring. Cold is outdoors in rain or snow, or outdoors in a region that's mostly snow.
+    int WardrobeSituationOf(RE::Actor* a_actor)
     {
-        if (const auto it = g_wardrobe.situations.find(a_person); it != g_wardrobe.situations.end()) {
-            const int slot = it->second[a_situation];
-            if (slot < 0) {
-                return 0;
-            }
-            if (slot > 0 && WardrobeOutfitById(slot)) {
-                return slot;
+        DovahHub::WardrobeRules::Place place;
+        place.sleeping = a_actor->AsActorState()->GetSitSleepState() == RE::SIT_SLEEP_STATE::kIsSleeping;
+        DovahHub::WardrobeRules::ReadLocation(a_actor->GetCurrentLocation(), g_kwPlayerHouse, g_kwCastle, g_kwTownish, place);
+        auto* cell = a_actor->GetParentCell();
+        place.outdoors = cell && cell->IsExteriorCell();
+        if (place.outdoors) {
+            // The sky is the one the player sees; an NPC in a loaded exterior is under it too.
+            auto* sky = RE::Sky::GetSingleton();
+            auto* weather = sky ? sky->currentWeather : nullptr;
+            place.precipitation = weather && weather->data.flags.any(RE::TESWeather::WeatherDataFlag::kRainy, RE::TESWeather::WeatherDataFlag::kSnow);
+            place.snowyRegion = WardrobeSnowyRegion(cell);
+        }
+        return DovahHub::WardrobeRules::SituationOf(place);
+    }
+
+    // The player's own outfits know four situations: Castle is Town, Cold is Everyday.
+    int PlayerSituationOf(RE::Actor* a_player)
+    {
+        return WardrobeLegacySituation(WardrobeSituationOf(a_player));
+    }
+
+    DovahHub::WardrobeRules::Plan WardrobePlanOf(const std::string& a_person)
+    {
+        DovahHub::WardrobeRules::Plan plan;
+        if (const auto it = g_wardrobe.assignments.find(a_person); it != g_wardrobe.assignments.end()) plan.usual = it->second;
+        if (const auto it = g_wardrobe.situations.find(a_person); it != g_wardrobe.situations.end()) plan.slots = it->second;
+        if (const auto it = g_wardrobe.random.find(a_person); it != g_wardrobe.random.end()) plan.random = it->second;
+        return plan;
+    }
+
+    std::uint32_t WardrobeRandom()
+    {
+        static std::mt19937 engine{ std::random_device{}() };
+        return static_cast<std::uint32_t>(engine());
+    }
+
+    // The outfit for that situation (WardrobeRules::Resolve): in a fight their usual; else the situation's own, a
+    // Random pick for it, its fallback's, Everyday's; else (0) their own outfit. a_actor: whose Random picks (none:
+    // nothing is rolled). a_reroll: pick again for the slot that decides now.
+    int WardrobeResolve(const std::string& a_person, int a_situation, bool a_inCombat = false, RE::FormID a_actor = 0, bool a_reroll = false)
+    {
+        const auto plan = WardrobePlanOf(a_person);
+        const auto exists = [](int a_id) { return WardrobeOutfitById(a_id) != nullptr; };
+        WardrobeRolls* rolls = nullptr;
+        if (a_actor != 0) {
+            rolls = &g_wardrobeRolls[a_actor];
+            if (!a_inCombat && rolls->situation != a_situation) {
+                rolls->situation = a_situation;  // a new situation: pick again
+                rolls->picks.clear();
             }
         }
-        const auto it = g_wardrobe.assignments.find(a_person);
-        return it != g_wardrobe.assignments.end() && WardrobeOutfitById(it->second) ? it->second : 0;
+        const int worn = a_actor != 0 && g_wardrobeWorn.contains(a_actor) ? g_wardrobeWorn[a_actor].second : 0;
+        const auto rolled = [&](int a_slot) {
+            if (!rolls) return 0;
+            auto& pick = rolls->picks[a_slot];
+            const bool deciding = DovahHub::WardrobeRules::RollSlot(plan, a_situation) == a_slot;
+            if (pick == 0 || !exists(pick) || (a_reroll && deciding)) {
+                std::vector<int> pool;
+                for (const int id : plan.random[a_slot]) {
+                    if (exists(id)) pool.push_back(id);
+                }
+                pick = DovahHub::WardrobeRules::Roll(pool, a_reroll && deciding ? worn : 0, WardrobeRandom());
+            }
+            return pick;
+        };
+        return DovahHub::WardrobeRules::Resolve(plan, a_situation, a_inCombat, exists, rolled);
     }
 
     // What they should wear where they are now (their own outfit when the
@@ -642,11 +948,13 @@
     // kMsgOutfitChanged to every plugin listening to "DovahHub".
     // a_reason: what dressed them, "wardrobe" (the Wardrobe tab), "situation" (they moved), "load", "attach"
     // (their cell loaded) or "api" (another mod).
+    // DHUB-116: the message keeps its four situation names (DovahHub_API.h): Castle is sent as "town", Cold and a
+    // fight as "everyday".
     void DispatchOutfitChanged(const std::string& a_actor, int a_outfit, int a_situation, const char* a_reason)
     {
         static constexpr const char* kNames[] = { "everyday", "town", "home", "bed" };
         const nlohmann::json message{ { "actor", a_actor }, { "outfit", (std::max)(0, a_outfit) },
-                                      { "situation", kNames[std::clamp(a_situation, 0, 3)] }, { "reason", a_reason } };
+                                      { "situation", kNames[WardrobeLegacySituation(a_situation)] }, { "reason", a_reason } };
         DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump());
     }
 
@@ -655,16 +963,19 @@
     {
         static constexpr const char* kNames[] = { "everyday", "town", "home", "bed" };
         const auto worn = DovahHub::PlayerOutfits::LastWorn();
-        const nlohmann::json message{ { "actor", "player" }, { "outfit", 0 }, { "situation", kNames[std::clamp(a_situation, 0, 3)] },
+        const nlohmann::json message{ { "actor", "player" }, { "outfit", 0 }, { "situation", kNames[WardrobeLegacySituation(a_situation)] },
                                       { "reason", a_reason }, { "playerOutfit", worn.id }, { "name", worn.name },
                                       { "how", worn.automatic ? "automatic" : "manual" } };
         DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     }
 
-    bool WardrobeApplyAssigned(RE::Actor* a_actor, bool a_now, const char* a_reason = "wardrobe")
+    void WardrobeAfterDress(RE::Actor* a_actor, const WardrobeOutfit& a_outfit);  // below: DHUB-117, 118, 120
+
+    bool WardrobeApplyAssigned(RE::Actor* a_actor, bool a_now, const char* a_reason = "wardrobe", bool a_reroll = false)
     {
-        const int situation = WardrobeSituationOf(a_actor);
-        const int id = WardrobeResolve(FormKey(a_actor), situation);
+        const bool fighting = a_actor->IsInCombat();
+        const int situation = fighting ? kWardrobeCombat : WardrobeSituationOf(a_actor);
+        const int id = WardrobeResolve(FormKey(a_actor), fighting ? kWardrobeAdventuring : situation, fighting, a_actor->GetFormID(), a_reroll);
         g_wardrobePreviewing.erase(a_actor->GetFormID());
         g_wardrobeWorn[a_actor->GetFormID()] = { situation, id };
         const auto person = FormKey(a_actor);
@@ -681,11 +992,86 @@
             keys.push_back(item.key);
         }
         std::string missing;
-        const bool ok = WardrobeDressInItems(a_actor, keys, a_now, &missing);
+        const bool ok = WardrobeDressOutfit(a_actor, person, keys, a_now, &missing);
         if (!missing.empty()) {
             logger::warn("DovahHub: wardrobe outfit '{}' has items not in this game: {}", outfit->name, missing);
         }
+        if (ok) {
+            WardrobeAfterDress(a_actor, *outfit);
+        }
         return ok;
+    }
+
+    // DHUB-118: for each outfit piece, a better copy of the same record they carry (enchanted, or tempered higher;
+    // WardrobeRules::IsBetterCopy) goes on in its place. The outfit isn't changed: the copy is worn until it's taken
+    // back, and put on again after each re-dress.
+    void WardrobeWearBetterCopies(RE::Actor* a_actor, const WardrobeOutfit& a_outfit)
+    {
+        auto* equip = RE::ActorEquipManager::GetSingleton();
+        if (!equip || a_actor->IsDisabled()) {
+            return;
+        }
+        for (const auto& item : a_outfit.items) {
+            auto* form = FormFromKey(item.key);
+            auto* armor = form ? form->As<RE::TESObjectARMO>() : nullptr;
+            if (!armor) {
+                continue;
+            }
+            // What the outfit makes: the record as it is.
+            const DovahHub::WardrobeRules::Copy made{ armor->formEnchanting != nullptr, 1.0f };
+            std::optional<WardrobeCopy> best;
+            for (const auto& copy : WardrobeCopiesOf(a_actor, armor)) {
+                if (copy.outfitItem) continue;
+                const DovahHub::WardrobeRules::Copy candidate{ copy.enchanted, copy.health };
+                if (!DovahHub::WardrobeRules::IsBetterCopy(made, candidate)) continue;
+                if (!best || DovahHub::WardrobeRules::IsBetterCopy({ best->enchanted, best->health }, candidate)) best = copy;
+            }
+            if (!best || best->worn) {
+                continue;
+            }
+            equip->EquipObject(a_actor, best->object, best->extra, 1, nullptr, true, false, false, false);
+            logger::info("DovahHub: wardrobe: {:08X} puts on a better {} ({}, tempered {:.2f}) in place of the outfit's", a_actor->GetFormID(),
+                         armor->GetName(), best->enchanted ? "enchanted" : "not enchanted", best->health);
+        }
+    }
+
+    // DHUB-117: what they may keep on in slots the outfit leaves empty (the Wardrobe setting; by default anything
+    // but headgear). Gear another mod put on there is taken off now; it stays in their inventory.
+    void WardrobeClearEmptySlots(RE::Actor* a_actor, const WardrobeOutfit& a_outfit)
+    {
+        std::uint32_t covered = 0;
+        for (const auto& item : a_outfit.items) {
+            covered |= WardrobeSlotsOf(FormFromKey(item.key));
+        }
+        if (auto* wig = WardrobeWigFor(FormKey(a_actor))) covered |= WardrobeSlotsOf(wig);
+        auto* equip = RE::ActorEquipManager::GetSingleton();
+        auto* changes = a_actor->GetInventoryChanges();
+        if (!equip || !changes || !changes->entryList || a_actor->IsDisabled()) {
+            return;
+        }
+        std::vector<std::pair<RE::TESObjectARMO*, RE::ExtraDataList*>> off;
+        for (auto* entry : *changes->entryList) {
+            auto* armor = entry && entry->object ? entry->object->As<RE::TESObjectARMO>() : nullptr;
+            if (!armor || !entry->extraLists) {
+                continue;
+            }
+            for (auto* extra : *entry->extraLists) {
+                const auto copy = WardrobeCopyOf(armor, extra);
+                if (!copy.worn || copy.outfitItem) continue;
+                if (!DovahHub::WardrobeRules::KeepExtra(g_wardrobe.emptySlots, WardrobeSlotsOf(armor), covered)) off.emplace_back(armor, extra);
+            }
+        }
+        for (const auto& [armor, extra] : off) {
+            equip->UnequipObject(a_actor, armor, extra, 1, nullptr, true, false, false, false, nullptr);
+            logger::info("DovahHub: wardrobe: {:08X} takes off {} (empty slots: {})", a_actor->GetFormID(), armor->GetName(),
+                         DovahHub::WardrobeRules::EmptySlotsName(g_wardrobe.emptySlots));
+        }
+    }
+
+    void WardrobeAfterDress(RE::Actor* a_actor, const WardrobeOutfit& a_outfit)
+    {
+        WardrobeWearBetterCopies(a_actor, a_outfit);
+        WardrobeClearEmptySlots(a_actor, a_outfit);
     }
 
     // Who has a re-dress on its way. After a load the queued re-dress and the situation poll
@@ -791,8 +1177,8 @@
     void SendWardrobeState(Host::View::ViewHandle a_view = Host::View::INVALID_VIEW_HANDLE);  // below
 
     // A few times a second, anyone with situational outfits whose situation (or outfit for it)
-    // changed is re-dressed, one per pass so several at once are spaced out. Not in combat, not
-    // while previewed, not while paused.
+    // changed is re-dressed, one per pass so several at once are spaced out. Not while previewed,
+    // not while paused. DHUB-116: a fight is a change too: their usual outfit goes on.
     void WardrobePollSituations()
     {
         auto* ui = RE::UI::GetSingleton();
@@ -802,13 +1188,17 @@
         for (const auto id : g_wardrobeSituational) {
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
             if (!actor || actor->IsPlayerRef() || !actor->Is3DLoaded() || actor->IsDead() || actor->IsDisabled() ||
-                actor->IsInCombat() || g_wardrobePreviewing.contains(id) || WardrobeReapplyPending(id)) {
+                g_wardrobePreviewing.contains(id) || WardrobeReapplyPending(id)) {
                 continue;
             }
-            const int situation = WardrobeSituationOf(actor);
-            const int outfit = WardrobeResolve(FormKey(actor), situation);
+            const bool fighting = actor->IsInCombat();
+            const int situation = fighting ? kWardrobeCombat : WardrobeSituationOf(actor);
+            const int outfit = WardrobeResolve(FormKey(actor), fighting ? kWardrobeAdventuring : situation, fighting, id);
             const auto worn = g_wardrobeWorn.find(id);
-            if (worn != g_wardrobeWorn.end() && worn->second.first == situation && worn->second.second == outfit) {
+            if (worn != g_wardrobeWorn.end() && worn->second.second == outfit &&
+                (worn->second.first == situation || fighting || worn->second.first == kWardrobeCombat)) {
+                // The same outfit: a fight, or the end of one, changes nothing to wear. Note where they are.
+                worn->second.first = situation;
                 continue;
             }
             const char* name = actor->GetDisplayFullName();
@@ -825,7 +1215,7 @@
     void PlayerAutoOutfitAnnounce(bool ok, const std::string& message)
     {
         if (auto* player = ok ? RE::PlayerCharacter::GetSingleton() : nullptr) {
-            DispatchPlayerOutfitChanged(WardrobeSituationOf(player), "situation");
+            DispatchPlayerOutfitChanged(PlayerSituationOf(player), "situation");
         }
         RE::SendHUDMessage::ShowHUDMessage(DovahHub::NativeText::Text(message).c_str());
         if (!ok) logger::info("DovahHub: {}", message);
@@ -843,7 +1233,7 @@
         // Keep retrying a busy inventory while the bed menu is paused. Waiting
         // with T and other paused menus never count as going to bed.
         if (!bedMenu && ui->GameIsPaused()) return;
-        DovahHub::PlayerOutfits::Tick(bedMenu ? static_cast<int>(kWardrobeSleep) : WardrobeSituationOf(player), PlayerOutfitInventoryBusy, PlayerAutoOutfitAnnounce);
+        DovahHub::PlayerOutfits::Tick(bedMenu ? static_cast<int>(kWardrobeSleep) : PlayerSituationOf(player), PlayerOutfitInventoryBusy, PlayerAutoOutfitAnnounce);
     }
 
     void StartWardrobePoll()
@@ -887,6 +1277,18 @@
             return form;
         };
         g_kwPlayerHouse = keyword(0x000FC1A3, "LocTypePlayerHouse");
+        // DHUB-116: Castle (a jarl's palace or keep), by editor ID.
+        g_kwCastle = nullptr;
+        if (auto* data = RE::TESDataHandler::GetSingleton()) {
+            for (auto* form : data->GetFormArray<RE::BGSKeyword>()) {
+                const char* editorId = form ? form->GetFormEditorID() : nullptr;
+                if (editorId && std::string_view(editorId) == "LocTypeCastle") {
+                    g_kwCastle = form;
+                    break;
+                }
+            }
+        }
+        if (!g_kwCastle) logger::warn("DovahHub: wardrobe: LocTypeCastle isn't loaded; Castle won't be recognised");
         g_kwTownish.clear();
         for (const auto& [id, editorId] : { std::pair<RE::FormID, std::string_view>{ 0x00013168, "LocTypeCity" },
                                             { 0x00013166, "LocTypeTown" },
@@ -897,13 +1299,63 @@
                 g_kwTownish.push_back(form);
             }
         }
-        logger::info("DovahHub: wardrobe situations: player house {}, {} town keyword(s)", g_kwPlayerHouse ? "found" : "missing", g_kwTownish.size());
+        logger::info("DovahHub: wardrobe situations: player house {}, castle {}, {} town keyword(s)", g_kwPlayerHouse ? "found" : "missing",
+                     g_kwCastle ? "found" : "missing", g_kwTownish.size());
         StartWardrobePoll();
         static WardrobeCellSink sink;
         if (auto* events = RE::ScriptEventSourceHolder::GetSingleton()) {
             events->AddEventSink<RE::TESCellAttachDetachEvent>(&sink);
             logger::info("DovahHub: wardrobe cell sink registered");
         }
+    }
+
+    // --- DHUB-119: who the Wardrobe may dress, by who they are to the player (WardrobeRules::AccessFor). ---
+    // Spouses, as the Family page knows them.
+    std::set<RE::FormID> WardrobeSpouses()
+    {
+        std::set<RE::FormID> out;
+        const auto family = DovahHub::Family::Snapshot(true);
+        if (const auto it = family.find("members"); it != family.end() && it->is_array()) {
+            for (const auto& member : *it) {
+                if (member.is_object() && member.value("role", std::string()) == "spouse" && member.value("actor", 0u) != 0) {
+                    out.insert(member.value("actor", 0u));
+                }
+            }
+        }
+        return out;
+    }
+
+    DovahHub::WardrobeRules::Person WardrobePersonOf(RE::Actor* a_actor, const std::set<RE::FormID>& a_spouses)
+    {
+        DovahHub::WardrobeRules::Person person;
+        auto* base = a_actor->GetActorBase();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* playerBase = player ? player->GetActorBase() : nullptr;
+        person.child = a_actor->IsChild();
+        person.unique = base && base->IsUnique();
+        person.follower = a_actor->IsPlayerTeammate();
+        person.spouse = a_spouses.contains(a_actor->GetFormID());
+        if (base && playerBase) {
+            auto* relationship = RE::BGSRelationship::GetRelationship(base, playerBase);
+            if (!relationship) relationship = RE::BGSRelationship::GetRelationship(playerBase, base);
+            if (relationship) {
+                using Level = RE::BGSRelationship::RELATIONSHIP_LEVEL;
+                switch (relationship->level.get()) {
+                case Level::kLover: person.rank = 4; break;
+                case Level::kAlly: person.rank = 3; break;
+                case Level::kConfidant: person.rank = 2; break;
+                case Level::kFriend: person.rank = 1; break;
+                case Level::kAcquaintance: person.rank = 0; break;
+                default: person.rank = -1; break;
+                }
+            }
+        }
+        return person;
+    }
+
+    DovahHub::WardrobeRules::Verdict WardrobeAccessOf(RE::Actor* a_actor)
+    {
+        return DovahHub::WardrobeRules::AccessFor(g_wardrobe.who, WardrobePersonOf(a_actor, WardrobeSpouses()));
     }
 
     void WardrobeOnGameLoad()
@@ -915,6 +1367,7 @@
         }
         g_wardrobeOutfitForms.clear();
         g_wardrobeWorn.clear();
+        g_wardrobeRolls.clear();
         g_wardrobePreviewing.clear();
         LoadWardrobe();
         RebuildWardrobeAssigned();

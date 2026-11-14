@@ -503,7 +503,7 @@ namespace DovahHub::Core
         }
         auto slots = g_wardrobe.situations[target.key];
         slots[situation] = *id;
-        if (slots == std::array<int, 4>{}) {
+        if (slots == DovahHub::WardrobeRules::Slots{}) {
             g_wardrobe.situations.erase(target.key);
         } else {
             g_wardrobe.situations[target.key] = slots;
@@ -528,6 +528,8 @@ namespace DovahHub::Core
 
     // The API's key form ("Skyrim.esm|0x3C") and DovahHub's own both work.
     std::string MapPinsJson(const std::string& a_world) { return AtlasImpl::PinsJson(a_world.empty() ? a_world : CanonicalKey(a_world)); }
+
+    std::string SelfTestWardrobeJson(int a_stage) { return WardrobeSelfTestJson(a_stage); }
 
     // The self-test's 0.99.0 steps (SelfTestChecks.cpp): each reads state back and changes nothing. Game thread.
     std::string SelfTestFeaturesJson()
