@@ -769,6 +769,18 @@ button.hearth-gear-tile:hover span { color: #fff; }
 
 .hearth-location-card { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 1rem; align-items: stretch; }
 .hearth-location-card__art { min-height: 6.2rem; border: 1px solid var(--line-soft); background: #0b0f13 center / cover no-repeat; }
+/* DHUB-121: a crop of DovahHub's own map, centred on the place, with a pin; the interior's name under it. With nowhere
+   known there's no picture box, and the text takes the whole row. */
+.hearth-location-card__figure { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.hearth-location-card__figure[hidden] { display: none; }
+.hearth-location-card.is-bare { grid-template-columns: minmax(0, 1fr); }
+.hearth-location-card__inside { color: var(--muted); font-size: .75rem; line-height: 1.25; overflow-wrap: anywhere; }
+.hearth-location-card__inside[hidden] { display: none; }
+.hearth-place-crop, #location-art { position: relative; overflow: hidden; }
+#location-art[hidden] { display: none; }
+.hearth-place-crop__map { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: 0 0; image-rendering: auto; pointer-events: none; }
+.hearth-place-crop__pin { position: absolute; left: 50%; top: 50%; width: 1.4rem; height: 1.4rem; margin: -.7rem 0 0 -.7rem; filter: drop-shadow(0 0 .25rem rgba(0, 0, 0, .9)); }
+.hearth-place-crop__pin svg { width: 100%; height: 100%; fill: var(--accent-bright); }
 .hearth-location-card__body { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
 .hearth-location-card__body b { font-weight: 400; font-size: 1rem; color: var(--ink); overflow-wrap: anywhere; }
 .hearth-location-card__body small { color: var(--muted); font-size: .8rem; }

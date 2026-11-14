@@ -4,7 +4,7 @@ module.exports = async function () {
   const check = (ok, name) => { if (!ok) throw new Error('FAILED: ' + name); checks.push(name); };
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const until = async fn => { for (let i = 0; i < 50; ++i) { if (fn()) return true; await wait(50); } return false; };
-  const image = 'art/location-other.svg';
+  const image = 'art/landscape.svg';
   const loads = [], picks = [], removes = [], saves = [];
   window.dovahhubLoadPersonPortrait = raw => loads.push(JSON.parse(raw));
   window.dovahhubSetPortrait = raw => picks.push(JSON.parse(raw));

@@ -364,7 +364,12 @@
       "a pan over ",
       " drawn trail and layer shapes: median frame ",
       "the Ledger tab is off",
-      "not drawn within 5 s"
+      "not drawn within 5 s",
+      " is outdoors but DovahHub has no map of that world yet",
+      "no one on People is outdoors nearby with a place known",
+      ": a crop of the ",
+      "nowhere known: no picture box, the text takes the row",
+      "a picture box still shows"
     ]
   },
   "native": {
@@ -632,7 +637,8 @@
       "back on Settings, but a preview is still drawn on screen after 3 s",
       "back on Settings, nothing is drawn; the last tab's copy is kept hidden for a quick return",
       "the capture failed",
-      "the capture failed: "
+      "the capture failed: ",
+      "the page didn't answer within 15 s"
     ],
     "SelfTestHost.cpp": [
       "the player"

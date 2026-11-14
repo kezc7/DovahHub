@@ -537,6 +537,13 @@
         std::string locationParent;
         std::string locationCategory;
         std::string hold;
+        // DHUB-121: where the Location picture is centred (DovahHub's own map of placeWorld), and the interior they're
+        // in, named under it. placeFrom "unknown": no picture.
+        std::string placeWorld;
+        float placeX = 0.0f;
+        float placeY = 0.0f;
+        std::string placeInside;
+        std::string placeFrom = "unknown";
         std::vector<PersonFaction> factions;
         std::vector<PersonRelated> related;
         std::string portrait;

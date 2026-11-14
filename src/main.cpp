@@ -31,6 +31,7 @@ using DovahHub::Ui;
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
 #include "WardrobeRules.h"
+#include "PersonPlace.h"
 #include "LoadoutState.h"
 #include "LedgerState.h"
 #include "PreviewLight.h"

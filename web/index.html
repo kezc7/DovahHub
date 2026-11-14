@@ -867,7 +867,10 @@
             <div class="hearth-rule"></div>
             <div class="hearth-detail-kicker"><span data-i18n="s_d219c68101f5">Location</span></div>
             <div class="hearth-location-card">
-              <div class="hearth-location-card__art" id="person-location-art" aria-hidden="true"></div>
+              <div class="hearth-location-card__figure" id="person-location-figure">
+                <div class="hearth-location-card__art hearth-place-crop" id="person-location-art" aria-hidden="true"></div>
+                <small class="hearth-location-card__inside" id="person-location-inside"></small>
+              </div>
               <div class="hearth-location-card__body">
                 <b id="person-location-name">&mdash;</b>
                 <small id="person-location-parent"></small>
@@ -4884,10 +4887,6 @@
       Cities: 'loc-cities', Towns: 'loc-towns', Settlements: 'loc-settlements', Camps: 'loc-camps',
       Dungeons: 'loc-dungeons', Fortresses: 'loc-fortresses', Other: 'loc-other'
     };
-    const LOCATION_ART = {
-      Cities: 'city', Towns: 'town', Settlements: 'settlement', Camps: 'camp',
-      Dungeons: 'dungeon', Fortresses: 'fortress', Other: 'other'
-    };
     const LOCATION_ORDER = ['Cities', 'Towns', 'Settlements', 'Camps', 'Dungeons', 'Fortresses', 'Other'];
 
     // RE::MARKER_TYPE (vendored CommonLibSSE-NG ExtraMapMarker.h) -> the
@@ -5460,10 +5459,41 @@
 
     const locationNotes = noteBox(document.getElementById('location-notes'));
 
+    // DHUB-121: a place's picture is a crop of DovahHub's own map of that world (the runtime render), centred on the
+    // place with a pin, never a stock picture. No map of that world, or the place is off it: no picture (false), and
+    // the caller hides the box. Map units: the picture's pixels; world units map onto them by the picture's edges.
+    const PLACE_CROP_SCALE = 1.6;   // screen pixels per map pixel in the crop
+    function placeOnMap(world, x, y) {
+      const map = world && world.map;
+      if (!map || !Number.isFinite(x) || !Number.isFinite(y) || !(map.right > map.left) || !(map.top > map.bottom)) return null;
+      if (x < map.left || x > map.right || y < map.bottom || y > map.top) return null;
+      return { map: map, px: (x - map.left) / (map.right - map.left) * map.width, py: (map.top - y) / (map.top - map.bottom) * map.height };
+    }
+    function showPlaceCrop(box, worldId, x, y) {
+      const at = placeOnMap(worldById(worldId), x, y);
+      box.replaceChildren();
+      box.classList.toggle('has-place', !!at);
+      if (!at) return false;
+      const img = document.createElement('img');
+      img.className = 'hearth-place-crop__map';
+      img.alt = '';
+      img.style.width = (at.map.width * PLACE_CROP_SCALE) + 'px';
+      img.style.height = (at.map.height * PLACE_CROP_SCALE) + 'px';
+      img.style.transform = 'translate(' + (-at.px * PLACE_CROP_SCALE) + 'px, ' + (-at.py * PLACE_CROP_SCALE) + 'px)';
+      withImageFallback(img, at.map.file, function () { box.replaceChildren(); box.classList.remove('has-place'); box.hidden = true; });
+      img.src = imageDataCache[at.map.file] || at.map.file;
+      const pin = document.createElement('span');
+      pin.className = 'hearth-place-crop__pin';
+      DovahHubI18n.setHTML(pin, '<svg aria-hidden="true"><use href="#map-target"/></svg>');
+      box.append(img, pin);
+      return true;
+    }
+
     function showLocationDetails(location) {
       locationNotes.show(location);
       if (!location) {
-        locationArt.style.backgroundImage = '';
+        locationArt.replaceChildren();
+        locationArt.hidden = true;
         DovahHubI18n.setText(locationDetailName, '—');
         DovahHubI18n.setText(locationDetailType, '—');
         DovahHubI18n.setText(locationDetailTypeFact, '—');
@@ -5473,7 +5503,8 @@
         return;
       }
 
-      locationArt.style.backgroundImage = 'url("art/location-' + (LOCATION_ART[location.category] || 'other') + '.svg")';
+      // DHUB-121: its own place on DovahHub's map, or no picture.
+      locationArt.hidden = !showPlaceCrop(locationArt, location.world, location.x, location.y);
       DovahHubI18n.setText(locationDetailName, location.name.toUpperCase());
       DovahHubI18n.setText(locationDetailType, (capitalNamed(location.name) ? DovahHubI18n.message("s_4d6c758ed276", [location.typeLabel]) : location.typeLabel));
       DovahHubI18n.setText(locationDetailTypeFact, location.typeLabel);
@@ -5650,6 +5681,8 @@
       }).map(function (w) {
         return { id: w.id, name: text(w.name) || P('Unknown world'), map: validMap(w.map) ? w.map : null };
       }) : [];
+      // DHUB-121: People's picture needs these maps; it may have been drawn before they came.
+      if (selectedPersonId && typeof personById === 'function') showPersonPlace(personById(selectedPersonId));
       // Only the markers on the player's map are listed.
       allLocations = allMarkers.filter(function (m) { return m.known === true; }).map(function (m) {
         const type = markerType(m.type);
@@ -6497,6 +6530,18 @@
     const personRelated = document.getElementById('person-related');
     const personFactions = document.getElementById('person-factions');
     const personLocationArt = document.getElementById('person-location-art');
+    const personLocationFigure = document.getElementById('person-location-figure');
+    const personLocationInside = document.getElementById('person-location-inside');
+    // DHUB-121: the picture: a crop of DovahHub's own map at their place, the interior they're in named under it; or,
+    // with nowhere known, no picture box at all.
+    function showPersonPlace(person) {
+      const place = person && person.place;
+      const shown = !!place && showPlaceCrop(personLocationArt, place.world, place.x, place.y);
+      personLocationFigure.hidden = !shown;
+      personLocationFigure.closest('.hearth-location-card').classList.toggle('is-bare', !shown);
+      DovahHubI18n.setText(personLocationInside, shown && place.inside ? P('Inside {0}', [place.inside]) : '');
+      personLocationInside.hidden = !(shown && place.inside);
+    }
     const personLocationName = document.getElementById('person-location-name');
     const personLocationParent = document.getElementById('person-location-parent');
     const personShowOnMap = document.getElementById('person-show-on-map');
@@ -6808,6 +6853,36 @@
         })();
       });
     }
+    // DHUB-121: someone with a known place outdoors gets a crop of DovahHub's map with a pin; someone with nowhere known
+    // gets no picture box. Drawn in a box of its own, then People's card is put back as it was.
+    async function selfTestPlace() {
+      const steps = [];
+      const known = latestPeople.find(function (p) { return p.place && p.place.from === 'here' && worldById(p.place.world) && worldById(p.place.world).map; });
+      if (!known) {
+        const any = latestPeople.find(function (p) { return p.place && p.place.from === 'here'; });
+        steps.push({ step: 'people.place.known', result: any ? 'fail' : 'skip',
+          detail: any ? any.name + ' is outdoors but DovahHub has no map of that world yet' : 'no one on People is outdoors nearby with a place known' });
+      } else {
+        const box = document.createElement('div');
+        box.className = 'hearth-location-card__art hearth-place-crop';
+        box.style.cssText = 'position:fixed;left:-400px;top:0;width:115px;height:100px';
+        document.body.appendChild(box);
+        const drawn = showPlaceCrop(box, known.place.world, known.place.x, known.place.y);
+        const img = box.querySelector('.hearth-place-crop__map');
+        const loaded = drawn && img ? await selfTestWait(4000, function () { return img.complete && img.naturalWidth > 0; }) : false;
+        const pin = !!box.querySelector('.hearth-place-crop__pin');
+        steps.push({ step: 'people.place.known', result: drawn && loaded && pin ? 'pass' : 'fail',
+          detail: drawn && loaded && pin ? known.name + ': a crop of the ' + worldById(known.place.world).name + ' map, with a pin'
+            : known.name + ': ' + (!drawn ? 'no crop drawn' : !loaded ? 'the map picture did not load in 4 s' : 'no pin') });
+        box.remove();
+      }
+      showPersonPlace({ place: null });
+      const hidden = personLocationFigure.hidden && personLocationFigure.closest('.hearth-location-card').classList.contains('is-bare');
+      steps.push({ step: 'people.place.unknown', result: hidden ? 'pass' : 'fail', detail: hidden ? 'nowhere known: no picture box, the text takes the row' : 'a picture box still shows' });
+      showPersonPlace(selectedPersonId ? personById(selectedPersonId) : null);
+      return steps;
+    }
+
     async function selfTestFeatures() {
       const steps = [];
       const settings = document.querySelector('.hearth-route-tab[data-route="settings"]');
@@ -6852,7 +6927,8 @@
     }
     window.dovahhubSelfTestAsk = function (ask) {
       if (!ask || typeof ask.token !== 'string' || typeof window.dovahhubSelfTestPage !== 'function') return;
-      const run = ask.kind === 'theme' ? selfTestTheme(String(ask.lang || 'en')) : ask.kind === 'tabs' ? selfTestTabs() : ask.kind === 'features' ? selfTestFeatures() : Promise.resolve([]);
+      const run = ask.kind === 'theme' ? selfTestTheme(String(ask.lang || 'en')) : ask.kind === 'tabs' ? selfTestTabs() : ask.kind === 'features' ? selfTestFeatures() :
+        ask.kind === 'place' ? selfTestPlace() : Promise.resolve([]);
       run.then(function (steps) {
         window.dovahhubSelfTestPage(JSON.stringify({ token: ask.token, steps: steps }));
       }, function (error) {
@@ -7582,7 +7658,7 @@
         personRelated.replaceChildren();
         personFactions.replaceChildren();
         personInteractions.replaceChildren();
-        personLocationArt.style.backgroundImage = '';
+        showPersonPlace(null);
         DovahHubI18n.setText(personLocationName, '—');
         DovahHubI18n.setText(personLocationParent, '');
         personShowOnMap.disabled = true;
@@ -7638,10 +7714,12 @@
         personFactions.appendChild(empty);
       }
 
-      personLocationArt.style.backgroundImage = 'url("art/location-' + (LOCATION_ART[person.locationCategory] || 'other') + '.svg")';
+      showPersonPlace(person);
       DovahHubI18n.setText(personLocationName, ((person.location || DovahHubI18n.message("s_4f20e4f5bc3d"))));
       DovahHubI18n.setText(personLocationParent, (person.hold && person.hold !== person.location ? person.hold : (person.locationParent || '')));
-      personShowOnMap.disabled = !person.location && !person.hold;
+      // Nowhere known (The Messenger, a dragon): the text says so, and there's no map to show.
+      personShowOnMap.hidden = !person.location && !person.hold && !person.place;
+      personShowOnMap.disabled = personShowOnMap.hidden;
 
       // Someone already with the player (the game's teammate flag, which own-AI followers set too) is in the
       // party; only the others can be recruited.
@@ -9142,6 +9220,9 @@
           locationParent: text(p.locationParent),
           locationCategory: text(p.locationCategory),
           hold: text(p.hold),
+          // DHUB-121: where the Location picture centres, or null when nowhere is known.
+          place: p.place && typeof p.place.world === 'string' && p.place.world && Number.isFinite(p.place.x) && Number.isFinite(p.place.y)
+            ? { world: p.place.world, x: p.place.x, y: p.place.y, inside: text(p.place.inside), from: text(p.place.from) } : null,
           factions: Array.isArray(p.factions) ? p.factions.filter(function (f) { return f && typeof f.name === 'string'; })
             .map(function (f) { return { name: f.name, title: text(f.title), enemy: f.enemy === true }; }) : [],
           related: Array.isArray(p.related) ? p.related.filter(function (r) { return r && typeof r.name === 'string'; })

@@ -171,13 +171,20 @@ namespace DovahHub::SelfTestChecks
             if (!ModuleHost::IsOpen()) {
                 Step("atlas.pan", Outcome::Skip, "DovahHub isn't open");
                 Step("ledger.page", Outcome::Skip, "DovahHub isn't open");
+                Step("people.place.known", Outcome::Skip, "DovahHub isn't open");
+                Step("people.place.unknown", Outcome::Skip, "DovahHub isn't open");
                 Wardrobe(a_turn, 0);
                 return;
             }
             AskPage(a_turn, "features", 40000, [a_turn](const Json& a_reply) {
                 if (!Live(a_turn)) return;
                 ReportPageSteps(a_reply, { "atlas.pan", "ledger.page" }, "the page didn't answer within 40 s");
-                Wardrobe(a_turn, 0);
+                // DHUB-121: People's Location picture: a map crop for a known place, no picture for an unknown one.
+                AskPage(a_turn, "place", 15000, [a_turn](const Json& a_place) {
+                    if (!Live(a_turn)) return;
+                    ReportPageSteps(a_place, { "people.place.known", "people.place.unknown" }, "the page didn't answer within 15 s");
+                    Wardrobe(a_turn, 0);
+                });
             });
         }
 

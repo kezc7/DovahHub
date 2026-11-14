@@ -36,6 +36,69 @@
         return g_seenPeople.contains(id);
     }
 
+    // DHUB-121: a door of this interior that leads outside: its other side's position and worldspace.
+    bool PersonPlaceDoor(RE::TESObjectCELL* a_cell, RE::NiPoint3& a_at, RE::TESWorldSpace*& a_world)
+    {
+        bool found = false;
+        if (!a_cell) {
+            return false;
+        }
+        a_cell->ForEachReference([&](RE::TESObjectREFR* a_ref) {
+            auto* teleport = a_ref ? a_ref->extraList.GetByType<RE::ExtraTeleport>() : nullptr;
+            auto* data = teleport ? teleport->teleportData : nullptr;
+            auto linked = data ? data->linkedDoor.get() : RE::NiPointer<RE::TESObjectREFR>{};
+            auto* other = linked ? linked->GetParentCell() : nullptr;
+            auto* world = linked ? RootWorld(linked->GetWorldspace()) : nullptr;
+            if (other && other->IsExteriorCell() && world) {
+                a_at = linked->GetPosition();
+                a_world = world;
+                found = true;
+                return RE::BSContainer::ForEachResult::kStop;
+            }
+            return RE::BSContainer::ForEachResult::kContinue;
+        });
+        return found;
+    }
+
+    // DHUB-121: where someone's Location picture is centred (PersonPlace::Choose): outdoors where they are; inside the
+    // door out of that interior (named under the picture); else their location's map marker; else nowhere.
+    void FillPersonPlace(RE::Actor* a_actor, PersonRow& a_row)
+    {
+        using namespace DovahHub::PersonPlace;
+        auto* cell = a_actor->GetParentCell();
+        auto* world = RootWorld(a_actor->GetWorldspace());
+        Facts facts;
+        facts.exterior = cell && cell->IsExteriorCell() && world;
+        RE::NiPoint3 at = facts.exterior ? a_actor->GetPosition() : RE::NiPoint3{};
+        RE::TESWorldSpace* placeWorld = facts.exterior ? world : nullptr;
+        if (!facts.exterior && cell && cell->IsInteriorCell()) {
+            facts.door = PersonPlaceDoor(cell, at, placeWorld);
+            if (const char* name = cell->GetFullName(); name && *name) a_row.placeInside = name;
+        }
+        if (!facts.exterior && !facts.door) {
+            auto* location = a_actor->GetCurrentLocation();
+            for (int depth = 0; location && depth < 4 && !facts.marker; ++depth, location = location->parentLoc) {
+                const auto marker = location->worldLocMarker.get();
+                auto* markerWorld = marker ? RootWorld(marker->GetWorldspace()) : nullptr;
+                if (marker && markerWorld) {
+                    at = marker->GetPosition();
+                    placeWorld = markerWorld;
+                    facts.marker = true;
+                }
+            }
+        }
+        const auto from = Choose(facts);
+        a_row.placeFrom = std::string(Name(from));
+        if (from == From::Unknown || !placeWorld) {
+            a_row.placeFrom = "unknown";
+            a_row.placeInside.clear();
+            return;
+        }
+        a_row.placeWorld = FormKey(placeWorld);
+        a_row.placeX = at.x;
+        a_row.placeY = at.y;
+    }
+
     // Game thread.
     void SeenPeopleTick()
     {
@@ -393,6 +456,7 @@
                     row.locationCategory = LocationCategory(location);
                     row.hold = HoldOf(location);
                 }
+                FillPersonPlace(actor, row);
 
                 // Base factions first, then ExtraFactionChanges, which can re-rank or remove (rank < 0) a base
                 // faction, so the last rank seen wins.
@@ -570,6 +634,15 @@
             field("locationParent", row.locationParent);
             field("locationCategory", row.locationCategory);
             field("hold", row.hold);
+            // DHUB-121: {"world","x","y","inside","from"}, or null when nowhere is known.
+            script += ",\"place\":";
+            if (row.placeFrom == "unknown" || row.placeWorld.empty()) {
+                script += "null";
+            } else {
+                script += "{\"world\":" + EscapeJavaScriptString(row.placeWorld) + ",\"x\":" + FormatWorldCoordinate(row.placeX) +
+                          ",\"y\":" + FormatWorldCoordinate(row.placeY) + ",\"inside\":" + EscapeJavaScriptString(row.placeInside) +
+                          ",\"from\":" + EscapeJavaScriptString(row.placeFrom) + "}";
+            }
             script += ",\"factions\":[";
             for (std::size_t i = 0; i < row.factions.size(); ++i) {
                 if (i) {
