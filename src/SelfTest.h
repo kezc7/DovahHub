@@ -188,6 +188,57 @@ namespace DovahHub::SelfTest
         return out;
     }
 
+    // DHUB-115: how long the host waits, before a module's turn, for the player and the followers to leave combat.
+    inline constexpr std::int64_t kCombatWaitMs = 10 * 1000;
+
+    // Before each turn: is anyone fighting (one module's test can start a fight that's still on when its turn ends)?
+    // Wait for it to end, up to kCombatWaitMs, then start the turn anyway so the module's own reason shows. No game
+    // types: the host says who is in combat; the lines are for the run's log.
+    class CombatGate
+    {
+    public:
+        explicit CombatGate(std::int64_t a_limitMs = kCombatWaitMs) : _limitMs(a_limitMs) {}
+
+        // True when the next turn (a_next) may start. a_fighting: who is in combat now (empty: nobody). a_leftBy: the
+        // module whose turn ended last ("" before the first). a_paused: the game is paused (then a fight can't end).
+        bool Clear(const std::vector<std::string>& a_fighting, std::string_view a_leftBy, std::string_view a_next, bool a_paused,
+                   std::int64_t a_now, std::vector<std::string>& a_lines)
+        {
+            if (!_waiting) {
+                if (a_fighting.empty()) return true;
+                _waiting = true;
+                _since = a_now;
+                std::string who;
+                for (const auto& name : a_fighting) who += (who.empty() ? "" : ", ") + name;
+                a_lines.push_back(CleanDetail("waiting for combat to end (" +
+                                              (a_leftBy.empty() ? std::string("it was on when the run started") : "left by module " + std::string(a_leftBy)) +
+                                              "): " + who));
+                return false;
+            }
+            const auto waited = (std::max<std::int64_t>)(a_now - _since, 0);
+            if (a_fighting.empty()) {
+                _waiting = false;
+                a_lines.push_back("combat ended after " + std::to_string(waited) + " ms; module " + std::string(a_next) + "'s turn");
+                return true;
+            }
+            if (waited >= _limitMs) {
+                _waiting = false;
+                a_lines.push_back("combat didn't end in " + std::to_string(_limitMs / 1000) + " s" + (a_paused ? " (the game is paused)" : "") +
+                                  "; starting module " + std::string(a_next) + " anyway");
+                return true;
+            }
+            return false;
+        }
+
+        bool Waiting() const { return _waiting; }
+        void Reset() { _waiting = false; }
+
+    private:
+        std::int64_t _limitMs;
+        std::int64_t _since = 0;
+        bool _waiting = false;
+    };
+
     // What a step, a finish or a time-out produced: the lines to write, in order, and the row for the page.
     struct Record
     {
@@ -257,6 +308,7 @@ namespace DovahHub::SelfTest
             _without = std::move(a_without);
             _current.reset();
             _closing = false;
+            _last.clear();
             _rows.clear();
             _totals = {};
             _runTotals = {};
@@ -289,6 +341,20 @@ namespace DovahHub::SelfTest
             _finished = true;
             return std::nullopt;
         }
+
+        // DHUB-115: the module Next would start now (nothing while a turn is on or the run has no more), and the one
+        // whose turn ended last ("" before the first), for the combat wait between turns.
+        std::optional<std::string> Upcoming() const
+        {
+            std::lock_guard lock(_lock);
+            if (!_running || _current) return std::nullopt;
+            for (const auto& entry : _queue) {
+                if (entry.id == kHostModule || _tests.contains(entry.id)) return entry.name;
+            }
+            return std::nullopt;
+        }
+
+        std::string LastTurn() const { std::lock_guard lock(_lock); return _last; }
 
         Status Report(ModuleId a_module, std::string_view a_json, std::string& a_why, std::vector<Record>& a_out)
         {
@@ -454,6 +520,7 @@ namespace DovahHub::SelfTest
                                 { "skip", _totals.skip }, { "ms", (std::max<std::int64_t>)(ms, 0) } };
             _rows.push_back(row);
             a_out.push_back(Record{ _current->name, DoneLine(_current->name, _totals, ms), std::move(row) });
+            _last = _current->name;
             _current.reset();
             _closing = false;
         }
@@ -463,6 +530,7 @@ namespace DovahHub::SelfTest
         std::vector<Entry> _queue;
         std::optional<Entry> _current;
         std::string _runId;
+        std::string _last;
         std::vector<std::string> _without;
         std::vector<std::string> _timedOut;
         std::vector<nlohmann::json> _rows;

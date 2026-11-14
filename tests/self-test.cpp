@@ -245,6 +245,60 @@ int main()
     CHECK(Lines(stopping.Abort("DovahHub is unloading", 100)) == "SELFTEST camp DONE pass=0 fail=0 skip=0 ms=40\n");
     CHECK(!stopping.Running());
 
+    // ---- DHUB-115: a fight one module leaves running is waited out before the next turn, up to 10 s ----
+    static_assert(kCombatWaitMs == 10000);
+    {
+        std::vector<std::string> lines;
+        CombatGate gate;
+        // Nobody fighting: go at once, nothing written.
+        CHECK(gate.Clear({}, "damage", "dfc", false, 0, lines) && lines.empty() && !gate.Waiting());
+
+        // A fight: wait, saying who left it and who is fighting; then it ends and the next turn starts.
+        CHECK(!gate.Clear({ "the player", "Lydia" }, "damage", "dfc", false, 1000, lines) && gate.Waiting());
+        CHECK(lines.size() == 1 && lines[0] == "waiting for combat to end (left by module damage): the player, Lydia");
+        CHECK(!gate.Clear({ "Lydia" }, "damage", "dfc", false, 5000, lines) && lines.size() == 1);  // said once
+        CHECK(gate.Clear({}, "damage", "dfc", false, 6200, lines) && !gate.Waiting());
+        CHECK(lines.size() == 2 && lines[1] == "combat ended after 5200 ms; module dfc's turn");
+
+        // A fight that doesn't end: 10 s, then the turn starts anyway, saying so (and why, when the game is paused).
+        lines.clear();
+        CHECK(!gate.Clear({ "Lydia" }, "damage", "dfc", false, 20000, lines));
+        CHECK(!gate.Clear({ "Lydia" }, "damage", "dfc", true, 29999, lines));
+        CHECK(gate.Clear({ "Lydia" }, "damage", "dfc", true, 30000, lines) && !gate.Waiting());
+        CHECK(lines.size() == 2 && lines[1] == "combat didn't end in 10 s (the game is paused); starting module dfc anyway");
+        lines.clear();
+        CombatGate shortWait(100);
+        CHECK(!shortWait.Clear({ "the player" }, "", "dovahhub", false, 0, lines));
+        CHECK(lines.size() == 1 && lines[0] == "waiting for combat to end (it was on when the run started): the player");
+        CHECK(shortWait.Clear({ "the player" }, "", "dovahhub", false, 100, lines) && lines[1] == "combat didn't end in 0 s; starting module dovahhub anyway");
+        // Reset (a new run) forgets a wait.
+        CHECK(!shortWait.Clear({ "the player" }, "", "dovahhub", false, 200, lines) && shortWait.Waiting());
+        shortWait.Reset();
+        CHECK(!shortWait.Waiting());
+    }
+    {
+        // The runner names the turn that would start next and the module whose turn ended last.
+        Runner order;
+        CHECK(order.Register(7, "damage", &StartA, nullptr) == Status::Ok);
+        CHECK(order.Register(8, "dfc", &StartA, nullptr) == Status::Ok);
+        CHECK(order.Register(9, "minipets", &StartA, nullptr) == Status::Ok);
+        CHECK(!order.Upcoming() && order.LastTurn().empty());
+        CHECK(order.Begin("c", Entry{}, {}, 0));
+        CHECK(order.Upcoming() == std::optional<std::string>("damage") && order.LastTurn().empty());
+        CHECK(order.Next(0) && !order.Upcoming());  // a turn is on
+        CHECK(order.Finish(7, 10, out) == Status::Ok);
+        CHECK(order.LastTurn() == "damage" && order.Upcoming() == std::optional<std::string>("dfc"));
+        order.Forget(8, 20);  // dfc unregistered before its turn: skipped, as Next would
+        CHECK(order.Upcoming() == std::optional<std::string>("minipets"));
+        // The wait isn't counted in the next module's time: its turn starts when Next is called.
+        CHECK(order.Next(10010) && order.Finish(9, 10050, out) == Status::Ok);
+        CHECK(out.back().line == "SELFTEST minipets DONE pass=0 fail=0 skip=0 ms=40");
+        CHECK(!order.Upcoming() && order.LastTurn() == "minipets");
+        CHECK(!order.Next(10060) && !order.Running());
+        CHECK(order.Begin("d", Entry{}, {}, 20000) && order.LastTurn().empty());  // a new run starts fresh
+    }
+
+    std::cout << "PASS self-test combat wait: a fight one module leaves is waited out before the next turn, up to 10 s, then the turn starts anyway" << std::endl;
     std::cout << "PASS self-test runs: steps, lines, order (DovahHub first, then by name), one turn at a time, time-out, unregistered, abort, totals" << std::endl;
     std::cout << "PASS self-test menu check: a menu a module leaves open is a FAIL for it, after its settle time, before the next module starts" << std::endl;
     return 0;

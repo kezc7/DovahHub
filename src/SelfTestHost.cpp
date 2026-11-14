@@ -41,6 +41,9 @@ namespace DovahHub::SelfTestHost
         std::int64_t g_closingUntil = 0;
         constexpr std::int64_t kCloseWaitMs = 300;
 
+        // DHUB-115, game thread only: the wait for a fight to end before the next turn.
+        SelfTest::CombatGate g_combat;
+
         std::int64_t Now()
         {
             return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -139,6 +142,46 @@ namespace DovahHub::SelfTestHost
             return false;
         }
 
+        // Who is in combat now: the player, then each follower (the game's teammate flag) that is alive.
+        std::vector<std::string> Fighting()
+        {
+            std::vector<std::string> out;
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!player) return out;
+            if (player->IsInCombat()) out.emplace_back("the player");
+            if (auto* lists = RE::ProcessLists::GetSingleton()) {
+                lists->ForAllActors([&](RE::Actor* a_actor) {
+                    if (!a_actor || a_actor == player || !a_actor->IsPlayerTeammate() || a_actor->IsDead() || !a_actor->IsInCombat()) {
+                        return RE::BSContainer::ForEachResult::kContinue;
+                    }
+                    const char* name = a_actor->GetDisplayFullName();
+                    out.emplace_back(name && *name ? name : std::format("{:08X}", a_actor->GetFormID()));
+                    return RE::BSContainer::ForEachResult::kContinue;
+                });
+            }
+            return out;
+        }
+
+        // Before the next turn: wait while the player or a follower is fighting, up to 10 s. False while it waits.
+        // The lines go to the run's file as notes ("# ...") and to DovahHub.log.
+        bool CombatClear(std::int64_t a_now)
+        {
+            const auto upcoming = g_runner.Upcoming();
+            if (!upcoming) return true;
+            auto* ui = RE::UI::GetSingleton();
+            std::vector<std::string> lines;
+            const bool clear = g_combat.Clear(Fighting(), g_runner.LastTurn(), *upcoming, ui && ui->GameIsPaused(), a_now, lines);
+            for (const auto& line : lines) {
+                logger::warn("DovahHub: self-test: {}", line);
+                const std::lock_guard lock(g_fileLock);
+                if (g_file.is_open()) {
+                    g_file << "# " << line << '\n';
+                    g_file.flush();
+                }
+            }
+            return clear;
+        }
+
         std::string RunJson(const std::string& a_runId)
         {
             const Json run{ { "runId", a_runId }, { "lang", Core::LanguageCode() }, { "host", std::string(Plugin::VERSION_TEXT) },
@@ -175,6 +218,7 @@ namespace DovahHub::SelfTestHost
                 Emit(timedOut);
             }
             if (!CheckMenus(now)) return;
+            if (!CombatClear(now)) return;
             if (const auto next = g_runner.Next(now)) {
                 const auto runJson = RunJson(g_runner.RunId());
                 if (next->id == SelfTest::kHostModule) g_hostTurn.store(g_runs.load());
@@ -271,6 +315,7 @@ namespace DovahHub::SelfTestHost
         g_atStart.clear();
         for (const auto& menu : OpenMenus()) g_atStart.push_back(menu.name);
         g_closing.clear();
+        g_combat.Reset();
         g_runs.fetch_add(1);
         {
             const std::lock_guard lock(g_fileLock);

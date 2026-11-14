@@ -559,7 +559,16 @@
       "Journal Menu",
       "module ",
       " left ",
-      " open; DovahHub closed it before the next module"
+      " open; DovahHub closed it before the next module",
+      "waiting for combat to end (",
+      "it was on when the run started",
+      "left by module ",
+      "combat ended after ",
+      " ms; module ",
+      "'s turn",
+      "combat didn't end in ",
+      " (the game is paused)",
+      " anyway"
     ],
     "SelfTestChecks.cpp": [
       "Busy",
@@ -611,6 +620,9 @@
       "back on Settings, nothing is drawn; the last tab's copy is kept hidden for a quick return",
       "the capture failed",
       "the capture failed: "
+    ],
+    "SelfTestHost.cpp": [
+      "the player"
     ]
   },
   "_why": {
