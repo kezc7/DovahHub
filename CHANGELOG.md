@@ -1,3 +1,13 @@
+# 0.99.2-beta
+Release candidate.
+- Settings with a controller: Up and Down on the D-pad now always go to the next or previous row. Before, Down stopped at Theme, because the row under it starts further left, and only Left got past it. Left and Right stay in their row (the open chord's two buttons, a paired device's Actions and Revoke, the DovahHub screens ticks).
+- After A on a dropdown in Settings (language, theme, the open chord, the open key), Left and Right change it and Up or Down moves on to the next row. A on the web port, then Left and Right, steps the number; the new port is used once you leave it (A, B or Down), not at every step.
+- Known limits:
+  - A Kill Log entry from before 0.99.0 takes its race key from its first kill on 0.99.0. If it already held kills of two races with one name (a vampire Nord and a Nord), those stay together in it.
+  - Assets prices the vanilla homes by their English names, so in a game in another language they show without a price.
+  - A phone's quick actions wait while you're in dialogue or a menu, and give up after 5 seconds.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.1-beta
 Release candidate.
 - A dungeon run for the Ledger's Best hauls now survives a save and load in the middle of it: load a save made inside the dungeon and the run carries on, and counts when you come out. Saves made outside a dungeon, and saves from 0.99.0, load with no run open, as before.
