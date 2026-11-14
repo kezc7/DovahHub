@@ -162,6 +162,7 @@
     <symbol id="ui-gold" viewBox="0 0 24 24"><ellipse cx="12" cy="16.5" rx="8" ry="3.2"/><path d="M4 16.5v-3c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v3" opacity=".75"/><ellipse cx="12" cy="10.5" rx="8" ry="3.2"/><path d="M4 10.5v-3c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v3" opacity=".75"/><ellipse cx="12" cy="7.5" rx="8" ry="3.2"/></symbol>
     <symbol id="loot-hand" viewBox="0 0 24 24"><path d="M7 21v-6.2L4.6 10.6a1.3 1.3 0 0 1 2.2-1.3L8.5 12V4.6a1.25 1.25 0 0 1 2.5 0V11V3.4a1.25 1.25 0 0 1 2.5 0V11V4.4a1.25 1.25 0 0 1 2.5 0V11.5V6.8a1.2 1.2 0 0 1 2.4 0v8.4L16.2 21Z"/></symbol>
     <symbol id="ui-eye" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 5c5.2 0 9 4.4 10.5 7-1.5 2.6-5.3 7-10.5 7S3 14.6 1.5 12C3 9.4 6.8 5 12 5Zm0 3.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Zm0 2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z"/></symbol>
+    <symbol id="ui-dice" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M6.5 3h11A3.5 3.5 0 0 1 21 6.5v11a3.5 3.5 0 0 1-3.5 3.5h-11A3.5 3.5 0 0 1 3 17.5v-11A3.5 3.5 0 0 1 6.5 3Zm0 1.6a1.9 1.9 0 0 0-1.9 1.9v11c0 1.05.85 1.9 1.9 1.9h11c1.05 0 1.9-.85 1.9-1.9v-11c0-1.05-.85-1.9-1.9-1.9Z"/><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/></symbol>
     <symbol id="ui-star" viewBox="0 0 24 24"><path d="M12 2.5 14.9 8.6 21.5 9.3 16.6 13.8 18 20.4 12 17.1 6 20.4 7.4 13.8 2.5 9.3 9.1 8.6Z"/></symbol>
     <symbol id="ui-clock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2.5a9.5 9.5 0 1 1 0 19a9.5 9.5 0 1 1 0-19Zm0 2.2a7.3 7.3 0 1 0 0 14.6a7.3 7.3 0 1 0 0-14.6Z"/><path d="M11 6.5h2v5.1l3.6 2.1-1 1.7-4.6-2.7Z"/></symbol>
     <symbol id="ui-image" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M2.5 4.5h19v15h-19Zm2 2v9.8l4.8-5 3.4 3.4 2.3-2.3 4.5 4.6V6.5Z"/><circle cx="15.5" cy="9.5" r="1.8"/></symbol>
@@ -5947,7 +5948,7 @@
     let familyPlayerFrame = familyTreePanel;
     let familyPlayerKey = '', familyPlayerState = 'Empty';
     // Wardrobe state (used by the companion views above).
-    let wardrobe = { outfits: [], assignments: {}, situations: {}, worn: {}, wigs: {}, hair: {}, natural: {} };
+    let wardrobe = { outfits: [], assignments: {}, situations: {}, worn: {}, wigs: {}, hair: {}, natural: {}, random: {}, moved: {}, settings: {}, people: [] };
     let wardrobeOpen = false;
     // People wanted its live view while Companions held the surface.
     let peopleLivePending = false;
@@ -5961,7 +5962,13 @@
     let selectedCompanionId = null;
 
     function companionById(id) {
-      return latestCompanions.find(function (companion) { return companion.id === id; }) || null;
+      return latestCompanions.find(function (companion) { return companion.id === id; }) || wardrobePersonById(id);
+    }
+
+    // DHUB-119: someone nearby the Wardrobe lists who isn't in your party.
+    function wardrobePersonById(id) {
+      const person = (wardrobe.people || []).find(function (p) { return p.id === id; });
+      return person ? { id: person.id, name: person.name, refId: person.refId, loaded: true, following: !!person.following, group: person.group } : null;
     }
 
     companionFilterRail.addEventListener('click', function (event) {
@@ -7860,7 +7867,10 @@
       { key: 'adventuring', label: DovahHubI18n.message("s_bdcc12ca78f9"), where: '' },
       { key: 'town', label: DovahHubI18n.message("s_1834c9210c99"), where: P('in town') },
       { key: 'home', label: DovahHubI18n.message("s_c3d7effb25f5"), where: P('at home') },
-      { key: 'sleep', label: DovahHubI18n.message("s_b9692bbecea9"), where: P('asleep') }
+      { key: 'sleep', label: DovahHubI18n.message("s_b9692bbecea9"), where: P('asleep') },
+      { key: 'castle', label: P('Castle'), where: P('in a castle') },
+      { key: 'cold', label: P('Cold'), where: P('in the cold') },
+      { key: 'combat', label: P('In a fight'), where: P('in a fight') }
     ];
 
     // What they have on now: native's record of the last dressing, else
@@ -7870,7 +7880,7 @@
       if (worn) {
         const outfit = wardrobeOutfitById(worn.id);
         const situation = WARDROBE_SITUATIONS.find(function (s) { return s.key === worn.situation; });
-        const hasSituations = !!wardrobe.situations[person.id];
+        const hasSituations = !!wardrobe.situations[person.id] || !!wardrobe.random[person.id] || worn.situation === 'combat';
         return DovahHubI18n.join([(outfit ? outfit.name : DovahHubI18n.message("s_c1e4e2257ec4")), (hasSituations && situation && situation.where ? DovahHubI18n.join([' \u00b7 ', situation.where]) : '')]);
       }
       const usual = wardrobeOutfitFor(person);
@@ -7952,9 +7962,13 @@
       DovahHubI18n.setText(document.getElementById('wardrobe-title'), (picked ? DovahHubI18n.message("s_dfcabf69e207", [picked.name]) : DovahHubI18n.message("s_a5db622cdd55")));
       DovahHubI18n.setText(document.getElementById('wardrobe-wearing'), wardrobeWearingText(picked));
       renderWardrobeSlots(picked);
-      document.getElementById('wardrobe-when').hidden = playerLike || !picked || !!wardrobeEditing || wardrobeOpen;
+      if (playerLike || wardrobeEditing || wardrobeOpen) wardrobePanel = '';
+      document.getElementById('wardrobe-when').hidden = playerLike || !picked || !!wardrobeEditing || wardrobeOpen || !!wardrobePanel;
+      wardrobeSettingsBox.hidden = wardrobePanel !== 'settings';
+      wardrobePiecesBox.hidden = wardrobePanel !== 'pieces' || !picked;
+      if (wardrobePanel === 'settings') renderWardrobeSettings();
+      if (wardrobePanel === 'pieces') renderWardrobePieces();
       DovahHubI18n.setText(document.getElementById('wardrobe-when-title'), (picked ? DovahHubI18n.message("s_7e4a29a23cd1", [picked.name]) : DovahHubI18n.message("s_37fd692b9f6f")));
-      document.getElementById('wardrobe-hair-open').disabled = !picked || !(picked.refId > 0);
       wardrobeList.replaceChildren();
       if (!wardrobe.outfits.length) {
         const empty = document.createElement('p');
@@ -7993,7 +8007,7 @@
       renderWardrobeHair(picked);
       if (wardrobeOpen && playerLike) { wardrobeOpen = false; wardrobeEditor.hidden = true; }
       wardrobeEdit.hidden = !wardrobeEditing || wardrobeOpen;
-      document.getElementById('wardrobe-edit-empty').hidden = !!wardrobeEditing || wardrobeOpen || (!playerLike && !!tryOnCompanion());
+      document.getElementById('wardrobe-edit-empty').hidden = !!wardrobeEditing || wardrobeOpen || !!wardrobePanel || (!playerLike && !!tryOnCompanion());
       document.getElementById('wardrobe-preview').disabled = !wardrobeEditing || !companionCanTry(tryOnCompanion());
       document.getElementById('wardrobe-preview-end').disabled = !wardrobePreviewing;
       if (wardrobeEditing) {
@@ -8044,8 +8058,14 @@
       });
       Object.keys(wardrobe.situations).forEach(function (person) {
         const slots = wardrobe.situations[person] || [];
-        [['town', 1], ['home', 2], ['bed', 3]].forEach(function (pair) {
+        [['town', 1], ['home', 2], ['bed', 3], ['castle', 4], ['cold', 5]].forEach(function (pair) {
           if (slots[pair[1]] === id) out.push((names[person] || 'someone') + ' (' + pair[0] + ')');
+        });
+      });
+      Object.keys(wardrobe.random).forEach(function (person) {
+        const pools = wardrobe.random[person] || {};
+        Object.keys(pools).forEach(function (situation) {
+          if ((pools[situation] || []).indexOf(id) >= 0) out.push((names[person] || 'someone') + ' (' + (situation === 'adventuring' ? 'everyday' : situation === 'sleep' ? 'bed' : situation) + ', Random)');
         });
       });
       return out;
@@ -8059,8 +8079,13 @@
       const player = window.dovahhubPlayerWardrobeActor && window.dovahhubPlayerWardrobeActor();
       if (wardrobeMode !== 'companions') wardrobeTryOnId = '@player';
       else if (wardrobeTryOnId === '@player') wardrobeTryOnId = null;
-      const companions = (wardrobeMode !== 'companions' ? (player ? [player] : []) : latestCompanions.slice()).sort(function (a, b) {
-        return (companionCanTry(b) ? 1 : 0) - (companionCanTry(a) ? 1 : 0) || a.name.localeCompare(b.name);
+      // DHUB-119: after the party, the people nearby the Wardrobe lists by its settings: Friends, then Everyone else.
+      const groupOf = function (c) { return c.group === 'friends' ? 1 : c.group === 'others' ? 2 : 0; };
+      const nearby = wardrobeMode !== 'companions' ? [] : (wardrobe.people || []).filter(function (p) {
+        return p.access !== 'off' && !latestCompanions.some(function (c) { return c.id === p.id; });
+      }).map(function (p) { return wardrobePersonById(p.id); });
+      const companions = (wardrobeMode !== 'companions' ? (player ? [player] : []) : latestCompanions.slice().concat(nearby)).sort(function (a, b) {
+        return groupOf(a) - groupOf(b) || (companionCanTry(b) ? 1 : 0) - (companionCanTry(a) ? 1 : 0) || a.name.localeCompare(b.name);
       });
       document.getElementById('wardrobe-try-who-row').hidden = wardrobeMode !== 'companions';
       if (!tryOnCompanion()) {
@@ -8075,11 +8100,26 @@
           DovahHubI18n.setText(none, DovahHubI18n.message("s_01f178b61a62"));
           wardrobeTryWho.appendChild(none);
         }
+        const groups = [P('Followers and your spouse'), P('Friends'), P('Everyone else')];
+        let group = null, groupAt = -1;
         companions.forEach(function (c) {
           const option = document.createElement('option');
           option.value = c.id;
-          DovahHubI18n.setText(option, DovahHubI18n.join([DovahHubI18n.join([(c.player ? DovahHubI18n.message("s_c960be27e135") : ''), c.name]), (companionCanTry(c) ? '' : DovahHubI18n.message("s_f93d58b48b3e"))]));
-          wardrobeTryWho.appendChild(option);
+          const access = wardrobeAccessOf(c).access;
+          DovahHubI18n.setText(option, DovahHubI18n.join([DovahHubI18n.join([(c.player ? DovahHubI18n.message("s_c960be27e135") : ''), c.name]),
+            (companionCanTry(c) ? '' : DovahHubI18n.message("s_f93d58b48b3e")),
+            (c.player ? '' : access === 'save' ? DovahHubI18n.join([' \u00b7 ', P('Save only')]) : access === 'off' ? DovahHubI18n.join([' \u00b7 ', P('can\u2019t be dressed')]) : '')]));
+          if (wardrobeMode === 'companions' && nearby.length) {
+            if (groupOf(c) !== groupAt) {
+              groupAt = groupOf(c);
+              group = document.createElement('optgroup');
+              DovahHubI18n.setAttribute(group, 'label', groups[groupAt]);
+              wardrobeTryWho.appendChild(group);
+            }
+            group.appendChild(option);
+          } else {
+            wardrobeTryWho.appendChild(option);
+          }
         });
         wardrobeTryWho.value = wardrobeTryOnId || '';
       }
@@ -8125,15 +8165,262 @@
       showTryOnPortrait(tryOnCompanion());
     });
 
-    // Four rows: Everyday (their usual outfit) and the Town / Home / Bed situations, each a saved
-    // outfit, their own, or "Create outfit...", which opens the editor and puts the new outfit in
-    // that slot once saved. The row they're in now is marked. (Native still honours an old
-    // adventuring slot; it just isn't offered.)
+    // DHUB-116 to DHUB-120: under the rows: the help, why someone can't be dressed (and Save what they wear), the
+    // player's pieces they have, and the buttons for pieces, Restore and the Wardrobe settings. Made once.
+    let wardrobePanel = '';           // '' (the rows), 'settings' or 'pieces' in the middle column
+    let wardrobeMovable = null;       // { refId, pieces, why } from native, for the pieces list
+    const wardrobeWhen = document.getElementById('wardrobe-when');
+    const wardrobeMore = document.createElement('div');
+    wardrobeMore.className = 'wf-wardrobe-more';
+    wardrobeWhen.insertBefore(wardrobeMore, wardrobeWhen.querySelector('.wf-wardrobe-buttons'));
+    const wardrobeReason = document.createElement('div');
+    wardrobeReason.className = 'wf-wardrobe-reason';
+    wardrobeWhen.insertBefore(wardrobeReason, document.getElementById('companion-wardrobe-slots'));
+    function wardrobeHelp(parts) {
+      const p = document.createElement('p');
+      p.className = 'wf-wardrobe-help';
+      DovahHubI18n.setText(p, DovahHubI18n.join(parts));
+      return p;
+    }
+    function wardrobeTextButton(text, onClick, id) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hearth-proof-button';
+      if (id) b.id = id;
+      DovahHubI18n.setText(b, text);
+      b.addEventListener('click', onClick);
+      return b;
+    }
+    const wardrobeWhenButtons = wardrobeWhen.querySelector('.wf-wardrobe-buttons');
+    wardrobeWhenButtons.append(
+      wardrobeTextButton(P('Give them my own pieces\u2026'), function () { openWardrobePanel('pieces'); }, 'wardrobe-pieces-open'),
+      wardrobeTextButton(P('Restore their own clothes'), restoreWardrobeClothes, 'wardrobe-restore'),
+      wardrobeTextButton(P('Wardrobe settings\u2026'), function () { openWardrobePanel('settings'); }, 'wardrobe-settings-open'));
+    const wardrobeSaveWorn = wardrobeTextButton(P('Save what they wear'), function () {
+      const who = tryOnCompanion();
+      if (who && who.refId > 0) { wardrobeSay('Saving\u2026'); wardrobeCall('dovahhubWardrobeSaveWorn', { refId: who.refId }); }
+    }, 'wardrobe-save-worn');
+    wardrobeWhenButtons.insertBefore(wardrobeSaveWorn, wardrobeWhenButtons.firstChild);
+
+    function renderWardrobeWhenMore(companion, access) {
+      const name = companion ? companion.name : P('They');
+      wardrobeMore.replaceChildren(
+        wardrobeHelp([P('In a fight {0} always wears the Everyday outfit.', [name]), ' ',
+          P('Where more than one fits, the first wins: Bed, Castle, Home, Town, Cold, then Everyday.'), ' ',
+          P('Castle with nothing chosen uses Town\u2019s outfit; the others use Everyday.'), ' ',
+          P('Cold is outdoors in rain or snow, or anywhere outdoors in snowy country.')]),
+        wardrobeHelp([P('Random picks one of its outfits each time that situation begins. Another picks again now.')]));
+      const moved = companion && wardrobe.moved[companion.id];
+      if (moved && moved.length) {
+        const line = document.createElement('p');
+        line.className = 'wf-wardrobe-empty';
+        DovahHubI18n.setText(line, P('{0} has {1} of your pieces: {2}.', [name, moved.length, moved.join(', ')]));
+        wardrobeMore.appendChild(line);
+      }
+      wardrobeReason.hidden = !companion || access.access === 'full';
+      DovahHubI18n.setText(wardrobeReason, DovahHubI18n.ui(access.why || ''));
+      const full = !!companion && companion.refId > 0 && access.access === 'full';
+      wardrobeSaveWorn.hidden = !companion || access.access === 'off' || !companion.loaded;
+      document.getElementById('wardrobe-pieces-open').disabled = !full || !companion.following;
+      document.getElementById('wardrobe-restore').disabled = !full;
+      document.getElementById('wardrobe-hair-open').disabled = !full;
+    }
+
+    // Restore their own clothes: no usual outfit, situations or Random. If they have the player's pieces, ask
+    // whether those come back or stay with them.
+    function restoreWardrobeClothes() {
+      const who = tryOnCompanion();
+      if (!who || !(who.refId > 0)) return;
+      const moved = (wardrobe.moved[who.id] || []).length;
+      const ask = moved > 0
+        ? window.dovahhubConfirm({ text: P('Put {0} back in their own clothes? {0} has {1} of your pieces.', [who.name, moved]),
+          yes: P('Give them back to me'), other: P('Leave them with {0}', [who.name]) })
+        : window.dovahhubConfirm({ text: P('Put {0} back in their own clothes?', [who.name]), yes: P('Restore') });
+      ask.then(function (answer) {
+        if (answer === false) return;
+        wardrobeSay('Saving\u2026');
+        wardrobeCall('dovahhubWardrobeRestore', { refId: who.refId, giveBack: answer !== 'other' });
+      });
+    }
+
+    // --- The middle column's other two panels: the Wardrobe settings, and the player's pieces for a follower. ---
+    const wardrobeEditColumn = wardrobeWhen.parentElement;
+    const wardrobeSettingsBox = document.createElement('section');
+    wardrobeSettingsBox.className = 'wf-wardrobe-when wf-wardrobe-settings';
+    wardrobeSettingsBox.hidden = true;
+    const wardrobePiecesBox = document.createElement('section');
+    wardrobePiecesBox.className = 'wf-wardrobe-when wf-wardrobe-pieces';
+    wardrobePiecesBox.hidden = true;
+    wardrobeEditColumn.insertBefore(wardrobeSettingsBox, wardrobeWhen.nextSibling);
+    wardrobeEditColumn.insertBefore(wardrobePiecesBox, wardrobeSettingsBox.nextSibling);
+
+    function openWardrobePanel(which) {
+      wardrobePanel = which;
+      if (which === 'pieces') {
+        wardrobeMovable = null;
+        const who = tryOnCompanion();
+        if (who && who.refId > 0) wardrobeCall('dovahhubWardrobeMovable', { refId: who.refId });
+      }
+      renderWardrobe();
+      const box = which === 'settings' ? wardrobeSettingsBox : wardrobePiecesBox;
+      const first = box.querySelector('select, input, button:not([disabled])');
+      if (first) first.focus();
+    }
+
+    function wardrobeHeading(kicker, title) {
+      const k = document.createElement('div');
+      k.className = 'hearth-detail-kicker';
+      DovahHubI18n.setText(k, kicker);
+      const h = document.createElement('h2');
+      DovahHubI18n.setText(h, title);
+      return [k, h];
+    }
+
+    function wardrobeSettingField(label, key, choices) {
+      const row = document.createElement('label');
+      row.className = 'wf-wardrobe-situation wf-wardrobe-setting';
+      const name = document.createElement('span');
+      DovahHubI18n.setText(name, label);
+      const select = document.createElement('select');
+      select.className = 'hearth-select';
+      select.dataset.setting = key;
+      DovahHubI18n.setAttribute(select, 'aria-label', label);
+      choices.forEach(function (choice) {
+        const el = document.createElement('option');
+        el.value = choice[0];
+        DovahHubI18n.setText(el, choice[1]);
+        select.appendChild(el);
+      });
+      select.value = (wardrobe.settings || {})[key] || choices[0][0];
+      select.addEventListener('change', function () {
+        const change = {};
+        change[key] = select.value;
+        wardrobeSay('Saving\u2026');
+        wardrobeCall('dovahhubWardrobeSettings', change);
+      });
+      row.append(name, select);
+      return row;
+    }
+
+    function renderWardrobeSettings() {
+      const settings = wardrobe.settings || {};
+      const access = [['full', P('Full')], ['save', P('Save only')], ['off', P('Off')]];
+      const keep = document.createElement('label');
+      keep.className = 'wf-family-check';
+      const tick = document.createElement('input');
+      tick.type = 'checkbox';
+      tick.checked = settings.keepFavourites !== false;
+      tick.addEventListener('change', function () { wardrobeSay('Saving\u2026'); wardrobeCall('dovahhubWardrobeSettings', { keepFavourites: tick.checked }); });
+      const keepText = document.createElement('span');
+      DovahHubI18n.setText(keepText, P('Favourites stay with me'));
+      keep.append(tick, keepText);
+      const kicker = function (text) { const k = document.createElement('div'); k.className = 'hearth-detail-kicker wf-wardrobe-section'; DovahHubI18n.setText(k, text); return k; };
+      const focused = document.activeElement && wardrobeSettingsBox.contains(document.activeElement) ? document.activeElement.dataset.setting || 'keep' : '';
+      wardrobeSettingsBox.replaceChildren.apply(wardrobeSettingsBox, wardrobeHeading(P('Wardrobe'), P('Wardrobe settings')).concat([
+        kicker(P('Empty slots')),
+        wardrobeSettingField(P('What dressed people may wear where their outfit has nothing'), 'emptySlots',
+          [['noHeadgear', P('Everything but headgear')], ['everything', P('Everything')], ['outfit', P('Outfit only')]]),
+        wardrobeHelp([P('Everything but headgear means no helmets, hoods or circlets over a chosen outfit.'), ' ',
+          P('Gear another mod puts on there comes off the next time they\u2019re dressed: after you trade with them or give them a gift, when their area loads, and when you load a save.'), ' ',
+          P('It stays in their pack. Shields are never taken off. Their own clothes never go back on while they have a Wardrobe outfit.')]),
+        kicker(P('Who can be dressed')),
+        wardrobeSettingField(P('Followers and your spouse'), 'followers', access),
+        wardrobeSettingField(P('Friends'), 'friends', access),
+        wardrobeSettingField(P('Everyone else'), 'others', access),
+        wardrobeHelp([P('Full: choose what they wear. Save only: save what they wear as an outfit, but not change it. Off: not at all.'), ' ',
+          P('Children can never be dressed, and only unique characters can (their outfit is shared with every copy).')]),
+        kicker(P('Your own pieces')),
+        keep,
+        wardrobeHelp([P('When you give a follower your own pieces, your favourites are never among them.')]),
+        (function () { const b = document.createElement('div'); b.className = 'wf-wardrobe-buttons'; b.appendChild(wardrobeTextButton(P('Done'), function () { wardrobePanel = ''; renderWardrobe(); })); return b; })()
+      ]));
+      if (focused) {
+        const back = focused === 'keep' ? tick : wardrobeSettingsBox.querySelector('[data-setting="' + focused + '"]');
+        if (back) back.focus();
+      }
+    }
+
+    function renderWardrobePieces() {
+      const who = tryOnCompanion();
+      const name = who ? who.name : P('They');
+      const list = document.createElement('div');
+      list.className = 'wf-wardrobe-piece-list';
+      const reply = wardrobeMovable && who && wardrobeMovable.refId === who.refId ? wardrobeMovable : null;
+      const picked = [];
+      const give = wardrobeTextButton(P('Give them the pieces'), function () {
+        if (!picked.length || !who) return;
+        wardrobeSay('Saving\u2026');
+        wardrobeCall('dovahhubWardrobeMove', { refId: who.refId, pieces: picked });
+        wardrobePanel = '';
+        renderWardrobe();
+      });
+      give.disabled = true;
+      if (!reply) {
+        const p = document.createElement('p');
+        p.className = 'wf-wardrobe-empty';
+        DovahHubI18n.setText(p, P('Looking through your pack\u2026'));
+        list.appendChild(p);
+      } else if (reply.why) {
+        const p = document.createElement('p');
+        p.className = 'wf-wardrobe-reason';
+        DovahHubI18n.setText(p, DovahHubI18n.ui(reply.why));
+        list.appendChild(p);
+      } else if (!reply.pieces.length) {
+        const p = document.createElement('p');
+        p.className = 'wf-wardrobe-empty';
+        DovahHubI18n.setText(p, P('You don\u2019t carry any pieces of {0}\u2019s outfits.', [name]));
+        list.appendChild(p);
+      }
+      (reply && reply.pieces || []).forEach(function (piece) {
+        const row = document.createElement('label');
+        row.className = 'wf-wardrobe-piece' + (piece.offer ? '' : ' is-off');
+        const tick = document.createElement('input');
+        tick.type = 'checkbox';
+        tick.disabled = !piece.offer;
+        tick.addEventListener('change', function () {
+          const at = picked.findIndex(function (p) { return p.key === piece.key && p.enchant === piece.enchant && p.temper === piece.temper; });
+          if (tick.checked && at < 0) picked.push({ key: piece.key, enchant: piece.enchant, temper: piece.temper });
+          if (!tick.checked && at >= 0) picked.splice(at, 1);
+          give.disabled = !picked.length;
+          DovahHubI18n.setText(give, picked.length ? P('Give {0} {1} pieces', [name, picked.length]) : P('Give them the pieces'));
+        });
+        const text = document.createElement('span');
+        DovahHubI18n.setHTML(text, '<b></b><small></small>');
+        DovahHubI18n.setText(text.querySelector('b'), piece.name);
+        const tempered = piece.temper > 1000 ? P('tempered') : '';
+        DovahHubI18n.setText(text.querySelector('small'), DovahHubI18n.join([piece.enchanted ? P('enchanted') : '', piece.enchanted && tempered ? ' \u00b7 ' : '', tempered,
+          piece.why ? ((piece.enchanted || tempered) ? ' \u00b7 ' : '') : '', piece.why ? DovahHubI18n.ui(piece.why) : '']));
+        row.append(tick, text);
+        list.appendChild(row);
+      });
+      const buttons = document.createElement('div');
+      buttons.className = 'wf-wardrobe-buttons';
+      buttons.append(give, wardrobeTextButton(P('Cancel'), function () { wardrobePanel = ''; renderWardrobe(); }));
+      wardrobePiecesBox.replaceChildren.apply(wardrobePiecesBox, wardrobeHeading(P('Wardrobe'), P('Give {0} your own pieces', [name])).concat([
+        wardrobeHelp([P('Your copies of pieces in {0}\u2019s outfits. They keep their enchantments and tempering, and {0} wears them instead of the outfit\u2019s copies. Quest items aren\u2019t listed.', [name])]),
+        list, buttons,
+        wardrobeHelp([P('Restore their own clothes asks whether to give them back to you.')])
+      ]));
+    }
+
+    // The reply to dovahhubWardrobeMovable (a different name: native's calls are window functions too).
+    window.dovahhubWardrobeMovableList = function (reply) {
+      wardrobeMovable = { refId: reply && reply.refId, pieces: Array.isArray(reply && reply.pieces) ? reply.pieces : [], why: (reply && reply.why) || '' };
+      if (wardrobePanel === 'pieces') renderWardrobe();
+    };
+
+    // DHUB-116: six rows: Everyday (their usual outfit, worn in every fight) and the Town, Castle, Home, Cold and Bed
+    // situations, each a saved outfit, their own, or "Create outfit...", which opens the editor and puts the new outfit
+    // in that slot once saved. Random on a row: a list of outfits, one picked each time that situation begins; the row
+    // that decides what they wear now is marked, with Another to pick again. (Native still honours an old adventuring
+    // slot; it isn't offered.) index: the saved slot; the Everyday row's Random pool is slot 0.
     const WARDROBE_SLOTS = [
-      { key: 'everyday', label: DovahHubI18n.message("s_bdcc12ca78f9") },
-      { key: 'town', label: DovahHubI18n.message("s_5d9c113b57b1"), index: 1 },
-      { key: 'home', label: DovahHubI18n.message("s_70f8bb9a8a53"), index: 2 },
-      { key: 'sleep', label: DovahHubI18n.message("s_1a706e2365dd"), index: 3 }
+      { key: 'everyday', label: DovahHubI18n.message("s_bdcc12ca78f9"), index: 0, name: 'adventuring' },
+      { key: 'town', label: DovahHubI18n.message("s_5d9c113b57b1"), index: 1, name: 'town' },
+      { key: 'castle', label: P('Castle'), index: 4, name: 'castle' },
+      { key: 'home', label: DovahHubI18n.message("s_70f8bb9a8a53"), index: 2, name: 'home' },
+      { key: 'cold', label: P('Cold'), index: 5, name: 'cold' },
+      { key: 'sleep', label: DovahHubI18n.message("s_1a706e2365dd"), index: 3, name: 'sleep' }
     ];
     const WARDROBE_CREATE = -2;
     let wardrobeCreateFor = null;   // { refId, slot } while a new outfit is being made for a slot
@@ -8144,66 +8431,167 @@
       else wardrobeCall('dovahhubWardrobeSituation', { refId: companion.refId, situation: slot, id: id });
     }
 
+    // DHUB-119: what the Wardrobe may do for them (native's list of people nearby), and why not more.
+    function wardrobeAccessOf(person) {
+      const found = person && (wardrobe.people || []).find(function (p) { return p.id === person.id; });
+      return found ? { access: found.access, why: found.why || '' } : { access: 'full', why: '' };
+    }
+
+    function wardrobePool(person, slot) {
+      const pools = person && wardrobe.random[person.id];
+      return pools && Array.isArray(pools[slot.name]) ? pools[slot.name].filter(function (id) { return !!wardrobeOutfitById(id); }) : null;
+    }
+
+    // The row that decides what they wear now: a fight is Everyday; Castle falls back to Town; the rest to Everyday.
+    function wardrobeDecidingRow(person, worn) {
+      if (!person || !worn) return '';
+      if (worn.situation === 'combat') return 'everyday';
+      const slots = wardrobe.situations[person.id] || [];
+      const byName = function (name) { return WARDROBE_SLOTS.find(function (s) { return s.name === name; }); };
+      for (let row = byName(worn.situation); row && row.key !== 'everyday'; row = row.key === 'castle' ? byName('town') : null) {
+        if (wardrobePool(person, row) || (slots[row.index] || 0) !== 0) return row.key;
+      }
+      return 'everyday';
+    }
+
+    function setWardrobeRandom(companion, slot, ids) {
+      wardrobeSay('Saving\u2026');
+      wardrobeCall('dovahhubWardrobeRandom', { refId: companion.refId, situation: slot.name, ids: ids });
+    }
+
     function renderWardrobeSlots(companion) {
       const box = document.getElementById('companion-wardrobe-slots');
       const focusedKey = document.activeElement && box.contains(document.activeElement) ? document.activeElement.dataset.slot : '';
       box.replaceChildren();
-      const slots = (companion && wardrobe.situations[companion.id]) || [0, 0, 0, 0];
+      const slots = (companion && wardrobe.situations[companion.id]) || [0, 0, 0, 0, 0, 0];
       const worn = companion && wardrobe.worn[companion.id];
       const usual = wardrobeOutfitFor(companion);
       const outfits = wardrobe.outfits.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+      const access = wardrobeAccessOf(companion);
+      const locked = !companion || !(companion.refId > 0) || access.access !== 'full';
+      const deciding = wardrobeDecidingRow(companion, worn);
+      const townChoice = wardrobeOutfitById(slots[1] || 0);
+      const townPool = wardrobePool(companion, WARDROBE_SLOTS[1]);
       WARDROBE_SLOTS.forEach(function (slot) {
-        const row = document.createElement('label');
-        // "Now": the slot that decided what they wear where they are.
-        const nowSituation = worn ? worn.situation : '';
-        const own = slot.index !== undefined ? (slots[slot.index] || 0) : 0;
-        const now = !!worn && (slot.key === nowSituation ? own !== 0 : slot.key === 'everyday' &&
-          (nowSituation === 'adventuring' || !(slots[{ town: 1, home: 2, sleep: 3 }[nowSituation]] || 0)));
-        row.className = 'wf-wardrobe-situation' + (now ? ' is-now' : '');
+        const row = document.createElement('div');
+        const now = !!worn && slot.key === deciding;
+        const pool = wardrobePool(companion, slot);
+        row.className = 'wf-wardrobe-situation wf-wardrobe-slot' + (now ? ' is-now' : '');
         const name = document.createElement('span');
         DovahHubI18n.setText(name, slot.label);
         if (now) {
           const mark = document.createElement('small');
-          DovahHubI18n.setText(mark, DovahHubI18n.message("s_c9bc849a968f"));
+          DovahHubI18n.setText(mark, worn.situation === 'combat' ? P('in a fight') : DovahHubI18n.message("s_c9bc849a968f"));
           name.appendChild(mark);
         }
-        const select = document.createElement('select');
-        select.className = 'hearth-select';
-        select.dataset.slot = slot.key;
-        DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_c62a7dc8c743", [slot.label]));
+        const chooser = document.createElement('div');
+        chooser.className = 'wf-wardrobe-slot__choice';
+        const own = slot.key === 'everyday' ? 0 : (slots[slot.index] || 0);
         const options = slot.key === 'everyday'
           ? [[0, P('Their own outfit')]]
-          : [[0, usual ? P('Same as everyday ({0})', [usual.name]) : P('Same as everyday')], [-1, P('Their own outfit')]];
-        options.concat(outfits.map(function (o) { return [o.id, o.name]; })).concat([[WARDROBE_CREATE, P('Create outfit\u2026')]])
-          .forEach(function (option) {
-            const el = document.createElement('option');
-            el.value = String(option[0]);
-            DovahHubI18n.setText(el, option[1]);
-            select.appendChild(el);
+          : slot.key === 'castle'
+            ? [[0, townPool ? P('Same as town (Random)') : townChoice ? P('Same as town ({0})', [townChoice.name]) : P('Same as town')], [-1, P('Their own outfit')]]
+            : [[0, usual ? P('Same as everyday ({0})', [usual.name]) : P('Same as everyday')], [-1, P('Their own outfit')]];
+        if (pool) {
+          // Random on: the outfits it picks from, each with a remove button, and Add... for another.
+          pool.forEach(function (id) {
+            const chip = document.createElement('span');
+            chip.className = 'wf-wardrobe-chip';
+            const label = document.createElement('span');
+            DovahHubI18n.setText(label, wardrobeOutfitById(id).name);
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'wf-wardrobe-chip__remove';
+            remove.dataset.slot = slot.key + ':' + id;
+            remove.textContent = '\u00d7';
+            DovahHubI18n.setAttribute(remove, 'aria-label', P('Take {0} out of Random', [wardrobeOutfitById(id).name]));
+            remove.disabled = locked;
+            remove.addEventListener('click', function () { setWardrobeRandom(companion, slot, pool.filter(function (other) { return other !== id; })); });
+            chip.append(label, remove);
+            chooser.appendChild(chip);
           });
-        const value = slot.key === 'everyday' ? (usual ? usual.id : 0) : own;
-        select.value = String(value > 0 && !wardrobeOutfitById(value) ? 0 : value);
-        select.disabled = !companion || !(companion.refId > 0);
-        select.addEventListener('change', function () {
-          const id = Number(select.value);
-          if (id === WARDROBE_CREATE) {
-            // Made in the middle column (they can try it on), then put in this slot once saved.
-            endWardrobePreview();
-            if (wardrobeOpen) { wardrobeOpen = false; wardrobeEditor.hidden = true; }
-            wardrobeCreateFor = { refId: companion.refId, id: companion.id, slot: slot.key, label: slot.label };
-            wardrobeEditing = { id: 0, name: companion.name + ' \u2014 ' + slot.label.toLowerCase(), items: [] };
-            renderWardrobe();
-            wardrobeSay('Make ' + companion.name + '\u2019s ' + slot.label.toLowerCase() + ' outfit, then Save.');
-            wardrobeName.focus();
-            wardrobeName.select();
-            return;
-          }
-          setWardrobeSlot(companion, slot.key, id);
+          const add = document.createElement('select');
+          add.className = 'hearth-select wf-wardrobe-chip__add';
+          add.dataset.slot = slot.key;
+          DovahHubI18n.setAttribute(add, 'aria-label', P('Add an outfit to Random for {0}', [slot.label]));
+          [[0, P('Add\u2026')]].concat(outfits.filter(function (o) { return pool.indexOf(o.id) < 0; }).map(function (o) { return [o.id, o.name]; }))
+            .forEach(function (option) {
+              const el = document.createElement('option');
+              el.value = String(option[0]);
+              DovahHubI18n.setText(el, option[1]);
+              add.appendChild(el);
+            });
+          add.disabled = locked;
+          add.addEventListener('change', function () { if (Number(add.value) > 0) setWardrobeRandom(companion, slot, pool.concat([Number(add.value)])); });
+          chooser.appendChild(add);
+        } else {
+          const select = document.createElement('select');
+          select.className = 'hearth-select';
+          select.dataset.slot = slot.key;
+          DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_c62a7dc8c743", [slot.label]));
+          options.concat(outfits.map(function (o) { return [o.id, o.name]; })).concat([[WARDROBE_CREATE, P('Create outfit\u2026')]])
+            .forEach(function (option) {
+              const el = document.createElement('option');
+              el.value = String(option[0]);
+              DovahHubI18n.setText(el, option[1]);
+              select.appendChild(el);
+            });
+          const value = slot.key === 'everyday' ? (usual ? usual.id : 0) : own;
+          select.value = String(value > 0 && !wardrobeOutfitById(value) ? 0 : value);
+          select.disabled = locked;
+          select.addEventListener('change', function () {
+            const id = Number(select.value);
+            if (id === WARDROBE_CREATE) {
+              // Made in the middle column (they can try it on), then put in this slot once saved.
+              endWardrobePreview();
+              if (wardrobeOpen) { wardrobeOpen = false; wardrobeEditor.hidden = true; }
+              wardrobeCreateFor = { refId: companion.refId, id: companion.id, slot: slot.key, label: slot.label };
+              wardrobeEditing = { id: 0, name: companion.name + ' \u2014 ' + String(DovahHubI18n.ui(slot.label)).toLowerCase(), items: [] };
+              renderWardrobe();
+              wardrobeSay(P('Make {0}\u2019s outfit for {1}, then Save.', [companion.name, slot.label]));
+              wardrobeName.focus();
+              wardrobeName.select();
+              return;
+            }
+            setWardrobeSlot(companion, slot.key, id);
+          });
+          chooser.appendChild(select);
+        }
+        // Random: on starts from the row's own choice; off keeps nothing.
+        const random = document.createElement('label');
+        random.className = 'wf-wardrobe-slot__random';
+        const tick = document.createElement('input');
+        tick.type = 'checkbox';
+        tick.checked = !!pool;
+        tick.disabled = locked;
+        tick.dataset.slot = slot.key + ':random';
+        tick.addEventListener('change', function () {
+          const first = slot.key === 'everyday' ? (usual ? usual.id : 0) : own;
+          setWardrobeRandom(companion, slot, tick.checked && first > 0 ? [first] : []);
+          if (tick.checked && !(first > 0)) wardrobeSay('Random is on: add the outfits it picks from.');
         });
-        row.append(name, select);
+        const randomText = document.createElement('span');
+        DovahHubI18n.setText(randomText, P('Random'));
+        random.append(tick, randomText);
+        // Another: only on the row that decides now, with two or more to pick from, out of a fight.
+        const again = document.createElement('button');
+        again.type = 'button';
+        again.className = 'hearth-proof-button wf-wardrobe-small wf-wardrobe-reroll';
+        again.dataset.slot = slot.key + ':again';
+        DovahHubI18n.setHTML(again, '<svg aria-hidden="true"><use href="#ui-dice"/></svg><span></span>');
+        DovahHubI18n.setText(again.querySelector('span'), P('Another'));
+        DovahHubI18n.setAttribute(again, 'title', P('Pick another Random outfit now'));
+        again.hidden = !(now && pool && pool.length > 1 && worn.situation !== 'combat');
+        again.disabled = locked || !companion.loaded;
+        again.addEventListener('click', function () { wardrobeSay('Picking another\u2026'); wardrobeCall('dovahhubWardrobeReroll', { refId: companion.refId }); });
+        row.append(name, chooser, random, again);
         box.appendChild(row);
-        if (focusedKey === slot.key) select.focus();
+        if (focusedKey) {
+          const back = box.querySelector('[data-slot="' + focusedKey + '"]');
+          if (back && row.contains(back)) back.focus();
+        }
       });
+      renderWardrobeWhenMore(companion, access);
     }
 
     // --- Wig and hair colour. The colour is sent as you pick it (sliders at most every 150 ms) and
@@ -8352,7 +8740,12 @@
         wigs: state && typeof state.wigs === 'object' && state.wigs ? state.wigs : {},
         hair: state && typeof state.hair === 'object' && state.hair ? state.hair : {},
         natural: state && typeof state.natural === 'object' && state.natural ? state.natural : {},
-        worn: state && typeof state.worn === 'object' && state.worn ? state.worn : {}
+        worn: state && typeof state.worn === 'object' && state.worn ? state.worn : {},
+        // DHUB-116 to DHUB-120.
+        random: state && typeof state.random === 'object' && state.random ? state.random : {},
+        moved: state && typeof state.moved === 'object' && state.moved ? state.moved : {},
+        settings: state && typeof state.settings === 'object' && state.settings ? state.settings : {},
+        people: Array.isArray(state && state.people) ? state.people.filter(function (p) { return p && typeof p.id === 'string' && p.refId > 0; }) : []
       };
       renderWardrobe();
     };

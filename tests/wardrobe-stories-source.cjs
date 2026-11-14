@@ -47,6 +47,11 @@ assert(main.includes('if (copy.quest || copy.outfitItem) continue;'), 'quest ite
 assert(main.includes('actor->RemoveItem(copy->object, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, copy->extra, player);'), 'given back');
 assert(main.includes('root["moved"][person] = list;') && main.includes('const auto it = root.find("moved")'), 'the books are saved with the game');
 
+// The page: native's reply to dovahhubWardrobeMovable has its own name, since native's calls are window functions too.
+const page = read('web/index.html');
+assert(main.includes('"window.dovahhubWardrobeMovableList && window.dovahhubWardrobeMovableList("') && page.includes('window.dovahhubWardrobeMovableList = function (reply) {') &&
+       !page.includes('window.dovahhubWardrobeMovable = '), 'the pieces reply never overwrites the native call');
+assert(page.includes("{ key: 'castle', label: P('Castle'), index: 4, name: 'castle' }") && page.includes("{ key: 'cold', label: P('Cold'), index: 5, name: 'cold' }"), "the page's slot indexes match native's");
 // The self-test: after the 0.99.0 turn, the Wardrobe's stages, then done.
 assert(checks.includes('Wardrobe(a_turn, 0);') && checks.includes('WaitFor(a_turn, 1500, []() { return false; }, [a_turn, a_stage](bool) { Wardrobe(a_turn, a_stage + 1); });'));
 for (const step of ['"wardrobe.situations"', '"wardrobe.emptyslots"', '"wardrobe.move"']) assert(main.includes(step), step);

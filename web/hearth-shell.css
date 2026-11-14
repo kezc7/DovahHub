@@ -1495,6 +1495,31 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 .wf-wardrobe-situation span { display: flex; align-items: baseline; gap: .4rem; font-size: .9rem; }
 .wf-wardrobe-situation small { color: var(--accent-bright); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
 .wf-wardrobe-situation .hearth-select { width: 100%; max-width: 24rem; min-width: 0; text-transform: none; letter-spacing: normal; }
+/* DHUB-116 to DHUB-120: the six rows with Random and Another, the help, the reason, the settings and the pieces. The middle
+   column carries the help and the settings, so it sits on a near-solid backing under its panel fill (as the Ledger's
+   middle does), whatever the theme and whatever the game shows behind it. */
+.wf-wardrobe-tab__edit { background-color: rgba(6, 8, 10, .9); }
+.wf-wardrobe-slot { grid-template-columns: minmax(4.5rem, 8rem) minmax(0, 1fr) auto auto; }
+.wf-wardrobe-slot__choice { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-width: 0; }
+.wf-wardrobe-slot__choice > .hearth-select { flex: 1 1 12rem; }
+.wf-wardrobe-situation .wf-wardrobe-slot__random { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.wf-wardrobe-chip { display: inline-flex !important; align-items: center; gap: .4rem; padding: .15rem .2rem .15rem .55rem; border: 1px solid rgba(var(--accent-rgb), .45); background: rgba(var(--accent-rgb), .1); font-size: .85rem !important; }
+.wf-wardrobe-chip__remove { border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; padding: 0 .3rem; }
+.wf-wardrobe-chip__remove:hover, .wf-wardrobe-chip__remove:focus-visible { color: var(--accent-bright); }
+.wf-wardrobe-situation .hearth-select.wf-wardrobe-chip__add { width: 7rem; flex: 0 0 auto; }
+.wf-wardrobe-reroll { display: inline-flex; align-items: center; gap: .35rem; }
+.wf-wardrobe-reroll svg { width: 1rem; height: 1rem; fill: currentColor; }
+.wf-wardrobe-situation .wf-wardrobe-reroll span { font-size: inherit; }
+.wf-wardrobe-help { color: var(--muted); font-size: .84rem; line-height: 1.45; margin: .45rem 0 0; }
+.wf-wardrobe-reason { margin: .6rem 0; padding: .7rem .9rem; border: 1px solid rgba(var(--accent-rgb), .45); box-shadow: inset .2rem 0 var(--accent); background: rgba(0, 0, 0, .3); }
+.wf-wardrobe-reason[hidden] { display: none; }
+.wf-wardrobe-section { margin-top: 1.1rem; }
+.wf-wardrobe-setting { grid-template-columns: minmax(8rem, 16rem) minmax(0, 18rem); padding: .4rem .4rem; border-bottom: 1px solid var(--line-soft); }
+.wf-wardrobe-piece-list { display: grid; gap: .3rem; margin: .8rem 0; }
+.wf-wardrobe-piece { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .8rem; align-items: center; padding: .5rem .7rem; border: 1px solid var(--line-soft); }
+.wf-wardrobe-piece b { display: block; font-weight: 500; }
+.wf-wardrobe-piece small { color: var(--muted); font-size: .8rem; }
+.wf-wardrobe-piece.is-off { opacity: .5; }
 .wf-wardrobe-hair { margin-top: 1.1rem; }
 .wf-wardrobe-colour { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; font-size: .9rem; color: var(--ink-soft); }
 .wf-wardrobe-colour b { color: var(--accent-bright); font-weight: 600; }

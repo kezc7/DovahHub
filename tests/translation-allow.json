@@ -487,7 +487,20 @@
       "the frame couldn't be read (no renderer)",
       "the frame is multisampled ({0} samples)",
       "frame format {0} can't be read",
-      "a newer picture was asked for before it was taken"
+      "a newer picture was asked for before it was taken",
+      "Castle doesn't fall back to Town, Cold to Everyday, or a fight to the usual",
+      "Sleep > Castle > Home > Town > Cold > Adventuring holds for 128 places; you are {0} ({1})",
+      "castles known",
+      "LocTypeCastle missing",
+      "Skyrim.esm's iron armour, gauntlets or helmet isn't loaded",
+      "no follower the Wardrobe may dress is nearby and out of combat",
+      "Self-test iron",
+      "the test follower or the iron armour went away",
+      "empty slots: {0}; their helmet is {1} ({2})",
+      "it may stay",
+      "it must come off",
+      "a pair of your iron gauntlets went to them, stayed through a re-dress with no copy made, and came back",
+      "books {0}, with them {1}, after a re-dress {2}, outfit copies made {3}"
     ],
     "ModuleHost.cpp": [
       "Duplicate",

@@ -167,7 +167,17 @@
       no.type = 'button';
       no.className = 'hearth-proof-button';
       DovahHubI18n.setText(no, (settings.no || DovahHubI18n.ui('Cancel')));
-      buttons.append(yes, no);
+      buttons.appendChild(yes);
+      // A third answer between Yes and Cancel, when asked for: the promise resolves with 'other'.
+      let other = null;
+      if (settings.other) {
+        other = document.createElement('button');
+        other.type = 'button';
+        other.className = 'hearth-proof-button';
+        DovahHubI18n.setText(other, settings.other);
+        buttons.appendChild(other);
+      }
+      buttons.appendChild(no);
       box.append(text, buttons);
       overlay.appendChild(box);
       document.body.appendChild(overlay);
@@ -183,6 +193,7 @@
       openConfirm = done;
       yes.addEventListener('click', function () { done(true); });
       no.addEventListener('click', function () { done(false); });
+      if (other) other.addEventListener('click', function () { done('other'); });
       if (window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
         dispose = window.MeridianInput.attachNavigation({ root: overlay, initialFocus: no, onBack: function () { done(false); return true; } });
       }

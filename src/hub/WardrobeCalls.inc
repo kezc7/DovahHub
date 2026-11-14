@@ -90,7 +90,7 @@
             const auto person = FormKey(actor);
             const int now = WardrobeSituationOf(actor);
             if (actor->IsInCombat() || DovahHub::WardrobeRules::RollSlot(WardrobePlanOf(person), now) < 0) {
-                SendWardrobeResult(false, actor->IsInCombat() ? Ui("Not in a fight: they wear their usual outfit.") : Ui("Random isn't on where they are now."));
+                SendWardrobeResult(false, actor->IsInCombat() ? Ui("In a fight they wear their usual outfit.") : Ui("Random isn't on where they are now."));
                 return;
             }
             const bool ok = WardrobeRedressIfChanged(actor, true);
@@ -147,7 +147,7 @@
             }
             WardrobeOutfit outfit;
             const char* name = actor->GetDisplayFullName();
-            outfit.name = Ui("{0}'s clothes", name && *name ? name : "Their");
+            outfit.name = name && *name ? Ui("{0}'s clothes", name) : Ui("Their clothes");
             std::set<std::string> keys;
             for (const auto& [object, data] : actor->GetInventory([](RE::TESBoundObject& a_object) { return a_object.Is(RE::FormType::Armor); })) {
                 if (!data.second || !data.second->IsWorn()) continue;
@@ -222,7 +222,7 @@
                     }
                 }
             }
-            const std::string script = "window.dovahhubWardrobeMovable && window.dovahhubWardrobeMovable(" +
+            const std::string script = "window.dovahhubWardrobeMovableList && window.dovahhubWardrobeMovableList(" +
                                        reply.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
             if (g_viewApi && g_viewApi->IsValid(g_view)) g_viewApi->ExecuteJavaScript(g_view, script.c_str());
         });
