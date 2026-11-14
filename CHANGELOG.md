@@ -1,3 +1,22 @@
+# 0.99.5-beta
+Release candidate.
+- Wardrobe, Castle and Cold (DHUB-116): two more situations beside Town, Home and Bed. Castle is a jarl's palace or keep, and uses Town's outfit when it has none of its own. Cold is outdoors in rain or snow, or anywhere outdoors in a region whose weather is mostly snow. Where more than one fits, the first wins: Bed, Castle, Home, Town, Cold, then Everyday. Followers wear their Everyday outfit in every fight.
+- Wardrobe, Random (DHUB-116): a situation can hold several outfits. With Random on, one is picked each time that situation begins, and Another (the dice beside the situation they're in now) picks a different one at once.
+- Wardrobe, empty slots (DHUB-117): a setting for what dressed people may wear where their outfit has nothing: everything, everything but headgear (the default), or the outfit only. Gear another mod puts on there comes off the next time they're dressed: after a trade or gift, when their area loads, and when a save loads. It stays in their pack; shields are never taken off.
+- Wardrobe, better copies (DHUB-118): give someone you dress a better copy of a piece they wear (the same armour, enchanted or tempered higher) and they wear it in its place once the trade or gift closes. The outfit itself doesn't change.
+- Wardrobe, who can be dressed (DHUB-119): followers and your spouse, friends, and everyone else can each be Full, Save only (save what they wear as an outfit, but not change it) or Off. By default: Full, Save only, Off. Children never; only unique characters, as before. The Who list shows friends and others nearby by these settings, and says why someone can't be dressed.
+- Wardrobe, your own pieces (DHUB-120): give a follower or your spouse your own copies of pieces in their outfits instead of the outfit making new ones. They keep their enchantments and tempering, are saved with the game, and stay theirs through every re-dress and load. Quest items are never listed, and favourites stay with you unless you turn that off. Restore their own clothes asks whether your pieces come back to you or stay with them.
+- The self-test gains wardrobe.situations, wardrobe.emptyslots and wardrobe.move, on the first follower nearby, who is put back as they were.
+- Other mods still see four situations: Castle is sent as town, Cold and fights as everyday. DovahHub_API.h is unchanged.
+- Known limits:
+  - A Kill Log entry from before 0.99.0 takes its race key from its first kill on 0.99.0. If it already held kills of two races with one name (a vampire Nord and a Nord), those stay together in it.
+  - Assets prices the vanilla homes by their English names, so in a game in another language they show without a price.
+  - A phone's quick actions wait while you're in dialogue or a menu, and give up after 5 seconds.
+  - The self-test checks for leftover menus and fights only between modules, not between one module's own steps.
+  - Castle needs Skyrim.esm's LocTypeCastle keyword on the location; a palace another mod adds without it counts as Town.
+  - Your own outfits (Your outfits) keep their four situations: Castle is Town for you, and Cold is Everyday.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.4-beta
 Release candidate.
 - The suite self-test: a fight one module's test leaves running no longer spoils the modules after it. Before each module's turn, DovahHub checks whether you or a follower is in combat. If so, it waits up to 10 seconds for the fight to end, writing "waiting for combat to end (left by module X)" and who is fighting to the run's file and DovahHub.log. If the fight doesn't end, the module starts anyway and the log says so, so the module's own reason shows. The wait is not a FAIL and isn't counted in either module's time.
