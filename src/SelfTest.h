@@ -28,6 +28,10 @@ namespace DovahHub::SelfTest
     inline constexpr std::int64_t kTimeoutMs = 180 * 1000;
     inline constexpr std::size_t kMaxStepName = 48;
     inline constexpr std::size_t kMaxDetail = 200;
+    // DHUB-114: how long after a turn ends the host waits before looking for menus it left open (a closing Esc can
+    // open the Journal a few frames later).
+    inline constexpr std::int64_t kMenuSettleMs = 500;
+    inline constexpr std::string_view kJournalMenu = "Journal Menu";
 
     enum class Outcome { Pass, Fail, Skip };
     // The answers, as DovahHub_API.h's Result names them.
@@ -156,6 +160,34 @@ namespace DovahHub::SelfTest
         return out;
     }
 
+    // DHUB-114: a game menu open when a turn's menu check runs, and whether it pauses the game.
+    struct OpenMenu
+    {
+        std::string name;
+        bool pauses = false;
+    };
+
+    // Never blamed on a module: the player's console, and the game's own loading, fading and main-menu screens.
+    inline bool NeverLeftOpen(std::string_view a_name)
+    {
+        return a_name == "Console" || a_name == "Loading Menu" || a_name == "Fader Menu" || a_name == "Main Menu" || a_name == "Mist Menu";
+    }
+
+    // The menus a module left open: the Journal Menu or any menu that pauses the game, open now but not when the run
+    // started, by name, sorted.
+    inline std::vector<std::string> LeftOpen(const std::vector<std::string>& a_atStart, const std::vector<OpenMenu>& a_open)
+    {
+        std::vector<std::string> out;
+        for (const auto& menu : a_open) {
+            if (menu.name.empty() || NeverLeftOpen(menu.name)) continue;
+            if (!menu.pauses && menu.name != kJournalMenu) continue;
+            if (std::find(a_atStart.begin(), a_atStart.end(), menu.name) != a_atStart.end()) continue;
+            if (std::find(out.begin(), out.end(), menu.name) == out.end()) out.push_back(menu.name);
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+
     // What a step, a finish or a time-out produced: the lines to write, in order, and the row for the page.
     struct Record
     {
@@ -194,9 +226,9 @@ namespace DovahHub::SelfTest
             std::lock_guard lock(_lock);
             _tests.erase(a_module);
             std::vector<Record> out;
-            if (_running && _current && _current->id == a_module) {
+            if (_running && _current && _current->id == a_module && !_closing) {
                 AddStep(out, Step{ "unregistered", Outcome::Fail, "the module was unregistered during its turn" });
-                EndTurn(out, a_now);
+                TurnOver(out, a_now);
             }
             return out;
         }
@@ -224,6 +256,7 @@ namespace DovahHub::SelfTest
             std::sort(a_without.begin(), a_without.end(), [](const std::string& a, const std::string& b) { return Lower(a) < Lower(b); });
             _without = std::move(a_without);
             _current.reset();
+            _closing = false;
             _rows.clear();
             _totals = {};
             _runTotals = {};
@@ -261,7 +294,7 @@ namespace DovahHub::SelfTest
         {
             std::lock_guard lock(_lock);
             if (a_module != kHostModule && !_tests.contains(a_module) && !Known(a_module)) return Status::InvalidModule;
-            if (!_running || !_current || _current->id != a_module) return Status::NotReady;
+            if (!_running || !_current || _current->id != a_module || _closing) return Status::NotReady;
             const auto step = ParseStep(a_json, a_why);
             if (!step) return Status::InvalidArgument;
             AddStep(a_out, *step);
@@ -272,8 +305,8 @@ namespace DovahHub::SelfTest
         {
             std::lock_guard lock(_lock);
             if (a_module != kHostModule && !_tests.contains(a_module) && !Known(a_module)) return Status::InvalidModule;
-            if (!_running || !_current || _current->id != a_module) return Status::NotReady;
-            EndTurn(a_out, a_now);
+            if (!_running || !_current || _current->id != a_module || _closing) return Status::NotReady;
+            TurnOver(a_out, a_now);
             return Status::Ok;
         }
 
@@ -282,10 +315,10 @@ namespace DovahHub::SelfTest
         {
             std::lock_guard lock(_lock);
             std::vector<Record> out;
-            if (_running && _current && a_now - _turnBegan >= _timeoutMs) {
+            if (_running && _current && !_closing && a_now - _turnBegan >= _timeoutMs) {
                 _timedOut.push_back(_current->name);
                 AddStep(out, Step{ "timeout", Outcome::Fail, "timed out: no FinishSelfTest within " + std::to_string(_timeoutMs / 1000) + " s" });
-                EndTurn(out, a_now);
+                TurnOver(out, a_now);
             }
             return out;
         }
@@ -297,8 +330,8 @@ namespace DovahHub::SelfTest
             std::vector<Record> out;
             if (!_running) return out;
             if (_current) {
-                AddStep(out, Step{ "aborted", Outcome::Fail, CleanDetail(a_why) });
-                EndTurn(out, a_now);
+                if (!_closing) AddStep(out, Step{ "aborted", Outcome::Fail, CleanDetail(a_why) });
+                EndTurn(out, _closing ? _turnEnded : a_now);
             }
             _queue.clear();
             _running = false;
@@ -311,6 +344,39 @@ namespace DovahHub::SelfTest
         std::string RunId() const { std::lock_guard lock(_lock); return _runId; }
 
         void SetTimeoutMs(std::int64_t a_ms) { std::lock_guard lock(_lock); _timeoutMs = a_ms; }
+
+        // DHUB-114: with the menu check on, a turn that ends (finished, timed out or unregistered) takes no more steps,
+        // but its DONE waits until the host has looked for menus it left open: MenuCheckDue, then CloseTurn. Off, the
+        // turn ends at once.
+        void SetMenuCheck(bool a_on, std::int64_t a_settleMs = kMenuSettleMs)
+        {
+            std::lock_guard lock(_lock);
+            _menuCheck = a_on;
+            _settleMs = (std::max<std::int64_t>)(a_settleMs, 0);
+        }
+
+        // The module whose ended turn is due its menu check (its settle time is up), else nothing.
+        std::optional<std::string> MenuCheckDue(std::int64_t a_now) const
+        {
+            std::lock_guard lock(_lock);
+            if (!_running || !_current || !_closing || a_now < _turnEnded + _settleMs) return std::nullopt;
+            return _current->name;
+        }
+
+        // The check's answer: one FAIL for each menu the module left open, then its DONE (timed to when the turn
+        // ended, not to the check).
+        std::vector<Record> CloseTurn(const std::vector<std::string>& a_leftOpen)
+        {
+            std::lock_guard lock(_lock);
+            std::vector<Record> out;
+            if (!_running || !_current || !_closing) return out;
+            for (const auto& menu : a_leftOpen) {
+                AddStep(out, Step{ "menu.left-open", Outcome::Fail,
+                                   CleanDetail("module " + _current->name + " left " + menu + " open; DovahHub closed it before the next module") });
+            }
+            EndTurn(out, _turnEnded);
+            return out;
+        }
 
         struct Summary
         {
@@ -370,6 +436,17 @@ namespace DovahHub::SelfTest
             a_out.push_back(Record{ _current->name, StepLine(_current->name, a_step), std::move(row) });
         }
 
+        // A turn is over: at once, or after its menu check.
+        void TurnOver(std::vector<Record>& a_out, std::int64_t a_now)
+        {
+            if (!_menuCheck) {
+                EndTurn(a_out, a_now);
+                return;
+            }
+            _closing = true;
+            _turnEnded = a_now;
+        }
+
         void EndTurn(std::vector<Record>& a_out, std::int64_t a_now)
         {
             const auto ms = a_now - _turnBegan;
@@ -378,6 +455,7 @@ namespace DovahHub::SelfTest
             _rows.push_back(row);
             a_out.push_back(Record{ _current->name, DoneLine(_current->name, _totals, ms), std::move(row) });
             _current.reset();
+            _closing = false;
         }
 
         mutable std::mutex _lock;
@@ -395,6 +473,10 @@ namespace DovahHub::SelfTest
         std::int64_t _ended = 0;
         std::int64_t _turnBegan = 0;
         std::int64_t _timeoutMs = kTimeoutMs;
+        std::int64_t _turnEnded = 0;
+        std::int64_t _settleMs = kMenuSettleMs;
+        bool _menuCheck = false;
+        bool _closing = false;
         bool _running = false;
         bool _finished = false;
     };

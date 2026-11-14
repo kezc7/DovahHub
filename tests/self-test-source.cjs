@@ -31,7 +31,8 @@ assert(/Result ApiRegisterSelfTest[\s\S]{0,200}if \(!module\) return Result::Inv
 // The run: DovahHub's own checks first, the rest by name; a turn at a time; the time-out.
 assert(runner.includes('if (a_host.start) _queue.insert(_queue.begin(), a_host);'), 'DovahHub\'s own checks first');
 assert(runner.includes('inline constexpr std::int64_t kTimeoutMs = 180 * 1000;'));
-assert(runner.includes('if (!_running || !_current || _current->id != a_module) return Status::NotReady;'), 'only the module whose turn it is');
+// DHUB-114: and not once its turn is over and waiting for the menu check.
+assert(runner.includes('if (!_running || !_current || _current->id != a_module || _closing) return Status::NotReady;'), 'only the module whose turn it is');
 // Its own file in the SKSE log folder, flushed line by line; every line in DovahHub.log too.
 assert(run.includes('"DovahSuite-SelfTest-" + runId + ".log"') && run.includes('SKSE::log::log_directory()'));
 assert(/void WriteLine\(const std::string& a_line\)\s*\{\s*logger::info\("\{\}", a_line\);[\s\S]{0,200}g_file << a_line << '\\n';\s*g_file\.flush\(\);/.test(run), 'each line to DovahHub.log and flushed to the file');

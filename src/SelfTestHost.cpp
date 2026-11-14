@@ -34,6 +34,13 @@ namespace DovahHub::SelfTestHost
         std::filesystem::path g_path;
         std::string g_fileName;
 
+        // DHUB-114, game thread only: the menus open when the run started, the menus closed after a turn and when
+        // that's checked, and how long the next turn waits for them to go.
+        std::vector<std::string> g_atStart;
+        std::vector<std::string> g_closing;
+        std::int64_t g_closingUntil = 0;
+        constexpr std::int64_t kCloseWaitMs = 300;
+
         std::int64_t Now()
         {
             return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -80,6 +87,58 @@ namespace DovahHub::SelfTestHost
             }
         }
 
+        // Every game menu open now, and whether it pauses the game.
+        std::vector<SelfTest::OpenMenu> OpenMenus()
+        {
+            std::vector<SelfTest::OpenMenu> out;
+            auto* ui = RE::UI::GetSingleton();
+            if (!ui) return out;
+            for (const auto& [name, entry] : ui->menuMap) {
+                const std::string_view text = name.c_str() ? std::string_view(name.c_str()) : std::string_view{};
+                if (text.empty() || !entry.menu || !ui->IsMenuOpen(text)) continue;
+                out.push_back(SelfTest::OpenMenu{ std::string(text), entry.menu->PausesGame() });
+            }
+            return out;
+        }
+
+        std::string MenuNames(const std::vector<std::string>& a_names)
+        {
+            std::string out;
+            for (const auto& name : a_names) out += (out.empty() ? "" : ", ") + name;
+            return out.empty() ? std::string("none") : out;
+        }
+
+        // A turn is over and its settle time is up: close what the module left open, count it against that module,
+        // and hold the next turn until the menus are gone. False while the next turn should wait.
+        bool CheckMenus(std::int64_t a_now)
+        {
+            if (!g_closing.empty()) {
+                if (a_now < g_closingUntil) return false;
+                for (const auto& menu : g_closing) {
+                    auto* ui = RE::UI::GetSingleton();
+                    if (ui && ui->IsMenuOpen(menu)) {
+                        // Counted once against the module that left it; the modules after it aren't blamed too.
+                        logger::warn("DovahHub: self-test: {} didn't close; it stays open for the rest of the run", menu);
+                        g_atStart.push_back(menu);
+                    }
+                }
+                g_closing.clear();
+            }
+            const auto who = g_runner.MenuCheckDue(a_now);
+            if (!who) return true;
+            const auto left = SelfTest::LeftOpen(g_atStart, OpenMenus());
+            auto* queue = RE::UIMessageQueue::GetSingleton();
+            for (const auto& menu : left) {
+                logger::warn("DovahHub: self-test: module {} left {} open; closing it before the next module", *who, menu);
+                if (queue) queue->AddMessage(RE::BSFixedString(menu), RE::UI_MESSAGE_TYPE::kHide, nullptr);
+            }
+            Emit(g_runner.CloseTurn(left));
+            if (left.empty()) return true;
+            g_closing = left;
+            g_closingUntil = a_now + kCloseWaitMs;
+            return false;
+        }
+
         std::string RunJson(const std::string& a_runId)
         {
             const Json run{ { "runId", a_runId }, { "lang", Core::LanguageCode() }, { "host", std::string(Plugin::VERSION_TEXT) },
@@ -115,6 +174,7 @@ namespace DovahHub::SelfTestHost
                 if (timedOut.front().module == SelfTest::kHostName) g_hostTurn.store(0);
                 Emit(timedOut);
             }
+            if (!CheckMenus(now)) return;
             if (const auto next = g_runner.Next(now)) {
                 const auto runJson = RunJson(g_runner.RunId());
                 if (next->id == SelfTest::kHostModule) g_hostTurn.store(g_runs.load());
@@ -206,7 +266,11 @@ namespace DovahHub::SelfTestHost
             if (!module || !g_runner.HasTest(module->handle)) without.push_back(id);
         }
         const SelfTest::Entry host{ SelfTest::kHostModule, std::string(SelfTest::kHostName), &HostStart, nullptr };
+        g_runner.SetMenuCheck(true);
         if (!g_runner.Begin(runId, host, without, Now())) return "running";
+        g_atStart.clear();
+        for (const auto& menu : OpenMenus()) g_atStart.push_back(menu.name);
+        g_closing.clear();
         g_runs.fetch_add(1);
         {
             const std::lock_guard lock(g_fileLock);
@@ -218,6 +282,7 @@ namespace DovahHub::SelfTestHost
         if (!g_file.is_open()) logger::warn("DovahHub: self-test: {} couldn't be opened; the lines go to DovahHub.log only", g_path.string());
         WriteLine(std::format("# DovahSuite self-test {}: DovahHub {} on {}, language {}", runId, Plugin::VERSION_TEXT, Core::HostName(), Core::LanguageCode()));
         logger::info("DovahHub: self-test {} started; writing {}", runId, g_path.string());
+        logger::info("DovahHub: self-test: menus open at the start, never counted as left open: {}", MenuNames(g_atStart));
         g_ticking.store(true);
         PushState();
         StartTicker();

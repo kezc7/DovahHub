@@ -555,7 +555,11 @@
       "SELFTEST ",
       "the module was unregistered during its turn",
       "timed out: no FinishSelfTest within ",
-      "SELFTEST RUN "
+      "SELFTEST RUN ",
+      "Journal Menu",
+      "module ",
+      " left ",
+      " open; DovahHub closed it before the next module"
     ],
     "SelfTestChecks.cpp": [
       "Busy",

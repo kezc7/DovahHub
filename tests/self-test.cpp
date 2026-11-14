@@ -4,6 +4,7 @@
 #include "SelfTest.h"
 
 #include <cstdlib>
+#include <optional>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -173,6 +174,78 @@ int main()
     CHECK(quick.Begin("q", Entry{}, {}, 0) && quick.Next(0));
     CHECK(Lines(quick.Tick(1000)).find("within 1 s") != std::string::npos);
 
+    // ---- DHUB-114: a menu one module leaves open is closed and counted against it, not the modules after it ----
+    // Which menus count: the Journal Menu or any pausing menu that wasn't open when the run started; never the console,
+    // the loading, fading or main-menu screens, or a menu that doesn't pause the game.
+    const std::vector<std::string> atStart{ "DovahHub", "HUD Menu" };
+    const std::vector<OpenMenu> open{ { "HUD Menu", false },     { "DovahHub", true },   { "Journal Menu", true }, { "Cursor Menu", false },
+                                      { "Console", true },       { "Loading Menu", true }, { "Tween Menu", true },  { "Journal Menu", true },
+                                      { "Fader Menu", true },    { "", true } };
+    CHECK(LeftOpen(atStart, open) == (std::vector<std::string>{ "Journal Menu", "Tween Menu" }));
+    CHECK(LeftOpen(atStart, { { "Journal Menu", false } }) == (std::vector<std::string>{ "Journal Menu" }));  // the Journal even unpaused
+    CHECK(LeftOpen({ "Journal Menu" }, { { "Journal Menu", true } }).empty());  // open when the run started
+    CHECK(LeftOpen(atStart, { { "PrismaUI_FocusMenu", false }, { "HUD Menu", false } }).empty());
+    CHECK(NeverLeftOpen("Console") && NeverLeftOpen("Main Menu") && NeverLeftOpen("Mist Menu") && !NeverLeftOpen("Journal Menu"));
+
+    // A run with the check on: a finished turn takes no more steps, and its DONE waits for the check.
+    Runner checked;
+    checked.SetMenuCheck(true, 500);
+    CHECK(checked.Register(3, "menu", &StartA, nullptr) == Status::Ok);
+    CHECK(checked.Register(4, "stable", &StartB, nullptr) == Status::Ok);
+    CHECK(checked.Register(5, "wheel", &StartB, nullptr) == Status::Ok);
+    CHECK(checked.Begin("m", Entry{}, {}, 0));
+    next = checked.Next(0);
+    CHECK(next && next->name == "menu");
+    out.clear();
+    CHECK(checked.Report(3, R"({"step":"launch","result":"pass"})", why, out) == Status::Ok);
+    CHECK(checked.Finish(3, 1000, out) == Status::Ok);
+    CHECK(Lines(out) == "SELFTEST menu launch PASS\n");  // no DONE yet
+    CHECK(checked.Report(3, R"({"step":"late","result":"pass"})", why, out) == Status::NotReady);
+    CHECK(checked.Finish(3, 1001, out) == Status::NotReady);
+    CHECK(!checked.Next(1001));               // the next module waits
+    CHECK(!checked.MenuCheckDue(1499));       // the settle time
+    CHECK(checked.MenuCheckDue(1500) == std::optional<std::string>("menu"));
+    CHECK(checked.Tick(1000 + kTimeoutMs).empty());  // a turn waiting for its check doesn't time out
+    // It left the Journal open: one FAIL for it, then its DONE, timed to when it finished.
+    auto closed = checked.CloseTurn({ "Journal Menu" });
+    CHECK(Lines(closed) == "SELFTEST menu menu.left-open FAIL module menu left Journal Menu open; DovahHub closed it before the next module\n"
+                           "SELFTEST menu DONE pass=1 fail=1 skip=0 ms=1000\n");
+    CHECK(closed[0].row["module"] == "menu" && closed[0].row["result"] == "fail" && closed[1].row["done"] == true);
+    CHECK(checked.CloseTurn({ "Journal Menu" }).empty());  // once
+    CHECK(!checked.MenuCheckDue(5000));
+
+    // The next module starts clean and its own steps count as its own.
+    next = checked.Next(2000);
+    CHECK(next && next->name == "stable");
+    CHECK(checked.Report(4, R"({"step":"follow","result":"pass"})", why, out) == Status::Ok);
+    CHECK(checked.Finish(4, 2500, out) == Status::Ok);
+    CHECK(checked.MenuCheckDue(3000) == std::optional<std::string>("stable"));
+    CHECK(Lines(checked.CloseTurn({})) == "SELFTEST stable DONE pass=1 fail=0 skip=0 ms=500\n");  // nothing left open
+
+    // A time-out goes through the check too, and a module unregistered after its turn changes nothing.
+    next = checked.Next(3000);
+    CHECK(next && next->name == "wheel");
+    CHECK(Lines(checked.Tick(3000 + kTimeoutMs)) == "SELFTEST wheel timeout FAIL timed out: no FinishSelfTest within 180 s\n");
+    CHECK(checked.Forget(5, 3000 + kTimeoutMs + 1).empty());
+    CHECK(checked.MenuCheckDue(3000 + kTimeoutMs + 500) == std::optional<std::string>("wheel"));
+    CHECK(Lines(checked.CloseTurn({ "Tween Menu", "Journal Menu" })) ==
+          "SELFTEST wheel menu.left-open FAIL module wheel left Tween Menu open; DovahHub closed it before the next module\n"
+          "SELFTEST wheel menu.left-open FAIL module wheel left Journal Menu open; DovahHub closed it before the next module\n"
+          "SELFTEST wheel DONE pass=0 fail=3 skip=0 ms=180000\n");
+    CHECK(!checked.Next(400000) && !checked.Running());
+    const auto checkedSummary = checked.Summarise(400000);
+    CHECK(checkedSummary.modules == 3 && checkedSummary.totals == (Totals{ 2, 4, 0 }));
+
+    // Abort while a turn waits for its check: its DONE, with no "aborted" FAIL (the module had finished).
+    Runner stopping;
+    stopping.SetMenuCheck(true);
+    CHECK(stopping.Register(6, "camp", &StartA, nullptr) == Status::Ok);
+    CHECK(stopping.Begin("s", Entry{}, {}, 0) && stopping.Next(0));
+    CHECK(stopping.Finish(6, 40, out) == Status::Ok);
+    CHECK(Lines(stopping.Abort("DovahHub is unloading", 100)) == "SELFTEST camp DONE pass=0 fail=0 skip=0 ms=40\n");
+    CHECK(!stopping.Running());
+
     std::cout << "PASS self-test runs: steps, lines, order (DovahHub first, then by name), one turn at a time, time-out, unregistered, abort, totals" << std::endl;
+    std::cout << "PASS self-test menu check: a menu a module leaves open is a FAIL for it, after its settle time, before the next module starts" << std::endl;
     return 0;
 }
