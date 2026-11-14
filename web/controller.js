@@ -156,15 +156,36 @@
     else if (scope.wrap) focus(scope, positive ? items[0] : items[items.length - 1]);
   }
 
+  // A number changed with the D-pad is sent once, when it's left (A, B or moving on), as a typed one
+  // is: each step would otherwise reach the game (the Settings port restarts the web server).
+  var stepping = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function commitOnLeave(el) {
+    if (!stepping) return false;
+    if (stepping.has(el)) return true;
+    stepping.set(el, el.value);
+    el.addEventListener('blur', function done() {
+      el.removeEventListener('blur', done);
+      var start = stepping.get(el);
+      stepping.delete(el);
+      if (el.value !== start) el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    return true;
+  }
+
   function adjust(el, direction) {
     var sign = direction === 'left' || direction === 'down' ? -1 : 1;
-    if (el.matches('input[type=range]')) {
-      var min = Number(el.min || 0), max = Number(el.max || 100), step = Number(el.step || 1);
+    if (el.matches('input[type=range],input[type=number]')) {
+      // A number with no min or max has no end that way.
+      var number = el.type === 'number';
+      var min = el.min !== '' ? Number(el.min) : number ? -Infinity : 0;
+      var max = el.max !== '' ? Number(el.max) : number ? Infinity : 100;
+      var step = Number(el.step || 1);
       var value = Math.min(max, Math.max(min, Number(el.value) + sign * (isFinite(step) ? step : 1)));
       if (value !== Number(el.value)) {
+        var later = number && commitOnLeave(el);
         el.value = String(value);
         el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
+        if (!later) el.dispatchEvent(new Event('change', { bubbles: true }));
       }
       return;
     }
@@ -225,7 +246,8 @@
       return;
     }
     if (action === 'up' || action === 'down' || action === 'left' || action === 'right') {
-      if (editing) { if (!isText(editing)) adjust(editing, action); return; }
+      // A number steps like a slider (DHUB-113: the Settings port); other text waits for the keyboard.
+      if (editing) { if (!isText(editing) || editing.matches('input[type=number]')) adjust(editing, action); return; }
       navigate(scope, action);
       return;
     }

@@ -2014,7 +2014,7 @@
       <!-- ============================== SETTINGS =============================== -->
       <section class="hearth-route" data-route-panel="settings" aria-label="DovahHub settings" data-i18n-aria-label="s_108774453caf" hidden>
         <div class="hearth-workspace hearth-workspace--settings">
-          <section class="hearth-panel hearth-settings-panel" aria-label="Controls" data-i18n-aria-label="s_bee75ca77f75">
+          <section class="hearth-panel hearth-settings-panel" aria-label="Controls" data-i18n-aria-label="s_bee75ca77f75" data-pad-rows>
             <div class="hearth-panel-toolbar">
               <div>
                 <h2><span data-i18n="s_c7f73bb54d92">Settings</span></h2>
@@ -14008,10 +14008,53 @@
       return null;
     }
 
+    // DHUB-113: a page of settings goes by rows ([data-pad-rows]). Up / Down go to the nearest row
+    // above or below, to whichever of its controls is closest across, so a control at the right of
+    // its row never strands the highlight when the next row's controls sit further left. Left /
+    // Right stay in the row. After A on a dropdown or number, Left / Right change it and Up / Down
+    // still leave it for the next row.
+    function navigateRows(rowsRoot, current, direction) {
+      const rect = current.getBoundingClientRect();
+      const items = navCandidates(rowsRoot).filter(function (e) { return e !== current; })
+        .map(function (element) { return { element: element, r: element.getBoundingClientRect() }; });
+      const x = rect.left + rect.width / 2;
+      const across = function (item) { return Math.abs(item.r.left + item.r.width / 2 - x); };
+      let pick = null;
+      if (direction === 'up' || direction === 'down') {
+        const down = direction === 'down';
+        const beyond = items.filter(function (item) { return down ? item.r.top >= rect.bottom - 2 : item.r.bottom <= rect.top + 2; });
+        if (beyond.length) {
+          const nearest = beyond.reduce(function (a, b) { return (down ? b.r.top < a.r.top : b.r.bottom > a.r.bottom) ? b : a; });
+          const row = beyond.filter(function (item) { return item.r.top < nearest.r.bottom - 2 && item.r.bottom > nearest.r.top + 2; });
+          pick = row.reduce(function (a, b) { return across(b) < across(a) ? b : a; });
+        }
+      } else {
+        const right = direction === 'right';
+        const inRow = items.filter(function (item) {
+          return item.r.top < rect.bottom - 2 && item.r.bottom > rect.top + 2 &&
+            (right ? item.r.left + item.r.width / 2 > x + 1 : item.r.left + item.r.width / 2 < x - 1);
+        });
+        if (inRow.length) pick = inRow.reduce(function (a, b) { return across(b) < across(a) ? b : a; });
+      }
+      if (pick) { moveHighlight(pick.element); return true; }
+      // Nothing that way: Up from the first row goes to the page's tab; the rest stay.
+      if (direction === 'up') {
+        const tab = document.querySelector('.hearth-route-tab.is-active');
+        if (tab) moveHighlight(tab);
+      }
+      return true;
+    }
+
     function navigateWithinPage(direction) {
       const current = document.querySelector('[data-meridian-focused]');
-      if (!current || current.classList.contains('hearth-route-tab') || current === pageEditing) return false;
+      if (!current || current.classList.contains('hearth-route-tab')) return false;
       const question = rankOrderOpen() ? rankOrderDialog : modDialogOpen() ? modDialog : chargeOpen() ? chargePicker : wheelOpen() ? wheelEditor : document.getElementById('game-question');
+      const rowsRoot = !(question && !question.hidden) && current.closest('[data-pad-rows]');
+      if (rowsRoot) {
+        if (current === pageEditing && (direction === 'left' || direction === 'right')) return false;
+        return navigateRows(rowsRoot, current, direction);
+      }
+      if (current === pageEditing) return false;
       const container = question && !question.hidden ? question : current.closest('[data-route-panel]');
       if (!container) return false;
       if (container !== question && current.dataset['meridian' + direction[0].toUpperCase() + direction.slice(1)]) return false;

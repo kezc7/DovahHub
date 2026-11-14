@@ -5,7 +5,7 @@ const pad=fs.readFileSync('web/controller.js','utf8'),page=fs.readFileSync('web/
 const recover=pad.slice(pad.indexOf('function recover('),pad.indexOf('function navigate('));
 assert(recover.indexOf('visible(scope.selected)) return;')>=0&&recover.indexOf('visible(scope.selected)) return;')<recover.indexOf('candidates(scope)'));
 // focusin checks only its own element.
-const focusin=pad.slice(pad.indexOf("addEventListener('focusin'"),pad.indexOf("addEventListener('blur'"));
+const focusin=pad.slice(pad.indexOf("addEventListener('focusin'"),pad.indexOf("global.addEventListener('blur'"));
 assert(focusin.includes('scope.getCandidates ? candidates(scope).indexOf(el) >= 0 : el.matches(FOCUSABLE) && visible(el)'));
 // Up / Down along a list tries the neighbouring rows before the full search.
 const nav=page.slice(page.indexOf('function navigateWithinPage('),page.indexOf('function handleControllerAction('));
