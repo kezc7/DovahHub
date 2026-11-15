@@ -7,8 +7,8 @@ const page = fs.readFileSync('web/index.html', 'utf8'), pad = fs.readFileSync('w
 // The Settings panel opts in.
 assert(/<section class="hearth-panel hearth-settings-panel"[^>]*\sdata-pad-rows>/.test(page), 'the Settings panel has data-pad-rows');
 
-const rows = page.slice(page.indexOf('function navigateRows('), page.indexOf('function navigateWithinPage('));
-assert(rows.length > 0, 'navigateRows is there');
+const rows = page.slice(page.indexOf('function rowPick('), page.indexOf('function navigateWithinPage('));
+assert(rows.length > 0 && rows.includes('function navigateRows('), 'rowPick and navigateRows are there');
 // Up / Down: whatever lies past the current control's edge, its nearest row, the closest across.
 assert(rows.includes('item.r.top >= rect.bottom - 2') && rows.includes('item.r.bottom <= rect.top + 2'), 'Up / Down look past the edge');
 assert(!rows.includes('gapAcross'), 'no column rule: a row further left is still the next row');
@@ -30,4 +30,11 @@ assert(pad.includes("if (!isText(editing) || editing.matches('input[type=number]
 // A stepped number is sent once, on leaving it; a slider still sends each step.
 assert(pad.includes('var later = number && commitOnLeave(el);') && pad.includes("if (!later) el.dispatchEvent(new Event('change'"), 'a number commits on leave');
 assert(/function commitOnLeave\(el\)[\s\S]*?addEventListener\('blur'/.test(pad), 'leaving is its blur');
-console.log('PASS settings pad: rows for Up / Down, Left / Right in the row or on the value after A');
+// DHUB-122: everywhere else Up / Down go by rows too, within the control's panel: lists first, then rowPick; they leave a
+// dropdown being edited; real 2D layouts keep the column rule.
+assert(nav.includes("const rowsPanel = vertical && !(question && !question.hidden) && !current.closest('[data-pad-grid]') && current.closest('.hearth-panel');"), 'rows in every panel, not grids or questions');
+assert(nav.includes("const next = neighbour && rowsPanel.contains(neighbour) ? neighbour : rowPick(rowsPanel, current, direction === 'down');"), 'lists, then the row rule');
+const panelAt = nav.indexOf('if (rowsPanel) {');
+assert(panelAt > 0 && panelAt < nav.lastIndexOf('if (current === pageEditing) return false;'), 'Up / Down leave an edited dropdown before the editing hand-off');
+for (const id of ['relationships-root', 'skill-stage', 'family-tree']) assert(new RegExp('id="' + id + '"[^>]*data-pad-grid').test(page), id + ' keeps the column rule');
+console.log('PASS settings pad: rows for Up / Down on every page (grids keep columns), Left / Right in the row or on the value after A');

@@ -485,7 +485,7 @@
             <div class="hearth-sky-points"><span><span data-i18n="s_5c5ddf0a40d8">Perks to increase</span></span><b id="skill-perk-points">0</b></div>
           </header>
 
-          <div class="hearth-sky-stage" id="skill-stage">
+          <div class="hearth-sky-stage" id="skill-stage" data-pad-grid>
             <div class="hearth-sky-constellation" id="skill-tree"></div>
             <aside class="hearth-sky-card hearth-sky-card--perk" id="skill-perk" aria-live="polite">
               <b id="skill-perk-name"><span data-i18n="s_457eec04e641">Select a perk</span></b>
@@ -1071,7 +1071,7 @@
       <section class="hearth-route" data-route-panel="relationships" aria-label="DovahHub relationships" data-i18n-aria-label="s_8e92e6276e20" hidden>
         <!-- One toolbar and one profile, three layouts (Spotlight, Gallery, Circle), chosen in
              Settings > Appearance. -->
-        <div class="wf-rel" id="relationships-root" data-layout="gallery">
+        <div class="wf-rel" id="relationships-root" data-layout="gallery" data-pad-grid>
           <div class="hearth-panel wf-rel-toolbar">
             <div class="hearth-companion-filters" id="relationship-filter-rail">
               <button type="button" class="hearth-filter-chip is-selected" data-filter="all"><span data-i18n="s_6a72085653e4">All</span> <small>(<span data-count-for="all">0</span>)</small></button>
@@ -1872,7 +1872,7 @@
               <div><h2><span data-i18n="s_4efb6cb7c018">Family</span></h2><p class="hearth-panel-description" id="family-count"><span data-i18n="s_99ac244adf21">Load a save to see your family.</span></p></div>
               <div class="hearth-toolbar-side"><button type="button" class="hearth-proof-button" id="family-add"><span data-i18n="s_338662f7a3f2">Add family member</span></button><button type="button" class="hearth-proof-button" id="family-refresh"><span data-i18n="s_56e3badc4e6c">Refresh</span></button></div>
             </div>
-            <div class="wf-family-tree" id="family-tree"></div>
+            <div class="wf-family-tree" id="family-tree" data-pad-grid></div>
             <!-- DHUB-110: other mods' gallery under the tree (DovahHeraldry's arms of everyone else given arms). -->
             <div class="wf-module-sections wf-family-gallery" id="family-gallery" data-module-sections="familyGallery" hidden></div>
             <p class="wf-family-message" id="family-message" role="status" aria-live="polite"></p>
@@ -14487,6 +14487,21 @@
     // its row never strands the highlight when the next row's controls sit further left. Left /
     // Right stay in the row. After A on a dropdown or number, Left / Right change it and Up / Down
     // still leave it for the next row.
+    // The row rule for Up / Down: the nearest row above or below in root, and in it whichever control is closest
+    // across (null: nothing that way).
+    function rowPick(root, current, down) {
+      const rect = current.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const across = function (item) { return Math.abs(item.r.left + item.r.width / 2 - x); };
+      const beyond = navCandidates(root).filter(function (e) { return e !== current; })
+        .map(function (element) { return { element: element, r: element.getBoundingClientRect() }; })
+        .filter(function (item) { return down ? item.r.top >= rect.bottom - 2 : item.r.bottom <= rect.top + 2; });
+      if (!beyond.length) return null;
+      const nearest = beyond.reduce(function (a, b) { return (down ? b.r.top < a.r.top : b.r.bottom > a.r.bottom) ? b : a; });
+      const row = beyond.filter(function (item) { return item.r.top < nearest.r.bottom - 2 && item.r.bottom > nearest.r.top + 2; });
+      return row.reduce(function (a, b) { return across(b) < across(a) ? b : a; }).element;
+    }
+
     function navigateRows(rowsRoot, current, direction) {
       const rect = current.getBoundingClientRect();
       const items = navCandidates(rowsRoot).filter(function (e) { return e !== current; })
@@ -14495,13 +14510,8 @@
       const across = function (item) { return Math.abs(item.r.left + item.r.width / 2 - x); };
       let pick = null;
       if (direction === 'up' || direction === 'down') {
-        const down = direction === 'down';
-        const beyond = items.filter(function (item) { return down ? item.r.top >= rect.bottom - 2 : item.r.bottom <= rect.top + 2; });
-        if (beyond.length) {
-          const nearest = beyond.reduce(function (a, b) { return (down ? b.r.top < a.r.top : b.r.bottom > a.r.bottom) ? b : a; });
-          const row = beyond.filter(function (item) { return item.r.top < nearest.r.bottom - 2 && item.r.bottom > nearest.r.top + 2; });
-          pick = row.reduce(function (a, b) { return across(b) < across(a) ? b : a; });
-        }
+        const element = rowPick(rowsRoot, current, direction === 'down');
+        pick = element ? { element: element } : null;
       } else {
         const right = direction === 'right';
         const inRow = items.filter(function (item) {
@@ -14527,6 +14537,24 @@
       if (rowsRoot) {
         if (current === pageEditing && (direction === 'left' || direction === 'right')) return false;
         return navigateRows(rowsRoot, current, direction);
+      }
+      // DHUB-122: everywhere else, Up / Down go by rows too, within the panel the control is in: lists go to their
+      // next entry as before; otherwise the nearest row above or below and its control closest across, so a wide
+      // control (Follower Control's "Relax in safe places") never strands the highlight over narrow ones. Up / Down
+      // also leave a dropdown or number being edited, as on Settings. Left / Right are unchanged (they still cross
+      // between panels), and a real 2D layout ([data-pad-grid]) keeps the column rule below.
+      const vertical = direction === 'up' || direction === 'down';
+      const rowsPanel = vertical && !(question && !question.hidden) && !current.closest('[data-pad-grid]') && current.closest('.hearth-panel');
+      if (rowsPanel) {
+        const neighbour = current === pageEditing ? null : listNeighbour(current, direction === 'down');
+        const next = neighbour && rowsPanel.contains(neighbour) ? neighbour : rowPick(rowsPanel, current, direction === 'down');
+        if (next) { moveHighlight(next); return true; }
+        if (current === pageEditing) {
+          // Nothing that way while editing: Up goes to the page's tab, Down stays; neither changes the value.
+          const tab = direction === 'up' && document.querySelector('.hearth-route-tab.is-active');
+          if (tab) moveHighlight(tab);
+          return true;
+        }
       }
       if (current === pageEditing) return false;
       const container = question && !question.hidden ? question : current.closest('[data-route-panel]');
