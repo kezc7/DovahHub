@@ -1,3 +1,10 @@
+# 0.99.7-beta
+Release candidate. Everything in 0.99.6-beta, and:
+- The D-pad on every page (DHUB-122): Up and Down go by rows everywhere, as Settings has since 0.99.2. On Integrations > Follower Control, Down no longer stops at "Relax in safe places" (a wide dropdown over narrow ones). After A on a dropdown or number, Left and Right change it and Up and Down leave it for the next row, on every page. Left and Right are as before. Relationships, the skill sky and the family tree keep their column moves.
+- Known limits:
+  - Inside an interior that isn't loaded, the door out may not be known; the Location picture uses the location's map marker instead.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.6-beta
 Release candidate. Everything in 0.99.5-beta, and:
 - People, Location (DHUB-121): the picture is now a crop of DovahHub's own map of that world, centred on where the person is, with a pin. Inside, it shows the door out of that interior, with the interior named under the picture; failing that, their location's own map marker. With nowhere known (a dragon's "Unknown location"), or a world DovahHub has no map of, there's no picture and no Show on Map. The Map's location details use the same crop. The stock location pictures are gone.
