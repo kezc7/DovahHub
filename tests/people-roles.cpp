@@ -75,12 +75,17 @@ int main()
     CHECK(!ShowsAsItem("Missing Name", "Missing Name"));
     CHECK(ShownPrice(25) == 25 && ShownPrice(0) == 0 && ShownPrice(-1) == -1 && ShownPrice(-7) == -1);
 
-    // DHUB-130: with DFC, exactly its party; without, the follower faction and the teammate flag together.
-    CHECK(InParty(true, true, false, -1));
-    CHECK(!InParty(true, false, true, 0));          // DFC says no: a teammate with a follower rank still isn't in the party
-    CHECK(InParty(false, false, true, 0));
-    CHECK(!InParty(false, false, true, -1));        // a teammate flag alone
-    CHECK(!InParty(false, false, false, 2));        // a leftover faction rank alone
+    // DHUB-130: DFC's own verdict when it serves API 4; an older DFC's party and the followers it lists but doesn't hold;
+    // without DFC, the follower faction and the teammate flag together.
+    DfcFollow v4{ 4, true, false, false };
+    CHECK(Following(v4, false, -1));                                   // Serana, following with her own AI
+    CHECK(!Following(DfcFollow{ 4, false, true, true }, true, 0));     // Denise, a steward now: DFC's verdict wins over all
+    CHECK(Following(DfcFollow{ 3, false, true, false }, false, -1));   // an older DFC: its party
+    CHECK(Following(DfcFollow{ 3, false, false, true }, false, -1));   // or one it lists but doesn't hold
+    CHECK(!Following(DfcFollow{ 1, false, false, false }, true, 0));   // an older DFC says no: a teammate with a rank isn't enough
+    CHECK(Following(DfcFollow{}, true, 0));                            // no DFC: teammate and follower faction
+    CHECK(!Following(DfcFollow{}, true, -1));                          // a teammate flag alone
+    CHECK(!Following(DfcFollow{}, false, 2));                          // a leftover faction rank alone
 
     std::cout << "PASS people roles: effect text with the game's numbers, Find Item matching, training tiers, Track on map hiding and showing quests; Lover only from rank, marriage or choice; built-in ranks kept; real items only; DFC's party" << std::endl;
     return 0;

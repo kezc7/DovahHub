@@ -32,7 +32,11 @@ assert(/item\.value >= 0 \? nlohmann::json\(item\.value\) : nlohmann::json\(null
 // DHUB-130: Companions and People's Following tag: DFC's party, or the follower faction and the teammate flag together.
 const facegen = read('src/hub/FaceGen.inc');
 assert(/const bool following = InPlayerParty\(actor\);/.test(facegen) && /row\.following = InPlayerParty\(actor\);/.test(nearby), 'both use the party rule');
-assert(/dfc->IsInParty\(a_actor->GetFormID\(\)\)/.test(inc) && /GetFactionRank\(set\.currentFollower, false\)/.test(inc), 'DFC\'s party, else CurrentFollowerFaction rank');
+assert(/DFC_API::RequestApi4\(\); v4 && v4->IsFollowingPlayer\) \{\s*dfc\.api = 4;\s*dfc\.verdict = v4->IsFollowingPlayer\(id\);/.test(inc), 'DFC\'s own verdict first (API 4)');
+assert(/dfc\.inParty = v1->IsInParty\(id\);\s*dfc\.notImported = !dfc\.inParty && DfcNotImported\(v1\)\.contains\(id\);/.test(inc) && /member\.value\("imported", true\)\) continue;/.test(inc),
+  'an older DFC: its party and the followers it lists but doesn\'t hold');
+assert(/GetFactionRank\(set\.currentFollower, false\)/.test(inc) && !/GetFollowerKind/.test(inc), 'without DFC the follower faction; never GetFollowerKind for this');
+assert(/IsFollowingPlayer\)\(std::uint32_t formID\);/.test(read('src/api/DFC_API.h')), 'DFC_API.h is version 4\'s (DFC 250bc0a)');
 assert(!/RemoveItem|AddObjectToContainer|AddItem|PickUpObject|Activate\(|DropObject|Barter|PlayerCharacter::GetSingleton\(\)->Add/.test(inc), 'nothing is taken, moved or bought');
 assert(/if \(!object \|\| count <= 0 \|\| object->GetFormType\(\) == RE::FormType::LeveledItem\) continue;[\s\S]{0,200}object->IsGold\(\)[\s\S]{0,200}entry->IsQuestObject\(\)\) continue;/.test(inc), 'gold apart, quest items left out');
 assert(/a_object->GetFormType\(\) == RE::FormType::Ingredient\) return out;/.test(inc), 'ingredients show no effects');

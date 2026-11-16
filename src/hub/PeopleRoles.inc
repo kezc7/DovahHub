@@ -113,16 +113,48 @@
         return out;
     }
 
-    // DHUB-130: in the player's party: DFC's party when DFC is installed, otherwise CurrentFollowerFaction (rank 0 or
-    // above) and a player teammate. Companions and People's Following tag use this.
+    // DHUB-130: an older DFC's (API 1 to 3) followers it lists but doesn't hold: GetPartyJson's "members" with
+    // "imported":false, read at most every quarter second (one Companions or People refresh asks for many people).
+    // Game thread only.
+    const std::set<RE::FormID>& DfcNotImported(const DFC_API::DFCApi1* a_dfc)
+    {
+        static std::set<RE::FormID> ids;
+        static std::chrono::steady_clock::time_point read{};
+        const auto now = std::chrono::steady_clock::now();
+        if (now - read < std::chrono::milliseconds(250)) return ids;
+        read = now;
+        ids.clear();
+        const char* text = a_dfc && a_dfc->GetPartyJson ? a_dfc->GetPartyJson() : nullptr;
+        const auto party = nlohmann::json::parse(text ? text : "", nullptr, false);
+        if (party.is_object() && party.contains("members") && party["members"].is_array()) {
+            for (const auto& member : party["members"]) {
+                if (!member.is_object() || member.value("imported", true)) continue;
+                const auto id = member.value("id", std::string());
+                if (id.size() == 8 && id.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos) ids.insert(static_cast<RE::FormID>(std::stoul(id, nullptr, 16)));
+            }
+        }
+        return ids;
+    }
+
+    // DHUB-130: following the player, for Companions and People's Following tag: DFC's own verdict (API 4,
+    // IsFollowingPlayer), an older DFC's party and the followers it lists but doesn't hold, or without DFC
+    // CurrentFollowerFaction (rank 0 or above) and a player teammate. Game thread.
     bool InPlayerParty(RE::Actor* a_actor)
     {
         if (!a_actor) return false;
-        const auto* dfc = DFC_API::RequestApi();
-        const bool hasDfc = dfc && dfc->IsInParty;
+        DovahHub::PeopleRoles::DfcFollow dfc;
+        const auto id = a_actor->GetFormID();
+        if (const auto* v4 = DFC_API::RequestApi4(); v4 && v4->IsFollowingPlayer) {
+            dfc.api = 4;
+            dfc.verdict = v4->IsFollowingPlayer(id);
+        } else if (const auto* v1 = DFC_API::RequestApi(); v1 && v1->IsInParty) {
+            dfc.api = 1;
+            dfc.inParty = v1->IsInParty(id);
+            dfc.notImported = !dfc.inParty && DfcNotImported(v1).contains(id);
+        }
         const auto& set = RoleFactions();
         const int rank = set.currentFollower ? a_actor->GetFactionRank(set.currentFollower, false) : -1;
-        return DovahHub::PeopleRoles::InParty(hasDfc, hasDfc && dfc->IsInParty(a_actor->GetFormID()), a_actor->IsPlayerTeammate(), rank);
+        return DovahHub::PeopleRoles::Following(dfc, a_actor->IsPlayerTeammate(), rank);
     }
 
     RE::TESQuest* TrackQuest()

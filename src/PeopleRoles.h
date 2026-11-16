@@ -107,12 +107,24 @@ namespace DovahHub::PeopleRoles
     // A price to show, or -1 for none: the game reads a negative value for things it can't price.
     inline std::int32_t ShownPrice(std::int32_t a_value) { return a_value >= 0 ? a_value : -1; }
 
-    // DHUB-130: who is in the player's party. With Dovah Follower Control installed, exactly DFC's party. Without it,
-    // someone in CurrentFollowerFaction at rank 0 or above who is also a player teammate; a leftover rank or teammate
-    // flag alone isn't enough. a_followerRank: -1 or less when not in the faction.
-    inline bool InParty(bool a_dfc, bool a_dfcInParty, bool a_teammate, int a_followerRank)
+    // DHUB-130: whether someone is following the player, for Companions and People's Following tag.
+    //  - DFC with API version 4: its one verdict, IsFollowingPlayer (its party, and followers it doesn't hold that follow
+    //    the player now, such as Serana and Inigo; never someone with a job of their own now, such as a steward).
+    //  - An older DFC (versions 1 to 3): its party (IsInParty), or a "members" entry of GetPartyJson with
+    //    "imported":false (a follower DFC lists but doesn't hold).
+    //  - No DFC: a player teammate in CurrentFollowerFaction at rank 0 or above; a leftover rank or teammate flag alone
+    //    isn't enough. a_followerRank: -1 or less when not in the faction.
+    struct DfcFollow
     {
-        if (a_dfc) return a_dfcInParty;
+        int api = 0;              // the newest DFC_API version DFC serves: 0 when DFC isn't installed
+        bool verdict = false;     // version 4: IsFollowingPlayer
+        bool inParty = false;     // versions 1 to 3: IsInParty
+        bool notImported = false; // versions 1 to 3: listed in GetPartyJson with "imported":false
+    };
+    inline bool Following(const DfcFollow& a_dfc, bool a_teammate, int a_followerRank)
+    {
+        if (a_dfc.api >= 4) return a_dfc.verdict;
+        if (a_dfc.api >= 1) return a_dfc.inParty || a_dfc.notImported;
         return a_teammate && a_followerRank >= 0;
     }
 
