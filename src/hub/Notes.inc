@@ -219,13 +219,16 @@
         const std::string rank = ExtractJsonStringField(a_payload, "rank");
         const bool hasExcluded = std::string_view(a_payload ? a_payload : "").find("\"excluded\"") != std::string_view::npos;
         const bool excluded = ExtractJsonBoolField(a_payload, "excluded", false);
+        // DHUB-128: where the save came from: a click, a key, a controller press, or the page on its own.
+        std::string source = ExtractJsonStringField(a_payload, "source");
+        if (source != "click" && source != "keyboard" && source != "controller" && source != "page") source = "unknown";
         if (id.empty() || id.front() == '#' || id.find_first_of("\t\r\n") != std::string::npos ||
             (!rank.empty() && !IsRelationshipRankName(rank) && !IsValidCustomRankName(rank))) {
             logger::warn("DovahHub: person choice rejected (id or rank malformed)");
             return;
         }
         const auto generation = g_characterGeneration.load();
-        DovahHub::GameThread::Defer([id, hasRank, rank, hasExcluded, excluded, generation]() {
+        DovahHub::GameThread::Defer([id, hasRank, rank, hasExcluded, excluded, generation, source]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             LoadPersonPrefs();
             if (hasRank && !rank.empty() && !IsKnownRank(rank)) {
@@ -245,8 +248,8 @@
                 g_personPrefs[id] = prefs;
             }
             SavePersonPrefs();
-            logger::info("DovahHub: {}: relationship {}, {}", id, prefs.rank.empty() ? "the game's own" : prefs.rank,
-                         prefs.excluded ? "excluded" : "listed");
+            logger::info("DovahHub: {}: relationship {}, {} (from {})", id, prefs.rank.empty() ? "the game's own" : prefs.rank,
+                         prefs.excluded ? "excluded" : "listed", source);
         });
     }
 

@@ -58,15 +58,74 @@ module.exports = async function () {
   const card = Array.from(document.querySelectorAll('#relationship-body [data-id], #relationship-body button')).find(c => c.textContent.includes('Delphine') && !c.textContent.includes('Hoth'));
   if (card) card.click();
   await wait(80);
-  const select = Array.from(document.querySelectorAll('[data-route-panel="relationships"] .wf-rank-select')).find(s => s.dataset.rankFor === 'Skyrim.esm|13485');
-  check(!!select, 'Delphine\'s rank picker');
-  select.value = '__new';
-  select.dispatchEvent(new Event('change'));
-  const form = select.closest('.wf-rank-picker').querySelector('.wf-rank-new');
+  const rankButton = () => Array.from(document.querySelectorAll('[data-route-panel="relationships"] .wf-rank-select')).find(b => b.dataset.rankFor === 'Skyrim.esm|13485');
+  let select = rankButton();
+  check(!!select && select.tagName === 'BUTTON', 'Delphine\'s rank is a button that opens a list, not a <select>');
+  const saves = () => calls.filter(c => c.name === 'prefs').length;
+  // DHUB-128: nothing but an explicit choice saves a rank. The wheel over it, arrow keys, typed letters, [ and ],
+  // re-selecting people, focus moving and re-renders: no save.
+  select.focus();
+  for (let i = 0; i < 6; ++i) select.dispatchEvent(new WheelEvent('wheel', { deltaY: i % 2 ? -120 : 120, bubbles: true, cancelable: true }));
+  for (const key of ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'a', 'A', 'f', 'l', 'PageDown', 'End']) {
+    select.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    select.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+  }
+  for (const key of ['[', ']', '[', ']']) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await wait(40);
+  }
+  document.querySelector('.hearth-route-tab[data-route="relationships"]').click();
+  await wait(60);
+  for (const name of ['Hoth', 'Delphine', 'Ysolda', 'Delphine']) {
+    const pick = Array.from(document.querySelectorAll('#relationship-body [data-id], #relationship-body button')).find(c => c.textContent.includes(name) && !c.classList.contains('wf-rank-select'));
+    if (pick) pick.click();
+    await wait(50);
+  }
+  window.dovahhubSetPeople({ people, customRanks: ['Besties'], rankOrder: ['Besties'] });
+  await wait(80);
+  select = rankButton();
+  if (select) {
+    select.focus();
+    // A controller's stick and D-pad over it (the pad feeds as a standard gamepad).
+    if (window.__dovahhubPad) {
+      for (const mask of [0x0001, 0x0002, 0x0004, 0x0008, 0]) { window.__dovahhubPad(mask, 0, 0, 0, 0, 0, mask ? 32767 : 0); await wait(40); }
+    }
+  }
+  check(saves() === 0, 'the wheel, arrow keys, letters, [ ], re-selecting people, a re-render and the pad saved nothing (' + saves() + ' saves)');
+  // Opening the list and closing it without a choice saves nothing either.
+  select = rankButton();
+  select.click();
+  await wait(40);
+  check(!!document.querySelector('.wf-rank-menu'), 'pressing it opens the list');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await wait(40);
+  check(!document.querySelector('.wf-rank-menu') && saves() === 0, 'arrows move in the open list, Escape closes it: no save');
+  // An explicit choice saves, once, and says it came from a click.
+  rankButton().click();
+  await wait(40);
+  const ally = Array.from(document.querySelectorAll('.wf-rank-menu .wf-select-option')).find(o => o.dataset.rankValue === 'Ally');
+  ally.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));  // a real mouse click starts with a press
+  ally.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await wait(60);
+  const chosen = calls.filter(c => c.name === 'prefs');
+  check(chosen.length === 1 && chosen[0].payload.rank === 'Ally' && chosen[0].payload.id === 'Skyrim.esm|13485', 'choosing Ally saves it, once');
+  check(chosen[0].payload.source === 'click', 'the save says it came from a click (' + chosen[0].payload.source + ')');
+  calls.length = 0;
+  window.dovahhubSetPeople({ people, customRanks: ['Besties'], rankOrder: ['Besties'] });
+  await wait(80);
+  // New rank... from the list: the form, and a new rank that moves nobody.
+  rankButton().click();
+  await wait(40);
+  Array.from(document.querySelectorAll('.wf-rank-menu .wf-select-option')).find(o => o.dataset.rankValue === '__new').click();
+  await wait(40);
+  const form = rankButton().closest('.wf-rank-picker').querySelector('.wf-rank-new');
+  check(!form.hidden, 'New rank... opens the name box');
   form.querySelector('input').value = 'Old friends';
   form.querySelector('button').click();
   await wait(80);
-  check(!calls.some(c => c.name === 'prefs'), 'making a rank from Delphine\'s page did not move her into it');
+  check(!calls.some(c => c.name === 'prefs'), 'making a rank from Delphine\'s picker did not move her into it');
   check(count('Friend') === 2 && count('Old friends') === 0, 'she is still a Friend, and the new rank is empty (Friends: ' + count('Friend') + ')');
   document.querySelector('.hearth-route-tab[data-route="people"]').click();
   await wait(80);

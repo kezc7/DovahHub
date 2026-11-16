@@ -9517,7 +9517,8 @@
       }
       if (Object.prototype.hasOwnProperty.call(changes, 'excluded')) person.excluded = changes.excluded;
       if (typeof window.dovahhubSetPersonPrefs === 'function') {
-        window.dovahhubSetPersonPrefs(JSON.stringify(Object.assign({ id: person.id }, changes)));
+        // DHUB-128: with where it came from, for DovahHub.log.
+        window.dovahhubSetPersonPrefs(JSON.stringify(Object.assign({ id: person.id, source: inputSource() }, changes)));
       }
       renderPeopleList();
       renderRelationshipList();
@@ -9577,14 +9578,108 @@
       if (shownPersonDetails) showPersonRelationship(shownPersonDetails);
     }
 
+    // DHUB-128: which input a save came from, for DovahHub.log: the last mouse press, key or controller action within a
+    // moment, otherwise the page itself.
+    const lastInput = { kind: 'page', at: 0 };
+    document.addEventListener('pointerdown', function () { lastInput.kind = 'click'; lastInput.at = Date.now(); }, true);
+    document.addEventListener('keydown', function () { lastInput.kind = 'keyboard'; lastInput.at = Date.now(); }, true);
+    if (window.MeridianInput && typeof window.MeridianInput.onAction === 'function') {
+      window.MeridianInput.onAction(function (event) {
+        if (event && (event.phase === 'press' || event.phase === 'repeat')) { lastInput.kind = 'controller'; lastInput.at = Date.now(); }
+      });
+    }
+    function inputSource() { return Date.now() - lastInput.at < 1500 ? lastInput.kind : 'page'; }
+
+    // DHUB-128: a rank list opened from a person's rank button. Only choosing an option (a click on it, Enter, or A)
+    // calls back; Escape, B, a press outside or the page moving closes it without a change.
+    let rankList = null;
+    function closeRankList(refocus) {
+      if (!rankList) return;
+      const list = rankList;
+      rankList = null;
+      if (list.dispose) list.dispose();
+      list.menu.remove();
+      list.owner.classList.remove('is-open');
+      if (refocus && document.contains(list.owner)) moveHighlight(list.owner);
+    }
+    function openRankList(owner, choices, current, onChoose) {
+      closeRankList(false);
+      const menu = document.createElement('div');
+      menu.className = 'wf-select-menu wf-rank-menu';
+      menu.setAttribute('role', 'listbox');
+      let first = null;
+      choices.forEach(function (choice) {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.className = 'wf-select-option' + (choice.value === current ? ' is-selected' : '');
+        option.setAttribute('role', 'option');
+        option.setAttribute('aria-selected', choice.value === current ? 'true' : 'false');
+        option.dataset.rankValue = choice.value;
+        DovahHubI18n.setText(option, choice.label);
+        option.addEventListener('click', function () {
+          closeRankList(false);
+          onChoose(choice.value);
+        });
+        menu.appendChild(option);
+        if (choice.value === current) first = option;
+      });
+      document.body.appendChild(menu);
+      owner.classList.add('is-open');
+      const rect = owner.getBoundingClientRect();
+      menu.style.minWidth = rect.width + 'px';
+      menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+      const below = window.innerHeight - rect.bottom - 8;
+      if (menu.scrollHeight <= below || below >= rect.top - 8) {
+        menu.style.top = (rect.bottom + 2) + 'px';
+        menu.style.maxHeight = Math.max(120, below - 2) + 'px';
+      } else {
+        menu.style.maxHeight = Math.max(120, rect.top - 10) + 'px';
+        menu.style.top = Math.max(8, rect.top - 2 - Math.min(menu.scrollHeight, rect.top - 10)) + 'px';
+      }
+      rankList = { menu: menu, owner: owner, dispose: null };
+      const start = first || menu.firstChild;
+      if (window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
+        rankList.dispose = window.MeridianInput.attachNavigation({ root: menu, initialFocus: start, onBack: function () { closeRankList(true); return true; } });
+      }
+      start.focus({ preventScroll: true });
+      start.scrollIntoView({ block: 'nearest' });
+    }
+    // Keyboard in the open list: arrows move between options (never choose), Enter chooses, Escape or Tab closes.
+    window.addEventListener('keydown', function (event) {
+      if (!rankList) return;
+      const options = Array.from(rankList.menu.children);
+      const at = options.indexOf(document.activeElement);
+      const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[event.key];
+      if (step) options[Math.max(0, Math.min(options.length - 1, (at < 0 ? 0 : at) + step))].focus();
+      else if (event.key === 'Home') options[0].focus();
+      else if (event.key === 'End') options[options.length - 1].focus();
+      else if (event.key === 'Escape' || event.key === 'Tab') closeRankList(true);
+      else if (event.key === 'Enter' || event.key === ' ') { if (at >= 0) options[at].click(); }
+      else return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+    document.addEventListener('mousedown', function (event) {
+      if (rankList && !rankList.menu.contains(event.target) && event.target !== rankList.owner) closeRankList(false);
+    }, true);
+    window.addEventListener('resize', function () { closeRankList(false); });
+    document.addEventListener('scroll', function (event) { if (rankList && !rankList.menu.contains(event.target)) closeRankList(false); }, true);
+    new MutationObserver(function () { if (rankList && !document.contains(rankList.owner)) closeRankList(false); })
+      .observe(document.body, { childList: true, subtree: true });
+
     // Any rank for this person: the default, the game's ladder, or one of
     // yours; "New rank..." names a new one.
     function personRankPicker(person) {
       const wrap = document.createElement('div');
       wrap.className = 'wf-rank-picker';
-      const select = document.createElement('select');
+      // DHUB-128: a button that opens the list, not a <select>. A rank changes only when an option is chosen in the open
+      // list (a click, Enter, or A): the mouse wheel, arrow keys, typed letters, the stick, focus moving and re-renders
+      // never change it.
+      const select = document.createElement('button');
+      select.type = 'button';
       select.className = 'hearth-select wf-rank-select';
       select.dataset.rankFor = person.id;
+      select.setAttribute('aria-haspopup', 'listbox');
       DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_797d9e5b6846", [person.name]));
       const label = document.createElement('label');
       label.className = 'wf-rank-label';
@@ -9592,26 +9687,21 @@
       DovahHubI18n.setText(title, DovahHubI18n.message("s_dd48a1149548"));
       label.append(title, select);
       // Changing rank rebuilds the profile. Keep keyboard/controller focus
-      // on this person's replacement dropdown, on the same page only.
+      // on this person's replacement button, on the same page only.
       const restoreFocus = function (panel) {
         const next = panel && Array.from(panel.querySelectorAll('.wf-rank-select')).find(function (item) {
           return item.dataset.rankFor === person.id;
         });
         if (next && !panel.hidden) moveHighlight(next);
       };
-      const option = function (parent, value, label) {
-        const o = document.createElement('option');
-        o.value = value;
-        DovahHubI18n.setText(o, label);
-        parent.appendChild(o);
-      };
-      option(select, '', DovahHubI18n.message("s_1c40ad9feeda", [defaultRank(person)]));
-      const ranks = document.createElement('optgroup');
-      ranks.label = P('Ranks, highest first');
-      rankOrder.forEach(function (r) { option(ranks, r, customRanks.includes(r) ? DovahHubI18n.message("s_c0ffca174ec2", [r]) : r); });
-      select.appendChild(ranks);
-      option(select, '__new', DovahHubI18n.message("s_697ffd4e013a"));
-      select.value = person.relationshipAuto ? person.relationship : '';
+      // The choices: the default, then every rank highest first, then "New rank...".
+      const choices = [{ value: '', label: DovahHubI18n.message("s_1c40ad9feeda", [defaultRank(person)]) }];
+      rankOrder.forEach(function (r) { choices.push({ value: r, label: customRanks.includes(r) ? DovahHubI18n.message("s_c0ffca174ec2", [r]) : r }); });
+      choices.push({ value: '__new', label: DovahHubI18n.message("s_697ffd4e013a") });
+      const current = person.relationshipAuto ? person.relationship : '';
+      const shownChoice = choices.find(function (c) { return c.value === current; }) || choices[0];
+      DovahHubI18n.setText(select, shownChoice.label);
+      select.dataset.value = current;
       const form = document.createElement('div');
       form.className = 'wf-rank-new';
       form.hidden = true;
@@ -9631,18 +9721,19 @@
       const say = document.createElement('small');
       say.className = 'wf-rank-say';
       form.append(input, add, cancel, say);
-      select.addEventListener('change', function () {
-        if (select.value === '__new') {
+      const choose = function (value) {
+        if (value === '__new') {
           form.hidden = false;
           input.focus();
           return;
         }
         form.hidden = true;
-        const value = select.value;
+        if (value === current) { moveHighlight(select); return; }
         const panel = wrap.closest('[data-route-panel]');
         setPersonPrefs(person, { rank: !value || value === defaultRank(person) ? '' : value });
         restoreFocus(panel);
-      });
+      };
+      select.addEventListener('click', function () { openRankList(select, choices, current, choose); });
       const submit = function () {
         const panel = wrap.closest('[data-route-panel]');
         const problem = addCustomRank(person, input.value);
@@ -9655,7 +9746,6 @@
       });
       cancel.addEventListener('click', function () {
         form.hidden = true;
-        select.value = person.relationshipAuto ? person.relationship : '';
         moveHighlight(select);
       });
       wrap.append(label, form);
