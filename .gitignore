@@ -10,3 +10,8 @@ tools/fonts/
 # scripts/esp.ps1's pinned Spriggit and .NET SDK, when no sibling repository has them
 tools/.spriggit/
 tools/.dotnet/
+# DHUB-133: MSVC dependency files that a sibling build drops here. xmake checks cl's /sourceDependencies flag with a
+# path in its temporary folder and splits the flag at spaces; a build whose temporary folder is under
+# "<projects>\DovahHub <name>" (a folder name with a space) has cl write the check's .json into this folder.
+/_*.c.json
+/_*.cpp.json
