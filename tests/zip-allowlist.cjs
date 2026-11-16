@@ -19,6 +19,17 @@ for (const name of ['CommonLibSSE-NG', 'nlohmann/json', 'miniz', 'cpp-httplib', 
   assert(new RegExp('-{78}\\r?\\n\\r?\\n' + name.replace(/[/.]/g, '\\$&') + '\\r?\\n').test(notices), name + ' has its section');
 }
 assert.equal((notices.match(/Permission is hereby granted/g) || []).length, 8, 'each MIT licence in full');
+// TEAM-RULES: the CommonLibSSE-NG licence is the one of the commit DovahHub is built against (the submodule's pin),
+// named, and quoted exactly. A new pin fails this until the notices are made again from it.
+const pin = spawnSync('git', ['ls-tree', 'HEAD', 'lib/commonlibsse-ng'], { encoding: 'utf8' }).stdout.split(/\s+/)[2];
+assert(/^[0-9a-f]{40}$/.test(pin), 'the CommonLibSSE-NG pin is read');
+assert(notices.includes('Built against commit ' + pin + '.'), 'the notices name the pinned commit ' + pin);
+const flat = notices.replace(/\r\n/g, '\n');
+for (const file of ['EXCEPTIONS.md', 'COPYING', 'licenses/LICENSE-MIT']) {
+  const text = spawnSync('git', ['-C', 'lib/commonlibsse-ng', 'show', pin + ':' + file], { encoding: 'utf8' }).stdout.replace(/\r\n/g, '\n').replace(/^\n+|\n+$/g, '');
+  assert(text.length > 100 && flat.includes(text), file + ' at the pinned commit is quoted exactly');
+}
+assert(flat.includes('GPL-3.0-or-later WITH Modding Exception AND GPL-3.0 Linking'), 'and its licence named as its README names it');
 
 fs.mkdirSync('build', { recursive: true });
 const dir = fs.mkdtempSync(path.join('build', 'allowlist-test-'));
