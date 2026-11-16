@@ -24,6 +24,11 @@ assert(/StartsWith\(\$userHome, \[StringComparison\]::OrdinalIgnoreCase\)[\s\S]{
 assert(/xmake f -P \$root -y [^\n]*--vs=2022 /.test(release), 'configured for Visual Studio 2022');
 assert(/\$linkerMajor -ne 14 -or \$linkerMinor -lt 40 -or \$linkerMinor -gt 49\) \{\s*throw/.test(release) && release.indexOf('$linkerMajor') < release.indexOf('Write-ReleaseZip $stage $zip'), 'a DLL not linked by MSVC 14.4x is never zipped');
 assert(/xmake f -P \$root[^\n]*\n[\s\S]{0,200}xmake clean -P \$root[\s\S]{0,600}xmake build -P \$root -y -j 6/.test(release), 'configured, cleaned, then built');
+// TEAM-RULES: the lock file is never rewritten silently: committed before the configure, unchanged after it and after
+// the build, or the release stops.
+assert(!/git checkout -- xmake-requires\.lock/.test(release), 'the lock is never restored silently');
+assert.equal((release.match(/git -C \$root diff --quiet -- xmake-requires\.lock\s*if \(\$LASTEXITCODE -ne 0\) \{\s*throw/g) || []).length, 3, 'checked before and after the configure, and after the build');
+assert(release.indexOf('diff --quiet -- xmake-requires.lock') < release.indexOf('xmake f -P $root -y'), 'the first check comes before the configure');
 // TEAM-RULES: every object Visual Studio 2022's, by the DLL's Rich header, before anything is zipped.
 const rich = release.indexOf("python -I tools/rich-header.py (Join-Path $stage 'SKSE\\Plugins\\DovahHub.dll') --below 35700");
 assert(rich > 0 && rich < release.indexOf('Write-ReleaseZip $stage $zip') && /--below 35700\s*if \(\$LASTEXITCODE -ne 0\) \{\s*throw/.test(release), 'an object from VS 2026 (or no Rich header) stops the release before the zip');

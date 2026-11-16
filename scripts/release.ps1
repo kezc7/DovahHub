@@ -93,9 +93,20 @@ try {
         # whatever is newest: VS 2026 sits beside it, and its 14.5x DLLs need a newer Visual C++ runtime than many
         # players have. (--vs alone, as DovahStable: adding --toolchain=msvc changes every package's build hash, and
         # directxtk's rebuild then fails in its shader step on this PC. The linker check below holds the line.)
+        # TEAM-RULES: the release builds against the package recipes xmake-requires.lock pins. It must be committed
+        # as it is before the configure, and the configure (which installs packages) must not rewrite it: a recipe
+        # re-pin is committed on purpose with its reason, never taken silently.
+        git -C $root diff --quiet -- xmake-requires.lock
+        if ($LASTEXITCODE -ne 0) {
+            throw "xmake-requires.lock has uncommitted changes: review them (git diff xmake-requires.lock) and commit or restore them before releasing"
+        }
         xmake f -P $root -y -p windows -a x64 -m release --vs=2022 --skyrim_ae=y --skyrim_se=n --skyrim_vr=n
         if ($LASTEXITCODE -ne 0) {
             throw "xmake configuration failed ($LASTEXITCODE)"
+        }
+        git -C $root diff --quiet -- xmake-requires.lock
+        if ($LASTEXITCODE -ne 0) {
+            throw "xmake-requires.lock changed during the configure: review the change (git diff xmake-requires.lock) and commit or restore it before releasing"
         }
         Assert-NoWorktree -Path (Join-Path $root 'build') -Repo $root
         xmake clean -P $root
@@ -109,7 +120,10 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "xmake build failed ($LASTEXITCODE)"
         }
-        git checkout -- xmake-requires.lock 2>$null
+        git -C $root diff --quiet -- xmake-requires.lock
+        if ($LASTEXITCODE -ne 0) {
+            throw "xmake-requires.lock changed during the build: review the change (git diff xmake-requires.lock) and commit or restore it before releasing"
+        }
 
         # The build runs it too; run it again here so a release never ships past a failed pump check.
         xmake run -P $root dhub-pump-tests
