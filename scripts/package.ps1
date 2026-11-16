@@ -74,4 +74,29 @@ Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\*.svg') -Destination (Join-
 # DHUB-99: the home-screen icons, DovahHub's own emblem.
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\app-icon-*.png') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
 
+# TEAM-RULES: nothing staged may hold a user-folder path or the build user's name (the DLL records the paths the
+# compiler read). The same scan release.ps1 makes of the zip, on a scratch zip of what was staged here.
+$scanZip = Join-Path ([IO.Path]::GetDirectoryName($outputRoot)) ([IO.Path]::GetFileName($outputRoot) + '.user-scan.zip')
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+if (Test-Path -LiteralPath $scanZip) { Remove-Item -LiteralPath $scanZip -Force }
+$base = $outputRoot.TrimEnd('\') + '\'
+$archive = [IO.Compression.ZipFile]::Open($scanZip, [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in (Get-ChildItem -LiteralPath $outputRoot -Recurse -File | Sort-Object FullName)) {
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $file.FullName.Substring($base.Length).Replace('\', '/'), [IO.Compression.CompressionLevel]::Fastest)
+    }
+}
+finally {
+    $archive.Dispose()
+}
+try {
+    python -I (Join-Path $PSScriptRoot '..\tools\zip-user-scan.py') $scanZip
+    if ($LASTEXITCODE -ne 0) {
+        throw "something staged in $outputRoot names the build's user or a user folder, or the scan couldn't run ($LASTEXITCODE)"
+    }
+}
+finally {
+    Remove-Item -LiteralPath $scanZip -Force -ErrorAction SilentlyContinue
+}
+
 Write-Output "Packaged: $outputRoot"

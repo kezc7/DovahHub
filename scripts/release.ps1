@@ -1,9 +1,33 @@
-# Builds the release DLL, packages it and zips it as dist\DovahHub-v<version>.zip, then checks that the
-# packaged DLL's FileVersion and ProductVersion are the version in xmake.lua.
+# Builds the release DLL from clean, packages it and zips it as dist\DovahHub-v<version>.zip, then checks that the
+# packaged DLL's FileVersion and ProductVersion are the version in xmake.lua, and that no zip entry names a user
+# folder or the user who built it.
 # -RepackOnly zips the existing dist\DovahHub-v<version> folder again without building, so the DLL stays the same.
 param([switch]$RepackOnly)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+
+# TEAM-RULES (from DovahCamp's tools\build-release.ps1, DCAMP-12): the DLL records the paths the compiler read, and
+# xmake keeps its packages (spdlog and the rest) in its global folder, which is under the user's own folder unless it
+# is told otherwise. So the build uses a global folder outside it: XMAKE_GLOBALDIR when it is set, else
+# "xmake-global" at the top of this drive. The first build with a new folder fetches the packages again, at the
+# versions xmake-requires.lock pins.
+if (-not $env:XMAKE_GLOBALDIR) { $env:XMAKE_GLOBALDIR = Join-Path ([IO.Path]::GetPathRoot($root)) 'xmake-global' }
+$globalDir = [IO.Path]::GetFullPath($env:XMAKE_GLOBALDIR)
+$userHome = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\') + '\'
+if (($globalDir.TrimEnd('\') + '\').StartsWith($userHome, [StringComparison]::OrdinalIgnoreCase) -or $root.StartsWith($userHome, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "The build must not run from, or keep xmake's packages in, the user's own folder: its path would end up in the DLL"
+}
+# xmake keeps installed packages and their cache apart from its global folder (under the user's local app data by
+# default), and the compiler and linker write temporary files whose paths are recorded too. All of them go here.
+$env:XMAKE_GLOBALDIR = $globalDir
+$env:XMAKE_PKG_INSTALLDIR = Join-Path $globalDir 'packages'
+$env:XMAKE_PKG_CACHEDIR = Join-Path $globalDir 'cache'
+$buildTemp = Join-Path $globalDir 'tmp'
+$env:XMAKE_TMPDIR = $buildTemp
+$env:TMP = $buildTemp
+$env:TEMP = $buildTemp
+New-Item -ItemType Directory -Force -Path $globalDir, $env:XMAKE_PKG_INSTALLDIR, $env:XMAKE_PKG_CACHEDIR, $buildTemp | Out-Null
+"xmake global, package and temporary folders: $globalDir"
 
 # Every entry named with '/', as the zip format requires, whichever PowerShell runs this: Windows PowerShell 5.1's
 # Compress-Archive writes '\', and some installers then extract flat files with backslashes in their names.
@@ -58,6 +82,16 @@ try {
         }
     }
     else {
+        # AE only. Configured here, so the packages come from the folders above, then built from clean: nothing
+        # compiled before with another environment is linked in.
+        xmake f -P $root -y -p windows -a x64 -m release --skyrim_ae=y --skyrim_se=n --skyrim_vr=n
+        if ($LASTEXITCODE -ne 0) {
+            throw "xmake configuration failed ($LASTEXITCODE)"
+        }
+        xmake clean -P $root
+        if ($LASTEXITCODE -ne 0) {
+            throw "xmake clean failed ($LASTEXITCODE)"
+        }
         # xmake writes the version resource only when the generated .rc is missing, so an old one keeps an
         # old FileVersion through rebuilds.
         Get-ChildItem -Path 'build\.gens' -Recurse -Filter 'commonlib-plugin.rc' -ErrorAction SilentlyContinue | Remove-Item -Force
@@ -90,6 +124,13 @@ try {
     python tools/pex-header.py check --allow-none $zip
     if ($LASTEXITCODE -ne 0) {
         throw "the .pex header check failed on $zip ($LASTEXITCODE)"
+    }
+    # TEAM-RULES: no entry, binaries included, may hold a user-folder path or the name of whoever ran this build.
+    # The tool (DovahCamp's, tools/SOURCE) reads the name from the environment and never writes it down.
+    python -I tools/zip-user-scan.py $zip
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item -LiteralPath $zip -Force
+        throw "an entry in $zip names the build's user or a user folder, or the scan couldn't run ($LASTEXITCODE); the zip was deleted"
     }
 
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $stage 'SKSE\Plugins\DovahHub.dll'))

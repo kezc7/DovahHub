@@ -11,3 +11,5 @@ xmake-requires.lock text eol=lf
 # DovahFollowerControl's .pex header tools (TEAM-RULES): copied byte for byte and pinned by hash in tools/SOURCE.
 tools/pex-header.py -text
 tools/test-pex-header.py -text
+# DovahCamp's zip user scan (TEAM-RULES, FR-REL-01): the same.
+tools/zip-user-scan.py -text
