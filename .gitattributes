@@ -13,3 +13,4 @@ tools/pex-header.py -text
 tools/test-pex-header.py -text
 # DovahCamp's zip user scan (TEAM-RULES, FR-REL-01): the same.
 tools/zip-user-scan.py -text
+tools/rich-header.py -text

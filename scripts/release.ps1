@@ -8,11 +8,12 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 
 # TEAM-RULES (from DovahCamp's tools\build-release.ps1, DCAMP-12): the DLL records the paths the compiler read, and
 # xmake keeps its packages (spdlog and the rest) in its global folder, which is under the user's own folder unless it
-# is told otherwise. So the build uses a global folder outside it: XMAKE_GLOBALDIR when it is set, else
-# "xmake-global" at the top of this drive. The first build with a new folder fetches the packages again, at the
-# versions xmake-requires.lock pins.
-if (-not $env:XMAKE_GLOBALDIR) { $env:XMAKE_GLOBALDIR = Join-Path ([IO.Path]::GetPathRoot($root)) 'xmake-global' }
-$globalDir = [IO.Path]::GetFullPath($env:XMAKE_GLOBALDIR)
+# is told otherwise. So the build uses a global folder outside it, DovahHub's own: "xmake-global\DovahHub" at the top
+# of this drive, whatever XMAKE_GLOBALDIR says. A folder shared between the suite's mods deadlocked configures when
+# several built at once, and held packages another Visual Studio had built (TEAM-RULES, 16 Nov). The first build
+# with a new folder fetches the packages again, at the versions xmake-requires.lock pins, and builds them with
+# Visual Studio 2022.
+$globalDir = [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetPathRoot($root)) 'xmake-global\DovahHub'))
 $userHome = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\') + '\'
 if (($globalDir.TrimEnd('\') + '\').StartsWith($userHome, [StringComparison]::OrdinalIgnoreCase) -or $root.StartsWith($userHome, [StringComparison]::OrdinalIgnoreCase)) {
     throw "The build must not run from, or keep xmake's packages in, the user's own folder: its path would end up in the DLL"
@@ -27,6 +28,9 @@ $env:XMAKE_TMPDIR = $buildTemp
 $env:TMP = $buildTemp
 $env:TEMP = $buildTemp
 New-Item -ItemType Directory -Force -Path $globalDir, $env:XMAKE_PKG_INSTALLDIR, $env:XMAKE_PKG_CACHEDIR, $buildTemp | Out-Null
+# TEAM-RULES: with NoDefaultCurrentDirectoryInExePath set, DirectXTK's package build can't find its own
+# CompileShaders.cmd, and installing the packages fails (directxtk, and spdlog with it) with an empty log.
+Remove-Item Env:NoDefaultCurrentDirectoryInExePath -ErrorAction SilentlyContinue
 "xmake global, package and temporary folders: $globalDir"
 
 # Every entry named with '/', as the zip format requires, whichever PowerShell runs this: Windows PowerShell 5.1's
@@ -125,6 +129,13 @@ try {
         throw "DovahHub.dll was linked by MSVC $linkerMajor.$linkerMinor, not Visual Studio 2022's 14.4x"
     }
     "DovahHub.dll linker version: $linkerMajor.$linkerMinor"
+    # TEAM-RULES: every object in it too. A package built by a newer Visual Studio leaves its objects in a DLL that
+    # Visual Studio 2022 links; the Rich header lists each tool's build number (VS 2026 is 357xx and up). The tool is
+    # DovahCamp's (tools/SOURCE); a missing header fails as well.
+    python -I tools/rich-header.py (Join-Path $stage 'SKSE\Plugins\DovahHub.dll') --below 35700
+    if ($LASTEXITCODE -ne 0) {
+        throw "DovahHub.dll holds an object from a compiler newer than Visual Studio 2022's, or its Rich header couldn't be read ($LASTEXITCODE)"
+    }
 
     $zip = "$stage.zip"
     Write-ReleaseZip $stage $zip

@@ -15,6 +15,8 @@ for (const name of six) {
   const at = release.search(new RegExp('\\$env:' + name + ' = '));
   assert(at > 0 && at < configure, name + ' is set before xmake is configured');
 }
+assert(release.includes("$globalDir = [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetPathRoot($root)) 'xmake-global\\DovahHub'))"), 'DovahHub\'s own package folder, never a shared one');
+assert(/Remove-Item Env:NoDefaultCurrentDirectoryInExePath/.test(release) && release.indexOf('NoDefaultCurrentDirectoryInExePath') < configure, 'the setting that hides CompileShaders.cmd is cleared before xmake runs');
 assert(/\$env:TMP = \$buildTemp/.test(release) && /\$env:TEMP = \$buildTemp/.test(release), 'the compiler\'s temporary files go there too');
 assert(/StartsWith\(\$userHome, \[StringComparison\]::OrdinalIgnoreCase\)[\s\S]{0,200}throw "The build must not run from, or keep xmake's packages in, the user's own folder/.test(release),
   'a global folder (or a repository) under the user\'s folder stops the build');
@@ -22,6 +24,9 @@ assert(/StartsWith\(\$userHome, \[StringComparison\]::OrdinalIgnoreCase\)[\s\S]{
 assert(/xmake f -P \$root -y [^\n]*--vs=2022 /.test(release), 'configured for Visual Studio 2022');
 assert(/\$linkerMajor -ne 14 -or \$linkerMinor -lt 40 -or \$linkerMinor -gt 49\) \{\s*throw/.test(release) && release.indexOf('$linkerMajor') < release.indexOf('Write-ReleaseZip $stage $zip'), 'a DLL not linked by MSVC 14.4x is never zipped');
 assert(/xmake f -P \$root[^\n]*\n[\s\S]{0,200}xmake clean -P \$root[\s\S]{0,600}xmake build -P \$root -y -j 6/.test(release), 'configured, cleaned, then built');
+// TEAM-RULES: every object Visual Studio 2022's, by the DLL's Rich header, before anything is zipped.
+const rich = release.indexOf("python -I tools/rich-header.py (Join-Path $stage 'SKSE\\Plugins\\DovahHub.dll') --below 35700");
+assert(rich > 0 && rich < release.indexOf('Write-ReleaseZip $stage $zip') && /--below 35700\s*if \(\$LASTEXITCODE -ne 0\) \{\s*throw/.test(release), 'an object from VS 2026 (or no Rich header) stops the release before the zip');
 // Every zip is scanned, and a hit deletes it.
 const zipped = release.indexOf('Write-ReleaseZip $stage $zip');
 const scan = release.indexOf('python -I tools/zip-user-scan.py $zip');
@@ -74,7 +79,29 @@ try {
   const env = { ...process.env, USERNAME: 'ab' };
   result = spawnSync('python', ['-I', 'tools/zip-user-scan.py', clean], { encoding: 'utf8', env });
   assert.equal(result.status, 2, 'no usable USERNAME: the scan fails');
+  // The Rich-header tool on DLL headers made here: one tool entry each (product 0x0105, the compiler).
+  const dll = (build, withRich = true) => {
+    const bytes = Buffer.alloc(0x200);
+    bytes.write('MZ', 0, 'latin1');
+    bytes.writeUInt32LE(0x100, 0x3C);
+    if (withRich) {
+      const key = 0x1234abcd, at = 0x80;
+      const words = [0x536E6144, 0, 0, 0, (0x0105 << 16 | build) >>> 0, 7];
+      words.forEach((w, i) => bytes.writeUInt32LE((w ^ key) >>> 0, at + i * 4));
+      bytes.write('Rich', at + words.length * 4, 'latin1');
+      bytes.writeUInt32LE(key, at + words.length * 4 + 4);
+    }
+    bytes.write('PE\0\0', 0x100, 'latin1');
+    const file = path.join(dir, 'build-' + build + (withRich ? '' : '-none') + '.dll');
+    fs.writeFileSync(file, bytes);
+    return spawnSync('python', ['-I', 'tools/rich-header.py', file, '--below', '35700'], { encoding: 'utf8' });
+  };
+  assert.equal(dll(35230).status, 0, 'VS 2022 14.44 (35230) passes');
+  assert.equal(dll(33145).status, 0, 'older SDK and runtime entries pass');
+  assert.equal(dll(36263).status, 1, 'VS 2026 (36263) fails');
+  assert.equal(dll(35700).status, 1, '35700 itself fails');
+  assert.equal(dll(35230, false).status, 2, 'no Rich header fails too');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }
-console.log('PASS release privacy: xmake\'s six folders set outside the user\'s folder before configuring, built from clean, every zip and package scanned; the scan passes a clean zip and fails a user path (plain, UTF-16, either slash), the user\'s name (in data or an entry name) and a missing USERNAME, without printing the name');
+console.log('PASS release privacy: xmake\'s six folders set outside the user\'s folder before configuring, built from clean, every zip and package scanned; the scan passes a clean zip and fails a user path (plain, UTF-16, either slash), the user\'s name (in data or an entry name) and a missing USERNAME, without printing the name; its own package folder, and no VS 2026 object (Rich header) in the DLL');

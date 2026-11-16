@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), crypto = require('node:crypto');
 const source = fs.readFileSync('tools/SOURCE', 'utf8').split(/\r?\n/).filter(line => line && !line.startsWith('#'));
 // FR-REL-01: DovahCamp's zip-user-scan.py (DCAMP-12) is the third, copied the same way.
-const from = { 'pex-header.py': ['61986ee', 'DovahFollowerControl'], 'test-pex-header.py': ['61986ee', 'DovahFollowerControl'], 'zip-user-scan.py': ['d665e39', 'DovahCamp'] };
-assert(source.length === 3, 'three tools named');
+const from = { 'pex-header.py': ['61986ee', 'DovahFollowerControl'], 'test-pex-header.py': ['61986ee', 'DovahFollowerControl'], 'zip-user-scan.py': ['d665e39', 'DovahCamp'], 'rich-header.py': ['ebd7d9b', 'DovahCamp'] };
+assert(source.length === 4, 'four tools named');
 for (const line of source) {
   const [file, commit, repo, sha] = line.trim().split(/\s+/);
   assert(from[file] && commit === from[file][0] && repo === from[file][1], file + ' from ' + (from[file] || []).join(' '));
@@ -14,4 +14,4 @@ for (const line of source) {
 }
 const release = fs.readFileSync('scripts/release.ps1', 'utf8');
 assert(release.includes('python tools/test-pex-header.py') && /python tools\/pex-header\.py check --allow-none \$zip/.test(release), 'the release runs the tool\'s tests, then checks the zip');
-console.log('PASS pex tools: DovahFollowerControl 61986ee and DovahCamp d665e39 copies pinned by hash, kept byte for byte, run on every release zip');
+console.log('PASS pex tools: DovahFollowerControl 61986ee and DovahCamp d665e39 and ebd7d9b copies pinned by hash, kept byte for byte, run on every release zip');
