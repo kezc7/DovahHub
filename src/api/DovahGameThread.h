@@ -20,8 +20,10 @@
 // Work posted before Install, or before the first frame, waits for the first frame. Each frame runs what was
 // queued when it started; work posted while it runs waits for the next frame, so nothing can chain within a
 // frame. If the hook can't be installed (an ID missing from the address library, or no call where there
-// should be one), the log says why and the work goes to SKSE's UI tasks instead, as before. It never stops
-// the game.
+// should be one), or frames stop reaching it, the log says why and the work waits: SKSE's UI tasks run it only
+// when they find themselves on the game thread, and frames run it when they come again. Game work never runs
+// on another thread, however long it waits. What waits is bounded; past that, new work is refused (said once in
+// the log) and freed, never run. It never stops the game.
 //
 // Runtimes: Skyrim SE 1.5.97 and AE (1.6.1170 included) with their Address Libraries, and Skyrim VR 1.4.15 with
 // the VR Address Library (keyed by SE's IDs) when CommonLibSSE-NG is built with VR. The call is looked for where
@@ -49,11 +51,13 @@ namespace DovahGameThread::detail
     using JobFn = void (*)(void*);
 
     // where: a static string naming the place that posted it, or nullptr (then the log names fn's module).
+    // drop: frees ctx when the job is refused and will never run; nullptr when the caller keeps ctx then.
     struct Job
     {
         JobFn fn = nullptr;
         void* ctx = nullptr;
         const char* where = nullptr;
+        JobFn drop = nullptr;
     };
 
     struct Drained
@@ -88,6 +92,24 @@ namespace DovahGameThread::detail
             return out;
         }
 
+        // Push, unless a_max are queued already: then false and nothing is queued.
+        bool PushBounded(const Job& a_job, std::size_t a_max)
+        {
+            const std::lock_guard lock{ mutex_ };
+            if (jobs_.size() >= a_max) return false;
+            jobs_.push_back(a_job);
+            return true;
+        }
+
+        // Work taken earlier and handed back, ahead of anything queued since, in its order.
+        void Return(std::vector<Job> a_jobs)
+        {
+            if (a_jobs.empty()) return;
+            const std::lock_guard lock{ mutex_ };
+            a_jobs.insert(a_jobs.end(), jobs_.begin(), jobs_.end());
+            jobs_.swap(a_jobs);
+        }
+
         Drained Drain()
         {
             using Clock = std::chrono::steady_clock;
@@ -111,6 +133,59 @@ namespace DovahGameThread::detail
     private:
         mutable std::mutex mutex_;
         std::vector<Job> jobs_;
+    };
+
+    // How many jobs may wait for the game thread while no frame hook runs them. Past it, new work is refused.
+    inline constexpr std::size_t kHeldMax = 4096;
+    // A UI task that finds itself off the game thread looks again this many times, a frame apart, before
+    // leaving it to the next post or the watch (every few seconds).
+    inline constexpr int kQuickLooks = 8;
+
+    // Whether a_me is the game thread: the thread frames run on once one has been seen (a_frame), before that
+    // RE::Main's threadID (a_main). An unknown thread (0) is never the game thread.
+    inline constexpr bool Verified(std::uint32_t a_me, std::uint32_t a_frame, std::uint32_t a_main)
+    {
+        return a_me != 0 && (a_frame != 0 ? a_me == a_frame : a_me == a_main);
+    }
+
+    // Work for the game thread while no frame hook runs it: held in posting order, bounded, until a pass on a
+    // verified game thread runs it. Nothing here runs a job anywhere else, however long it waits. Each job runs
+    // once (a pass takes what it runs), or, refused when full, never: then its drop frees it.
+    class Held
+    {
+    public:
+        explicit Held(std::size_t a_max = kHeldMax) : max_(a_max) {}
+
+        // False when full: the job was refused, and its drop has run (when it has one; otherwise ctx is still
+        // the caller's).
+        bool Hold(const Job& a_job)
+        {
+            if (queue_.PushBounded(a_job, max_)) return true;
+            refused_.fetch_add(1);
+            if (a_job.drop) a_job.drop(a_job.ctx);
+            return false;
+        }
+
+        // Work accepted elsewhere (the hook's queue, or a hand-over that failed): kept, ahead of what came since,
+        // even past the bound, since it was already accepted.
+        void Return(std::vector<Job> a_jobs) { queue_.Return(std::move(a_jobs)); }
+
+        std::vector<Job> Take() { return queue_.Take(); }
+        std::size_t Size() const { return queue_.Size(); }
+        std::uint64_t Refused() const { return refused_.load(); }
+
+        // One pass on thread a_me: everything held when it started runs if a_me is the game thread
+        // (Verified), otherwise nothing does.
+        Drained Pass(std::uint32_t a_me, std::uint32_t a_frame, std::uint32_t a_main)
+        {
+            if (!Verified(a_me, a_frame, a_main)) return {};
+            return queue_.Drain();
+        }
+
+    private:
+        Queue queue_;
+        std::size_t max_;
+        std::atomic<std::uint64_t> refused_{ 0 };
     };
 }
 
@@ -196,7 +271,7 @@ namespace DovahGameThread
             kPending,   // before Install: jobs wait in the queue
             kHub,       // DovahHub's pump runs them
             kHook,      // this DLL's own hook runs them
-            kFallback,  // no hook: SKSE's UI tasks
+            kFallback,  // no hook: held until a verified game-thread pass (a UI task there, or a frame again)
         };
 
         struct State
@@ -211,6 +286,15 @@ namespace DovahGameThread
             std::atomic<std::int64_t> lastFrameAt{ 0 };
             std::atomic<bool> slowTold{ false };
             std::atomic<bool> strayTold{ false };
+            // The fallback (DHUB-123): held work, the one UI task looking for the game thread, said-once lines.
+            Held held;
+            std::atomic<bool> looking{ false };
+            std::atomic<int> misses{ 0 };
+            std::atomic<bool> fallbackTold{ false };
+            std::atomic<bool> framesAgainTold{ false };
+            std::atomic<bool> offThreadTold{ false };
+            std::atomic<bool> noTasksTold{ false };
+            std::atomic<bool> fullTold{ false };
             const DOVAHHUB_API::DovahHubApi1* hub = nullptr;
             std::uintptr_t original = 0;
             std::string name = "DovahGameThread";
@@ -251,26 +335,132 @@ namespace DovahGameThread
             return ModuleOf(reinterpret_cast<const void*>(a_job.fn));
         }
 
-        // SKSE's UI tasks, checked against RE::Main's threadID: a task that finds itself elsewhere tries again a
-        // frame later, a few times, then runs anyway so nothing is lost. What every mod did before the pump.
-        inline void Fallback(const Job& a_job, int a_tries = 8)
+        // Which of a_ids this game's address library has, asked without the lookup that stops the game when an
+        // ID is missing.
+        inline std::vector<bool> HasIds(std::initializer_list<std::uint64_t> a_ids)
         {
-            auto* tasks = SKSE::GetTaskInterface();
-            if (!tasks) {
-                SKSE::log::error("{}: game-thread work from {} dropped: SKSE's task interface isn't there", S().name, Where(a_job));
+            std::vector<bool> found(a_ids.size(), false);
+            try {
+                const IdsByOffset ids;
+                for (const auto& entry : ids) {
+                    std::size_t i = 0;
+                    for (const auto id : a_ids) {
+                        if (entry.id == id) found[i] = true;
+                        ++i;
+                    }
+                }
+            } catch (...) {
+            }
+            return found;
+        }
+
+        // RE::Main's threadID, or 0 when the address library lacks RE::Main's ID (asking would stop the game)
+        // or the game hasn't made it yet.
+        inline std::uint32_t MainThreadId()
+        {
+            static std::once_flag once;
+            static bool known = false;
+            std::call_once(once, []() {
+                const std::uint64_t id = REL::Module::IsAE() ? 403449 : 516943;  // RE::Main's singleton; VR uses SE's
+                known = HasIds({ id })[0];
+                if (!known) {
+                    SKSE::log::warn("{}: game-thread pump: the address library has no ID {} (RE::Main), so only a frame's thread counts as the game thread",
+                                    S().name, id);
+                }
+            });
+            if (!known) return 0;
+            const auto* main = RE::Main::GetSingleton();
+            return main ? static_cast<std::uint32_t>(main->threadID) : 0u;
+        }
+
+        // The thread frames run on, as the pump that runs this DLL's work sees it; 0 before the first frame.
+        inline std::uint32_t FrameThread()
+        {
+            const auto& s = S();
+            return s.hub ? s.hub->GameThreadId() : s.gameThread.load();
+        }
+
+        // Once per session: the fallback is in use, and why.
+        inline void TellFallback(const std::string& a_why)
+        {
+            auto& s = S();
+            if (s.fallbackTold.exchange(true)) return;
+            SKSE::log::warn("{}: game-thread pump: fallback in use ({}): work waits until a UI task finds itself on the game thread, "
+                            "or frames come again; it never runs on another thread (said once)",
+                            s.name, a_why);
+        }
+
+        inline void Look();
+
+        // On a UI task: runs what's held if this is the game thread; otherwise looks again a frame later, a few
+        // times, then leaves it to the next post or the watch.
+        inline void LookHere()
+        {
+            auto& s = S();
+            s.looking = false;
+            const auto me = static_cast<std::uint32_t>(::GetCurrentThreadId());
+            const auto frame = FrameThread(), main = MainThreadId();
+            if (Verified(me, frame, main)) {
+                s.misses = 0;
+                s.held.Pass(me, frame, main);
                 return;
             }
-            tasks->AddUITask([a_job, a_tries]() {
-                const auto* main = RE::Main::GetSingleton();
-                if ((main && main->threadID == ::GetCurrentThreadId()) || a_tries <= 0) {
-                    a_job.fn(a_job.ctx);
-                    return;
-                }
-                std::thread([a_job, a_tries]() {
+            if (!s.offThreadTold.exchange(true)) {
+                SKSE::log::warn("{}: game-thread pump: a UI task ran on thread {}, not the game thread ({}); waiting work stays queued until one runs there (said once)",
+                                s.name, me, frame ? frame : main);
+            }
+            if (s.misses.fetch_add(1) < kQuickLooks) {
+                std::thread([]() {
                     std::this_thread::sleep_for(std::chrono::milliseconds(16));
-                    Fallback(a_job, a_tries - 1);
+                    Look();
                 }).detach();
-            });
+            }
+        }
+
+        // One UI task at a time looks for the game thread while work is held.
+        inline void Look()
+        {
+            auto& s = S();
+            if (!s.held.Size() || s.looking.exchange(true)) return;
+            auto* tasks = SKSE::GetTaskInterface();
+            if (!tasks) {
+                s.looking = false;
+                if (!s.noTasksTold.exchange(true)) {
+                    SKSE::log::error("{}: game-thread pump: SKSE's task interface isn't there; waiting work runs when frames come again (said once)", s.name);
+                }
+                return;
+            }
+            tasks->AddUITask([]() { LookHere(); });
+        }
+
+        inline void Watch();
+
+        // No hook runs this job now: hold it for the game thread. False when refused (the queue is full); then
+        // its drop has run, or without one its ctx is still the caller's.
+        inline bool Hold(const Job& a_job, const std::string& a_why)
+        {
+            auto& s = S();
+            TellFallback(a_why);
+            if (!s.held.Hold(a_job)) {
+                if (!s.fullTold.exchange(true)) {
+                    SKSE::log::error("{}: game-thread pump: {} jobs are already waiting for the game thread; work from {} was refused, not run (said once)",
+                                     s.name, s.held.Size(), Where(a_job));
+                }
+                return false;
+            }
+            Watch();
+            Look();
+            return true;
+        }
+
+        // Accepted work moves to the fallback (the hook's queue when frames stop): never refused.
+        inline void HoldAll(std::vector<Job> a_jobs, const std::string& a_why)
+        {
+            auto& s = S();
+            TellFallback(a_why);
+            s.held.Return(std::move(a_jobs));
+            Watch();
+            Look();
         }
 
         inline void ToFallback(const char* a_why)
@@ -279,8 +469,7 @@ namespace DovahGameThread
             const std::lock_guard lock{ s.modeMutex };
             if (s.mode.load() != kHook) return;
             s.mode = kFallback;
-            SKSE::log::error("{}: game-thread pump: {}; SKSE's UI tasks run the work until frames come again", s.name, a_why);
-            for (const auto& job : s.queue.Take()) Fallback(job);
+            HoldAll(s.queue.Take(), a_why);
         }
 
         inline void Frame(void* a_main)
@@ -302,9 +491,13 @@ namespace DovahGameThread
                 const std::lock_guard lock{ s.modeMutex };
                 if (s.mode.load() == kFallback) {
                     s.mode = kHook;
-                    SKSE::log::info("{}: game-thread pump: frames again; the pump runs the work again", s.name);
+                    if (!s.framesAgainTold.exchange(true)) {
+                        SKSE::log::info("{}: game-thread pump: frames again; the pump runs the work again (said once)", s.name);
+                    }
                 }
             }
+            // Work held while frames were away runs first: it was posted earlier. Only on the frames' own thread.
+            if (s.held.Size()) s.held.Pass(me, s.gameThread.load(), 0);
             const auto drained = s.queue.Drain();
             if (drained.ms > kSlowMs && !s.slowTold.exchange(true)) {
                 SKSE::log::warn("{}: game-thread pump: one frame's work took {:.1f} ms ({} jobs); the slowest, {:.1f} ms, came from {} (said once)",
@@ -314,25 +507,6 @@ namespace DovahGameThread
         }
 
         inline void Hooked(void* a_main) { Frame(a_main); }
-
-        // Which of a_ids this game's address library has, asked without the lookup that stops the game when an
-        // ID is missing.
-        inline std::vector<bool> HasIds(std::initializer_list<std::uint64_t> a_ids)
-        {
-            std::vector<bool> found(a_ids.size(), false);
-            try {
-                const IdsByOffset ids;
-                for (const auto& entry : ids) {
-                    std::size_t i = 0;
-                    for (const auto id : a_ids) {
-                        if (entry.id == id) found[i] = true;
-                        ++i;
-                    }
-                }
-            } catch (...) {
-            }
-            return found;
-        }
 
         inline bool Executable(std::uintptr_t a_address)
         {
@@ -485,29 +659,50 @@ namespace DovahGameThread
             return true;
         }
 
-        // Frames stop reaching the hook only if another mod writes over the call without chaining.
-        inline void Watch()
+        // Held work offered to DovahHub's pump again, in order; what it still refuses stays held, ahead.
+        inline void OfferHub()
         {
-            std::thread([]() {
-                auto& s = S();
-                for (;;) {
-                    std::this_thread::sleep_for(std::chrono::seconds(5));
-                    const auto now = NowMs();
-                    const auto mode = s.mode.load();
-                    if (mode == kHook) {
-                        if (s.frames.load() == 0 && now - s.installedAt.load() > 10 * 60 * 1000) {
-                            ToFallback("no frame has reached the hook in 10 minutes");
-                        } else if (s.frames.load() > 0 && now - s.lastFrameAt.load() > 60 * 1000) {
-                            ToFallback("no frame has reached the hook for a minute");
-                        }
-                    } else if (mode == kFallback && s.queue.Size()) {
-                        for (const auto& job : s.queue.Take()) Fallback(job);
-                    }
-                }
-            }).detach();
+            auto& s = S();
+            auto jobs = s.held.Take();
+            std::vector<Job> back;
+            for (const auto& job : jobs) {
+                if (!back.empty() || s.hub->RunOnGameThread(job.fn, job.ctx) != DOVAHHUB_API::Result::Ok) back.push_back(job);
+            }
+            s.held.Return(std::move(back));
         }
 
-        inline void Send(const Job& a_job)
+        // Every few seconds, once started: frames stop reaching the hook only if another mod writes over the
+        // call without chaining. While work is held, it's offered to DovahHub's pump again (when that's what
+        // refused it) and a UI task looks for the game thread again.
+        inline void Watch()
+        {
+            static std::once_flag once;
+            std::call_once(once, []() {
+                std::thread([]() {
+                    auto& s = S();
+                    for (;;) {
+                        std::this_thread::sleep_for(std::chrono::seconds(5));
+                        const auto now = NowMs();
+                        if (s.mode.load() == kHook) {
+                            if (s.frames.load() == 0 && s.installedAt.load() && now - s.installedAt.load() > 10 * 60 * 1000) {
+                                ToFallback("no frame has reached the hook in 10 minutes");
+                            } else if (s.frames.load() > 0 && now - s.lastFrameAt.load() > 60 * 1000) {
+                                ToFallback("no frame has reached the hook for a minute");
+                            }
+                        }
+                        if (s.held.Size()) {
+                            if (s.mode.load() == kHub) OfferHub();
+                            s.misses = 0;
+                            Look();
+                        }
+                    }
+                }).detach();
+            });
+        }
+
+        // True when the job will run once on the game thread. False when it was refused: then its drop has run,
+        // or without one its ctx is still the caller's.
+        inline bool Send(const Job& a_job)
         {
             auto& s = S();
             auto mode = s.mode.load();
@@ -516,19 +711,18 @@ namespace DovahGameThread
                 mode = s.mode.load();
                 if (mode == kPending) {
                     s.queue.Push(a_job);
-                    return;
+                    return true;
                 }
             }
             switch (mode) {
             case kHub:
-                if (s.hub->RunOnGameThread(a_job.fn, a_job.ctx) != DOVAHHUB_API::Result::Ok) Fallback(a_job);
-                break;
+                if (s.hub->RunOnGameThread(a_job.fn, a_job.ctx) == DOVAHHUB_API::Result::Ok) return true;
+                return Hold(a_job, "DovahHub's pump refused the work");
             case kHook:
                 s.queue.Push(a_job);
-                break;
+                return true;
             default:
-                Fallback(a_job);
-                break;
+                return Hold(a_job, "no frame hook runs the work");
             }
         }
 
@@ -548,6 +742,8 @@ namespace DovahGameThread
             std::function<void()> work;
             const char* where;
         };
+
+        inline void DropBox(void* a_box) { delete static_cast<Box*>(a_box); }
 
         inline void RunBox(void* a_box)
         {
@@ -577,7 +773,11 @@ namespace DovahGameThread
                 s.hub = hub;
                 s.mode = detail::kHub;
                 SKSE::log::info("{}: game-thread work goes to DovahHub {}'s pump", s.name, hub->hostVersion);
-                for (const auto& job : s.queue.Take()) detail::Send(job);
+                std::vector<detail::Job> refused;
+                for (const auto& job : s.queue.Take()) {
+                    if (!refused.empty() || hub->RunOnGameThread(job.fn, job.ctx) != DOVAHHUB_API::Result::Ok) refused.push_back(job);
+                }
+                if (!refused.empty()) detail::HoldAll(std::move(refused), "DovahHub's pump refused the work");
                 return;
             }
         }
@@ -589,8 +789,8 @@ namespace DovahGameThread
             return;
         }
         s.mode = detail::kFallback;
-        SKSE::log::warn("{}: game-thread pump not installed: {}; SKSE's UI tasks run the work instead", s.name, why);
-        for (const auto& job : s.queue.Take()) detail::Fallback(job);
+        SKSE::log::warn("{}: game-thread pump not installed: {}", s.name, why);
+        detail::HoldAll(s.queue.Take(), "the hook isn't installed");
     }
 
     // True while a frame hook (DovahHub's or this DLL's) runs the work.
@@ -616,11 +816,12 @@ namespace DovahGameThread
     }
 
     // Any thread: a_work runs on the game thread at the next frame, in posting order. a_where (a string that
-    // lives for the session, like a literal) names it in the log.
+    // lives for the session, like a literal) names it in the log. Without a frame hook it waits for the game
+    // thread; refused (the log says so, once) only when thousands are already waiting, and then never run.
     inline void Post(const char* a_where, std::function<void()> a_work)
     {
         auto* box = new detail::Box{ std::move(a_work), a_where };
-        detail::Send({ &detail::RunBox, box, a_where });
+        detail::Send({ &detail::RunBox, box, a_where, &detail::DropBox });
     }
 
     // Now when this is the game thread, otherwise at the next frame.

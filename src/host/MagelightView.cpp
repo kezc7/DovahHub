@@ -59,7 +59,7 @@ namespace Host::View
             auto* listener = static_cast<Listener*>(a_user);
             auto* call = new Call{ listener->callback, a_argument ? a_argument : "" };
             if (DovahGameThread::Pumping()) {
-                DovahGameThread::detail::Send({ &RunOnGameThread, call, "a Magelight page call" });
+                if (!DovahGameThread::detail::Send({ &RunOnGameThread, call, "a Magelight page call" })) delete call;
                 return;
             }
             if (g_api->PostGameTask(&RunOnGameThread, call) != ML::Result::Ok) {

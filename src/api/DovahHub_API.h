@@ -463,8 +463,9 @@ namespace DOVAHHUB_API
         // with everything else posted there. Each frame runs what was queued when it started: work posted from
         // inside fn waits for the next frame, so nothing chains within one. Work posted before the first frame
         // (at kDataLoaded, during the first load) waits for it. fn is a plain function pointer: box what it needs
-        // on the heap, pass it as ctx and free it in fn; it must not throw. If DovahHub couldn't install its hook
-        // (the log says why), the work goes to SKSE's UI tasks instead. Ok; InvalidArgument for a null fn.
+        // on the heap, pass it as ctx and free it in fn; it must not throw. If DovahHub's hook isn't running (the
+        // log says why), the work waits for the game thread; it never runs on another. Ok; InvalidArgument for a
+        // null fn; Busy (from 0.99.8) when thousands of jobs already wait: then fn won't run and ctx is yours.
         Result (*RunOnGameThread)(void (*fn)(void* ctx), void* ctx);
         // Any thread. True only on the thread the frame update runs on; false everywhere before the first frame.
         bool (*IsGameThread)();

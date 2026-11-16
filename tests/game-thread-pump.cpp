@@ -1,5 +1,8 @@
 // The pump's queue (api/DovahGameThread.h): posting order, one snapshot per frame, work posted during a frame
 // waits for the next, work posted before the first frame waits for it, and posts from many threads at once.
+// DHUB-123: the fallback's held work runs only on a verified game thread, however long it waits: missing IDs, a
+// hook that never sees a frame, UI tasks that always run elsewhere, no task interface, frames coming again. It is
+// bounded; refused work is freed, never run, and nothing runs twice or leaks.
 #define DOVAH_GAME_THREAD_QUEUE_ONLY
 #include "api/DovahGameThread.h"
 
@@ -21,8 +24,14 @@ namespace
         }
     }
 
+    using DovahGameThread::detail::Held;
     using DovahGameThread::detail::Job;
     using DovahGameThread::detail::Queue;
+    using DovahGameThread::detail::Verified;
+
+    // The thread a simulated pass runs as (the game thread is 111, a worker 222).
+    thread_local std::uint32_t t_thread = 0;
+    constexpr std::uint32_t kGame = 111, kWorker = 222;
 
     struct Log
     {
@@ -54,6 +63,50 @@ namespace
 
     void Sleep3(void*) { std::this_thread::sleep_for(std::chrono::milliseconds(3)); }
     void Nothing(void*) {}
+
+    // A boxed job that says which thread ran it and counts what's alive, to catch leaks and double runs.
+    struct Counted
+    {
+        static inline std::atomic<int> alive{ 0 };
+        static inline std::atomic<int> ran{ 0 };
+        static inline std::atomic<int> offThread{ 0 };
+        static inline std::atomic<int> dropped{ 0 };
+        Log* log;
+        int value;
+        Counted(Log* a_log, int a_value) : log(a_log), value(a_value) { ++alive; }
+        ~Counted() { --alive; }
+        static void Run(void* a_self)
+        {
+            auto* self = static_cast<Counted*>(a_self);
+            if (t_thread != kGame) ++offThread;
+            ++ran;
+            if (self->log) self->log->Add(self->value);
+            delete self;
+        }
+        static void Drop(void* a_self)
+        {
+            ++dropped;
+            delete static_cast<Counted*>(a_self);
+        }
+        static void Reset()
+        {
+            alive = 0;
+            ran = 0;
+            offThread = 0;
+            dropped = 0;
+        }
+    };
+
+    Job CountedJob(Log* a_log, int a_value) { return { &Counted::Run, new Counted(a_log, a_value), "counted", &Counted::Drop }; }
+
+    // A pass as SKSE's UI task or a frame would make it, on simulated thread a_me.
+    DovahGameThread::detail::Drained PassAs(Held& a_held, std::uint32_t a_me, std::uint32_t a_frame, std::uint32_t a_main)
+    {
+        t_thread = a_me;
+        const auto drained = a_held.Pass(a_me, a_frame, a_main);
+        t_thread = 0;
+        return drained;
+    }
 }
 
 int main()
@@ -152,10 +205,104 @@ int main()
         }
         Check(ordered, "each thread's posts ran in its order");
     }
+    {
+        // Which thread is the game's: the frames' once seen, RE::Main's before; an unknown thread never.
+        static_assert(Verified(kGame, kGame, 0) && Verified(kGame, kGame, kWorker) && Verified(kGame, 0, kGame));
+        static_assert(!Verified(kWorker, kGame, 0) && !Verified(kWorker, 0, kGame) && !Verified(kWorker, kGame, kWorker));
+        static_assert(!Verified(kGame, 0, 0) && !Verified(0, 0, 0) && !Verified(0, kGame, kGame));
+    }
+    {
+        // Missing IDs (no RE::Main ID, no hook so no frame): nothing ever counts as the game thread, so nothing runs.
+        Counted::Reset();
+        Held held;
+        Log log;
+        for (int i = 0; i < 20; ++i) Check(held.Hold(CountedJob(&log, i)), "held while IDs are missing");
+        for (int pass = 0; pass < 200; ++pass) {
+            PassAs(held, kWorker, 0, 0);
+            PassAs(held, kGame, 0, 0);
+        }
+        Check(Counted::ran == 0 && held.Size() == 20, "missing IDs: nothing runs, everything still held");
+        // The hook is installed later after all (or DovahHub's pump appears): its first frame runs them, once.
+        Check(PassAs(held, kGame, kGame, 0).ran == 20 && Counted::ran == 20 && Counted::offThread == 0, "the first frame runs them all, on the game thread");
+        Check(PassAs(held, kGame, kGame, 0).ran == 0 && held.Size() == 0 && Counted::alive == 0, "once each, nothing left or leaked");
+        Check(log.ran.size() == 20 && log.ran.front() == 0 && log.ran.back() == 19, "in posting order");
+    }
+    {
+        // An unpatchable or overwritten hook, with SKSE's UI tasks always on a worker: 10,000 looks, nothing runs.
+        Counted::Reset();
+        Held held;
+        for (int i = 0; i < 50; ++i) held.Hold(CountedJob(nullptr, i));
+        for (int pass = 0; pass < 10000; ++pass) PassAs(held, kWorker, 0, kGame);
+        Check(Counted::ran == 0 && Counted::offThread == 0 && held.Size() == 50, "UI tasks always off the game thread: nothing runs, however long");
+        // The frames' thread, once seen, outranks a stale RE::Main threadID.
+        for (int pass = 0; pass < 100; ++pass) PassAs(held, kWorker, kGame, kWorker);
+        Check(Counted::ran == 0, "a stale RE::Main threadID doesn't make a worker the game thread");
+        // A UI task that does land on the game thread (RE::Main's, before any frame) runs them.
+        Check(PassAs(held, kGame, 0, kGame).ran == 50 && Counted::offThread == 0 && Counted::alive == 0, "a UI task on RE::Main's thread runs them");
+    }
+    {
+        // No task interface: no pass at all until frames come again; then all of it, once, in order.
+        Counted::Reset();
+        Held held;
+        Log log;
+        for (int i = 0; i < 30; ++i) held.Hold(CountedJob(&log, i));
+        Check(Counted::ran == 0 && held.Size() == 30, "no task interface: held");
+        held.Return({ CountedJob(&log, -1) });  // the hook's queue, handed over when frames stopped, goes first
+        Check(PassAs(held, kGame, kGame, 0).ran == 31 && Counted::offThread == 0, "frames again: all of it runs on the frames' thread");
+        Check(log.ran.size() == 31 && log.ran[0] == -1 && log.ran[1] == 0 && log.ran[30] == 29, "handed-over work first, then posting order");
+        Check(Counted::alive == 0, "nothing leaked");
+    }
+    {
+        // Bounded: past the limit new work is refused and freed by its drop, never run; earlier work is kept.
+        Counted::Reset();
+        Held held(8);
+        int refused = 0;
+        for (int i = 0; i < 12; ++i) {
+            if (!held.Hold(CountedJob(nullptr, i))) ++refused;
+        }
+        Check(refused == 4 && held.Refused() == 4 && Counted::dropped == 4 && held.Size() == 8, "four refused and freed");
+        // A job without a drop (DovahHub's RunOnGameThread): refused, its ctx left to the caller.
+        auto* mine = new Counted(nullptr, 99);
+        Check(!held.Hold({ &Counted::Run, mine, "raw" }) && Counted::alive == 9, "refused raw work isn't freed for the caller");
+        delete mine;
+        // Accepted work handed over (the hook's queue) is never refused, even past the bound.
+        held.Return({ CountedJob(nullptr, 100), CountedJob(nullptr, 101) });
+        Check(held.Size() == 10, "handed-over work is kept past the bound");
+        Check(PassAs(held, kGame, kGame, 0).ran == 10 && Counted::ran == 10 && Counted::alive == 0, "the rest runs once; nothing leaked");
+        Check(held.Hold(CountedJob(nullptr, 1)) && PassAs(held, kGame, kGame, 0).ran == 1, "room again once it has run");
+    }
+    {
+        // Many threads posting, a worker's UI tasks passing all the time, the game thread's frames passing too:
+        // every job runs exactly once, every one on the game thread.
+        Counted::Reset();
+        Held held(1 << 20);
+        constexpr int kThreads = 6, kEach = 3000;
+        std::atomic<bool> done{ false };
+        std::thread worker([&]() {
+            while (!done.load()) PassAs(held, kWorker, kGame, kGame);
+        });
+        std::thread game([&]() {
+            while (!done.load()) PassAs(held, kGame, kGame, 0);
+            PassAs(held, kGame, kGame, 0);
+        });
+        std::vector<std::thread> posters;
+        for (int t = 0; t < kThreads; ++t) {
+            posters.emplace_back([&]() {
+                for (int i = 0; i < kEach; ++i) held.Hold(CountedJob(nullptr, i));
+            });
+        }
+        for (auto& poster : posters) poster.join();
+        done = true;
+        worker.join();
+        game.join();
+        Check(Counted::ran == kThreads * kEach, "every job ran once");
+        Check(Counted::offThread == 0, "none ran off the game thread");
+        Check(Counted::alive == 0 && held.Size() == 0, "nothing leaked or left");
+    }
     if (g_failed) {
         std::printf("%d check(s) failed\n", g_failed);
         return EXIT_FAILURE;
     }
-    std::printf("PASS game-thread pump queue: posting order, a snapshot per frame, posts during a frame wait for the next, a self-reposting job runs once a frame, the slowest job named, hand-over in order, 8 threads x 2000 posts\n");
+    std::printf("PASS game-thread pump queue: posting order, a snapshot per frame, posts during a frame wait for the next, a self-reposting job runs once a frame, the slowest job named, hand-over in order, 8 threads x 2000 posts; the fallback holds work for a verified game thread (missing IDs, a dead hook, off-thread UI tasks, no task interface, frames again), bounded, never off-thread, never twice, nothing leaked\n");
     return EXIT_SUCCESS;
 }

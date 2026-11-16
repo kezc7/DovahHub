@@ -552,8 +552,9 @@ namespace DovahHub::ModuleHost
         Result ApiRunOnGameThread(void (*a_fn)(void*), void* a_ctx)
         {
             if (!a_fn) return Result::InvalidArgument;
-            DovahGameThread::detail::Send({ a_fn, a_ctx, nullptr });
-            return Result::Ok;
+            // Busy (DHUB-123): refused, not run, when thousands of jobs already wait for the game thread; ctx is
+            // still the caller's.
+            return DovahGameThread::detail::Send({ a_fn, a_ctx, nullptr }) ? Result::Ok : Result::Busy;
         }
 
         bool ApiIsGameThread() { return DovahGameThread::IsGameThread(); }

@@ -41,25 +41,39 @@ assert(/drained\.ms > kSlowMs && !s\.slowTold\.exchange\(true\)/.test(pump), 'a 
 // The hook never stops the game: no CommonLib trampoline or ID lookup that fails hard, every check before writing.
 assert(!/write_call|write_branch|GetTrampoline|AllocTrampoline|REL::ID\(|RELOCATION_ID\(/.test(pump), 'patched by hand, IDs looked up safely');
 assert(/if \(!found\[0\]\)[\s\S]{0,8000}std::memcpy\(reinterpret_cast<void\*>\(site \+ 1\), &rel, sizeof\(rel\)\);/.test(pump), 'checks come before the write');
-assert(/if \(DovahGameThread::detail::InstallHook|if \(detail::InstallHook\(why\)\)[\s\S]{0,300}s\.mode = detail::kFallback;\s*SKSE::log::warn\("\{\}: game-thread pump not installed: \{\}; SKSE's UI tasks run the work instead"/.test(pump), 'a hook that can\'t be installed falls back, with the reason');
+assert(/if \(detail::InstallHook\(why\)\)[\s\S]{0,300}s\.mode = detail::kFallback;\s*SKSE::log::warn\("\{\}: game-thread pump not installed: \{\}", s\.name, why\);\s*detail::HoldAll\(s\.queue\.Take\(\), "the hook isn't installed"\);/.test(pump), 'a hook that can\'t be installed falls back, with the reason');
 assert(/inline void Watch\(\)[\s\S]{0,800}ToFallback\("no frame has reached the hook for a minute"\)/.test(pump), 'frames stopping falls back');
 // Other mods: DovahHub's pump when it serves one, otherwise their own chained hook.
 assert(/const auto\* hub = detail::FindHub\(\);\s*if \(DOVAHHUB_API::HasPump\(hub\)\)/.test(pump), 'a mod uses DovahHub\'s pump when there is one');
-assert(/case kHub:\s*if \(s\.hub->RunOnGameThread\(a_job\.fn, a_job\.ctx\) != DOVAHHUB_API::Result::Ok\) Fallback\(a_job\);/.test(pump));
+assert(/case kHub:\s*if \(s\.hub->RunOnGameThread\(a_job\.fn, a_job\.ctx\) == DOVAHHUB_API::Result::Ok\) return true;\s*return Hold\(a_job, "DovahHub's pump refused the work"\);/.test(pump), 'work DovahHub refuses is held');
+// DHUB-123: the fallback never runs game work off the game thread. Held work runs only in a pass that checks the
+// thread (Held::Pass) or a frame; retrying is never permission to run, and nothing else calls a job's fn.
+assert(!/a_tries/.test(pump), 'no retry count that ends in running anyway');
+assert(/Drained Pass\(std::uint32_t a_me, std::uint32_t a_frame, std::uint32_t a_main\)\s*\{\s*if \(!Verified\(a_me, a_frame, a_main\)\) return \{\};\s*return queue_\.Drain\(\);/.test(pump), 'a pass runs nothing off the game thread');
+assert(/return a_me != 0 && \(a_frame != 0 \? a_me == a_frame : a_me == a_main\);/.test(pump), 'the frames\' thread once seen, RE::Main\'s before, never an unknown one');
+assert.deepEqual([...pump.matchAll(/\b(?:a_job|job)\.fn\(/g)].length, 1, 'one place runs a job: the queue\'s drain');
+assert(/for \(const auto& job : batch\) \{\s*const auto at = Clock::now\(\);\s*job\.fn\(job\.ctx\);/.test(pump));
+assert(/if \(Verified\(me, frame, main\)\) \{\s*s\.misses = 0;\s*s\.held\.Pass\(me, frame, main\);\s*return;\s*\}/.test(pump), 'a UI task runs held work only on the game thread');
+assert(/if \(s\.held\.Size\(\)\) s\.held\.Pass\(me, s\.gameThread\.load\(\), 0\);\s*const auto drained = s\.queue\.Drain\(\);/.test(pump), 'a frame runs held work first, on its own thread');
+assert(/known = HasIds\(\{ id \}\)\[0\];[\s\S]{0,400}if \(!known\) return 0;\s*const auto\* main = RE::Main::GetSingleton\(\);/.test(pump), 'RE::Main is asked only when its ID is there');
+assert(/inline constexpr std::size_t kHeldMax = 4096;/.test(pump) && /if \(queue_\.PushBounded\(a_job, max_\)\) return true;\s*refused_\.fetch_add\(1\);\s*if \(a_job\.drop\) a_job\.drop\(a_job\.ctx\);\s*return false;/.test(pump), 'bounded; refused work is freed, never run');
+assert(/detail::Send\(\{ &detail::RunBox, box, a_where, &detail::DropBox \}\);/.test(pump), 'Post\'s boxes are freed when refused');
+assert(/if \(s\.fallbackTold\.exchange\(true\)\) return;\s*SKSE::log::warn\("\{\}: game-thread pump: fallback in use \(\{\}\)/.test(pump), 'the fallback and why, said once');
+assert(/std::call_once\(once, \[\]\(\) \{\s*std::thread\(\[\]\(\) \{/.test(pump), 'one watch thread');
 // The API.
 assert(api.includes('inline constexpr std::uint32_t kHostWithPump = 9704;'));
 assert(/Result \(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);[\s\S]{0,2200}Result \(\*RunOnGameThread\)\(void \(\*fn\)\(void\* ctx\), void\* ctx\);[\s\S]{0,200}bool \(\*IsGameThread\)\(\);[\s\S]{0,200}std::uint32_t \(\*GameThreadId\)\(\);/.test(api), 'appended after RemoveLibraryEntry (later versions append after it)');
 assert(api.includes('return api && api->hostVersionNumber >= kHostWithPump && api->RunOnGameThread'), 'version first, then the fields');
 assert(host.includes('g_api.RunOnGameThread = &ApiRunOnGameThread;') && host.includes('g_api.IsGameThread = &ApiIsGameThread;') && host.includes('g_api.GameThreadId = &ApiGameThreadId;'));
-assert(/Result ApiRunOnGameThread\(void \(\*a_fn\)\(void\*\), void\* a_ctx\)\s*\{\s*if \(!a_fn\) return Result::InvalidArgument;\s*DovahGameThread::detail::Send\(\{ a_fn, a_ctx, nullptr \}\);/.test(host));
+assert(/Result ApiRunOnGameThread\(void \(\*a_fn\)\(void\*\), void\* a_ctx\)\s*\{\s*if \(!a_fn\) return Result::InvalidArgument;[\s\S]{0,300}return DovahGameThread::detail::Send\(\{ a_fn, a_ctx, nullptr \}\) \? Result::Ok : Result::Busy;/.test(host), 'refused work is Busy, and ctx stays the caller\'s');
 // Magelight's page calls come in by the pump (a queue: safe inside a frame); its PostGameTask only without one.
-assert(/if \(DovahGameThread::Pumping\(\)\) \{\s*DovahGameThread::detail::Send\(\{ &RunOnGameThread, call, "a Magelight page call" \}\);\s*return;\s*\}\s*if \(g_api->PostGameTask/.test(magelight));
+assert(/if \(DovahGameThread::Pumping\(\)\) \{\s*if \(!DovahGameThread::detail::Send\(\{ &RunOnGameThread, call, "a Magelight page call" \}\)\) delete call;\s*return;\s*\}\s*if \(g_api->PostGameTask/.test(magelight));
 // Nothing posts game work through SKSE's queues: the one AddUITask is the header's fallback, the one AddTask the
 // load-time log line.
 const queues = all.flatMap(({ f, s }) => [...s.matchAll(/->AddTask\(|->AddUITask\(|\bAddUITask\(\[/g)].map(m => ({ f, at: m.index, s, what: m[0] })));
 const uiTasks = queues.filter(q => q.what.includes('UITask'));
 assert.deepEqual(uiTasks.map(q => q.f), ['src/api/DovahGameThread.h'], 'UI tasks only in the fallback');
-assert(/inline void Fallback\(const Job& a_job, int a_tries = 8\)[\s\S]{0,400}tasks->AddUITask\(/.test(pump));
+assert(/inline void Look\(\)[\s\S]{0,600}tasks->AddUITask\(\[\]\(\) \{ LookHere\(\); \}\);/.test(pump), 'the UI task only looks for the game thread');
 const addTasks = queues.filter(q => q.what.includes('->AddTask('));
 assert.equal(addTasks.length, 1, 'one AddTask left in DovahHub: ' + addTasks.map(a => a.f).join(', '));
 {
