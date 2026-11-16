@@ -1,3 +1,10 @@
+# 0.99.8-beta
+Release candidate. Everything in 0.99.7-beta, and:
+- Game work never runs off the game thread (DHUB-123). When the frame hook isn't running (it couldn't be installed, or frames stopped reaching it), the work waits until a UI task finds itself on the game thread, or frames come again; it used to run anyway after a few tries. What waits is bounded; past it new work is refused (said once in the log), never run. The game-thread header (src/api/DovahGameThread.h) is the one every Dovah mod copies.
+- A device signed out of web access stops getting updates at once (DHUB-124). Its open page used to keep receiving them until it reloaded. The same for a new access code or key, a device pushed out by a new pairing, and the home network turned off. This PC's browsers are unaffected.
+- The release is built with xmake's folders and the compiler's temporary folder outside the user's own folder, from clean, and every zip is checked for a user-folder path or the builder's name.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.7-beta
 Release candidate. Everything in 0.99.6-beta, and:
 - The D-pad on every page (DHUB-122): Up and Down go by rows everywhere, as Settings has since 0.99.2. On Integrations > Follower Control, Down no longer stops at "Relax in safe places" (a wide dropdown over narrow ones). After A on a dropdown or number, Left and Right change it and Up and Down leave it for the next row, on every page. Left and Right are as before. Relationships, the skill sky and the family tree keep their column moves.
