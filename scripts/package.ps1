@@ -17,6 +17,8 @@ New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views
 Copy-Item -LiteralPath $dll -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub.dll') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\EXCEPTIONS.md') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-EXCEPTIONS.md') -Force
+# DHUB-126: the notices of the code DovahHub includes (MIT and the rest), in full.
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\THIRD_PARTY_NOTICES.txt') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-THIRD_PARTY_NOTICES.txt') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\index.html') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\index.html') -Force
 foreach ($asset in @('i18n.js', 'i18n.css')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\' + $asset)) -Destination (Join-Path $outputRoot ('PrismaUI\views\DovahHub\' + $asset)) -Force

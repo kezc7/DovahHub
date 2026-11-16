@@ -10,6 +10,7 @@ SKSE/Plugins/DovahHub.dll
 SKSE/Plugins/DovahHub.pdb
 SKSE/Plugins/DovahHub-LICENSE.txt
 SKSE/Plugins/DovahHub-EXCEPTIONS.md
+SKSE/Plugins/DovahHub-THIRD_PARTY_NOTICES.txt
 
 # DovahHub's own page, by file type.
 PrismaUI/views/DovahHub/*.html

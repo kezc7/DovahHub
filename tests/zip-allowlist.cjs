@@ -11,6 +11,15 @@ const check = release.indexOf('python -I tools/zip-allowlist-check.py tools/zip-
 assert(zipped > 0 && check > zipped, 'the finished zip is checked against the allowlist');
 assert(/zip-allowlist\.txt \$zip\s*if \(\$LASTEXITCODE -ne 0\) \{\s*Remove-Item -LiteralPath \$zip -Force\s*throw/.test(release), 'a stray entry deletes the zip and stops the release');
 
+// The notices of the code DovahHub includes ship beside its licence, one section for each library.
+const pack = fs.readFileSync('scripts/package.ps1', 'utf8');
+assert(pack.includes("'..\\THIRD_PARTY_NOTICES.txt') -Destination (Join-Path $outputRoot 'SKSE\\Plugins\\DovahHub-THIRD_PARTY_NOTICES.txt')"), 'the third-party notices are packaged');
+const notices = fs.readFileSync('THIRD_PARTY_NOTICES.txt', 'utf8');
+for (const name of ['CommonLibSSE-NG', 'nlohmann/json', 'miniz', 'cpp-httplib', 'Magelight UI API header', 'spdlog', 'DirectXTK', 'DirectXMath']) {
+  assert(new RegExp('-{78}\\r?\\n\\r?\\n' + name.replace(/[/.]/g, '\\$&') + '\\r?\\n').test(notices), name + ' has its section');
+}
+assert.equal((notices.match(/Permission is hereby granted/g) || []).length, 8, 'each MIT licence in full');
+
 fs.mkdirSync('build', { recursive: true });
 const dir = fs.mkdtempSync(path.join('build', 'allowlist-test-'));
 try {
@@ -23,7 +32,7 @@ try {
   };
   const run = file => spawnSync('python', ['-I', 'tools/zip-allowlist-check.py', 'tools/zip-allowlist.txt', file], { encoding: 'utf8' });
   // DovahHub's own entries, one of each kind it ships.
-  const own = ['DovahHub.esp', 'SKSE/Plugins/DovahHub.dll', 'SKSE/Plugins/DovahHub.pdb', 'SKSE/Plugins/DovahHub-LICENSE.txt', 'SKSE/Plugins/DovahHub-EXCEPTIONS.md',
+  const own = ['DovahHub.esp', 'SKSE/Plugins/DovahHub.dll', 'SKSE/Plugins/DovahHub.pdb', 'SKSE/Plugins/DovahHub-LICENSE.txt', 'SKSE/Plugins/DovahHub-EXCEPTIONS.md', 'SKSE/Plugins/DovahHub-THIRD_PARTY_NOTICES.txt',
     'PrismaUI/views/DovahHub/index.html', 'PrismaUI/views/DovahHub/people-goods.js', 'PrismaUI/views/DovahHub/hearth-shell.css', 'PrismaUI/views/DovahHub/manifest.webmanifest',
     'PrismaUI/views/DovahHub/art/landscape.svg', 'PrismaUI/views/DovahHub/art/app-icon-192.png', 'PrismaUI/views/DovahHub/fonts/BarlowCondensed-Regular.ttf',
     'PrismaUI/views/DovahHub/fonts/OFL-NotoSansCJK.txt', 'PrismaUI/views/DovahHub/theme/dovah-theme.css', 'PrismaUI/views/DovahHub/theme/fonts/OFL-BarlowCondensed.txt',
