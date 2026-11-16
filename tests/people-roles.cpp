@@ -53,6 +53,35 @@ int main()
     static_assert(kJobTrainerFaction == 0xE3A49 && kJobTrainerSkillLast - kJobTrainerSkillFirst + 1 == 18);
     static_assert(kJobInnkeeperFaction == 0x5091B && kJobFenceFaction == 0x806AA && kPotentialMarriageFaction == 0x19809);
     static_assert(kTrackQuest == 0x800 && kTrackAlias == 0 && kTrackObjective == 10);
-    std::cout << "PASS people roles: effect text with the game's numbers, Find Item matching, training tiers, Track on map hiding and showing quests" << std::endl;
+    // DHUB-127: Lover only from the game's rank, a marriage or the player's choice. The rule takes no encounter at all.
+    CHECK(ShownRank("Acquaintance", false, "") == "Acquaintance");
+    CHECK(ShownRank("Acquaintance", true, "") == "Lover");
+    CHECK(ShownRank("Lover", false, "") == "Lover");
+    CHECK(ShownRank("Lover", true, "Friend") == "Friend");
+    CHECK(ShownRank("Ally", false, "Lover") == "Lover");
+
+    // DHUB-128: a rank order never loses one of the game's ranks; a custom one is added beside them.
+    std::vector<std::string> order{ "Besties", "Ally", "Confidant", "Friend", "Acquaintance", "Rival", "Foe", "Enemy", "Archnemesis" };
+    CHECK((RepairRankOrder(order) == std::vector<std::string>{ "Lover" }));
+    CHECK(order.size() == 10 && order.front() == "Besties" && order.back() == "Lover");
+    CHECK(RepairRankOrder(order).empty());
+    std::vector<std::string> none;
+    CHECK(RepairRankOrder(none).empty() && none.empty());
+
+    // DHUB-129: only real items, and no price rather than -1.
+    CHECK(ShowsAsItem("Iron Sword", "Missing Name"));
+    CHECK(!ShowsAsItem("", "Missing Name"));
+    CHECK(!ShowsAsItem("<Missing Name>", "Missing Name"));
+    CHECK(!ShowsAsItem("Missing Name", "Missing Name"));
+    CHECK(ShownPrice(25) == 25 && ShownPrice(0) == 0 && ShownPrice(-1) == -1 && ShownPrice(-7) == -1);
+
+    // DHUB-130: with DFC, exactly its party; without, the follower faction and the teammate flag together.
+    CHECK(InParty(true, true, false, -1));
+    CHECK(!InParty(true, false, true, 0));          // DFC says no: a teammate with a follower rank still isn't in the party
+    CHECK(InParty(false, false, true, 0));
+    CHECK(!InParty(false, false, true, -1));        // a teammate flag alone
+    CHECK(!InParty(false, false, false, 2));        // a leftover faction rank alone
+
+    std::cout << "PASS people roles: effect text with the game's numbers, Find Item matching, training tiers, Track on map hiding and showing quests; Lover only from rank, marriage or choice; built-in ranks kept; real items only; DFC's party" << std::endl;
     return 0;
 }

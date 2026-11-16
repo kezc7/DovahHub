@@ -375,6 +375,7 @@
                 }
             }
 
+            const auto spouses = PeopleSpouses();
             RE::TESFaction* potentialFollowerFaction = nullptr;
             if (auto* defaultObjects = RE::BGSDefaultObjectManager::GetSingleton()) {
                 potentialFollowerFaction =
@@ -447,13 +448,18 @@
                 }
                 row.dead = actor->IsDead();
                 row.loaded = actor->Is3DLoaded();
-                row.following = actor->IsPlayerTeammate();
+                row.following = InPlayerParty(actor);  // DHUB-130
                 row.hostile = actor->IsAngryWithPlayer() || (row.loaded && !row.dead && actor->IsHostileToActor(player));
                 row.recruitable = potentialFollowerFaction && actor->IsInFaction(potentialFollowerFaction);
                 row.summon = summon;
 
                 row.relationship = relationship ? RelationshipName(relationship->level.get()) : "";
                 row.gameRank = relationship ? 4 - static_cast<int>(relationship->level.get()) : 0;
+                // DHUB-127: a spouse is a Lover; nothing else but the game's own rank (or the player's choice, below) is.
+                if (spouses.contains(actor->GetFormID())) {
+                    row.relationship = DovahHub::PeopleRoles::ShownRank(row.relationship, true, "");
+                    row.gameRank = 4;
+                }
 
                 if (auto* location = actor->GetCurrentLocation()) {
                     if (const char* locationName = location->GetName(); locationName && locationName[0] != '\0') {

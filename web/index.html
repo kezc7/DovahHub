@@ -9487,22 +9487,16 @@
       RANK_LADDER.slice().reverse().forEach(function (r) { if (!out.includes(r)) out.push(r); });
       return out;
     }
-    // Someone with an OStim encounter counts as a Lover unless their rank was chosen by hand (ours
-    // only; the game's rank is kept in relationshipGame).
+    // DHUB-127: an OStim encounter never sets a rank. Lovers come only from the game's own rank (a spouse is sent as a
+    // Lover), or the player choosing it; an encounter still puts someone on Relationships, in their own rank.
     function applyEncounterLover(person) {
       person.encounterLover = false;
-      if (!person.relationshipAuto && person.encounters > 0 && person.relationship !== 'Lover') {
-        person.relationshipGame = person.relationship || 'Acquaintance';
-        person.relationship = 'Lover';
-        person.encounterLover = true;
-      }
     }
 
-    // The rank shown when you haven't chosen one: the game's, or Lover after
-    // an encounter.
+    // The rank shown when you haven't chosen one: the game's (DHUB-127: never Lover for an encounter).
     function defaultRank(person) {
       const game = person.relationshipAuto || (person.encounterLover ? person.relationshipGame : person.relationship) || 'Acquaintance';
-      return person.encounters > 0 ? 'Lover' : game;
+      return game;
     }
 
     function peopleInView() {
@@ -9545,8 +9539,8 @@
       }
     }
 
-    // A new rank of your own, given to this person straight away. Returns
-    // why not, or ''.
+    // A new rank of your own. DHUB-128: it starts empty; it never moves anyone (choose it for someone afterwards) and never
+    // replaces one of the game's ranks. Returns why not, or ''.
     function addCustomRank(person, raw) {
       const name = String(raw || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40).trim();
       if (!name || name.charAt(0) === '#') return P('Give the rank a name.');
@@ -9559,8 +9553,9 @@
       customRanks.push(name);
       rankOrder.unshift(name);
       saveCustomRanks();
-      if (person) setPersonPrefs(person, { rank: name });
-      else { renderPeopleList(); renderRelationshipList(); }
+      renderPeopleList();
+      renderRelationshipList();
+      if (person && shownPersonDetails === person) showPersonRelationship(person);
       return '';
     }
 

@@ -144,6 +144,8 @@
         return IsRelationshipRankName(a_rank) || std::ranges::find(g_customRanks, a_rank) != g_customRanks.end();
     }
 
+    void SavePersonPrefs();
+
     void LoadPersonPrefs()
     {
         g_personPrefs.clear();
@@ -185,6 +187,13 @@
             if (!prefs.rank.empty() || prefs.excluded) {
                 g_personPrefs[id] = std::move(prefs);
             }
+        }
+        // DHUB-128: a save whose order lost a built-in rank (Lover) gets it back, kept from now on.
+        if (const auto added = DovahHub::PeopleRoles::RepairRankOrder(g_rankOrder); !added.empty()) {
+            std::string names;
+            for (const auto& rank : added) names += (names.empty() ? "" : ", ") + rank;
+            logger::warn("DovahHub: rank order repaired: {} put back (a custom rank never replaces the game's)", names);
+            SavePersonPrefs();
         }
     }
 
@@ -262,6 +271,10 @@
             } else if (IsRelationshipRankName(name)) {
                 order.push_back(name);
             }
+        }
+        // DHUB-128: a new order never drops one of the game's ranks.
+        if (const auto added = DovahHub::PeopleRoles::RepairRankOrder(order); !added.empty()) {
+            logger::warn("DovahHub: the page's rank order left out {} game rank(s); kept", added.size());
         }
         const auto generation = g_characterGeneration.load();
         DovahHub::GameThread::Defer([names, order, generation]() {

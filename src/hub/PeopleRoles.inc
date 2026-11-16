@@ -98,6 +98,33 @@
         }
     }
 
+    // DHUB-127: the player's spouses, from DovahHub's family record (the game's marriage).
+    std::set<RE::FormID> PeopleSpouses()
+    {
+        std::set<RE::FormID> out;
+        const auto family = DovahHub::Family::Snapshot(true);
+        if (const auto it = family.find("members"); it != family.end() && it->is_array()) {
+            for (const auto& member : *it) {
+                if (member.is_object() && member.value("role", std::string()) == "spouse" && member.value("actor", 0u) != 0) {
+                    out.insert(member.value("actor", 0u));
+                }
+            }
+        }
+        return out;
+    }
+
+    // DHUB-130: in the player's party: DFC's party when DFC is installed, otherwise CurrentFollowerFaction (rank 0 or
+    // above) and a player teammate. Companions and People's Following tag use this.
+    bool InPlayerParty(RE::Actor* a_actor)
+    {
+        if (!a_actor) return false;
+        const auto* dfc = DFC_API::RequestApi();
+        const bool hasDfc = dfc && dfc->IsInParty;
+        const auto& set = RoleFactions();
+        const int rank = set.currentFollower ? a_actor->GetFactionRank(set.currentFollower, false) : -1;
+        return DovahHub::PeopleRoles::InParty(hasDfc, hasDfc && dfc->IsInParty(a_actor->GetFormID()), a_actor->IsPlayerTeammate(), rank);
+    }
+
     RE::TESQuest* TrackQuest()
     {
         auto* data = RE::TESDataHandler::GetSingleton();
@@ -203,24 +230,26 @@
         std::vector<HeldItem> out;
         a_gold = 0;
         if (!a_ref) return out;
-        auto inventory = a_ref->GetInventory([](RE::TESBoundObject&) { return true; }, true);
+        // DHUB-129: real items only. A leveled list the game hasn't rolled yet is never an item, nor is a form with no name.
+        auto inventory = a_ref->GetInventory([](RE::TESBoundObject& a_object) { return a_object.GetFormType() != RE::FormType::LeveledItem; }, true);
+        static const std::string missingName = GameSettingString("sMissingName", "Missing Name");
         for (auto& [object, data] : inventory) {
             const auto count = data.first;
             auto* entry = data.second.get();
-            if (!object || count <= 0) continue;
+            if (!object || count <= 0 || object->GetFormType() == RE::FormType::LeveledItem) continue;
             if (object->IsGold()) {
                 a_gold += count;
                 continue;
             }
             if (entry && entry->IsQuestObject()) continue;
             const char* name = entry ? entry->GetDisplayName() : object->GetName();
-            if (!name || !name[0]) continue;
+            if (!name || !DovahHub::PeopleRoles::ShowsAsItem(name, missingName)) continue;
             HeldItem item;
             item.name = name;
             item.kind = ItemKind(object);
             item.effects = ItemEffects(object, entry, &item.effectNames);
             item.count = count;
-            item.value = entry ? entry->GetValue() : object->GetGoldValue();
+            item.value = DovahHub::PeopleRoles::ShownPrice(entry ? entry->GetValue() : object->GetGoldValue());
             out.push_back(std::move(item));
             if (out.size() >= 600) break;
         }
@@ -237,7 +266,9 @@
     {
         auto list = nlohmann::json::array();
         for (const auto& item : a_items) {
-            list.push_back({ { "name", item.name }, { "kind", item.kind }, { "effects", item.effects }, { "count", item.count }, { "value", item.value } });
+            // "value": null when the game gives no price (DHUB-129): the page shows none, never -1.
+            list.push_back({ { "name", item.name }, { "kind", item.kind }, { "effects", item.effects }, { "count", item.count },
+                             { "value", item.value >= 0 ? nlohmann::json(item.value) : nlohmann::json(nullptr) } });
         }
         return list;
     }
@@ -320,7 +351,8 @@
                     }
                     if (it->second["who"].size() < 12) {
                         it->second["who"].push_back({ { "id", person.id }, { "refId", person.refId }, { "name", person.name }, { "where", person.where },
-                                                      { "count", item.count }, { "value", item.value }, { "source", a_source } });
+                                                      { "count", item.count }, { "value", item.value >= 0 ? nlohmann::json(item.value) : nlohmann::json(nullptr) },
+                                                      { "source", a_source } });
                     }
                 }
                 if (any) ++holders;

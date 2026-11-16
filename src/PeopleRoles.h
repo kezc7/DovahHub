@@ -67,6 +67,55 @@ namespace DovahHub::PeopleRoles
         return tidy;
     }
 
+    // DHUB-127: the rank People and Relationships show. Lover only from the game's own rank with the player (Lover, rank
+    // 4), a marriage, or the player choosing it; nothing else, an OStim encounter included, ever makes someone a Lover.
+    inline std::string ShownRank(std::string_view a_gameRank, bool a_married, std::string_view a_chosen)
+    {
+        if (!a_chosen.empty()) return std::string(a_chosen);
+        if (a_married) return "Lover";
+        return std::string(a_gameRank);
+    }
+
+    // DHUB-128: the game's nine ranks, highest first. A rank order never loses one of them: a custom rank is added beside
+    // them, never instead of them.
+    inline constexpr const char* kBuiltInRanks[] = { "Lover", "Ally", "Confidant", "Friend", "Acquaintance", "Rival", "Foe", "Enemy", "Archnemesis" };
+
+    // Puts back any built-in rank an order is missing (at the end, in the game's order) and returns the ones put back.
+    // An empty order is left empty: it means the game's own order.
+    inline std::vector<std::string> RepairRankOrder(std::vector<std::string>& a_order)
+    {
+        std::vector<std::string> added;
+        if (a_order.empty()) return added;
+        for (const char* rank : kBuiltInRanks) {
+            if (std::ranges::find(a_order, rank) == a_order.end()) {
+                a_order.emplace_back(rank);
+                added.emplace_back(rank);
+            }
+        }
+        return added;
+    }
+
+    // DHUB-129: whether a held entry is a real item to list: a name that isn't empty or the game's "missing name" text.
+    // (Leveled lists and empty forms are left out before this, by their form type.)
+    inline bool ShowsAsItem(std::string_view a_name, std::string_view a_missingName)
+    {
+        if (a_name.empty()) return false;
+        if (a_name == a_missingName) return false;
+        if (a_name.size() >= 2 && a_name.front() == '<' && a_name.back() == '>') return false;  // "<Missing Name>" and kin
+        return true;
+    }
+    // A price to show, or -1 for none: the game reads a negative value for things it can't price.
+    inline std::int32_t ShownPrice(std::int32_t a_value) { return a_value >= 0 ? a_value : -1; }
+
+    // DHUB-130: who is in the player's party. With Dovah Follower Control installed, exactly DFC's party. Without it,
+    // someone in CurrentFollowerFaction at rank 0 or above who is also a player teammate; a leftover rank or teammate
+    // flag alone isn't enough. a_followerRank: -1 or less when not in the faction.
+    inline bool InParty(bool a_dfc, bool a_dfcInParty, bool a_teammate, int a_followerRank)
+    {
+        if (a_dfc) return a_dfcInParty;
+        return a_teammate && a_followerRank >= 0;
+    }
+
     // Lower-cased for matching: ASCII letters only, so other languages' text (UTF-8) is compared as it is.
     inline std::string Folded(std::string_view a_text)
     {

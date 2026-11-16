@@ -24,9 +24,17 @@ assert(/const bool inQuest = quested != questTargets\.end\(\);\s*if \(!talked &&
 assert(/row\.unmet = inQuest && !talked && !following && !seen && encounters == 0;/.test(nearby), 'and marks them Not met');
 
 // Look only: inventories read without being filled, nothing taken, moved or bought.
-assert(/GetInventory\(\[\]\(RE::TESBoundObject&\) \{ return true; \}, true\)/.test(inc), 'reading never rolls a merchant\'s stock early');
+assert(/GetInventory\(\[\]\(RE::TESBoundObject& a_object\) \{ return a_object\.GetFormType\(\) != RE::FormType::LeveledItem; \}, true\)/.test(inc),
+  'reading never rolls a merchant\'s stock early, and a leveled list is never an item (DHUB-129)');
+// DHUB-129: only named items; no price rather than -1.
+assert(/if \(!name \|\| !DovahHub::PeopleRoles::ShowsAsItem\(name, missingName\)\) continue;/.test(inc), 'no "<Missing Name>" or nameless entry');
+assert(/item\.value >= 0 \? nlohmann::json\(item\.value\) : nlohmann::json\(nullptr\)/.test(inc), 'a price the game can\'t give is sent as none');
+// DHUB-130: Companions and People's Following tag: DFC's party, or the follower faction and the teammate flag together.
+const facegen = read('src/hub/FaceGen.inc');
+assert(/const bool following = InPlayerParty\(actor\);/.test(facegen) && /row\.following = InPlayerParty\(actor\);/.test(nearby), 'both use the party rule');
+assert(/dfc->IsInParty\(a_actor->GetFormID\(\)\)/.test(inc) && /GetFactionRank\(set\.currentFollower, false\)/.test(inc), 'DFC\'s party, else CurrentFollowerFaction rank');
 assert(!/RemoveItem|AddObjectToContainer|AddItem|PickUpObject|Activate\(|DropObject|Barter|PlayerCharacter::GetSingleton\(\)->Add/.test(inc), 'nothing is taken, moved or bought');
-assert(/if \(!object \|\| count <= 0\) continue;[\s\S]{0,200}object->IsGold\(\)[\s\S]{0,200}entry->IsQuestObject\(\)\) continue;/.test(inc), 'gold apart, quest items left out');
+assert(/if \(!object \|\| count <= 0 \|\| object->GetFormType\(\) == RE::FormType::LeveledItem\) continue;[\s\S]{0,200}object->IsGold\(\)[\s\S]{0,200}entry->IsQuestObject\(\)\) continue;/.test(inc), 'gold apart, quest items left out');
 assert(/a_object->GetFormType\(\) == RE::FormType::Ingredient\) return out;/.test(inc), 'ingredients show no effects');
 assert(/if \(!g_peopleInventories\.load\(\)\) \{\s*reply\["error"\] = "off";/.test(inc), 'a person\'s own inventory only with the setting on');
 assert(/const bool inventories = a_inventories && g_peopleInventories\.load\(\);/.test(inc), 'Find Item searches inventories only with it on');

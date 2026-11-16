@@ -62,7 +62,8 @@
     const text = el('div', 'wf-goods-item__text');
     text.appendChild(el('b', '', item.name));
     item.effects.forEach(function (effect) { text.appendChild(el('small', 'wf-goods-effect', effect)); });
-    row.append(text, el('span', 'wf-goods-item__value', P('{0} gold', [item.value])), el('span', 'wf-goods-item__count', '×' + item.count));
+    // DHUB-129: no price shown when the game gives none.
+    row.append(text, el('span', 'wf-goods-item__value', item.value === null ? '' : P('{0} gold', [item.value])), el('span', 'wf-goods-item__count', '×' + item.count));
     return row;
   }
 
@@ -112,8 +113,8 @@
       gold: Number.isFinite(reply.gold) ? reply.gold : 0,
       start: Number.isFinite(reply.start) ? reply.start : -1,
       end: Number.isFinite(reply.end) ? reply.end : -1,
-      items: (Array.isArray(reply.items) ? reply.items : []).filter(function (i) { return i && typeof i.name === 'string'; }).map(function (i) {
-        return { name: i.name, kind: text(i.kind) || 'other', count: Number.isFinite(i.count) ? i.count : 1, value: Number.isFinite(i.value) ? i.value : 0,
+      items: (Array.isArray(reply.items) ? reply.items : []).filter(function (i) { return i && typeof i.name === 'string' && i.name && !/^<.*>$/.test(i.name); }).map(function (i) {
+        return { name: i.name, kind: text(i.kind) || 'other', count: Number.isFinite(i.count) ? i.count : 1, value: Number.isFinite(i.value) && i.value >= 0 ? i.value : null,
           effects: Array.isArray(i.effects) ? i.effects.filter(function (e) { return typeof e === 'string'; }) : [] };
       })
     };
@@ -196,7 +197,7 @@
         row.type = 'button';
         const name = el('span', '', who.name || '');
         if (who.where) name.appendChild(el('em', '', ' · ' + who.where));
-        const value = [P('{0} gold', [who.value])];
+        const value = Number.isFinite(who.value) && who.value >= 0 ? [P('{0} gold', [who.value])] : [];
         if (who.count > 1) value.push(' ×' + who.count);
         if (who.source === 'inventory') value.push(' · ', P('carried'));
         row.append(name, el('em', 'wf-find-who__value', DovahHubI18n.join(value)));

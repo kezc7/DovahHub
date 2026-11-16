@@ -418,6 +418,8 @@
         bool loaded = false;
     };
 
+    bool InPlayerParty(RE::Actor* a_actor);  // PeopleRoles.inc (DHUB-130)
+
     void RefreshCompanions(Host::View::ViewHandle view)
     {
         logger::info("DovahHub: companion refresh requested");
@@ -445,9 +447,10 @@
                         return RE::BSContainer::ForEachResult::kContinue;
                     }
 
-                    // Party only: the game's teammate flag. People who could merely be recruited aren't listed
-                    // (People shows "Can be recruited" for anyone).
-                    const bool following = actor->IsPlayerTeammate();
+                    // Party only (DHUB-130): DFC's party when DFC is installed, otherwise the follower faction and the
+                    // teammate flag together. People who could merely be recruited aren't listed (People shows "Can be
+                    // recruited" for anyone).
+                    const bool following = InPlayerParty(actor);
                     if (!following) {
                         return RE::BSContainer::ForEachResult::kContinue;
                     }
