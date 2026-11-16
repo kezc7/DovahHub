@@ -526,7 +526,10 @@
       ";</script><script src=\"web-bridge.js\"></script>",
       ": still here\n\n",
       "(<!doctype html><html lang=",
-      "><head><meta charset="
+      "><head><meta charset=",
+      "a device was pushed out by a new one",
+      "the access code, key or home-network setting changed",
+      "a device was signed out"
     ],
     "BiographyState.cpp": [
       ":line"
