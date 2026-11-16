@@ -83,8 +83,10 @@ try {
     }
     else {
         # AE only. Configured here, so the packages come from the folders above, then built from clean: nothing
-        # compiled before with another environment is linked in.
-        xmake f -P $root -y -p windows -a x64 -m release --skyrim_ae=y --skyrim_se=n --skyrim_vr=n
+        # compiled before with another environment is linked in. TEAM-RULES: Visual Studio 2022 (MSVC 14.4x), never
+        # whatever is newest: VS 2026 sits beside it, and its 14.5x DLLs need a newer Visual C++ runtime than many
+        # players have.
+        xmake f -P $root -y -p windows -a x64 -m release --vs=2022 --toolchain=msvc --skyrim_ae=y --skyrim_se=n --skyrim_vr=n
         if ($LASTEXITCODE -ne 0) {
             throw "xmake configuration failed ($LASTEXITCODE)"
         }
@@ -112,6 +114,17 @@ try {
         }
         & (Join-Path $PSScriptRoot 'package.ps1') -OutputRoot $stage
     }
+    # TEAM-RULES: linked by Visual Studio 2022's toolset (MSVC 14.40 to 14.49): the DLL's own header says which linker
+    # made it (the optional header's MajorLinkerVersion and MinorLinkerVersion).
+    $dllBytes = [IO.File]::ReadAllBytes((Join-Path $stage 'SKSE\Plugins\DovahHub.dll'))
+    $peHeader = [BitConverter]::ToInt32($dllBytes, 0x3C)
+    $linkerMajor = $dllBytes[$peHeader + 26]
+    $linkerMinor = $dllBytes[$peHeader + 27]
+    if ($linkerMajor -ne 14 -or $linkerMinor -lt 40 -or $linkerMinor -gt 49) {
+        throw "DovahHub.dll was linked by MSVC $linkerMajor.$linkerMinor, not Visual Studio 2022's 14.4x"
+    }
+    "DovahHub.dll linker version: $linkerMajor.$linkerMinor"
+
     $zip = "$stage.zip"
     Write-ReleaseZip $stage $zip
 
