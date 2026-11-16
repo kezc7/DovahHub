@@ -85,8 +85,9 @@ try {
         # AE only. Configured here, so the packages come from the folders above, then built from clean: nothing
         # compiled before with another environment is linked in. TEAM-RULES: Visual Studio 2022 (MSVC 14.4x), never
         # whatever is newest: VS 2026 sits beside it, and its 14.5x DLLs need a newer Visual C++ runtime than many
-        # players have.
-        xmake f -P $root -y -p windows -a x64 -m release --vs=2022 --toolchain=msvc --skyrim_ae=y --skyrim_se=n --skyrim_vr=n
+        # players have. (--vs alone, as DovahStable: adding --toolchain=msvc changes every package's build hash, and
+        # directxtk's rebuild then fails in its shader step on this PC. The linker check below holds the line.)
+        xmake f -P $root -y -p windows -a x64 -m release --vs=2022 --skyrim_ae=y --skyrim_se=n --skyrim_vr=n
         if ($LASTEXITCODE -ne 0) {
             throw "xmake configuration failed ($LASTEXITCODE)"
         }

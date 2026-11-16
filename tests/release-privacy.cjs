@@ -19,7 +19,7 @@ assert(/\$env:TMP = \$buildTemp/.test(release) && /\$env:TEMP = \$buildTemp/.tes
 assert(/StartsWith\(\$userHome, \[StringComparison\]::OrdinalIgnoreCase\)[\s\S]{0,200}throw "The build must not run from, or keep xmake's packages in, the user's own folder/.test(release),
   'a global folder (or a repository) under the user\'s folder stops the build');
 // TEAM-RULES: Visual Studio 2022 only, and the DLL's linker checked before anything is zipped.
-assert(/xmake f -P \$root -y [^\n]*--vs=2022 --toolchain=msvc/.test(release), 'configured for Visual Studio 2022');
+assert(/xmake f -P \$root -y [^\n]*--vs=2022 /.test(release), 'configured for Visual Studio 2022');
 assert(/\$linkerMajor -ne 14 -or \$linkerMinor -lt 40 -or \$linkerMinor -gt 49\) \{\s*throw/.test(release) && release.indexOf('$linkerMajor') < release.indexOf('Write-ReleaseZip $stage $zip'), 'a DLL not linked by MSVC 14.4x is never zipped');
 assert(/xmake f -P \$root[^\n]*\n[\s\S]{0,200}xmake clean -P \$root[\s\S]{0,600}xmake build -P \$root -y -j 6/.test(release), 'configured, cleaned, then built');
 // Every zip is scanned, and a hit deletes it.
