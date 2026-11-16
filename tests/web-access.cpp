@@ -61,6 +61,67 @@ namespace
         CHECK(at != std::string::npos);
         return a_page.substr(at + 9, 32);
     }
+
+    // DHUB-124: an event stream held open on its own thread, as a phone or this PC's browser holds it.
+    struct Stream
+    {
+        std::string text;
+        std::mutex mutex;
+        std::atomic<bool> ended{ false };
+        std::thread thread;
+        void Open(int a_port, std::string a_path, httplib::Headers a_headers)
+        {
+            thread = std::thread([this, a_port, a_path, a_headers] {
+                httplib::Client sse("127.0.0.1", a_port);
+                sse.set_read_timeout(60);
+                sse.Get(a_path, a_headers, [this](const char* a_data, std::size_t a_size) {
+                    const std::lock_guard lock{ mutex };
+                    text.append(a_data, a_size);
+                    return true;
+                });
+                ended = true;
+            });
+        }
+        bool Has(const std::string& a_what)
+        {
+            const std::lock_guard lock{ mutex };
+            return text.find(a_what) != std::string::npos;
+        }
+        bool WaitFor(const std::string& a_what)
+        {
+            for (int i = 0; i < 150 && !Has(a_what); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            return Has(a_what);
+        }
+        bool WaitEnded()
+        {
+            for (int i = 0; i < 150 && !ended.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            return ended.load();
+        }
+        ~Stream()
+        {
+            if (thread.joinable()) thread.join();
+        }
+    };
+
+    bool WaitClients(std::size_t a_count)
+    {
+        for (int i = 0; i < 150 && DovahHub::Web::Clients() != a_count; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        return DovahHub::Web::Clients() == a_count;
+    }
+
+    void Send(const std::string& a_marker)
+    {
+        api->ExecuteJavaScript(1, ("window.dovahhubSetHomes({\"m\":\"" + a_marker + "\"});").c_str());
+    }
+
+    // The cookie a pairing (or a moved 0.98.8 pairing) set: its token.
+    std::string PairToken(const httplib::Result& a_res)
+    {
+        for (auto [at, end] = a_res->headers.equal_range("Set-Cookie"); at != end; ++at) {
+            if (at->second.starts_with("dovahhub_pair=")) return at->second.substr(14, at->second.find(';') - 14);
+        }
+        return {};
+    }
 }
 
 int main(int argc, char** argv)
@@ -267,22 +328,90 @@ int main(int argc, char** argv)
             const auto relayed = nlohmann::json::parse(seen.back().substr(19));
             CHECK(relayed["origin"] == "remote" && relayed["actions"] == true && relayed["device"] == "Kitchen tablet");
         }
+        // DHUB-124: this device's open stream and one from this PC both get updates.
+        const httplib::Headers streamAs{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + token } };
+        const auto events = "/api/events?t=" + webToken;
+        Stream here, revoked;
+        here.Open(18713, events, {});
+        revoked.Open(18713, events, streamAs);
+        CHECK(WaitClients(2));
+        Send("before-revoke");
+        CHECK(here.WaitFor("before-revoke") && revoked.WaitFor("before-revoke"));
         // Revoke signs that one device out.
         CHECK(DovahHub::Web::RevokeDevice(id) && !DovahHub::Web::RevokeDevice(id));
         CHECK(phone.Get("/", asPaired)->status == 302);
+        // DHUB-124: its open stream ends, and nothing sent after reaches it; this PC's stream carries on.
+        CHECK(revoked.WaitEnded() && WaitClients(1));
+        Send("after-revoke");
+        CHECK(here.WaitFor("after-revoke") && !revoked.Has("after-revoke"));
+        CHECK(phone.Get(events, streamAs)->status == 401);  // and it can't open another
         // A 0.98.8 pairing (the signed cookie) becomes a device of its own, read-only, without typing the code again.
         const auto old = DovahHub::Web::Pairing::MakeCookie(key, "481516");
         const auto moved = phone.Get("/", httplib::Headers{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + old } });
         CHECK(moved->status == 200 && moved->get_header_value("Set-Cookie").starts_with("dovahhub_pair="));
         CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).size() == 1);
+        // DHUB-124: the moved device streams until a new access code signs every device out; then its stream ends
+        // and nothing sent after the change reaches it. The server keeps running, and this PC's stream with it.
+        const httplib::Headers movedAs{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + PairToken(moved) } };
+        Stream rotated;
+        rotated.Open(18713, events, movedAs);
+        CHECK(WaitClients(2));
+        Send("before-rotation");
+        CHECK(rotated.WaitFor("before-rotation"));
         // A new access code signs every device out.
         DovahHub::Web::Apply({ true, 18713, true, "999999", key });
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).empty());
-        DovahHub::Web::Apply({ false, 18713, true, "999999", key });
+        CHECK(DovahHub::Web::Running() && rotated.WaitEnded() && WaitClients(1));
+        Send("after-rotation");
+        CHECK(here.WaitFor("after-rotation") && !rotated.Has("after-rotation"));
+        // DHUB-124: the oldest device pushed out by the 17th pairing: its stream ends too.
+        const auto pairAs = [&](const char* a_name) {
+            const auto res = phone.Post("/pair", asPhone, std::string("code=999999&name=") + a_name, form);
+            CHECK(res && res->status == 302);
+            return PairToken(res);
+        };
+        const auto first = pairAs("First");
+        Stream evicted;
+        evicted.Open(18713, events, httplib::Headers{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + first } });
+        CHECK(WaitClients(2));
+        Send("before-eviction");
+        CHECK(evicted.WaitFor("before-eviction"));
+        std::string last;
+        for (int i = 0; i < 16; ++i) last = pairAs(("Device" + std::to_string(i)).c_str());
+        CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).size() == 16);
+        CHECK(evicted.WaitEnded() && WaitClients(1));
+        Send("after-eviction");
+        CHECK(here.WaitFor("after-eviction") && !evicted.Has("after-eviction"));
+        // DHUB-124: a new key: tokens made under the old one stop working, and their streams end.
+        const httplib::Headers lastAs{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + last } };
+        Stream rekeyed;
+        rekeyed.Open(18713, events, lastAs);
+        CHECK(WaitClients(2));
+        Send("before-key");
+        CHECK(rekeyed.WaitFor("before-key"));
+        const auto newKey = DovahHub::Web::NewKey();
+        DovahHub::Web::Apply({ true, 18713, true, "999999", newKey });
+        CHECK(rekeyed.WaitEnded() && WaitClients(1));
+        Send("after-key");
+        CHECK(here.WaitFor("after-key") && !rekeyed.Has("after-key"));
+        CHECK(phone.Get(events, lastAs)->status == 401);
+        // DHUB-124: turning web access off ends every stream; nothing more arrives.
+        const auto again = pairAs("Again");
+        Stream off;
+        off.Open(18713, events, httplib::Headers{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + again } });
+        CHECK(WaitClients(2));
+        Send("before-off");
+        CHECK(off.WaitFor("before-off"));
+        DovahHub::Web::Apply({ false, 18713, true, "999999", newKey });
         CHECK(!DovahHub::Web::Running());
+        CHECK(off.WaitEnded() && here.WaitEnded() && WaitClients(0));
+        Send("after-off");
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(!off.Has("after-off") && !here.Has("after-off"));
     }
     std::cout << "PASS pairing gives each device its own token (never the code), read-only until its Actions are on, revoked alone, signed out by a new code" << std::endl;
+    std::cout << "PASS an open stream from another device ends on revoke, a new code, a new key, being pushed out by a new pairing, and web access off; nothing sent after reaches it, it can't reconnect, and this PC's stream carries on" << std::endl;
     const auto code = DovahHub::Web::NewCode();
     CHECK(code.size() == 6 && code.find_first_not_of("0123456789") == std::string::npos);
     std::cout << "PASS access codes are six digits" << std::endl;

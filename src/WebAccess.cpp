@@ -88,6 +88,7 @@ namespace DovahHub::Web
             Frame frame;
             bool now = false;
         };
+        // remote: another device (this PC's browsers aren't). generation: the security state it was let in under.
         struct Client
         {
             std::mutex mutex;
@@ -95,6 +96,8 @@ namespace DovahHub::Web
             std::deque<Item> queue;
             std::size_t bytes = 0;
             bool closed = false;
+            bool remote = false;
+            std::uint64_t generation = 0;
         };
         constexpr std::size_t kMaxBacklog = 64 * 1024 * 1024;  // a browser this far behind is dropped
         constexpr std::size_t kMaxClients = 24;                  // each holds a server thread
@@ -111,6 +114,38 @@ namespace DovahHub::Web
             a_client.closed = true;
             a_client.queue.clear();
             a_client.wake.notify_all();
+        }
+
+        // DHUB-124: one more each time who may read changes: a device signed out, a new access code or key, a device
+        // pushed out by a new pairing, the home network turned off. A remote stream let in under an older one sends
+        // nothing more; reconnecting needs the current pairing. Bumped before anything is closed, and an atomic, so
+        // it can be bumped under the access lock.
+        std::atomic<std::uint64_t> securityGeneration{ 0 };
+
+        bool Stale(const Client& a_client)
+        {
+            return a_client.remote && a_client.generation != securityGeneration.load();
+        }
+
+        // Closes every other device's stream (this PC's stay). Never under the access lock: it takes the clients'.
+        void CloseRemote(const char* a_why)
+        {
+            std::size_t closed = 0;
+            {
+                const std::lock_guard lock{ clientsMutex };
+                for (const auto& client : clients) {
+                    if (!client->remote) continue;
+                    Close(*client);
+                    ++closed;
+                }
+            }
+            if (closed) logger::info("DovahHub: web access: {}; closed {} stream(s) from other devices", a_why, closed);
+        }
+
+        void SecurityChanged(const char* a_why)
+        {
+            securityGeneration.fetch_add(1);
+            CloseRemote(a_why);
         }
 
         // One server-sent event: every line of the script is a "data:" line.
@@ -378,7 +413,7 @@ namespace DovahHub::Web
                 return { true, true, true, "this PC" };
             }
             const auto cookie = Pairing::CookieValue(a_req.get_header_value("Cookie"), Pairing::kCookie);
-            bool save = false;
+            bool save = false, evicted = false;
             Caller caller;
             {
                 const std::lock_guard lock{ accessMutex };
@@ -388,7 +423,10 @@ namespace DovahHub::Web
                     caller = { true, false, device->actions, device->name };
                 } else if (a_res && Pairing::CookieValid(cookie, accessKey, accessCode)) {
                     // DHUB-101: a 0.98.8 pairing becomes a device of its own, read-only, without pairing again.
+                    const auto before = devices.size();
                     const auto paired = Devices::Pair(devices, accessKey, "", a_req.remote_addr, Now());
+                    evicted = !paired.token.empty() && devices.size() <= before;
+                    if (evicted) securityGeneration.fetch_add(1);
                     if (!paired.token.empty()) {
                         a_res->set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
                         caller = { true, false, false, paired.device.name };
@@ -397,6 +435,7 @@ namespace DovahHub::Web
                     }
                 }
             }
+            if (evicted) CloseRemote("a device was pushed out by a new one");
             if (save) DevicesChanged();
             return caller;
         }
@@ -556,17 +595,24 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 }
                 // DHUB-101: a device of its own, with its own random token; the cookie carries the token, never the code,
                 // and only the token's HMAC is kept. The cookie of 0.98.7 and older (the code itself) goes.
+                const auto before = devices.size();
                 const auto paired = Devices::Pair(devices, accessKey, a_req.get_param_value("name"), a_req.remote_addr, Now());
                 if (paired.token.empty()) {
                     a_res.status = 500;
                     return;
                 }
+                // DHUB-124: the 17th device pushes the one seen longest ago out; its streams close.
+                const bool evicted = devices.size() <= before;
+                if (evicted) securityGeneration.fetch_add(1);
                 failures.erase(a_req.remote_addr);
                 a_res.set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
                 a_res.set_header("Set-Cookie", std::string(Pairing::kOldCookie) + "=" + "; Path=/; Max-Age=0; SameSite=Strict");
                 a_res.set_redirect("/");
                 logger::info("DovahHub: web access: {} paired as a device of its own", a_req.remote_addr);
-                std::thread([] { DevicesChanged(); }).detach();  // outside the access lock
+                std::thread([evicted] {  // outside the access lock
+                    if (evicted) CloseRemote("a device was pushed out by a new one");
+                    DevicesChanged();
+                }).detach();
             });
 
             a_server.Get("/api/events", [](const httplib::Request& a_req, httplib::Response& a_res) {
@@ -574,7 +620,17 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                     a_res.status = 401;
                     return;
                 }
+                // DHUB-124: the security state first, then the pairing checked again under it, so a change after
+                // either one leaves this stream stale.
+                const auto generation = securityGeneration.load();
+                const bool remote = !IsLocal(a_req);
+                if (remote && !Paired(a_req)) {
+                    a_res.status = 401;
+                    return;
+                }
                 auto client = std::make_shared<Client>();
+                client->remote = remote;
+                client->generation = generation;
                 {
                     const std::lock_guard lock{ clientsMutex };
                     if (clients.size() >= kMaxClients) {
@@ -590,6 +646,10 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 a_res.set_chunked_content_provider(
                     "text/event-stream",
                     [client, first = true, sendNow = true](std::size_t, httplib::DataSink& a_sink) mutable {
+                        if (Stale(*client)) {
+                            Close(*client);
+                            return false;
+                        }
                         if (first) {
                             first = false;
                             const std::string hello = "retry: 3000\n\n";
@@ -614,7 +674,10 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                             if (ready.empty()) {
                                 client->wake.wait_for(lock, std::chrono::seconds(15), [&] { return client->closed || !client->queue.empty(); });
                             }
-                            if (client->closed) {
+                            // Checked again with the frames in hand: nothing goes out after a security change.
+                            if (client->closed || Stale(*client)) {
+                                client->closed = true;
+                                client->queue.clear();
                                 return false;
                             }
                             for (auto& item : client->queue) ready.push_back(std::move(item));
@@ -785,8 +848,15 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
     void Apply(const Settings& a_settings)
     {
         const std::lock_guard lock{ serverMutex };
+        bool security = false;
         {
             const std::lock_guard access{ accessMutex };
+            // Without a saved key (a test, or before the first save) a random one for this run.
+            static const std::string runKey = Pairing::RandomHex(32);
+            const auto key = Pairing::ValidKey(a_settings.key) ? a_settings.key : runKey;
+            // DHUB-124: a new code or key, or the home network turned off, changes who may read.
+            security = devicesLoaded && (a_settings.code != accessCode || key != accessKey || (networkAllowed && !a_settings.network));
+            if (security) securityGeneration.fetch_add(1);
             networkAllowed = a_settings.network;
             if (!devicesLoaded) {
                 devices = Devices::Decode(a_settings.devices);
@@ -796,10 +866,9 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 std::thread([] { DevicesChanged(); }).detach();
             }
             accessCode = a_settings.code;
-            // Without a saved key (a test, or before the first save) a random one for this run.
-            static const std::string runKey = Pairing::RandomHex(32);
-            accessKey = Pairing::ValidKey(a_settings.key) ? a_settings.key : runKey;
+            accessKey = key;
         }
+        if (security) CloseRemote("the access code, key or home-network setting changed");
         const bool same = a_settings.enabled == current.enabled && a_settings.port == current.port && a_settings.network == current.network;
         if (same && (running || !a_settings.enabled)) {
             current = a_settings;
@@ -882,7 +951,10 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             const std::lock_guard lock{ accessMutex };
             done = Devices::Revoke(devices, a_id);
         }
-        if (done) DevicesChanged();
+        if (done) {
+            SecurityChanged("a device was signed out");
+            DevicesChanged();
+        }
         return done;
     }
 
