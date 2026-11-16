@@ -549,6 +549,10 @@
         std::string portrait;
         bool portraitAuto = false;
         std::string note;
+        // DHUB-125: trainer, merchant, fence, innkeeper, can marry, and the active quests that target them; unmet: listed
+        // only because a quest targets them.
+        PersonRoles roles;
+        bool unmet = false;
     };
 
     // Walking every form for People is just as slow, so do it once per load and keep the unique

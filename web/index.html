@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="story.css">
   <link rel="stylesheet" href="together.css">
   <link rel="stylesheet" href="talk.css">
+  <link rel="stylesheet" href="people-goods.css">
   <link rel="stylesheet" href="card.css">
   <link rel="stylesheet" href="homes.css">
   <link rel="stylesheet" href="milestones.css">
@@ -770,6 +771,11 @@
         <div class="hearth-workspace hearth-workspace--companions">
           <aside class="hearth-panel hearth-companion-nav-panel">
             <div class="hearth-panel-heading"><span data-i18n="s_b37554f695b1">People</span></div>
+            <!-- DHUB-125: People, or Find item across the merchants you know (people-goods.js). -->
+            <div class="hearth-companion-filters wf-people-mode" role="group" aria-label="People or items" data-i18n-aria-label="s_7861a7d4dfc1">
+              <button type="button" class="hearth-filter-chip is-selected" data-people-mode="people" aria-pressed="true"><span data-i18n="s_b37554f695b1">People</span></button>
+              <button type="button" class="hearth-filter-chip" data-people-mode="find" aria-pressed="false"><span data-i18n="s_8fb9018b5830">Find item</span></button>
+            </div>
             <div class="hearth-companion-filters" id="people-filter-rail">
               <button type="button" class="hearth-filter-chip is-selected" data-filter="all"><span data-i18n="s_6a72085653e4">All</span> <small>(<span data-count-for="all">0</span>)</small></button>
               <button type="button" class="hearth-filter-chip" data-filter="holds"><span data-i18n="s_b1c8168d6aa8">Holds</span> <small>(<span data-count-for="holds">0</span>)</small></button>
@@ -778,11 +784,33 @@
               <button type="button" class="hearth-filter-chip" data-filter="seen"><span data-i18n="s_56564dcb2a15">Seen</span> <small>(<span data-count-for="seen">0</span>)</small></button>
               <button type="button" class="hearth-filter-chip" data-filter="hidden"><span data-i18n="s_d4c2792a7245">Hidden</span> <small>(<span data-count-for="hidden">0</span>)</small></button>
             </div>
+            <!-- DHUB-125: roles, from the game's factions and records. One at a time, on top of the chip above. -->
+            <div class="hearth-companion-filters wf-people-roles" id="people-role-rail" role="group" aria-label="Roles" data-i18n-aria-label="s_47dcc27d6e87">
+              <button type="button" class="hearth-filter-chip" data-role="trainer" aria-pressed="false"><span data-i18n="s_8fb5a5fe41f6">Trainers</span> <small>(<span data-role-count="trainer">0</span>)</small></button>
+              <button type="button" class="hearth-filter-chip" data-role="merchant" aria-pressed="false"><span data-i18n="s_37633677209d">Merchants</span> <small>(<span data-role-count="merchant">0</span>)</small></button>
+              <button type="button" class="hearth-filter-chip" data-role="fence" aria-pressed="false"><span data-i18n="s_346657c6b889">Fences</span> <small>(<span data-role-count="fence">0</span>)</small></button>
+              <button type="button" class="hearth-filter-chip" data-role="innkeeper" aria-pressed="false"><span data-i18n="s_6e439e7b157b">Innkeepers</span> <small>(<span data-role-count="innkeeper">0</span>)</small></button>
+              <button type="button" class="hearth-filter-chip" data-role="follower" aria-pressed="false"><span data-i18n="s_78eaabf4a629">Followers</span> <small>(<span data-role-count="follower">0</span>)</small></button>
+              <button type="button" class="hearth-filter-chip" data-role="marry" aria-pressed="false"><span data-i18n="s_54356dd0f06a">Can marry</span> <small>(<span data-role-count="marry">0</span>)</small></button>
+              <button type="button" class="hearth-filter-chip" data-role="quest" aria-pressed="false"><span data-i18n="s_22591e217df3">In a quest</span> <small>(<span data-role-count="quest">0</span>)</small></button>
+            </div>
             <label class="hearth-search hearth-companion-search">
               <svg class="hearth-search__icon" aria-hidden="true"><use href="#ui-search"/></svg>
               <input type="search" id="people-search" placeholder="Search people&hellip;" data-i18n-placeholder="s_406162ce24c5" aria-label="Search people" data-i18n-aria-label="s_b565ea6bfe7f">
             </label>
             <div class="hearth-companion-list" id="people-list" aria-live="polite"></div>
+            <section class="wf-find" id="people-find" aria-label="Find item" data-i18n-aria-label="s_8fb9018b5830" hidden>
+              <label class="hearth-search hearth-companion-search">
+                <svg class="hearth-search__icon" aria-hidden="true"><use href="#ui-search"/></svg>
+                <input type="search" id="find-item-search" placeholder="Find an item by name or effect&hellip;" data-i18n-placeholder="s_02f9eb411a3e" aria-label="Find an item" data-i18n-aria-label="s_4b4e929a3f16">
+              </label>
+              <div class="hearth-setting-row dv-setting-row" id="find-item-inventories-row" hidden>
+                <div class="hearth-setting-label dv-setting-row__label"><b><span data-i18n="s_cb294aed44ce">Include people's inventories</span></b></div>
+                <button type="button" class="wf-check wf-check--solo" id="find-item-inventories" role="checkbox" aria-checked="false" aria-label="Include people's inventories" data-i18n-aria-label="s_cb294aed44ce"></button>
+              </div>
+              <p class="hearth-detail-note" id="find-item-status"></p>
+              <div class="wf-find-results" id="find-item-results" aria-live="polite"></div>
+            </section>
             <div class="hearth-portrait-studio" id="portrait-studio">
               <div class="hearth-portrait-studio__buttons">
                 <button type="button" class="hearth-proof-button" id="portrait-studio-start"><svg aria-hidden="true"><use href="#ui-image"/></svg><span data-i18n="s_2f88f84afaf7">Make portraits</span> <small id="portrait-studio-count"></small></button>
@@ -803,6 +831,9 @@
                 <div class="hearth-companion-filters wf-talk-switch" role="group" aria-label="Person view" data-i18n-aria-label="s_af39e2914ca7">
                   <button type="button" class="hearth-filter-chip is-selected" data-person-view="profile" aria-pressed="true"><span data-i18n="s_ff4fc0276e96">Profile</span></button>
                   <button type="button" class="hearth-filter-chip" data-person-view="talk" aria-pressed="false"><span data-i18n="s_eb949c715de2">What they told you</span></button>
+                  <!-- DHUB-125: a merchant's stock, and anyone's inventory with People inventories on (people-goods.js). Look only. -->
+                  <button type="button" class="hearth-filter-chip" data-person-view="stock" aria-pressed="false" hidden><span data-i18n="s_bcecf4562f17">Stock</span></button>
+                  <button type="button" class="hearth-filter-chip" data-person-view="inventory" aria-pressed="false" hidden><span data-i18n="s_300d29fd5f32">Inventory</span></button>
                   <!-- People keeps Include/Exclude, on this row at its right end, away from the two views. -->
                   <div class="wf-person-choices" id="person-choices"></div>
                 </div>
@@ -825,6 +856,12 @@
                   </div>
                   <div class="wf-talk-lines" id="talk-lines"></div>
                   <p class="hearth-detail-note"><span data-i18n="s_b388590e42d7">Kept from the game’s subtitles as people speak, in this save only.</span></p>
+                </section>
+                <section class="wf-goods" id="person-goods" aria-label="What they have" data-i18n-aria-label="s_967fa6133e79" hidden>
+                  <p class="wf-goods-head" id="goods-head"></p>
+                  <div class="hearth-companion-filters" id="goods-kinds"></div>
+                  <div class="wf-goods-list" id="goods-list"></div>
+                  <p class="hearth-detail-note" id="goods-note"></p>
                 </section>
                 <dl class="hearth-facts hearth-companion-facts">
                   <div><dt><span data-i18n="s_6643dce8e4d3">Race</span></dt><dd id="person-fact-race">&mdash;</dd></div>
@@ -864,6 +901,11 @@
           <aside class="hearth-panel hearth-detail-panel" id="person-side-panel">
             <div class="hearth-detail-kicker"><span data-i18n="s_9d2695173977">Faction</span></div>
             <div class="hearth-faction-list" id="person-factions"></div>
+            <div id="person-roles-block" hidden>
+              <div class="hearth-rule"></div>
+              <div class="hearth-detail-kicker"><span data-i18n="s_47dcc27d6e87">Roles</span></div>
+              <div class="wf-person-roles" id="person-roles"></div>
+            </div>
             <div class="hearth-rule"></div>
             <div class="hearth-detail-kicker"><span data-i18n="s_d219c68101f5">Location</span></div>
             <div class="hearth-location-card">
@@ -875,6 +917,12 @@
                 <b id="person-location-name">&mdash;</b>
                 <small id="person-location-parent"></small>
                 <button type="button" class="hearth-proof-button" id="person-show-on-map"><svg aria-hidden="true"><use href="#st-location"/></svg><span data-i18n="s_0c4bc823580d">Show on Map</span></button>
+                <!-- DHUB-125: a quest marker on the compass and world map (DovahHub.esp); other quests' markers hide meanwhile. -->
+                <div class="wf-track-buttons">
+                  <button type="button" class="hearth-proof-button" id="person-track"><svg aria-hidden="true"><use href="#st-location"/></svg><span data-i18n="s_6f25786875be">Track on map</span></button>
+                  <button type="button" class="hearth-proof-button" id="person-track-stop" hidden><span data-i18n="s_888c9ab1edea">Stop tracking</span></button>
+                </div>
+                <small class="wf-track-note" id="person-track-note" hidden></small>
               </div>
             </div>
             <div class="hearth-rule"></div>
@@ -2083,6 +2131,13 @@
                   <small><span data-i18n="s_d3b410af3158">When you open People, anyone you've met since last time gets a portrait, then it goes back to who you were looking at. Press anything to stop it.</span></small>
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-auto-portraits" role="checkbox" aria-checked="true" aria-label="Portraits of new people" data-i18n-aria-label="s_ecc78b462215"></button>
+              </div>
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_d1bb91089ddf">People's inventories</span></b>
+                  <small><span data-i18n="s_056e9133f9e5">Show what people carry on their page and in Find item, to look at only. Nothing is ever taken or moved.</span></small>
+                </div>
+                <button type="button" class="wf-check wf-check--solo" id="setting-people-inventories" role="checkbox" aria-checked="false" aria-label="People's inventories" data-i18n-aria-label="s_d1bb91089ddf"></button>
               </div>
 
               <div class="hearth-rule"></div>
@@ -6568,6 +6623,128 @@
       return latestPeople.find(function (person) { return person.id === id; }) || null;
     }
 
+    // ---- DHUB-125: roles, Track on map. ----
+    function personRoles(r) {
+      const roles = r && typeof r === 'object' ? r : {};
+      const trainer = roles.trainer && typeof roles.trainer === 'object' ? roles.trainer : null;
+      const merchant = roles.merchant && typeof roles.merchant === 'object' ? roles.merchant : null;
+      return {
+        trainer: trainer ? { skill: typeof trainer.skill === 'string' ? trainer.skill : '', max: Number.isFinite(trainer.max) ? trainer.max : 0 } : null,
+        merchant: merchant ? { start: Number.isFinite(merchant.start) ? merchant.start : -1, end: Number.isFinite(merchant.end) ? merchant.end : -1 } : null,
+        fence: roles.fence === true,
+        innkeeper: roles.innkeeper === true,
+        marry: roles.marry === true,
+        quests: Array.isArray(roles.quests) ? roles.quests.filter(function (q) { return typeof q === 'string' && q; }) : []
+      };
+    }
+    function hasRole(person, role) {
+      const r = person.roles;
+      if (role === 'follower') return person.following || person.recruitable;
+      if (role === 'quest') return r.quests.length > 0;
+      return !!r[role];
+    }
+    const peopleRoleRail = document.getElementById('people-role-rail');
+    let activePeopleRole = null;
+    peopleRoleRail.addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-role]');
+      if (!chip) return;
+      activePeopleRole = activePeopleRole === chip.dataset.role ? null : chip.dataset.role;
+      peopleRoleRail.querySelectorAll('[data-role]').forEach(function (c) {
+        const on = c.dataset.role === activePeopleRole;
+        c.classList.toggle('is-selected', on);
+        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderPeopleList();
+    });
+    function clearPeopleRole() {
+      activePeopleRole = null;
+      peopleRoleRail.querySelectorAll('[data-role]').forEach(function (c) { c.classList.remove('is-selected'); c.setAttribute('aria-pressed', 'false'); });
+    }
+    // A training level's name, as the game's skill tiers go.
+    function trainingTier(max) {
+      return max >= 90 ? P('Master') : max >= 75 ? P('Expert') : max >= 50 ? P('Adept') : max >= 25 ? P('Apprentice') : P('Novice');
+    }
+    const personRolesBlock = document.getElementById('person-roles-block');
+    const personRolesList = document.getElementById('person-roles');
+    function roleRow(glyph, title, detail) {
+      const row = document.createElement('div');
+      row.className = 'wf-person-role';
+      const text = document.createElement('span');
+      const b = document.createElement('b');
+      DovahHubI18n.setText(b, title);
+      text.appendChild(b);
+      if (detail) {
+        const small = document.createElement('small');
+        DovahHubI18n.setText(small, detail);
+        text.appendChild(small);
+      }
+      row.append(icon(glyph, ''), text);
+      return row;
+    }
+    function showPersonRoles(person) {
+      const r = person ? person.roles : null;
+      const rows = [];
+      if (r) {
+        r.quests.forEach(function (quest) { rows.push(roleRow('pp-crown', P('In a quest: {0}', [quest]), P('Your active quest names them as a target.'))); });
+        if (r.trainer) rows.push(roleRow('pp-faction', r.trainer.skill ? P('Trainer: {0}', [r.trainer.skill]) : P('Trainer'),
+          r.trainer.max > 0 ? P('Up to {0} ({1})', [trainingTier(r.trainer.max), r.trainer.max]) : ''));
+        if (r.merchant) rows.push(roleRow('pp-recruit', P('Merchant'), window.dovahhubTradeHours ? window.dovahhubTradeHours(r.merchant.start, r.merchant.end) : ''));
+        if (r.fence) rows.push(roleRow('pp-faction', P('Fence'), P('Buys stolen goods')));
+        if (r.innkeeper) rows.push(roleRow('pp-faction', P('Innkeeper'), ''));
+        if (r.marry) rows.push(roleRow('pp-faction', P('Can marry'), ''));
+      }
+      personRolesList.replaceChildren.apply(personRolesList, rows);
+      personRolesBlock.hidden = rows.length === 0;
+    }
+
+    // Track on map: DovahHub.esp's quest marker on the compass and world map; other quests' markers hide meanwhile.
+    const personTrack = document.getElementById('person-track');
+    const personTrackStop = document.getElementById('person-track-stop');
+    const personTrackNote = document.getElementById('person-track-note');
+    let trackState = { plugin: true, tracking: 0, id: '', name: '', outcome: '' };
+    function applyTrackState(state) {
+      if (!state || typeof state !== 'object') return;
+      trackState = { plugin: state.plugin !== false, tracking: Number.isFinite(state.tracking) ? state.tracking : 0,
+        id: typeof state.id === 'string' ? state.id : '', name: typeof state.name === 'string' ? state.name : '', outcome: typeof state.outcome === 'string' ? state.outcome : '' };
+      showPersonTrack(personById(selectedPersonId));
+    }
+    window.dovahhubTrackState = applyTrackState;
+    function showPersonTrack(person) {
+      const here = !!person && trackState.tracking > 0 && trackState.id === person.id;
+      personTrack.hidden = !person || here || person.dead || !(person.refId > 0);
+      personTrackStop.hidden = !(here || (trackState.tracking > 0 && !!person));
+      const why = { plugin: P('DovahHub.esp isn\u2019t active in your load order, so there\u2019s no quest marker to show.'),
+        gone: P('They can\u2019t be tracked: they\u2019re dead or no longer in the game.'), start: P('Tracking couldn\u2019t start.'),
+        alias: P('Tracking couldn\u2019t start.') }[trackState.outcome];
+      let note = '';
+      if (why) note = why;
+      else if (here) note = P('Their marker is on your compass and world map. Other quests\u2019 markers are hidden until you stop.');
+      else if (trackState.tracking > 0 && person) note = P('You\u2019re tracking {0}.', [trackState.name]);
+      else if (!trackState.plugin) note = P('DovahHub.esp isn\u2019t active in your load order, so there\u2019s no quest marker to show.');
+      DovahHubI18n.setText(personTrackNote, note);
+      personTrackNote.hidden = !note;
+      if (!trackState.plugin) personTrack.disabled = true;
+    }
+    personTrack.addEventListener('click', function () {
+      const person = personById(selectedPersonId);
+      if (!person || typeof window.dovahhubTrackPerson !== 'function') return;
+      // The objective's text in the journal and on the map, in the page's language.
+      window.dovahhubTrackPerson(JSON.stringify({ refId: person.refId, text: String(P('Find {0}', [person.name])) }));
+    });
+    personTrackStop.addEventListener('click', function () {
+      if (typeof window.dovahhubTrackPerson === 'function') window.dovahhubTrackPerson(JSON.stringify({ stop: true }));
+    });
+    // Find item: show someone found there.
+    window.dovahhubSelectPerson = function (id) { selectPerson(id, true); };
+    // The tracked person on DovahHub's own Map too, where People last saw them (the atlas draws it with its layers).
+    const atlasDrawBefore = window.dovahhubAtlasDrawExtra;
+    window.dovahhubAtlasDrawExtra = function (host, data, h) {
+      if (atlasDrawBefore) atlasDrawBefore(host, data, h);
+      const tracked = trackState.tracking > 0 ? personById(trackState.id) : null;
+      if (!tracked || !tracked.place || tracked.place.world !== data.world) return;
+      host.appendChild(h.pin(tracked.place.x, tracked.place.y, 'person', 'wf-atlas-pin--tracked', P('Tracking: {0}', [tracked.name])));
+    };
+
     function uniqueNonEmpty(values) {
       return Array.from(new Set(values.filter(function (value) { return value; })));
     }
@@ -6584,6 +6761,9 @@
       };
       peopleFilterRail.querySelectorAll('[data-count-for]').forEach(function (el) {
         DovahHubI18n.setText(el, String(counts[el.dataset.countFor] || 0));
+      });
+      peopleRoleRail.querySelectorAll('[data-role-count]').forEach(function (el) {
+        DovahHubI18n.setText(el, String(listed.filter(function (p) { return hasRole(p, el.dataset.roleCount); }).length));
       });
     }
 
@@ -7643,6 +7823,9 @@
       // Other mods' blocks for this person (AddSection "people").
       if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('people', person && person.refId > 0 ? { refId: person.refId } : null);
       shownPersonDetails = person;
+      if (window.dovahhubGoodsPerson) window.dovahhubGoodsPerson(person);
+      showPersonRoles(person);
+      showPersonTrack(person);
       refreshPersonOBody(person);
       if (portraitStudio.active && (!person || !portraitStudio.current || person.id !== portraitStudio.current.id)) {
         stopPortraitStudio(DovahHubI18n.message("s_51e9111b8711"));
@@ -7750,8 +7933,10 @@
         const visible = person && (activePeopleFilter !== 'notable' || person.essential) &&
           (activePeopleFilter !== 'seen' || person.seen) &&
           (activePeopleFilter === 'hidden') === person.excluded &&
-          (!peopleSearchQuery || person.name.toLowerCase().includes(peopleSearchQuery));
+          (!peopleSearchQuery || person.name.toLowerCase().includes(peopleSearchQuery)) &&
+          (!activePeopleRole || hasRole(person, activePeopleRole));
         if (!visible) {
+          clearPeopleRole();
           activePeopleFilter = person && person.excluded ? 'hidden' : 'all';
           peopleSearchQuery = '';
           peopleSearchInput.value = '';
@@ -7788,6 +7973,25 @@
       } else if (person.essential) {
         row.appendChild(icon('pp-crown', 'hearth-row-crown'));
       }
+      // DHUB-125: up to two role tags, the quest first; and Not met for someone listed only for a quest.
+      const tags = [];
+      if (person.roles.quests.length) tags.push(['is-quest', P('Quest')]);
+      if (person.unmet) tags.push(['is-unmet', P('Not met')]);
+      if (person.roles.trainer) tags.push(['', P('Trainer')]);
+      if (person.roles.fence) tags.push(['', P('Fence')]);
+      else if (person.roles.innkeeper) tags.push(['', P('Innkeeper')]);
+      else if (person.roles.merchant) tags.push(['', P('Merchant')]);
+      if (tags.length) {
+        const box = document.createElement('span');
+        box.className = 'wf-person-tags';
+        tags.slice(0, 2).forEach(function (tag) {
+          const em = document.createElement('em');
+          em.className = 'wf-person-tag' + (tag[0] ? ' ' + tag[0] : '');
+          DovahHubI18n.setText(em, tag[1]);
+          box.appendChild(em);
+        });
+        row.appendChild(box);
+      }
       row.addEventListener('click', function () {
         selectedPersonId = person.id;
         peopleList.querySelectorAll('.hearth-companion-row').forEach(function (r) {
@@ -7818,6 +8022,9 @@
         visible = visible.filter(function (p) { return p.essential; });
       } else if (activePeopleFilter === 'seen') {
         visible = visible.filter(function (p) { return p.seen; });
+      }
+      if (activePeopleRole) {
+        visible = visible.filter(function (p) { return hasRole(p, activePeopleRole); });
       }
       if (peopleSearchQuery) {
         visible = visible.filter(function (p) { return p.name.toLowerCase().includes(peopleSearchQuery); });
@@ -9235,9 +9442,15 @@
           note: text(p.note),
           // The game's rank when a custom one is set; left off lists.
           relationshipAuto: text(p.relationshipAuto),
-          excluded: p.excluded === true
+          excluded: p.excluded === true,
+          // DHUB-125: roles from the game's factions and class, and the active quests that target them; unmet: listed
+          // only because a quest targets them.
+          roles: personRoles(p.roles),
+          unmet: p.unmet === true
         };
       });
+      if (window.dovahhubPeopleInventories) window.dovahhubPeopleInventories(payload.inventories === true);
+      applyTrackState(payload.track);
       if (payload && Array.isArray(payload.customRanks)) {
         customRanks = payload.customRanks.filter(function (r) { return typeof r === 'string' && r.length > 0; });
         rankOrder = normaliseRankOrder(Array.isArray(payload.rankOrder) ? payload.rankOrder : []);
@@ -13208,6 +13421,7 @@
       museumMarkersSaved: [P('Museum setting saved.'), 'is-ok'],
       ostimEncountersSaved: [P('OStim setting saved.'), 'is-ok'],
       autoPortraitsSaved: [P('Portrait setting saved.'), 'is-ok'],
+      peopleInventoriesSaved: [P('People inventories setting saved.'), 'is-ok'],
       webSaved: [P('Web access saved.'), 'is-ok'],
       museumTabSaved: [P('Museum tab setting saved.'), 'is-ok'],
       nativeItem3DSaved: [P('Item preview setting saved.'), 'is-ok'],
@@ -13967,6 +14181,21 @@
       }
     });
 
+    // DHUB-125: people's own inventories, look only, on People and in Find item.
+    const settingPeopleInventories = document.getElementById('setting-people-inventories');
+    function applyPeopleInventories(on) {
+      settingPeopleInventories.setAttribute('aria-checked', on ? 'true' : 'false');
+      if (window.dovahhubPeopleInventories) window.dovahhubPeopleInventories(on);
+    }
+    settingPeopleInventories.addEventListener('click', function () {
+      const on = settingPeopleInventories.getAttribute('aria-checked') !== 'true';
+      applyPeopleInventories(on);
+      if (typeof window.dovahhubSetPeopleInventories === 'function') {
+        settingsSaving = true;
+        window.dovahhubSetPeopleInventories(JSON.stringify({ on: on }));
+      }
+    });
+
     const settingOStimEncounters = document.getElementById('setting-ostim-encounters');
     const settingOStimStatus = document.getElementById('setting-ostim-status');
     function applyOStimEncounters(on) {
@@ -14173,6 +14402,7 @@
       // The DLL's own version in the corner, so the mark is right even if the page files are older.
       if (typeof payload.version === 'string' && payload.version) DovahHubI18n.setText(document.getElementById('topbar-version'), 'DovahHub v' + payload.version);
       applyAutoPortraits(payload.autoPortraits !== false);
+      applyPeopleInventories(payload.peopleInventories === true);
       DovahHubI18n.setText(controllerFactHost, (typeof payload.host === 'string' && payload.host ? payload.host : '—'));
       applyWebAccess(payload.web);
       applyNativeItem3D(payload.nativeItem3D === true);
@@ -15142,6 +15372,7 @@
   <script src="story.js"></script>
   <script src="together.js"></script>
   <script src="talk.js"></script>
+  <script src="people-goods.js"></script>
   <script src="card.js"></script>
   <script src="homes.js"></script>
   <script src="milestones.js"></script>

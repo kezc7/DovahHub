@@ -1,0 +1,58 @@
+// DHUB-125: People's roles, stock and Track on map, the parts that don't need the game (src/PeopleRoles.h): effect
+// text with its numbers, Find Item's matching, training tiers, and which quests Track on map hides and shows again.
+#include "PeopleRoles.h"
+
+#include <cstdlib>
+#include <iostream>
+
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
+
+using namespace DovahHub::PeopleRoles;
+
+int main()
+{
+    // The game's own description, its numbers filled in as the game shows them.
+    CHECK(EffectText("Alteration spells last <mag>% longer for <dur> seconds.", 40.0f, 60) == "Alteration spells last 40% longer for 60 seconds.");
+    CHECK(EffectText("Restore <mag> points of Health.", 74.6f, 0) == "Restore 75 points of Health.");
+    CHECK(EffectText("Resist <MAG>% of frost damage.", 50.0f, 0) == "Resist 50% of frost damage.");
+    CHECK(EffectText("Invisibility for <dur> seconds.", 0.0f, 50) == "Invisibility for 50 seconds.");
+    // Other tags go, without leaving double spaces or a space before the full stop.
+    CHECK(EffectText("Damage <Global=WeaponSpeed> <mag> points.", 10.0f, 0) == "Damage 10 points.");
+    CHECK(EffectText("Fortify carry weight <mag> .", 25.0f, 0) == "Fortify carry weight 25.");
+    CHECK(EffectText("", 5.0f, 5).empty());
+    CHECK(EffectText("Unclosed <mag", 5.0f, 5) == "Unclosed <mag");
+
+    // Find Item: every word, anywhere in the name or the effects, any case; nothing for an empty query.
+    const std::vector<std::string> robe{ "Fortify Alteration" };
+    CHECK(Matches("robe", "Robes of Alteration", robe));
+    CHECK(Matches("fortify alteration", "Robes of Alteration", robe));
+    CHECK(Matches("alteration ROBE", "Robes of Alteration", robe));
+    CHECK(!Matches("fortify destruction", "Robes of Alteration", robe));
+    CHECK(!Matches("", "Robes of Alteration", robe));
+    CHECK(!Matches("   ", "Robes of Alteration", robe));
+    CHECK(Matches("  robe  ", "Robes of Alteration", robe));
+    // Other languages' text is matched as it is.
+    CHECK(Matches("\xE5\xA4\x89\xE6\x80\xA7", "\xE5\xA4\x89\xE6\x80\xA7\xE3\x81\xAE\xE3\x83\xAD\xE3\x83\xBC\xE3\x83\x96", {}));  // "alteration", "robe of alteration" in Japanese, as UTF-8
+
+    // Training tiers, by the game's names.
+    CHECK(std::string(TrainingTier(90)) == "Master" && std::string(TrainingTier(75)) == "Expert" && std::string(TrainingTier(50)) == "Adept");
+    CHECK(std::string(TrainingTier(25)) == "Apprentice" && std::string(TrainingTier(10)) == "Novice");
+
+    // Track on map hides every quest the player has active, except DovahHub's, and nothing twice.
+    const std::uint32_t ours = 0xFE000800;
+    const std::vector<QuestFlag> quests{ { 1, true, true }, { 2, true, false }, { 3, false, true }, { ours, true, true }, { 4, true, true } };
+    CHECK((ToHide(quests, ours, {}) == std::vector<std::uint32_t>{ 1, 4 }));
+    CHECK((ToHide(quests, ours, { 1 }) == std::vector<std::uint32_t>{ 4 }));
+    // Stop tracking shows them again, except one that ended meanwhile.
+    const std::vector<QuestFlag> later{ { 1, false, false }, { 4, true, false } };
+    CHECK((ToShow({ 1, 4 }, later) == std::vector<std::uint32_t>{ 4 }));
+    CHECK(ToShow({ 99 }, later).empty());
+
+    // The records it relies on, as Skyrim.esm and DovahHub.esp have them.
+    static_assert(kJobTrainerFaction == 0xE3A49 && kJobTrainerSkillLast - kJobTrainerSkillFirst + 1 == 18);
+    static_assert(kJobInnkeeperFaction == 0x5091B && kJobFenceFaction == 0x806AA && kPotentialMarriageFaction == 0x19809);
+    static_assert(kTrackQuest == 0x800 && kTrackAlias == 0 && kTrackObjective == 10);
+    std::cout << "PASS people roles: effect text with the game's numbers, Find Item matching, training tiers, Track on map hiding and showing quests" << std::endl;
+    return 0;
+}

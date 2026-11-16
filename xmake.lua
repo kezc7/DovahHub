@@ -205,6 +205,7 @@ local native_tests = {
     { 'native-text' },
     { 'now-sections' },
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
+    { 'people-roles' },
     { 'person-place' },
     { 'pump-hook-site' },
     { 'preview-lifetime' },

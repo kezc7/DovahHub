@@ -7,3 +7,6 @@ output/
 *.suo
 # Full Noto Sans CJK sources for tools/subset_cjk.py (48 MB) live outside git.
 tools/fonts/
+# scripts/esp.ps1's pinned Spriggit and .NET SDK, when no sibling repository has them
+tools/.spriggit/
+tools/.dotnet/

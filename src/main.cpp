@@ -32,6 +32,7 @@ using DovahHub::Ui;
 #include "PlayerOutfits.h"
 #include "WardrobeRules.h"
 #include "PersonPlace.h"
+#include "PeopleRoles.h"
 #include "LoadoutState.h"
 #include "LedgerState.h"
 #include "PreviewLight.h"
@@ -108,6 +109,7 @@ namespace
 #include "hub/ItemPreview.inc"
 #include "hub/FaceGen.inc"
 #include "hub/People.inc"
+#include "hub/PeopleRoles.inc"
 #include "hub/Map.inc"
 #include "hub/PeopleNearby.inc"
 #include "hub/PersonSurface.inc"
@@ -263,6 +265,11 @@ namespace
             { "dovahhubWardrobeMovable", OnWebWardrobeMovable },
             { "dovahhubWardrobeMove", OnWebWardrobeMove },
             { "dovahhubWardrobeRestore", OnWebWardrobeRestore },
+            // DHUB-125: a person's stock or inventory (look only), Find Item, Track on map, and the inventories setting.
+            { "dovahhubGetPersonGoods", OnWebGetPersonGoods },
+            { "dovahhubFindItem", OnWebFindItem },
+            { "dovahhubTrackPerson", OnWebTrackPerson },
+            { "dovahhubSetPeopleInventories", OnWebSetPeopleInventories },
             { "dovahhubDismissCompanion", OnWebDismissCompanion },
             { "dovahhubWheelGet", OnWebWheelGet },
             { "dovahhubItemDetail", OnWebItemDetail },

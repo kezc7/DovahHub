@@ -1,0 +1,23 @@
+FormKey: 000800:DovahHub.esp
+EditorID: DovahHubTrack
+Name:
+  TargetLanguage: English
+  Value: DovahHub
+Flags:
+- ExcludeFromDialogExport
+Type: Misc
+Objectives:
+- Index: 10
+  DisplayText:
+    TargetLanguage: English
+    Value: Find <Alias=Tracked>
+  Targets:
+  - {}
+NextAliasID: 1
+Aliases:
+- Name: Tracked
+  Flags:
+  - Optional
+  - AllowReuseInQuest
+  - AllowDisabled
+  VoiceTypes: Null

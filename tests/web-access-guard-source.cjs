@@ -36,6 +36,8 @@ const BROWSER = [
   // DHUB-116 to DHUB-120: changes like the others, so a phone needs its Actions on.
   'dovahhubWardrobeMovable', 'dovahhubWardrobeMove', 'dovahhubWardrobeRandom', 'dovahhubWardrobeReroll', 'dovahhubWardrobeRestore',
   'dovahhubWardrobeSaveWorn', 'dovahhubWardrobeSettings', 'dovahhubWheelEdit', 'dovahhubWheelGet',
+  // DHUB-125: reading someone's stock and Find Item are reads; tracking and the inventories setting are changes.
+  'dovahhubGetPersonGoods', 'dovahhubFindItem', 'dovahhubTrackPerson', 'dovahhubSetPeopleInventories',
 ];
 const reachable = [...listeners.keys()].filter(name => !inGameOnly.has(name)).sort();
 assert.deepEqual(reachable, [...BROWSER].sort(), 'every listener is in-game only or on the browser list; put a new one on one of them');

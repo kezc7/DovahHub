@@ -32,6 +32,7 @@
         bool hideEncounterCounts = false;
         // Make portraits of people met since last time when People opens. On by default.
         bool autoPortraits = true;
+        bool peopleInventories = false;  // DHUB-125: [People] ShowInventories
         bool nativeItem3D = false;  // experimental
         // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
         // and portraits only, so a session can run with no live copies at all.
@@ -361,6 +362,12 @@
                     if (debug == DovahHub::DebugSettings::Read::BadValue) {
                         logger::warn("DovahHub: DovahHub.ini {} is not 1 or 0; using 0", key);
                     }
+                } else if (key == "ShowInventories") {
+                    if (value == "true" || value == "1" || value == "false" || value == "0") {
+                        loaded.peopleInventories = value == "true" || value == "1";
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini ShowInventories is not true or false; using false");
+                    }
                 } else if (key == "AutoPortraits") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.autoPortraits = value == "true" || value == "1";
@@ -432,6 +439,7 @@
         logger::info("DovahHub: museum markers {}", g_settings.museumMarkers ? "on" : "off");
         g_ostimEncounters.store(g_settings.ostimEncounters);
         g_autoPortraitsOn.store(g_settings.autoPortraits);
+        g_peopleInventories.store(g_settings.peopleInventories);
         g_liveBodyPreviews.store(g_settings.liveBodyPreviews);
         logger::info("DovahHub: live body previews {} (DovahHub.ini [Preview] LiveBodyPreviews={})", g_settings.liveBodyPreviews ? "on" : "off",
                      g_settings.liveBodyPreviews ? 1 : 0);
@@ -502,6 +510,8 @@
              << "[People]\n"
              << "; make portraits of people met since last time when People opens\n"
              << "AutoPortraits=" << (g_settings.autoPortraits ? "true" : "false") << '\n'
+             << "; show people's own inventories on People and in Find Item (look only)\n"
+             << "ShowInventories=" << (g_settings.peopleInventories ? "true" : "false") << '\n'
              << "[OStim]\n"
              << "; count OStim Standalone scenes with each person, for Relationships\n"
              << "CountEncounters=" << (g_settings.ostimEncounters ? "true" : "false") << '\n'
@@ -639,6 +649,8 @@
         script += EscapeJavaScriptString(std::string(Plugin::VERSION_TEXT));
         script += ",\"autoPortraits\":";
         script += g_settings.autoPortraits ? "true" : "false";
+        script += ",\"peopleInventories\":";
+        script += g_settings.peopleInventories ? "true" : "false";
         script += ",\"host\":";
         script += EscapeJavaScriptString(g_viewApi ? g_viewApi->Name() : "none");
         {
@@ -961,6 +973,19 @@
             const bool saved = SaveSettings();
             logger::info("DovahHub: automatic portraits set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
             RefreshSettings(g_view, saved ? "autoPortraitsSaved" : "saveFailed");
+        });
+    }
+
+    // DHUB-125: people's own inventories, look only, on People and in Find Item.
+    void OnWebSetPeopleInventories(const char* a_payload)
+    {
+        const bool on = ExtractJsonBoolField(a_payload, "on", false);
+        DovahHub::GameThread::Defer([on]() {
+            g_settings.peopleInventories = on;
+            g_peopleInventories.store(on);
+            const bool saved = SaveSettings();
+            logger::info("DovahHub: people's inventories set to {}{}", on ? "shown" : "hidden", saved ? "" : " (save failed)");
+            RefreshSettings(g_view, saved ? "peopleInventoriesSaved" : "saveFailed");
         });
     }
 

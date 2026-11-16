@@ -7,7 +7,8 @@ assert(native.includes('void SeenPeopleTick()') && native.includes('player->HasL
 assert(native.includes("kSeenRecord = 'SEEN'") && native.includes('SaveSeenPeople(a_intfc);') && native.includes('LoadSeenPeople(a_intfc, version);'));
 assert(native.includes('g_seenPeople.clear();'));
 // They're listed, marked Seen until talked to, and never let into Relationships by rank alone.
-assert(native.includes('if (!talked && !following && encounters == 0 && !seen)'));
+// DHUB-125: a quest's target is let in too (people-roles-source.cjs).
+assert(native.includes('if (!talked && !following && encounters == 0 && !seen && !inQuest)'));
 assert(native.includes('row.seen = seen && !talked && !following;') && native.includes('flag("seen", row.seen);'));
 assert(page.includes('seen: p.seen === true,') && page.includes('data-filter="seen"'));
 assert(page.includes('DovahHubI18n.setText(tag, DovahHubI18n.message("s_56564dcb2a15"))') && page.includes("(activePeopleFilter !== 'seen' || person.seen)"));

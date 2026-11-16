@@ -1,0 +1,15 @@
+SpriggitSource:
+  PackageName: Spriggit.Yaml.Skyrim
+  Version: 0.41
+ModKey: DovahHub.esp
+GameRelease: SkyrimSE
+ModHeader:
+  Flags:
+  - Small
+  Stats:
+    Version: 1.7
+  Author: DovahHub
+  Description: DovahHub - the quest marker for Track on map
+  MasterReferences:
+  - Master: Skyrim.esm
+    FileSize: 0

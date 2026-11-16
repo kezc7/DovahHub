@@ -530,6 +530,7 @@ namespace DovahHub::Core
     std::string MapPinsJson(const std::string& a_world) { return AtlasImpl::PinsJson(a_world.empty() ? a_world : CanonicalKey(a_world)); }
 
     std::string SelfTestWardrobeJson(int a_stage) { return WardrobeSelfTestJson(a_stage); }
+    std::string SelfTestPeopleJson(int a_stage) { return PeopleSelfTestJson(a_stage); }
 
     // The self-test's 0.99.0 steps (SelfTestChecks.cpp): each reads state back and changes nothing. Game thread.
     std::string SelfTestFeaturesJson()

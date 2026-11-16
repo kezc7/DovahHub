@@ -56,7 +56,8 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.js') -Destinat
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\dropdowns.css') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\dropdowns.css') -Force
 # 0.99.0: Loadouts, the Ledger, the Map's layers and the phone layout (DHUB-91..103).
-foreach ($asset in @('loadouts.js', 'loadouts.css', 'ledger.js', 'ledger.css', 'atlas.js', 'atlas.css', 'phone.js', 'phone.css', 'now.js', 'now.css', 'remote.js', 'manifest.webmanifest')) {
+foreach ($asset in @('loadouts.js', 'loadouts.css', 'ledger.js', 'ledger.css', 'atlas.js', 'atlas.css', 'phone.js', 'phone.css', 'now.js', 'now.css', 'remote.js', 'manifest.webmanifest',
+    'people-goods.js', 'people-goods.css')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\' + $asset)) -Destination (Join-Path $outputRoot ('PrismaUI\views\DovahHub\' + $asset)) -Force
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules') | Out-Null
@@ -73,6 +74,14 @@ New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\*.svg') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
 # DHUB-99: the home-screen icons, DovahHub's own emblem.
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\art\app-icon-*.png') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\art') -Force
+
+# DHUB-125: DovahHub's one plugin (ESL-flagged), the quest marker for Track on map. Built from esp/DovahHub by
+# scripts/esp.ps1, which release.ps1 runs (and round-trip checks) first.
+$esp = Join-Path $PSScriptRoot '..\build\esp\DovahHub.esp'
+if (!(Test-Path -LiteralPath $esp)) {
+    throw "DovahHub.esp not built: run scripts/esp.ps1 check first ($esp)"
+}
+Copy-Item -LiteralPath $esp -Destination (Join-Path $outputRoot 'DovahHub.esp') -Force
 
 # TEAM-RULES: nothing staged may hold a user-folder path or the build user's name (the DLL records the paths the
 # compiler read). The same scan release.ps1 makes of the zip, on a scratch zip of what was staged here.

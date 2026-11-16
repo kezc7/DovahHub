@@ -114,6 +114,8 @@ try {
             throw "the game-thread pump's queue test failed ($LASTEXITCODE)"
         }
 
+        # DHUB-125: DovahHub.esp from its YAML, checked to round-trip, ESL-flagged and with a 1.70 header.
+        & (Join-Path $PSScriptRoot 'esp.ps1') check
         if (Test-Path -LiteralPath $stage) {
             Remove-Item -LiteralPath $stage -Recurse -Force
         }

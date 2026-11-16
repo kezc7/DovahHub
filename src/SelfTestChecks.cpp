@@ -151,13 +151,27 @@ namespace DovahHub::SelfTestChecks
 
         // ---- 0.100.0: the Wardrobe (DHUB-116, 117, 120). Each stage reports, then the next runs 1.5 s later so the
         // equips have settled; the last puts the test follower back as they were. ----
+        // ---- 0.99.9: People's roles, quest people, Find Item, and Track on map hiding and restoring other quests'
+        // markers (DHUB-125). Each stage reports; the next runs 1.5 s later, once the script engine has run the quest calls. ----
+        void People(std::uint64_t a_turn, int a_stage)
+        {
+            if (!Live(a_turn)) return;
+            const auto reply = Json::parse(Core::SelfTestPeopleJson(a_stage), nullptr, false);
+            ReportPageSteps(reply, {}, "");
+            if (!reply.is_object() || !reply.value("more", false) || a_stage >= 2) {
+                Done(a_turn);
+                return;
+            }
+            WaitFor(a_turn, 1500, []() { return false; }, [a_turn, a_stage](bool) { People(a_turn, a_stage + 1); });
+        }
+
         void Wardrobe(std::uint64_t a_turn, int a_stage)
         {
             if (!Live(a_turn)) return;
             const auto reply = Json::parse(Core::SelfTestWardrobeJson(a_stage), nullptr, false);
             ReportPageSteps(reply, {}, "");
             if (!reply.is_object() || !reply.value("more", false) || a_stage >= 3) {
-                Done(a_turn);
+                People(a_turn, 0);
                 return;
             }
             WaitFor(a_turn, 1500, []() { return false; }, [a_turn, a_stage](bool) { Wardrobe(a_turn, a_stage + 1); });

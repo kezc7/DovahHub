@@ -66,7 +66,7 @@ namespace DovahHub::Web
         // is judged per request by the module's own list (DHUB-102, ModuleHost.cpp).
         const std::set<std::string, std::less<>> kBrowserReads = {
             "dovahhubAtlasGet", "dovahhubFamilyGet", "dovahhubFamilySearch", "dovahhubGetArms", "dovahhubGetHomes", "dovahhubGetImage",
-            "dovahhubGetMods", "dovahhubGetMuseum", "dovahhubGetOBodyPreset", "dovahhubGetStats", "dovahhubGetStory", "dovahhubGetTalk",
+            "dovahhubGetMods", "dovahhubGetMuseum", "dovahhubGetOBodyPreset", "dovahhubGetPersonGoods", "dovahhubFindItem", "dovahhubGetStats", "dovahhubGetStory", "dovahhubGetTalk",
             "dovahhubGetTogether", "dovahhubItemDetail", "dovahhubItemIcon", "dovahhubKeyOwner", "dovahhubLedgerGet", "dovahhubLoadoutsGet",
             "dovahhubLog", "dovahhubMenuText", "dovahhubModuleCall", "dovahhubModuleFiles", "dovahhubModuleSections", "dovahhubMuseumPage",
             "dovahhubPingNative", "dovahhubPlayerOutfitsGet", "dovahhubRemoteAction", "dovahhubWardrobeGet", "dovahhubWardrobeSearch",

@@ -350,6 +350,7 @@
         SaveModuleLibrary(a_intfc);
         SaveEncounters(a_intfc);
         SaveSeenPeople(a_intfc);
+        SaveTrack(a_intfc);
         DovahHub::Family::Save(a_intfc);
         DovahHub::PlayerOutfits::Save(a_intfc);
         DovahHub::Biography::Save(a_intfc);
@@ -391,6 +392,8 @@
                 LoadEncounters(a_intfc, version);
             } else if (type == kSeenRecord) {
                 LoadSeenPeople(a_intfc, version);
+            } else if (type == kTrackRecord) {
+                LoadTrack(a_intfc, version);
             } else if (type == DovahHub::Family::kRecord) {
                 DovahHub::Family::Load(a_intfc, version, length);
             } else if (type == DovahHub::PlayerOutfits::kRecord) {
@@ -430,6 +433,7 @@
         g_saveReady = false;
         ++g_storyUiRequest;
         DovahHub::Biography::Revert();
+        RevertTrack();
         DovahHub::Together::Revert();
         DovahHub::Scrapbook::Revert();
         DovahHub::Talk::Revert();

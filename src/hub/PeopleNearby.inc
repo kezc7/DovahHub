@@ -313,6 +313,13 @@
                 }
                 candidateIds.assign(g_peopleActorIds->begin(), g_peopleActorIds->end());
             }
+            // DHUB-125: everyone the journal's active quests point at is listed too, met or not.
+            const auto questTargets = QuestTargets();
+            for (const auto& [id, quests] : questTargets) {
+                auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+                auto* base = actor ? actor->GetActorBase() : nullptr;
+                if (base && base->IsUnique() && std::ranges::find(candidateIds, id) == candidateIds.end()) candidateIds.push_back(id);
+            }
             std::vector<RE::Actor*> actors;
             actors.reserve(candidateIds.size());
             std::size_t retiredLiving = 0;
@@ -403,7 +410,9 @@
                 const bool following = !summon && !actor->IsDynamicForm() && actor->IsPlayerTeammate();
                 // Seen nearby counts too (see SeenPeopleTick), shown as such until you talk to them.
                 const bool seen = !summon && !actor->IsDynamicForm() && SeenPerson(personId);
-                if (!talked && !following && encounters == 0 && !seen) {
+                const auto quested = questTargets.find(actor->GetFormID());
+                const bool inQuest = quested != questTargets.end();
+                if (!talked && !following && encounters == 0 && !seen && !inQuest) {
                     continue;
                 }
 
@@ -412,6 +421,8 @@
                 row.id = std::move(personId);
                 row.encounters = encounters;
                 row.seen = seen && !talked && !following;
+                row.unmet = inQuest && !talked && !following && !seen && encounters == 0;
+                if (inQuest) row.roles.quests = quested->second;
                 row.refId = actor->GetFormID();
                 row.baseId = HexFormId(base->GetFormID());
                 row.female = base->IsFemale();
@@ -474,6 +485,7 @@
                     }
                     return false;
                 });
+                FillRoles(actor, base, factions, row.roles);
                 for (const auto& [faction, rank] : factions) {
                     if (rank < 0) {
                         continue;
@@ -564,6 +576,13 @@
         });
 
         a_closeCount = closeCount;
+        // DHUB-125: who Find Item searches.
+        g_knownPeople.clear();
+        for (const auto& row : rows) {
+            if (row.excluded) continue;
+            std::string where = row.location.empty() ? row.hold : (row.hold.empty() || row.hold == row.location ? row.location : row.location + ", " + row.hold);
+            g_knownPeople.push_back({ row.refId, row.id, row.name, std::move(where), row.roles.merchant, row.dead });
+        }
         return rows;
     }
 
@@ -584,7 +603,8 @@
         ListPortraitKnown();
         std::string script = std::string("window.dovahhubSetPeople({\"obodyAvailable\":") +
             (obodyAvailable ? "true" : "false") + ",\"portraitKnownStarted\":" + (g_portraitKnownStarted ? "true" : "false") +
-            (g_autoPortraitsOn.load() ? "" : ",\"autoPortraits\":false") + ",\"people\":[";
+            (g_autoPortraitsOn.load() ? "" : ",\"autoPortraits\":false") + (g_peopleInventories.load() ? ",\"inventories\":true" : "") +
+            ",\"track\":" + TrackStateJson().dump() + ",\"people\":[";
         const auto field = [&script](const char* key, const std::string& value) {
             script += ",\"";
             script += key;
@@ -634,6 +654,24 @@
             field("locationParent", row.locationParent);
             field("locationCategory", row.locationCategory);
             field("hold", row.hold);
+            // DHUB-125: {"trainer":{"skill","max"}|null,"merchant":{"start","end"}|null,"fence","innkeeper","marry","quests":[...]}.
+            {
+                const auto& r = row.roles;
+                script += ",\"roles\":{\"trainer\":";
+                script += r.trainer ? "{\"skill\":" + EscapeJavaScriptString(r.trainSkill) + ",\"max\":" + std::to_string(r.trainMax) + "}" : "null";
+                script += ",\"merchant\":";
+                script += r.merchant ? "{\"start\":" + std::to_string(r.vendorStart) + ",\"end\":" + std::to_string(r.vendorEnd) + "}" : "null";
+                script += r.fence ? ",\"fence\":true" : "";
+                script += r.innkeeper ? ",\"innkeeper\":true" : "";
+                script += r.marry ? ",\"marry\":true" : "";
+                script += ",\"quests\":[";
+                for (std::size_t i = 0; i < r.quests.size(); ++i) {
+                    if (i) script.push_back(',');
+                    script += EscapeJavaScriptString(r.quests[i]);
+                }
+                script += "]}";
+                script += row.unmet ? ",\"unmet\":true" : "";
+            }
             // DHUB-121: {"world","x","y","inside","from"}, or null when nowhere is known.
             script += ",\"place\":";
             if (row.placeFrom == "unknown" || row.placeWorld.empty()) {
