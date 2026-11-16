@@ -7,14 +7,20 @@ $ErrorActionPreference = 'Stop'
 $buildRoot = [IO.Path]::GetFullPath($BuildRoot)
 $outputRoot = [IO.Path]::GetFullPath($OutputRoot)
 $dll = Join-Path $buildRoot 'DovahHub.dll'
+# DHUB-131: the DLL's debug file ships with it, so a crash can be read against the very build that crashed.
+$pdb = Join-Path $buildRoot 'DovahHub.pdb'
 
 if (!(Test-Path -LiteralPath $dll)) {
     throw "Release DLL not found: $dll"
+}
+if (!(Test-Path -LiteralPath $pdb)) {
+    throw "Release debug file not found: $pdb"
 }
 
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'SKSE\Plugins') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub') | Out-Null
 Copy-Item -LiteralPath $dll -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub.dll') -Force
+Copy-Item -LiteralPath $pdb -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub.pdb') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-LICENSE.txt') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\EXCEPTIONS.md') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-EXCEPTIONS.md') -Force
 # DHUB-126: the notices of the code DovahHub includes (MIT and the rest), in full.

@@ -34,6 +34,10 @@ target('DovahHub')
     add_headerfiles('src/**.h')
     -- main.cpp exceeds COFF's default section limit.
     add_cxxflags('/bigobj', {tools = 'cl'})
+    -- DHUB-131: a debug file for every build, the release's too (it ships beside the DLL). xmake makes it /Zi with
+    -- /DEBUG; release mode's strip still links with /OPT:REF and /OPT:ICF, which /DEBUG would otherwise turn off,
+    -- and its optimisation is unchanged.
+    set_symbols('debug')
 
     -- Vendored miniz (MIT) inflates compressed plugin records and writes PNGs.
     -- No zip APIs, and the zlib-style names stay out of the global namespace.

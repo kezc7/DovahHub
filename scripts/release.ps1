@@ -156,6 +156,12 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "DovahHub.dll holds an object from a compiler newer than Visual Studio 2022's, or its Rich header couldn't be read ($LASTEXITCODE)"
     }
+    # DHUB-131: the debug file ships, and it must be this DLL's: the GUID and age the DLL names are the PDB's own.
+    # (The user scan below reads it like every other entry.)
+    python -I tools/pdb-match.py (Join-Path $stage 'SKSE\Plugins\DovahHub.dll') (Join-Path $stage 'SKSE\Plugins\DovahHub.pdb')
+    if ($LASTEXITCODE -ne 0) {
+        throw "DovahHub.pdb is missing, unreadable, or not the debug file of the DovahHub.dll being released ($LASTEXITCODE)"
+    }
 
     $zip = "$stage.zip"
     Write-ReleaseZip $stage $zip
