@@ -198,6 +198,10 @@ try {
     if ($file -ne $expected -or $product -ne $expected) {
         throw "DovahHub.dll version is not $expected"
     }
+    # DHUB-132: the FileVersion text too, numbers only.
+    if ($info.FileVersion -ne $expected) {
+        throw "DovahHub.dll's FileVersion text is '$($info.FileVersion)', not $expected"
+    }
     "Release: $zip"
 }
 finally {

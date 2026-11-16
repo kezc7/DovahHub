@@ -26,6 +26,14 @@ target('DovahHub')
         -- The version as set_version has it ("0.94.0-beta"), for the page's corner.
         target:add('defines', 'DOVAHHUB_VERSION_TEXT="' .. (target:version() or '') .. '"')
     end)
+    -- DHUB-132: the version resource's FileVersion text is numbers only (0.94.0.0), like the FILEVERSION numbers.
+    -- CommonLibSSE-NG's rule writes set_version's text with ".0" after it ("0.94.0-beta.0"); a target's on_config runs
+    -- after its rules', so this replaces that one value and leaves the submodule as it is.
+    on_config(function(target)
+        import('core.base.semver')
+        local version = semver.new(target:version() or '0.0.0')
+        target:set('configvar', 'COMMONLIB_PLUGIN_VERSION', format('%d.%d.%d', version:major(), version:minor(), version:patch()))
+    end)
 
     add_files('src/**.cpp|WebAccess.cpp')
     -- Web access uses Winsock 2, which clashes with the windows.h the precompiled header brings in,
