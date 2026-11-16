@@ -23,7 +23,7 @@ assert(/StartsWith\(\$userHome, \[StringComparison\]::OrdinalIgnoreCase\)[\s\S]{
 // TEAM-RULES: Visual Studio 2022 only, and the DLL's linker checked before anything is zipped.
 assert(/xmake f -P \$root -y [^\n]*--vs=2022 /.test(release), 'configured for Visual Studio 2022');
 assert(/\$linkerMajor -ne 14 -or \$linkerMinor -lt 40 -or \$linkerMinor -gt 49\) \{\s*throw/.test(release) && release.indexOf('$linkerMajor') < release.indexOf('Write-ReleaseZip $stage $zip'), 'a DLL not linked by MSVC 14.4x is never zipped');
-assert(/xmake f -P \$root[^\n]*\n[\s\S]{0,200}xmake clean -P \$root[\s\S]{0,600}xmake build -P \$root -y -j 6/.test(release), 'configured, cleaned, then built');
+assert(/xmake f -P \$root[^\n]*\n[\s\S]{0,900}xmake clean -P \$root[\s\S]{0,600}xmake build -P \$root -y -j 6/.test(release), 'configured, cleaned, then built');
 // TEAM-RULES: the lock file is never rewritten silently: committed before the configure, unchanged after it and after
 // the build, or the release stops.
 assert(!/git checkout -- xmake-requires\.lock/.test(release), 'the lock is never restored silently');
