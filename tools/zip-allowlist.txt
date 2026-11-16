@@ -1,0 +1,33 @@
+# Every entry in a DovahHub release zip must match one of these (TEAM-RULES: only the mod's own files ship).
+# One pattern a line, '/' between folders. '*' stands for any characters within one name; nothing else is special.
+# A new file DovahHub ships needs its line here, or the release stops and names it.
+
+# DovahHub's plugin (the quest marker for Track on map).
+DovahHub.esp
+
+# The DLL and its debug file, and its licence and exception by exact name.
+SKSE/Plugins/DovahHub.dll
+SKSE/Plugins/DovahHub.pdb
+SKSE/Plugins/DovahHub-LICENSE.txt
+SKSE/Plugins/DovahHub-EXCEPTIONS.md
+
+# DovahHub's own page, by file type.
+PrismaUI/views/DovahHub/*.html
+PrismaUI/views/DovahHub/*.js
+PrismaUI/views/DovahHub/*.css
+PrismaUI/views/DovahHub/*.webmanifest
+PrismaUI/views/DovahHub/art/*.svg
+PrismaUI/views/DovahHub/art/*.png
+PrismaUI/views/DovahHub/fonts/*.otf
+PrismaUI/views/DovahHub/fonts/*.ttf
+PrismaUI/views/DovahHub/fonts/*.woff2
+PrismaUI/views/DovahHub/fonts/OFL-*.txt
+PrismaUI/views/DovahHub/theme/*.css
+PrismaUI/views/DovahHub/theme/fonts/*.ttf
+PrismaUI/views/DovahHub/theme/fonts/*.otf
+PrismaUI/views/DovahHub/theme/fonts/*.woff2
+PrismaUI/views/DovahHub/theme/fonts/OFL-*.txt
+PrismaUI/views/DovahHub/translations/*.js
+
+# DovahHub's own page markers. Other mods' Hub pages (modules/<name>/) ship with those mods, never here.
+PrismaUI/views/DovahHub/modules/*.module

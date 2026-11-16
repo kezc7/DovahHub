@@ -145,6 +145,13 @@ try {
 
     $zip = "$stage.zip"
     Write-ReleaseZip $stage $zip
+    # DHUB-126 (TEAM-RULES): only the mod's own files ship. Every entry of the finished zip is checked against the
+    # committed allowlist; any other entry stops the release, named, and the zip is deleted.
+    python -I tools/zip-allowlist-check.py tools/zip-allowlist.txt $zip
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item -LiteralPath $zip -Force
+        throw "$zip holds an entry outside tools/zip-allowlist.txt, or the check couldn't run ($LASTEXITCODE); the zip was deleted"
+    }
 
     # TEAM-RULES: no .pex may carry the compiling PC's user or machine name (DovahFollowerControl's tools, tools/SOURCE).
     # DovahHub ships no Papyrus scripts, so its zip must hold none.
