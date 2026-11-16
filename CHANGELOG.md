@@ -1,3 +1,12 @@
+# 0.99.10-beta
+Release candidate. Everything in 0.99.9-beta, and fixes from playing it:
+- Relationships (DHUB-127): someone is a Lover only by the game's own rank, a marriage, or your choice. An OStim encounter no longer makes anyone a Lover; they're listed under their own rank.
+- Ranks (DHUB-128): a rank changes only when you choose one. The rank button opens a list; only choosing in it (a click, Enter, or A) changes the rank. The mouse wheel, the keys, the stick and moving between people never do. A new rank of your own starts empty and moves nobody, and the game's ranks (Lover and the rest) are always kept.
+- People's Stock (DHUB-129): only real items, each with its name; no "<Missing Name>" entries, and no price shown where the game gives none (never -1).
+- Companions (DHUB-130): with Dovah Follower Control, those it says are following you (its party, and followers with their own AI such as Serana or Inigo while they follow); not someone with a job of their own, such as a steward. Without it, only followers in the game's follower faction who are with you. People's Following tag matches.
+- The zip carries the notices of the code DovahHub includes (DovahHub-THIRD_PARTY_NOTICES.txt) and only DovahHub's own files (DHUB-126).
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.9-beta
 Release candidate. Everything in 0.99.8-beta, and People (DHUB-125):
 - Roles: trainer, merchant, fence, innkeeper, follower, can marry and in a quest, as filters beside the others and as tags in the list. They come from the game's own factions and records, never from names. A trainer's page says what they teach and up to which level; a merchant's, when they trade.
