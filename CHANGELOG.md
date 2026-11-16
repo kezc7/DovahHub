@@ -1,3 +1,12 @@
+# 0.99.9-beta
+Release candidate. Everything in 0.99.8-beta, and People (DHUB-125):
+- Roles: trainer, merchant, fence, innkeeper, follower, can marry and in a quest, as filters beside the others and as tags in the list. They come from the game's own factions and records, never from names. A trainer's page says what they teach and up to which level; a merchant's, when they trade.
+- Quest people: everyone the journal's active quests point at is listed, with the quest's name, even before you've met them (tagged Not met).
+- Stock: a merchant's stock, look only, with enchantment, potion and scroll effects (ingredients show none: those are yours to find). With People inventories on in Settings, anyone's own inventory too. Nothing is ever taken, moved or bought.
+- Find item: search every merchant you know by name or effect ("robe", "fortify alteration"), and people's inventories when that setting is on. Each result says who has it and where.
+- Track on map: marks the person on DovahHub's Map, and on the game's compass and world map with a quest marker. Other quests' markers are hidden while you track and come back when you stop. This needs DovahHub's first plugin, DovahHub.esp (ESL-flagged: it doesn't use a load order slot). Stop tracking before you remove DovahHub; if you didn't, set your quests active again in the journal.
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.8-beta
 Release candidate. Everything in 0.99.7-beta, and:
 - Game work never runs off the game thread (DHUB-123). When the frame hook isn't running (it couldn't be installed, or frames stopped reaching it), the work waits until a UI task finds itself on the game thread, or frames come again; it used to run anyway after a few tries. What waits is bounded; past it new work is refused (said once in the log), never run. The game-thread header (src/api/DovahGameThread.h) is the one every Dovah mod copies.
