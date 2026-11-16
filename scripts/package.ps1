@@ -24,7 +24,12 @@ foreach ($asset in @('i18n.js', 'i18n.css')) {
 # One catalogue script per language; the page loads English and the chosen one. The locales/*.json
 # sources they are built from (scripts/build-translations.cjs) are not shipped.
 $translations = Join-Path $outputRoot 'PrismaUI\views\DovahHub\translations'
-if (Test-Path -LiteralPath $translations) { Remove-Item -LiteralPath $translations -Recurse -Force }
+# TEAM-RULES: never delete a git worktree; the guard refuses before anything is removed.
+. (Join-Path $PSScriptRoot 'worktree-guard.ps1')
+if (Test-Path -LiteralPath $translations) {
+    Assert-NoWorktree -Path $translations -Repo (Join-Path $PSScriptRoot '..')
+    Remove-Item -LiteralPath $translations -Recurse -Force
+}
 New-Item -ItemType Directory -Force -Path $translations | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\translations\*.js') -Destination $translations -Force
 $legacyCatalog = Join-Path $outputRoot 'PrismaUI\views\DovahHub\translations.js'

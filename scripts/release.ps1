@@ -5,6 +5,8 @@
 param([switch]$RepackOnly)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+# TEAM-RULES: nothing here deletes a git worktree (output\ holds live ones); every recursive delete asks first.
+. (Join-Path $PSScriptRoot 'worktree-guard.ps1')
 
 # TEAM-RULES (from DovahCamp's tools\build-release.ps1, DCAMP-12): the DLL records the paths the compiler read, and
 # xmake keeps its packages (spdlog and the rest) in its global folder, which is under the user's own folder unless it
@@ -95,6 +97,7 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "xmake configuration failed ($LASTEXITCODE)"
         }
+        Assert-NoWorktree -Path (Join-Path $root 'build') -Repo $root
         xmake clean -P $root
         if ($LASTEXITCODE -ne 0) {
             throw "xmake clean failed ($LASTEXITCODE)"
@@ -117,6 +120,7 @@ try {
         # DHUB-125: DovahHub.esp from its YAML, checked to round-trip, ESL-flagged and with a 1.70 header.
         & (Join-Path $PSScriptRoot 'esp.ps1') check
         if (Test-Path -LiteralPath $stage) {
+            Assert-NoWorktree -Path $stage -Repo $root
             Remove-Item -LiteralPath $stage -Recurse -Force
         }
         & (Join-Path $PSScriptRoot 'package.ps1') -OutputRoot $stage
