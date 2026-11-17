@@ -1,5 +1,7 @@
 // Native OBody getter and lifecycle replies are simulated, not Skyrim execution.
 async page=>{
+  // The tab bar shows one group at a time: open the tab's group first, as a player does.
+  const openTab=async name=>{const group=await page.evaluate(n=>{const t=Array.from(document.querySelectorAll('.hearth-route-tab')).find(b=>b.textContent.trim()===n);return t?t.dataset.group:'';},name);if(group)await page.locator('.wf-nav-group[data-group="'+group+'"]').click();const tab=page.getByRole('tab',{name,exact:true});if(await tab.getAttribute('aria-selected')!=='true')await tab.click();};
   const checks=[];const check=(ok,name)=>{if(!ok)throw Error(name);checks.push(name);};
   const row=page.locator('#person-obody-row'),value=page.locator('#person-obody-preset');
   const choose=id=>page.locator('#people-list [data-id="'+id+'"]').click();
@@ -17,7 +19,7 @@ async page=>{
       {id:'Test.esp|000002',refId:456,name:'Bryn',female:false,race:'Nord',relationship:'Ally'}];
     window.dovahhubSetPeople({people:obodyPeople});
   });
-  await page.getByRole('tab',{name:'People',exact:true}).click();
+  await openTab('People');
   check(await row.isHidden(),'absent OBody hides row');
   check(await page.evaluate(()=>obodyCalls.length)===0,'absent OBody makes no lookup');
   await page.evaluate(()=>window.dovahhubSetPeople({obodyAvailable:true,people:obodyPeople}));
@@ -48,14 +50,14 @@ async page=>{
   const valid=await page.evaluate(()=>obodyCalls.at(-1));
   await reply('Wrong reference','ready',{...valid,refId:456});
   check(await value.textContent()==='Ada current','mismatched reference ignored');
-  await page.getByRole('tab',{name:'Relationships',exact:true}).click();
+  await openTab('Relationships');
   check(await row.isHidden(),'leaving People clears row');
   const before=await page.evaluate(()=>obodyCalls.length);
   await page.evaluate(()=>window.dovahhubSetPeople({obodyAvailable:true,people:obodyPeople}));
   check(await page.evaluate(()=>obodyCalls.length)===before,'hidden People snapshot does not query every person');
   await reply('Late hidden','ready',valid);
   check(await row.isHidden(),'hidden-tab reply ignored');
-  await page.getByRole('tab',{name:'People',exact:true}).click();
+  await openTab('People');
   check(await page.evaluate(()=>obodyCalls.length)===before+1,'entering People refreshes selected preset');
   const closing=await page.evaluate(()=>obodyCalls.at(-1));
   await page.evaluate(()=>window.dovahhubClosed());

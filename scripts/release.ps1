@@ -131,6 +131,33 @@ try {
             throw "the game-thread pump's queue test failed ($LASTEXITCODE)"
         }
 
+        # DHUB-136 (TEAM-RULES): the release runs every test file in the repository. The native tests (tests\*.cpp) ran
+        # with the build above; here every source test (tests\*.cjs) and every browser check (tests\*-browser-check.js, in
+        # headless Edge through module-host-browser-check.js, which is a check itself), one at a time. The first failure
+        # stops the release, named.
+        $nativeTests = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*.cpp' -File)
+        $sourceTests = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*.cjs' -File | Sort-Object Name)
+        foreach ($test in $sourceTests) {
+            $output = & node $test.FullName 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $output | ForEach-Object { "$_" }
+                throw "source test $($test.Name) failed ($LASTEXITCODE)"
+            }
+        }
+        "Source tests: $($sourceTests.Count) of $($sourceTests.Count) passed"
+        $browserChecks = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*-browser-check.js' -File | Sort-Object Name)
+        foreach ($check in $browserChecks) {
+            $arguments = if ($check.Name -eq 'module-host-browser-check.js') { @('tests/module-host-browser-check.js') } else { @('tests/module-host-browser-check.js', '--check', ('tests/' + $check.Name)) }
+            $output = & node @arguments 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $output | Where-Object { "$_" -notmatch '^ok ' } | ForEach-Object { "$_" }
+                throw "browser check $($check.Name) failed ($LASTEXITCODE)"
+            }
+            $output | Where-Object { "$_" -match '^PASS ' } | ForEach-Object { "$_" }
+        }
+        "Browser checks: $($browserChecks.Count) of $($browserChecks.Count) passed"
+        "Tests: $($nativeTests.Count + $sourceTests.Count + $browserChecks.Count) test files, all run (native $($nativeTests.Count), source $($sourceTests.Count), browser $($browserChecks.Count))"
+
         # DHUB-125: DovahHub.esp from its YAML, checked to round-trip, ESL-flagged and with a 1.70 header.
         & (Join-Path $PSScriptRoot 'esp.ps1') check
         if (Test-Path -LiteralPath $stage) {

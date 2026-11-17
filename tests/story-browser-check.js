@@ -1,5 +1,7 @@
 // Simulated bridge replies only; native dispatch isn't exercised.
 async page => {
+  // The tab bar shows one group at a time: open the tab's group first, as a player does.
+  const openTab=async name=>{const group=await page.evaluate(n=>{const t=Array.from(document.querySelectorAll('.hearth-route-tab')).find(b=>b.textContent.trim()===n);return t?t.dataset.group:'';},name);if(group)await page.locator('.wf-nav-group[data-group="'+group+'"]').click();const tab=page.getByRole('tab',{name,exact:true});if(await tab.getAttribute('aria-selected')!=='true')await tab.click();};
   await page.reload();
   const checks=[], errors=[];
   page.on('pageerror', e=>errors.push(e.message));
@@ -16,7 +18,7 @@ async page => {
   const reply=async(extra={})=>page.evaluate(extra=>window.dovahhubSetStory({...storyFixture,generation:storyCalls.at(-1).generation,...extra}),extra);
   const section=name=>page.locator('[data-story-view="'+name+'"]');
   const reading=page.locator('#story-content');
-  await page.getByRole('tab',{name:'Your Story',exact:true}).click();
+  await openTab('Your Story');
   check(await page.locator('#story-enabled').isDisabled(),'loading locks settings');
   await reply();
   check((await reading.textContent()).includes('Earlier adventures will not be reconstructed'),'empty state says earlier adventures are not reconstructed');
@@ -80,7 +82,7 @@ async page => {
   check(await page.evaluate(()=>storyActions.at(-1).options.dates===false),'dates apply at once');
   await page.evaluate(()=>storyFixture.options=storyActions.at(-1).options);await reply();
   await page.locator('#story-export-markdown').click();
-  check(await page.evaluate(()=>storyActions.at(-1).format==='markdown' && !('path' in storyActions.at(-1))),'Markdown export format only, no client path');await reply({message:'Exported to SKSE/DovahHub/Stories/test.md'});
+  check(await page.evaluate(()=>storyActions.at(-1).op==='book'),'Markdown export first asks for the whole book');await page.evaluate(()=>window.dovahhubStoryBook({name:'Ada',dates:false,chapters:[{id:1,title:'First steps',entries:[{text:'Found a *strange* stone'}]}]}));await reply();check(await page.evaluate(()=>{const a=storyActions.at(-1);return a.op==='export'&&a.format==='markdown'&&!('path' in a)&&a.text.includes('Found a \\*strange\\* stone')&&a.text.includes('## Chapter 1');}),'then sends the Markdown it wrote, escaped, with no client path');await reply({message:'Exported to SKSE/DovahHub/Stories/test.md'});
   check((await page.locator('#story-status').textContent()).includes('Exported to'),'export path feedback');
   await page.locator('#story-export-json').click();check(await page.evaluate(()=>storyActions.at(-1).format==='json'),'JSON export');await reply();
   await section('overview').focus();
@@ -88,7 +90,7 @@ async page => {
     const original=navigator.getGamepads,pad={connected:true,buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
     const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});window.dovahhubInputPaused(false);
-    try{await frame();pad.buttons[0]={pressed:true,value:1};await frame();pad.buttons[0]={pressed:false,value:0};await frame();}
+    try{await new Promise(r=>setTimeout(r,350));await frame();pad.buttons[0]={pressed:true,value:1};await frame();pad.buttons[0]={pressed:false,value:0};await frame();}
     finally{window.dovahhubInputPaused(true);Object.defineProperty(navigator,'getGamepads',{configurable:true,value:original});}
   });
   check(await page.evaluate(()=>storyCalls.at(-1).view==='overview'),'controller A uses existing adapter');await reply();
@@ -115,10 +117,10 @@ async page => {
   await reply({epoch:2,totalEvents:0,chapterList:[],latest:[],character:{name:'OTHER SAVE'},options:{enabled:false,categories:15,chapters:true,dates:true,perspective:'first'}});
   check(await reading.locator('article').count()===0 && await page.locator('.wf-story-cover-name').textContent()==='OTHER SAVE','other save no old record DOM');
   await page.locator('#story-refresh').click();const hiddenGeneration=await page.evaluate(()=>storyCalls.at(-1).generation);
-  await page.getByRole('tab',{name:'Stats',exact:true}).click();
+  await openTab('Stats');
   await page.evaluate(g=>window.dovahhubSetStory({...storyFixture,generation:g,character:{name:'HIDDEN'}}),hiddenGeneration);
   check(await reading.locator('article').count()===0,'late hidden reply ignored');
-  await page.getByRole('tab',{name:'Your Story',exact:true}).click();await reply({available:false,epoch:2});
+  await openTab('Your Story');await reply({available:false,epoch:2});
   check(await page.locator('#story-enabled').isDisabled() && (await reading.textContent()).includes('Load a save'),'unavailable honest disabled fallback');
   await page.evaluate(()=>window.dovahhubSetModules([]));check(await page.getByRole('tab',{name:'Your Story',exact:true}).isHidden(),'absent optional module hidden');
   check(errors.length===0,'no browser script exceptions');

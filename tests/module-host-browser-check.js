@@ -1,5 +1,9 @@
 // Module host page check: headless Edge, simulated native, never Skyrim proof.
 //   node tests/module-host-browser-check.js [screenshot.png]
+//   node tests/module-host-browser-check.js --check tests/<name>-browser-check.js [screenshot.png]
+// A check is either module.exports = async function () { ... } (run in the page) or, DHUB-136, async page => { ... }
+// (run here against tests/lib/cdp-page.cjs, Playwright's page API over this connection), after the setup files and tab
+// its "// setup:" line names.
 // Serves web/ with the sample module (tests/fixtures/modules/sample) at modules/sample/, stubs
 // dovahhubModuleCall / dovahhubModuleFiles the way native answers them, and checks the tab, its
 // group, the relay, a push, the tab events, LB/RB order, module settings and the Dovah suite table.
@@ -8,6 +12,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
+const { makePage, readSnippet, isSnippet } = require('./lib/cdp-page.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const WEB = path.join(ROOT, 'web');
@@ -359,9 +364,12 @@ async function main() {
     let id = 0;
     const waiting = new Map();
     const errors = [];
+    const listeners = new Set();
+    const onEvent = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
     ws.addEventListener('message', (m) => {
       const d = JSON.parse(m.data);
       if (d.id && waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); }
+      if (d.method) listeners.forEach((fn) => fn(d));
       if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text);
     });
     const send = (method, params = {}) => new Promise((resolve) => { const n = ++id; waiting.set(n, resolve); ws.send(JSON.stringify({ id: n, method, params })); });
@@ -383,7 +391,17 @@ async function main() {
     if (process.env.DHUB_TEST_LANGUAGE) await run('await DovahHubI18n.setLanguage(' + JSON.stringify(process.env.DHUB_TEST_LANGUAGE) + ', false);');
     const checkFile = process.argv[2] === '--check' ? process.argv[3] : '';
     const shotPath = checkFile ? process.argv[4] : process.argv[2];
-    const checks = await run(checkFile ? 'return await (' + require(path.resolve(checkFile)).toString() + ')();' : CHECKS);
+    let checks;
+    if (checkFile && isSnippet(checkFile)) {
+      const { page } = makePage({ send, onEvent, root: ROOT });
+      const snippet = readSnippet(path.resolve(checkFile));
+      for (const setup of snippet.setups) await readSnippet(setup).fn(page);
+      if (snippet.tab) await run('document.querySelector(\'.hearth-route-tab[data-route="' + snippet.tab + '"]\').click(); await new Promise((r) => setTimeout(r, 300));');
+      const result = await snippet.fn(page);
+      checks = Array.isArray(result) ? result : result && Array.isArray(result.checks) ? result.checks : [String(result)];
+    } else {
+      checks = await run(checkFile ? 'return await (' + require(path.resolve(checkFile)).toString() + ')();' : CHECKS);
+    }
     checks.forEach((name) => console.log('ok   ' + name));
     if (shotPath) {
       if (!checkFile) await run(`document.querySelector('.hearth-route-tab[data-route="module-sample"]').click(); document.querySelector('#sample-ping').click(); await new Promise((r) => setTimeout(r, 300));`);

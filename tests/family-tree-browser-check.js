@@ -1,9 +1,12 @@
+// setup: family-browser-setup.js
 // Simulated browser data only; not a Skyrim rendering test.
 async page => {
+  // The tab bar shows one group at a time: open the tab's group first, as a player does.
+  const openTab=async name=>{const group=await page.evaluate(n=>{const t=Array.from(document.querySelectorAll('.hearth-route-tab')).find(b=>b.textContent.trim()===n);return t?t.dataset.group:'';},name);if(group)await page.locator('.wf-nav-group[data-group="'+group+'"]').click();const tab=page.getByRole('tab',{name,exact:true});if(await tab.getAttribute('aria-selected')!=='true')await tab.click();};
   const checks=[];
   const check=(ok,name)=>{if(!ok)throw new Error(name);checks.push(name);};
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.getByRole('tab',{name:'Family',exact:true}).click();
+  await openTab('Family');
   await page.evaluate(()=>{
     familyFixture.members=familyFixture.members.filter(m=>[4,5,6,7].includes(m.id));
     familyFixture.members.forEach((m,i)=>{m.otherParent=i===3?900:0;m.otherParentName=i===3?'Elana Darkfire':'Unspecified';});

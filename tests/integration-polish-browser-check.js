@@ -1,15 +1,29 @@
 // node tests/module-host-browser-check.js --check tests/integration-polish-browser-check.js [shot.png]
 // Uses the sibling repositories' actual pages in the real host shell, with simulated native replies.
-const fs = require('fs');
+// DHUB-136: each page as the PO pushed it, read from its release tag with git, never from the sibling's working tree, so
+// this check (which the release runs) gives the same answer whatever another team has half done. Move a pin when the
+// page DovahHub should be checked against is a newer pushed release.
 const path = require('path');
+const vm = require('vm');
+const { execFileSync } = require('child_process');
+const PINNED = { DovahHeraldry: 'v0.4.38-beta', 'DovahHub Keepsakes': 'v0.1.19-beta', DovahStable: 'v0.3.35-beta' };
 const sibling = name => path.resolve(__dirname, '../..', name);
+const git = (repo, args) => execFileSync('git', ['-C', sibling(repo)].concat(args), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const show = (repo, file) => git(repo, ['show', PINNED[repo] + ':' + file]);
 function files(repo, directory) {
-  const dir = path.join(sibling(repo), directory);
-  const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
-  return { html: read('index.html'), css: fs.readdirSync(dir).filter(n => n.endsWith('.css')).map(name => ({ name, text: read(name) })),
-    js: fs.readdirSync(dir).filter(n => n.endsWith('.js')).map(name => ({ name, text: read(name) })) };
+  const names = git(repo, ['ls-tree', '--name-only', PINNED[repo], directory + '/']).split('\n').filter(Boolean).map(n => path.posix.basename(n));
+  const read = name => show(repo, directory + '/' + name);
+  return { html: read('index.html'), css: names.filter(n => n.endsWith('.css')).map(name => ({ name, text: read(name) })),
+    js: names.filter(n => n.endsWith('.js')).map(name => ({ name, text: read(name) })) };
 }
-const H = require(path.join(sibling('DovahHeraldry'), 'tools/gallery/load.cjs'))();
+// DovahHeraldry's generator, loaded as its tools/gallery/load.cjs does, from the same tag.
+const H = (() => {
+  delete globalThis.DovahHeraldry;
+  for (const name of ['arms.js', 'blazon.js', 'charges.js', 'postures.js', 'achievement.js', 'draw.js']) {
+    vm.runInThisContext(show('DovahHeraldry', 'reference/heraldry/' + name), { filename: name });
+  }
+  return globalThis.DovahHeraldry;
+})();
 const arms = Object.assign(H.blank(), { charge: 'dragon', chargeTincture: 'or' });
 const fixtures = {
   heraldry: files('DovahHeraldry', 'Data/PrismaUI/views/DovahHub/modules/heraldry'),
@@ -41,7 +55,8 @@ async function check(fixtures) {
     setTimeout(() => window.dovahhubModuleFilesLoaded(id, fixtures[id]), 10);
   };
   const horse = { uuid: '1', refId: 0x123456, nearby: true, name: 'Pineblaze', sex: 'Mare', stage: 'Adult', ageDays: 100, coat: 'Chestnut', look: {}, state: 'Following', where: 'With you', active: true,
-    external: true, stats: [], perks: [], log: [], tierName: 'Familiar', bond: 20, party: [], barding: { offered: false } };
+    external: true, stats: [], perks: [], log: [], tierName: 'Familiar', bond: 20, party: [], barding: { offered: false },
+    values: { health: 300, stamina: 200, speed: 100, carry: 50, rideable: true }, saddlebagItems: 0, distanceKm: 0, generation: 1, perkChoices: 0, appraised: false };
   window.dovahhubModuleCall = raw => {
     const call = JSON.parse(raw), payload = call.payload || {};
     let reply = {};

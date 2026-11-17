@@ -1,5 +1,7 @@
 // Simulated People data; no Skyrim reads or gameplay changes are executed.
 async page => {
+  // The tab bar shows one group at a time: open the tab's group first, as a player does.
+  const openTab=async name=>{const group=await page.evaluate(n=>{const t=Array.from(document.querySelectorAll('.hearth-route-tab')).find(b=>b.textContent.trim()===n);return t?t.dataset.group:'';},name);if(group)await page.locator('.wf-nav-group[data-group="'+group+'"]').click();const tab=page.getByRole('tab',{name,exact:true});if(await tab.getAttribute('aria-selected')!=='true')await tab.click();};
   const checks=[];
   const check=(ok,name)=>{if(!ok)throw Error(name);checks.push(name);};
   const names=()=>page.locator('#relationship-body .wf-rel-card b').allTextContents();
@@ -26,7 +28,7 @@ async page => {
     ]};
     window.dovahhubSetPeople(genderFixture);
   });
-  await page.getByRole('tab',{name:'Relationships',exact:true}).click();
+  await openTab('Relationships');
   check(await gender.inputValue()==='all','gender defaults to All');
   check((await names()).length===7,'All retains existing close-person exclusions');
   await gender.selectOption('female');
@@ -35,7 +37,7 @@ async page => {
   await rank('Lover').click();
   await expectNames(['Clara'],'Female combines with Lovers');
   await gender.selectOption('male');
-  await expectNames(['Darin','Garin'],'Male combines with Lovers and encounter-derived ranks');
+  await expectNames(['Darin'],'Male combines with Lovers; an encounter makes nobody a Lover (DHUB-127)');
   check(await page.locator('#relationship-body .wf-rel-profile .wf-rel-name').textContent()==='Darin','hidden female selection replaced with a visible male');
   await rank('Wives').click();
   check(await page.getByText('No one in this view',{exact:true}).isVisible(),'empty gender/rank combination shows filter empty state');
@@ -59,7 +61,11 @@ async page => {
   check((await names()).length===7 && await count('all')==='7','All restores both genders and counts');
   await gender.focus();
   await gender.press('ArrowDown');
-  check(await gender.inputValue()==='male' && (await names()).length===4,'keyboard changes filter with native select behavior');
+  check(await gender.inputValue()==='all' && (await names()).length===7,'an arrow key on the closed dropdown changes nothing (DHUB-134)');
+  await gender.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  check(await gender.inputValue()==='male' && (await names()).length===4,'Enter opens its list; Down, Enter chooses Male');
   await gender.selectOption('all');
   await gender.focus();
   await page.evaluate(async()=>{
@@ -69,10 +75,10 @@ async page => {
     const press=async index=>{pad.buttons[index]={pressed:true,value:1};await frame();pad.buttons[index]={pressed:false,value:0};await frame();};
     Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});
     window.dovahhubInputPaused(false);
-    try{await frame();await press(0);await press(13);await press(0);}
+    try{await new Promise(r=>setTimeout(r,350));await frame();await press(0);await press(13);await press(0);}  // past the controller's 300 ms settle after resuming
     finally{window.dovahhubInputPaused(true);Object.defineProperty(navigator,'getGamepads',{configurable:true,value:original});}
   });
-  check(await gender.inputValue()==='male' && (await names()).length===4,'controller A and D-pad change filter through existing select adapter');
+  check(await gender.inputValue()==='male' && (await names()).length===4,'controller A opens the list, D-pad down, A chooses Male (DHUB-134): '+(await gender.inputValue())+' '+(await names()).length);
   await gender.selectOption('all');
   for(const [width,height] of [[3440,1440],[1920,1080]]){
     await page.setViewportSize({width,height});

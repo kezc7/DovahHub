@@ -1,3 +1,4 @@
+// setup: family-browser-setup.js; tab family
 // Run after family-browser-setup.js and opening the Family tab.
 async page => {
   const checks = [];
@@ -11,7 +12,7 @@ async page => {
   await page.getByRole('button',{name:'Save to tree',exact:true}).click();
   const added = await page.evaluate(()=>familyTestCalls.changes.at(-1));
   check(added.actor===0 && added.otherParent===100 && added.adopted && added.parentage==='biological' && added.stage==='baby' && added.epoch===11,'record-only biological baby, separate household adoption and save epoch');
-  check(await page.locator('#family-tree img').count()===0,'names render as text, not HTML');
+  check(await page.locator('img[src="x"]').count()===0,'names render as text, not HTML (the tree has portraits now, but no image from a name)');
   await page.getByRole('button',{name:'Edit family member',exact:true}).click();
   await page.getByRole('button',{name:'Find NPC',exact:true}).click();
   await page.locator('#family-search').fill('New child');
@@ -23,7 +24,7 @@ async page => {
   await page.locator('#family-search-results button').filter({hasText:'Whiterun'}).click();
   await page.getByRole('button',{name:'Save to tree',exact:true}).click();
   const bound = await page.evaluate(()=>familyTestCalls.changes.at(-1));
-  check(bound.actor===901 && bound.otherParent===900,'same-name NPC selection uses exact reference and non-spouse parent');
+  check(bound.actor===901 && bound.otherParent===900,'same-name NPC selection uses exact reference and non-spouse parent: '+JSON.stringify(bound));
   check(await page.locator('#family-count').textContent()==='3 spouses · 13 children','parent assignment does not imply another spouse');
   const beforeRemove=await page.evaluate(()=>familyTestCalls.changes.length);
   await page.getByRole('button',{name:'Remove from tree',exact:true}).click();

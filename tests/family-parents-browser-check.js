@@ -1,3 +1,4 @@
+// setup: family-browser-setup.js; tab family
 // Playwright CLI fixture; all actors/images below are simulated browser data.
 async page => {
   const checks=[];

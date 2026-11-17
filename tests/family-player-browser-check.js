@@ -1,4 +1,7 @@
+// setup: family-browser-setup.js; family-player-browser-setup.js; tab family
 async page => {
+  // The tab bar shows one group at a time: open the tab's group first, as a player does.
+  const openTab=async name=>{const group=await page.evaluate(n=>{const t=Array.from(document.querySelectorAll('.hearth-route-tab')).find(b=>b.textContent.trim()===n);return t?t.dataset.group:'';},name);if(group)await page.locator('.wf-nav-group[data-group="'+group+'"]').click();const tab=page.getByRole('tab',{name,exact:true});if(await tab.getAttribute('aria-selected')!=='true')await tab.click();};
   const checks=[];const check=(ok,name)=>{if(!ok)throw new Error(name);checks.push(name);};
   await page.waitForFunction(()=>document.querySelector('#family-player-portrait > span').hidden);
   check(await page.evaluate(()=>familyPlayerCalls.loads.some(x=>x.refId===20 && x.mode==='head')),'Family requests actual player head, not a generic NPC/export');
@@ -20,13 +23,13 @@ async page => {
     check(await page.evaluate(()=>familyPlayerCalls.rects.at(-1).visible),'player head resumes on scroll back at '+width);
   }
   const oldGeneration=await page.evaluate(()=>peopleGeneration);
-  await page.getByRole('tab',{name:'Journey',exact:true}).click();
+  await openTab('Journey');
   check(await page.evaluate(()=>familyPlayerCalls.rects.at(-1).visible)===false,'leaving Family hides shared head');
   check(await page.evaluate(()=>familyPlayerCalls.loads.at(-1).refId)===0,'leaving Family clears native head');
   const hiddenLoads=await page.evaluate(()=>familyPlayerCalls.loads.length);
   await page.evaluate(g=>{window.dovahhubPeopleStatus({generation:g,status:'Ready'});window.dovahhubSetFamily(JSON.parse(JSON.stringify(familyFixture)));},oldGeneration);
   check(await page.evaluate(()=>familyPlayerCalls.loads.length)===hiddenLoads && !(await page.evaluate(()=>familyPlayerCalls.rects.at(-1).visible)),'old callbacks/background Family snapshots cannot show head over another tab');
-  await page.getByRole('tab',{name:'Family',exact:true}).click();
+  await openTab('Family');
   await page.waitForFunction(()=>document.querySelector('#family-player-portrait > span').hidden);
   check(await page.evaluate(()=>familyPlayerCalls.loads.at(-1).refId)===20,'re-entering Family reloads correct player head');
   await page.evaluate(()=>{familyFixture.epoch++;familyFixture.player.name='Another character';window.dovahhubSetFamily(JSON.parse(JSON.stringify(familyFixture)));});

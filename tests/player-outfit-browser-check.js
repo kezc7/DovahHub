@@ -1,7 +1,9 @@
+// setup: player-outfit-browser-setup.js; tab wardrobe
 async page => {
   const checks=[];
   const check=(value,name)=>{if(!value)throw new Error(name);checks.push(name);};
   const row=name=>page.locator('#player-outfit-list .wf-wardrobe-row').filter({has:page.locator('b',{hasText:name})});
+  await page.locator('#wardrobe-mode-player').click();  // Your outfits (the Wardrobe opens on Companions)
   check(await page.locator('#player-outfit-library').isVisible(),'player owns a separate preset library');
   check(!await page.locator('#wardrobe-list').isVisible() && !await page.locator('#wardrobe-preview').isVisible(),'NPC outfit list/try-on hidden for player');
   check((await page.locator('#wardrobe-try-note').textContent()).includes('not undone'),'persistent equipment action is explicit');
@@ -47,11 +49,12 @@ async page => {
   await page.evaluate(()=>{playerOutfitFixture.available=false;sendPlayerOutfitFixture();});
   check(await page.locator('#player-outfit-new').isDisabled() && await page.locator('#player-outfit-capture').isDisabled(),'combat/busy/no-save disables mutations');
   await page.evaluate(()=>{playerOutfitFixture.available=true;sendPlayerOutfitFixture();});
+  await page.locator('#wardrobe-mode-companions').click();  // Companions, then who
   await page.locator('#wardrobe-try-who').selectOption('Test.esp:123');
   check(await page.locator('#wardrobe-list').isVisible() && !await page.locator('#player-outfit-library').isVisible(),'companion wardrobe remains available');
   await page.locator('#wardrobe-new').click();
   check(await page.locator('#wardrobe-preview').isEnabled(),'companion try-on remains functional');
-  await page.locator('#wardrobe-try-who').selectOption('@player');
+  await page.locator('#wardrobe-mode-player').click();  // Your outfits: the player tries on (the Who list is for companions)
   check(await page.evaluate(()=>playerOutfitCalls.npc.length)===0,'player never invokes companion dressing or cancellation');
   for(const [width,height] of [[3440,1440],[1920,1080]]) {
     await page.setViewportSize({width,height});

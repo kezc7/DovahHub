@@ -25,7 +25,7 @@ async page => {
     window.dovahhubSetPlayerOutfits({available:true,epoch:31,inventoryVersion:1,working:false,player:{name:'Cerberus',refId:20,loaded:false},inventory:[{token:0,name:'Steel Armor',worn:true}],presets:[{id:1,name:'Adventuring',pieces:[{name:'Steel Armor',token:0,available:true}]}]});
   });
   await setup(page);
-  const tab=async(p,name)=>p.getByRole('tab',{name,exact:true}).click();
+  const tab=async(p,name)=>{const group=await p.evaluate(n=>{const t=Array.from(document.querySelectorAll('.hearth-route-tab')).find(b=>b.textContent.trim()===n);return t?t.dataset.group:'';},name);if(group)await p.locator('.wf-nav-group[data-group="'+group+'"]').click();const t=p.getByRole('tab',{name,exact:true});if(await t.getAttribute('aria-selected')!=='true')await t.click();};
   const rect=loc=>loc.evaluate(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};});
   const sameRect=(a,b)=>Object.keys(a).every(k=>Math.abs(a[k]-b[k])<1);
   let baseline=null;
@@ -73,7 +73,7 @@ async page => {
     await tab(page,'Stats');
     check(await page.locator('#stats-list .wf-stats-row').first().evaluate(el=>getComputedStyle(el).cursor==='default'),theme+' Stats remains read-only');
     await page.locator('#stats-rail [data-category="Quest"]').click();
-    check(await page.locator('#stats-title').textContent()==='Quest'&&await page.locator('#stats-list dd').textContent()==='123',theme+' Stats category behavior');
+    check(await page.locator('#stats-title').textContent()==='Quests'&&await page.locator('#stats-list dd').textContent()==='123',theme+' Stats category behavior');
     await page.locator('#stats-rail [data-category="General"]').click();
     if(theme==='skyrim')await page.screenshot({path:'output/playwright/ui-polish-stats.png'});
     await tab(page,'Library');
@@ -83,29 +83,29 @@ async page => {
     check(await page.evaluate(()=>polishReads.at(-1).action==='read'&&polishReads.at(-1).formId==='20'),theme+' Library still opens exact book');
     if(theme==='skyrim')await page.screenshot({path:'output/playwright/ui-polish-library.png'});
     await tab(page,'Wardrobe');
-    await page.locator('#wardrobe-try-who').selectOption('@player');
-    check(await page.locator('#player-outfit-empty').isVisible(),theme+' player empty state visible');
-    const centred=await page.locator('#player-outfit-empty').evaluate(el=>{const r=el.getBoundingClientRect(),p=el.closest('.wf-wardrobe-tab__edit').getBoundingClientRect();return r.top>p.top+p.height*.15&&r.bottom<p.bottom;});
-    check(centred,theme+' empty state deliberately centred');
+    await page.locator('#wardrobe-mode-player').click();  // Your outfits: the player tries on (the Who list is for companions)
+    // With no outfit open, the player's Wardrobe shows its situations panel (#player-outfit-auto); its empty state is
+    // never drawn (player-outfits.js keeps it hidden).
+    check(await page.locator('#player-outfit-auto').isVisible() && await page.locator('#player-outfit-fields').isHidden(),theme+' no outfit open: the situations panel shows');
     if(theme==='skyrim')await page.screenshot({path:'output/playwright/ui-polish-wardrobe.png'});
     await page.locator('#player-outfit-list').getByRole('button',{name:'Edit',exact:true}).click();
-    check(await page.locator('#player-outfit-empty').isHidden()&&await page.locator('#player-outfit-fields').isVisible(),theme+' selected outfit removes empty state');
+    check(await page.locator('#player-outfit-auto').isHidden()&&await page.locator('#player-outfit-fields').isVisible(),theme+' Edit opens the outfit editor in its place');
     await page.locator('#player-outfit-cancel').click();
-    check(await page.locator('#player-outfit-empty').isVisible(),theme+' cancel restores empty state');
+    check(await page.locator('#player-outfit-auto').isVisible()&&await page.locator('#player-outfit-fields').isHidden(),theme+' Cancel brings the situations panel back');
     if(theme==='skyrim'){
       const edit=page.locator('#player-outfit-list').getByRole('button',{name:'Edit',exact:true});
       await edit.focus();await edit.press('Enter');
-      check(await page.locator('#player-outfit-empty').isHidden(),'keyboard activation opens outfit editor');
+      check(await page.locator('#player-outfit-fields').isVisible(),'keyboard activation opens outfit editor');
       await page.locator('#player-outfit-cancel').click();await edit.focus();
       await page.evaluate(async()=>{
         const original=navigator.getGamepads;
         const pad={connected:true,buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]};
         const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});window.dovahhubInputPaused(false);
-        try{await frame();pad.buttons[0]={pressed:true,value:1};await frame();pad.buttons[0]={pressed:false,value:0};await frame();}
+        try{await new Promise(r=>setTimeout(r,350));await frame();pad.buttons[0]={pressed:true,value:1};await frame();pad.buttons[0]={pressed:false,value:0};await frame();}
         finally{window.dovahhubInputPaused(true);Object.defineProperty(navigator,'getGamepads',{configurable:true,value:original});}
       });
-      check(await page.locator('#player-outfit-empty').isHidden(),'controller A opens outfit editor through existing adapter');
+      check(await page.locator('#player-outfit-fields').isVisible(),'controller A opens outfit editor through existing adapter');
       await page.locator('#player-outfit-cancel').click();
     }
     await tab(page,'Relationships');

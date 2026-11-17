@@ -1,5 +1,7 @@
 // Playwright CLI fixture. Simulates native snapshots; does not execute Skyrim.
 async page => {
+  // The tab bar shows one group at a time: open the tab's group first, as a player does.
+  const openTab=async name=>{const group=await page.evaluate(n=>{const t=Array.from(document.querySelectorAll('.hearth-route-tab')).find(b=>b.textContent.trim()===n);return t?t.dataset.group:'';},name);if(group)await page.locator('.wf-nav-group[data-group="'+group+'"]').click();const tab=page.getByRole('tab',{name,exact:true});if(await tab.getAttribute('aria-selected')!=='true')await tab.click();};
   const checks = [];
   const check = (ok, name) => { if (!ok) throw new Error(name); checks.push(name); };
   const errors = [];
@@ -29,7 +31,7 @@ async page => {
     });
     window.dovahhubSetStats(statsTestPayload);
   });
-  await page.getByRole('tab', { name: 'Stats', exact: true }).click();
+  await openTab('Stats');
   check(await page.evaluate(() => statsTestRequests) === 1, 'tab entry requests one snapshot');
   check(await page.getByRole('region', { name: 'DovahHub stats', exact: true }).isVisible(), 'Stats is a core tab with no optional modules');
   check(await page.locator('#stats-list .wf-stats-row').count() === 28, 'all General numeric counters render');
@@ -42,7 +44,8 @@ async page => {
     return { top: el.scrollTop, height: el.clientHeight, total: el.scrollHeight };
   });
   check(scroll.top > 0 && scroll.total > scroll.height, 'General list scrolls instead of clipping');
-  for (const category of ['Quest', 'Combat', 'Magic', 'Crafting', 'Crime']) {
+  // The Quest category's button and title read "Quests".
+  for (const category of ['Quests', 'Combat', 'Magic', 'Crafting', 'Crime']) {
     await page.getByRole('navigation', { name: 'Stats categories' }).getByRole('button', { name: category, exact: true }).click();
     check(await page.locator('#stats-title').textContent() === category &&
       await page.locator('#stats-list .wf-stats-row').count() === 1, category + ' filter');
@@ -88,9 +91,10 @@ async page => {
   await page.evaluate(() => window.dovahhubSetStats({ available: true, entries: [{ name: 'Gold Found', label: 'Gold Found', category: 'General', value: 12 }] }));
   check(await page.locator('#stats-list .wf-stats-row').count() === 1 &&
     await page.locator('#stats-list dd').textContent() === '12', 'new save replaces old counters');
-  await page.getByRole('tab', { name: 'Journey', exact: true }).click();
-  await page.getByRole('tab', { name: 'Stats', exact: true }).click();
-  check(await page.evaluate(() => statsTestRequests) === 2, 're-enter refreshes snapshot');
+  await openTab('Journey');
+  await openTab('Stats');
+  const requests = await page.evaluate(() => statsTestRequests);
+  check(requests === 2, 're-enter refreshes snapshot (' + requests + ' requests)');
   check(errors.length === 0, 'no page exceptions');
   await page.evaluate(() => window.dovahhubSetStats(statsTestPayload));
   return { passed: checks.length, checks, errors, scroll };
