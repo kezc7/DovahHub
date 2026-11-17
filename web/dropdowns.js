@@ -1,55 +1,49 @@
-/* Themed drop-down lists. The game UI draws a <select>'s list as a plain system pop-up, so
-   single-choice selects open this list instead. The <select> itself stays, so its value,
-   change events, labels and controller handling (A, then left/right) are unchanged.
+/* Themed drop-down lists: one list for every choice in DovahHub (DHUB-134).
+
+   The game UI draws a <select>'s list as a plain system pop-up, and on a pad A opened nothing: it started an invisible
+   edit in which every Left or Right step changed the value and saved it. So every single-choice <select> opens this list
+   instead, by mouse, keyboard or pad, and the person ranks (DHUB-128) use it as a button that opens a list. The list is
+   made of buttons: Up and Down (arrows, the D-pad) move in it, a click, Enter or A chooses, and Escape, Tab, B, a press
+   outside or the page moving close it with nothing changed. A <select> keeps its value, labels and change events, and
+   gets one change when a different option is chosen. A closed <select> takes no arrow key or typed letter, so the
+   value only ever changes by a choice in the open list, and the highlight moves past it like past any control.
+
+   Add-on pages shown inside DovahHub use the same list (window.DovahHubChoices, below) instead of a native <select>.
    Text goes in with textContent. */
 (function () {
   'use strict';
-  let menu = null;      // the open list
-  let owner = null;     // the <select> it belongs to
-  let active = -1;      // highlighted option index
+  let list = null;  // the open list: { menu, owner, dispose }
 
-  function usable(select) {
-    return select && select.tagName === 'SELECT' && !select.multiple && !(select.size > 1) && !select.disabled;
+  function setText(element, text) {
+    if (window.DovahHubI18n) DovahHubI18n.setText(element, text);
+    else element.textContent = text;
   }
-  function options() { return owner ? Array.from(owner.options) : []; }
-  function rows() { return menu ? Array.from(menu.children) : []; }
-
-  function highlight(index) {
-    const list = rows();
-    if (!list.length) return;
-    index = Math.max(0, Math.min(list.length - 1, index));
-    let step = index >= active ? 1 : -1;
-    while (list[index] && (list[index].classList.contains('is-disabled') || list[index].hidden)) index += step;
-    if (!list[index]) return;
-    if (list[active]) list[active].classList.remove('is-active');
-    active = index;
-    list[active].classList.add('is-active');
-    list[active].scrollIntoView({ block: 'nearest' });
+  function setLabel(element, text) {
+    if (window.DovahHubI18n) DovahHubI18n.setAttribute(element, 'aria-label', text);
+    else element.setAttribute('aria-label', text);
   }
-
-  function choose(index) {
-    const select = owner;
-    const option = options()[index];
-    close(true);
-    if (!select || !option || option.disabled) return;
-    if (select.selectedIndex !== index) {
-      select.selectedIndex = index;
-      select.dispatchEvent(new Event('input', { bubbles: true }));
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
+  // The highlight goes back to an element the way DovahHub moves it: focus, and focusin said outright for the pad.
+  function highlight(element) {
+    element.focus({ preventScroll: true });
+    element.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function options() {
+    return list ? Array.from(list.menu.children).filter(function (row) { return !row.hidden && !row.disabled; }) : [];
   }
 
   function close(refocus) {
-    if (!menu) return;
-    const select = owner;
-    menu.remove();
-    menu = null; owner = null; active = -1;
-    if (select) select.classList.remove('is-open');
-    if (refocus && select && document.contains(select)) select.focus({ preventScroll: true });
+    if (!list) return;
+    const current = list;
+    list = null;
+    if (current.dispose) current.dispose();
+    current.menu.remove();
+    current.owner.classList.remove('is-open');
+    current.owner.setAttribute('aria-expanded', 'false');
+    if (refocus && document.contains(current.owner)) highlight(current.owner);
   }
 
-  function place() {
-    if (!menu || !owner) return;
+  function place(menu, owner) {
     const rect = owner.getBoundingClientRect();
     const gap = 2, margin = 8;
     menu.style.minWidth = rect.width + 'px';
@@ -66,51 +60,102 @@
     }
   }
 
-  function open(select) {
+  // choices: [{ value, label, disabled, hidden, data }] (data: extra data-* on the option). onChoose(value, choice) runs
+  // only for a choice other than current. options: { className, label, refocus } (refocus false: the caller moves the
+  // highlight itself after choosing).
+  function open(owner, choices, current, onChoose, settings) {
     close(false);
-    owner = select;
-    menu = document.createElement('div');
-    menu.className = 'wf-select-menu';
+    settings = settings || {};
+    const menu = document.createElement('div');
+    menu.className = 'wf-select-menu' + (settings.className ? ' ' + settings.className : '');
     menu.setAttribute('role', 'listbox');
-    if (select.getAttribute('aria-label')) DovahHubI18n.setAttribute(menu, 'aria-label', select.getAttribute('aria-label'));
-    options().forEach(function (option, index) {
-      const row = document.createElement('div');
-      row.className = 'wf-select-option' + (option.disabled ? ' is-disabled' : '') + (index === select.selectedIndex ? ' is-selected' : '');
-      row.setAttribute('role', 'option');
-      row.setAttribute('aria-selected', index === select.selectedIndex ? 'true' : 'false');
-      DovahHubI18n.setText(row, option.textContent);
-      row.hidden = option.hidden;
-      row.addEventListener('mousemove', function () { if (active !== index && !option.disabled) highlight(index); });
-      row.addEventListener('mousedown', function (event) { event.preventDefault(); });
-      row.addEventListener('click', function () { if (!option.disabled) choose(index); });
-      menu.appendChild(row);
+    const label = settings.label || owner.getAttribute('aria-label');
+    if (label) setLabel(menu, label);
+    let start = null;
+    choices.forEach(function (choice) {
+      const chosen = String(choice.value) === String(current);
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'wf-select-option' + (chosen ? ' is-selected' : '') + (choice.disabled ? ' is-disabled' : '');
+      option.setAttribute('role', 'option');
+      option.setAttribute('aria-selected', chosen ? 'true' : 'false');
+      option.dataset.value = String(choice.value);
+      Object.keys(choice.data || {}).forEach(function (key) { option.dataset[key] = String(choice.data[key]); });
+      option.disabled = !!choice.disabled;
+      option.hidden = !!choice.hidden;
+      setText(option, String(choice.label === undefined ? choice.value : choice.label));
+      option.addEventListener('mousemove', function () {
+        if (document.activeElement !== option && !option.disabled) option.focus({ preventScroll: true });
+      });
+      option.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (option.disabled) return;
+        if (chosen) { close(true); return; }
+        close(settings.refocus !== false);
+        onChoose(choice.value, choice);
+      });
+      menu.appendChild(option);
+      if (chosen && !choice.disabled && !choice.hidden) start = option;
     });
     document.body.appendChild(menu);
-    select.classList.add('is-open');
-    place();
-    highlight(Math.max(0, select.selectedIndex));
+    owner.classList.add('is-open');
+    owner.setAttribute('aria-expanded', 'true');
+    place(menu, owner);
+    list = { menu: menu, owner: owner, dispose: null };
+    start = start || options()[0] || null;
+    // The pad runs the list: its own navigation scope, B back to the owner.
+    if (window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
+      list.dispose = window.MeridianInput.attachNavigation({ root: menu, initialFocus: start, onBack: function () { close(true); return true; } });
+    }
+    if (start) {
+      start.focus({ preventScroll: true });
+      start.scrollIntoView({ block: 'nearest' });
+    }
+    return menu;
   }
 
-  // Mouse: the list opens on press, as a system one would.
+  // A <select> that opens the list: single choice, not a list box, not disabled.
+  function usable(select) {
+    return !!select && select.tagName === 'SELECT' && !select.multiple && !(select.size > 1) && !select.disabled;
+  }
+  function openSelect(select) {
+    if (!usable(select)) return false;
+    select.focus({ preventScroll: true });
+    const choices = Array.from(select.options).map(function (option, index) {
+      return { value: index, label: option.textContent, disabled: option.disabled, hidden: option.hidden };
+    });
+    open(select, choices, select.selectedIndex, function (index) {
+      if (!document.contains(select) || select.disabled || select.selectedIndex === index) return;
+      select.selectedIndex = index;
+      select.dispatchEvent(new Event('input', { bubbles: true }));
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    return true;
+  }
+
+  // Mouse: a <select>'s list opens on press, as a system one would; a press anywhere else closes an open list.
   document.addEventListener('mousedown', function (event) {
-    const select = event.target.closest && event.target.closest('select');
-    if (menu && !menu.contains(event.target) && select !== owner) close(false);
+    const target = event.target;
+    const select = target.closest ? target.closest('select') : null;
+    if (list && !list.menu.contains(target) && target !== list.owner && select !== list.owner) close(false);
     if (!usable(select)) return;
     event.preventDefault();
-    if (owner === select) { close(true); return; }
-    select.focus({ preventScroll: true });
-    open(select);
+    if (list && list.owner === select) { close(true); return; }
+    openSelect(select);
   }, true);
 
-  // Keyboard: Enter, Space or Alt+Down opens it; arrows, Home/End, Enter and Escape work in it.
-  // On window, so Escape here closes the list and not DovahHub.
+  // Keyboard, on window so Escape here closes the list and not DovahHub. In the open list: arrows, Page Up/Down and
+  // Home/End move, Enter or Space chooses, Escape or Tab closes. On a closed <select>: Enter, Space, Alt+Down or F4
+  // opens it, and arrows and typed letters change nothing (the page's own navigation still sees them).
   window.addEventListener('keydown', function (event) {
-    if (menu) {
-      const keys = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 };
-      if (keys[event.key]) highlight(active + keys[event.key]);
-      else if (event.key === 'Home') highlight(0);
-      else if (event.key === 'End') highlight(rows().length - 1);
-      else if (event.key === 'Enter' || event.key === ' ') choose(active);
+    if (list) {
+      const rows = options();
+      const at = rows.indexOf(document.activeElement);
+      const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[event.key];
+      if (step) { if (rows.length) rows[Math.max(0, Math.min(rows.length - 1, (at < 0 ? 0 : at) + step))].focus(); }
+      else if (event.key === 'Home') { if (rows.length) rows[0].focus(); }
+      else if (event.key === 'End') { if (rows.length) rows[rows.length - 1].focus(); }
+      else if (event.key === 'Enter' || event.key === ' ') { if (at >= 0) rows[at].click(); }
       else if (event.key === 'Escape' || event.key === 'Tab') close(true);
       else return;
       event.preventDefault();
@@ -122,18 +167,64 @@
     if (event.key === 'Enter' || event.key === ' ' || (event.altKey && event.key === 'ArrowDown') || event.key === 'F4') {
       event.preventDefault();
       event.stopImmediatePropagation();
-      open(select);
+      openSelect(select);
+      return;
+    }
+    if (/^(Arrow(Up|Down|Left|Right)|Page(Up|Down)|Home|End)$/.test(event.key) || (event.key.length === 1 && !event.ctrlKey && !event.metaKey)) {
+      event.preventDefault();
     }
   }, true);
 
-  // The list goes when the page moves under it, or its <select> is redrawn away.
+  // The list goes when the page moves under it, or its owner is redrawn away or disabled.
   window.addEventListener('resize', function () { close(false); });
-  document.addEventListener('scroll', function (event) { if (menu && !menu.contains(event.target)) close(false); }, true);
-  document.addEventListener('wheel', function (event) { if (menu && !menu.contains(event.target)) close(false); }, { capture: true, passive: true });
-  new MutationObserver(function () { if (owner && (!document.contains(owner) || owner.disabled)) close(false); })
+  document.addEventListener('scroll', function (event) { if (list && !list.menu.contains(event.target)) close(false); }, true);
+  document.addEventListener('wheel', function (event) { if (list && !list.menu.contains(event.target)) close(false); }, { capture: true, passive: true });
+  new MutationObserver(function () { if (list && (!document.contains(list.owner) || list.owner.disabled)) close(false); })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
-  // A controller press closes it; the controller changes a <select> with left/right instead.
-  window.addEventListener('gamepadconnected', function () { close(false); });
 
+  // For add-on pages inside DovahHub (and DovahHub's own buttons): the same list, without a native <select>.
+  //   DovahHubChoices.open(button, [{ value, label }], currentValue, function (value) { ... })
+  //   DovahHubChoices.button({ choices, value, label, onChoose }) -> a <button> that opens the list and shows the chosen
+  //     label; button.setChoice(value) changes it from outside without calling onChoose.
+  // onChoose runs only when a different choice is made; nothing else (the wheel, keys, the stick, the highlight
+  // moving, closing the list) ever calls it.
+  function choiceButton(settings) {
+    const choices = Array.isArray(settings.choices) ? settings.choices : [];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'hearth-select wf-choice-button' + (settings.className ? ' ' + settings.className : '');
+    button.setAttribute('aria-haspopup', 'listbox');
+    button.setAttribute('aria-expanded', 'false');
+    if (settings.label) setLabel(button, settings.label);
+    let value = settings.value;
+    const show = function () {
+      const choice = choices.find(function (c) { return String(c.value) === String(value); });
+      button.dataset.value = value === undefined ? '' : String(value);
+      setText(button, choice ? String(choice.label === undefined ? choice.value : choice.label) : (settings.placeholder || ''));
+    };
+    button.setChoice = function (next) { value = next; show(); };
+    button.addEventListener('click', function () {
+      if (list && list.owner === button) { close(true); return; }
+      open(button, choices, value, function (next, choice) {
+        value = next;
+        show();
+        if (typeof settings.onChoose === 'function') settings.onChoose(next, choice);
+      }, { label: settings.label });
+    });
+    show();
+    return button;
+  }
+
+  window.DovahHubChoices = Object.freeze({
+    version: 1,
+    open: function (owner, choices, current, onChoose, settings) {
+      if (!owner || !Array.isArray(choices) || typeof onChoose !== 'function') return null;
+      return open(owner, choices, current, onChoose, settings);
+    },
+    close: function () { close(true); },
+    isOpen: function () { return !!list; },
+    openSelect: openSelect,
+    button: choiceButton
+  });
   window.dovahhubCloseDropdown = function () { close(false); };
 }());

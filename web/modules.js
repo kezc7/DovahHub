@@ -516,8 +516,8 @@
       });
       control = { el: button, set: function (value) { button.setAttribute('aria-checked', value === true ? 'true' : 'false'); } };
     } else if (setting.type === 'choice' || setting.type === 'range') {
-      // A range is a drop-down of its steps, so the controller's A then left/right works as on
-      // DovahHub's own settings.
+      // A range is a drop-down of its steps. A (or a click, Enter) opens its list, as on DovahHub's own settings
+      // (DHUB-134): one choice, one setting sent.
       const select = document.createElement('select');
       select.className = 'hearth-select';
       DovahHubI18n.setAttribute(select, 'aria-label', name.textContent);

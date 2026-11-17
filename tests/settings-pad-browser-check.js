@@ -1,13 +1,14 @@
 // node tests/module-host-browser-check.js --check tests/settings-pad-browser-check.js
 // DHUB-113: on Settings, the D-pad's Up and Down always move to the next or previous row, whatever
-// control is highlighted, and Left and Right stay in their row (or change a value after A). The pad
+// control is highlighted, and Left and Right stay in their row (or change a slider or number after A). DHUB-134: A on
+// a dropdown opens its list, the pad moves in it, A chooses (one change), B closes it unchanged. The pad
 // is fed the way the game feeds it (__dovahhubPad), so the whole path runs: the poll, the page's own
 // navigation and the controller's default handling. Simulated native only.
 module.exports = async function () {
   const checks = [], check = (ok, label) => { if (!ok) throw Error(label); checks.push(label); };
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const frames = n => new Promise(resolve => { let count = 0; (function tick() { if (++count > n) resolve(); else requestAnimationFrame(tick); })(); });
-  const BUTTON = { up: 0x0001, down: 0x0002, left: 0x0004, right: 0x0008, a: 0x1000 };
+  const BUTTON = { up: 0x0001, down: 0x0002, left: 0x0004, right: 0x0008, a: 0x1000, b: 0x2000 };
   const feed = mask => window.__dovahhubPad(mask, 0, 0, 0, 0, 0, 0);
   // A press is one press, however slow the frames: with the game running beside the test a held button could pass the
   // controller's 380 ms repeat and move two rows. This check is about where a press lands, not about holding, so the
@@ -20,7 +21,9 @@ module.exports = async function () {
     feed(0);
     await frames(4);
   }
-  const focused = () => document.querySelector('[data-meridian-focused]');
+  const menu = () => document.querySelector('.wf-select-menu');
+  // While a list is open its own navigation scope marks the option, and the dropdown keeps its parent scope's mark.
+  const focused = () => (menu() && menu().querySelector('[data-meridian-focused]')) || document.querySelector('[data-meridian-focused]');
   const name = el => !el ? 'nothing' : el.id || el.dataset.station || el.dataset.screen || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 30) || el.className;
 
   await DovahHubI18n.setLanguage('en', false);
@@ -113,24 +116,46 @@ module.exports = async function () {
   await wait(100);
   await walk('with every row shown');
 
-  // A, then Left and Right change a dropdown; Down ends that and moves on.
+  // DHUB-134: A on a dropdown opens its list on the current choice. Up and Down move in the list and change nothing; A
+  // chooses (one change, the highlight back on the dropdown); B closes it with nothing changed. A closed dropdown is
+  // never changed by the D-pad, and Down moves on from it.
   const theme = document.getElementById('setting-theme');
   const before = theme.value;
+  let themeChanges = 0;
+  theme.addEventListener('change', () => { themeChanges += 1; });
+  for (const dir of ['left', 'right']) {
+    theme.focus();
+    await frames(2);
+    await press(dir);
+    check(theme.value === before && themeChanges === 0 && !menu(), dir + ' on the closed theme dropdown changes nothing');
+  }
   theme.focus();
   await frames(2);
   await press('a');
-  await press('right');
+  check(!!menu() && focused() && focused().classList.contains('wf-select-option') && focused().classList.contains('is-selected'),
+    'A on the theme dropdown opens its list on the current theme, not ' + name(focused()));
+  const options = Array.from(menu().querySelectorAll('.wf-select-option:not(:disabled)'));
+  const towards = options.indexOf(focused()) < options.length - 1 ? 'down' : 'up';
+  await press(towards);
+  const picked = focused();
+  check(picked && picked.classList.contains('wf-select-option') && !picked.classList.contains('is-selected') && theme.value === before && themeChanges === 0,
+    towards + ' moves in the list and changes nothing yet');
+  await press('a');
   const changed = theme.value;
-  check(changed !== before, 'A then Right changes the theme (' + before + ' to ' + changed + ')');
+  check(!menu() && theme.selectedIndex === Number(picked.dataset.value) && changed !== before && themeChanges === 1 && focused() === theme,
+    'A chooses: the theme changes once (' + before + ' to ' + changed + '), the list closes and the highlight is back on the dropdown');
   await press('down');
-  check(focused() !== theme && theme.value === changed, 'Down after changing the theme moves to the next row and keeps the new theme');
+  check(focused() !== theme && theme.value === changed, 'Down then moves on to the next row and keeps the new theme');
   theme.focus();
   await frames(2);
   await press('a');
-  await press('left');
-  check(theme.value === before, 'A then Left puts the theme back');
+  await press(towards === 'down' ? 'up' : 'down');
+  await press('b');
+  check(!menu() && theme.value === changed && themeChanges === 1 && focused() === theme, 'B closes the list with nothing changed');
   await press('up');
-  check(focused() !== theme && theme.value === before, 'Up while changing the theme moves to the row above');
+  check(focused() !== theme && theme.value === changed, 'Up moves on to the row above');
+  theme.value = before;
+  theme.dispatchEvent(new Event('change', { bubbles: true }));
 
   // The port: A, then Right and Left step it. It's sent once, when it's left, not at every step
   // (each would restart the web server).
@@ -250,25 +275,39 @@ module.exports = async function () {
   const followerPage = await walkModule('follower');
   await walkModule('mixed');
   await walkModule('small');
-  // A on "Relax in safe places" (on its last choice), then Down: the next row, not stuck changing it.
+  // DHUB-134, the 17 Nov report: "Relax in safe places" (on its last choice) opens with A, the pad moves in its list,
+  // A chooses and the setting is sent once with the chosen value; B sends nothing; closed, Down and Up move past it.
+  const sentSettings = [];
+  const answer = window.dovahhubModuleCall;
+  window.dovahhubModuleCall = raw => { const c = JSON.parse(raw); if (c.module === 'follower' && c.request === 'setting') sentSettings.push(c.payload); answer(raw); };
   document.querySelector('.hearth-route-tab[data-route="module-follower"]').click();
   await wait(100);
   const relax = Array.from(followerPage.querySelectorAll('.hearth-setting-row')).find(r => r.querySelector('b').textContent === 'Relax in safe places').querySelector('select');
-  const relaxValue = relax.value;
+  const rowAt = () => focused() && focused().closest('.hearth-setting-row') ? focused().closest('.hearth-setting-row').querySelector('b').textContent : name(focused());
+  const shown = () => relax.options[relax.selectedIndex].textContent;
   relax.focus();
   await frames(2);
+  await press('down');
+  check(rowAt() === 'Spacing for custom followers' && shown() === 'Homes, inns and town buildings' && sentSettings.length === 0,
+    'Down from the closed Relax in safe places: Spacing for custom followers, and nothing changed or sent');
+  await press('up');
+  check(focused() === relax, 'Up comes back to it');
+  await press('a');
+  check(!!menu() && focused() && focused().textContent === 'Homes, inns and town buildings', 'A opens its list on the current choice');
+  await press('up');
+  check(focused().textContent === 'Homes and inns' && shown() === 'Homes, inns and town buildings' && sentSettings.length === 0, 'Up moves in the list; nothing sent yet');
+  await press('a');
+  await wait(30);
+  check(!menu() && shown() === 'Homes and inns' && focused() === relax, 'A chooses Homes and inns and the list closes, the highlight on Relax');
+  check(sentSettings.length === 1 && sentSettings[0].key === 'travel.safeplacebreaks' && sentSettings[0].value === 'Inns',
+    'the setting is sent once, as Inns: ' + JSON.stringify(sentSettings));
   await press('a');
   await press('down');
-  const after = focused() && focused().closest('.hearth-setting-row');
-  check(after && after.querySelector('b').textContent === 'Spacing for custom followers' && relax.value === relaxValue,
-    'A on Relax in safe places, then Down: Spacing for custom followers, and Relax keeps its choice');
+  await press('b');
+  check(!menu() && shown() === 'Homes and inns' && sentSettings.length === 1 && focused() === relax, 'A, Down, B: closed, unchanged, nothing sent');
   await press('up');
-  await press('a');
-  await press('left');
-  check(relax.value !== relaxValue, 'A then Left still changes it');
-  await press('up');
-  check(focused() && focused().closest('.hearth-setting-row') && focused().closest('.hearth-setting-row').querySelector('b').textContent === 'Seconds standing still before a rest stop',
-    'and Up leaves it for the row above');
+  check(rowAt() === 'Seconds standing still before a rest stop', 'and Up leaves it for the row above');
+  window.dovahhubModuleCall = answer;
   window.setTimeout = realSetTimeout;
   return checks;
 };

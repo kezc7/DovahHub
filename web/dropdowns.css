@@ -1,4 +1,4 @@
-/* Themed list for every <select> (dropdowns.js). */
+/* DovahHub's one list for every choice (dropdowns.js): every <select>, the rank buttons, add-on pages. */
 .wf-select-menu {
   position: fixed;
   z-index: 200;
@@ -21,7 +21,11 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.wf-select-option.is-active { color: #fff; background: rgba(var(--accent-rgb), .16); }
+/* Its options are buttons (the pad and keyboard move focus through them). */
+button.wf-select-option { display: block; width: 100%; margin: 0; border: 0; border-radius: 0; background: transparent; text-align: left; text-transform: none; letter-spacing: normal; }
+.wf-select-option.is-active,
+.wf-select-option:focus,
+.wf-select-option[data-meridian-focused] { outline: none; color: #fff; background: rgba(var(--accent-rgb), .16); }
 .wf-select-option.is-selected { color: var(--ink); }
 /* The chosen one carries the small diamond the menus use for knots. */
 .wf-select-option.is-selected::before {
@@ -35,6 +39,8 @@
   background: var(--accent-bright);
   transform: translateY(-50%) rotate(45deg);
 }
-.wf-select-option.is-disabled { color: var(--muted); opacity: .5; cursor: default; }
+.wf-select-option.is-disabled,
+.wf-select-option:disabled { color: var(--muted); opacity: .5; cursor: default; }
 .wf-select-option[hidden] { display: none; }
-select.is-open { border-color: var(--accent-bright); }
+select.is-open,
+.wf-choice-button.is-open { border-color: var(--accent-bright); }

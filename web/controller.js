@@ -13,7 +13,8 @@
 
    Default handling when onAction doesn't return true: move the highlight
    (data-meridian-focused; explicit neighbours via data-meridian-up/-down/-left/-right),
-   click on accept (or edit a text field, range or select), onBack on cancel, next/previous
+   click on accept (A on a select opens its list, dropdowns.js; a text field or range is edited), onBack on
+   cancel, next/previous
    [role=tab] on LB / RB, and scroll with the right stick. */
 (function (global) {
   'use strict';
@@ -254,6 +255,9 @@
     if (action === 'accept' && event.phase === 'press' && state.mode === 'navigation') {
       var selected = scope.selected;
       if (!selected || !visible(selected)) return;
+      // DHUB-134: A on a dropdown opens its list (dropdowns.js), run by the pad: Up / Down in it, A chooses, B closes.
+      // It is never edited with the D-pad, so it never changes a step at a time and never holds the highlight.
+      if (selected.matches('select') && global.DovahHubChoices && global.DovahHubChoices.openSelect(selected)) return;
       if (isText(selected) || selected.matches('input[type=range],select')) {
         if (editing === selected) { editing = null; selected.blur(); } else { editing = selected; selected.focus(); }
       } else {
