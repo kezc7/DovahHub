@@ -147,7 +147,10 @@ try {
         "Source tests: $($sourceTests.Count) of $($sourceTests.Count) passed"
         $browserChecks = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*-browser-check.js' -File | Sort-Object Name)
         foreach ($check in $browserChecks) {
-            $arguments = if ($check.Name -eq 'module-host-browser-check.js') { @('tests/module-host-browser-check.js') } else { @('tests/module-host-browser-check.js', '--check', ('tests/' + $check.Name)) }
+            # Built up, never returned from an if: PowerShell unrolls a one-item array to a string, and splatting a string
+            # passes its characters one by one.
+            $arguments = @('tests/module-host-browser-check.js')
+            if ($check.Name -ne 'module-host-browser-check.js') { $arguments += @('--check', ('tests/' + $check.Name)) }
             $output = & node @arguments 2>&1
             if ($LASTEXITCODE -ne 0) {
                 $output | Where-Object { "$_" -notmatch '^ok ' } | ForEach-Object { "$_" }
