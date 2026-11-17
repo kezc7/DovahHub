@@ -1,3 +1,10 @@
+# 0.99.11-beta
+Release candidate. Everything in 0.99.10-beta, and:
+- Dropdowns on a controller (DHUB-134): A on any dropdown opens its list, on DovahHub's pages, on the settings it shows for other mods (such as Follower Control's "Relax in safe places") and on add-on pages. Up and Down move in the list, A chooses and saves once, B closes it with nothing changed. A closed dropdown never changes under the D-pad, the arrow keys or a typed letter, and the highlight moves past it like any other control. Add-on pages can use the same list (window.DovahHubChoices).
+- The zip carries DovahHub.pdb, the debug file of the DLL beside it, so a crash log can name the code (DHUB-131).
+- The DLL's file version reads 0.99.11.0, numbers only (DHUB-132).
+- Checked with the build and the native, source and browser tests. Not yet run in the game.
+
 # 0.99.10-beta
 Release candidate. Everything in 0.99.9-beta, and fixes from playing it:
 - Relationships (DHUB-127): someone is a Lover only by the game's own rank, a marriage, or your choice. An OStim encounter no longer makes anyone a Lover; they're listed under their own rank.
