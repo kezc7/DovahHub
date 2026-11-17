@@ -17,7 +17,7 @@ module.exports = async function () {
   // While a list is open its own navigation scope marks the option, and the dropdown keeps its parent scope's mark.
   const focused = () => (menu() && menu().querySelector('[data-meridian-focused]')) || document.querySelector('[data-meridian-focused]');
 
-  check(window.DovahHubChoices && window.DovahHubChoices.version === 1 && Object.isFrozen(window.DovahHubChoices), 'DovahHubChoices is there for add-on pages, version 1, frozen');
+  check(window.DovahHubChoices && window.DovahHubChoices.version === 2 && Object.isFrozen(window.DovahHubChoices), 'DovahHubChoices is there for add-on pages, version 2, frozen');
   await DovahHubI18n.setLanguage('en', false);
   window.dovahhubSetSettings({ language: 'en', controllerAvailable: true, controllerEnabled: true, openModifier: 'leftShoulder', openButton: 'south', theme: 'skyrim' });
   feed(0);
@@ -80,6 +80,42 @@ module.exports = async function () {
   safe.remove();
   await wait(20);
   check(!menu(), 'the list closes when its owner is redrawn away');
+
+  // Version 2: onClose({ chosen }) once per close, however it closes, the owner's open state already cleared; before
+  // onChoose when a choice closed it.
+  const owner = document.createElement('button');
+  owner.type = 'button';
+  host.appendChild(owner);
+  const events = [];
+  const two = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }];
+  const openIt = () => window.DovahHubChoices.open(owner, two, 'a', v => events.push('choose ' + v),
+    { onClose: info => events.push('close ' + info.chosen + ' ' + owner.classList.contains('is-open') + ' ' + owner.getAttribute('aria-expanded')) });
+  openIt();
+  check(owner.classList.contains('is-open') && owner.getAttribute('aria-expanded') === 'true' && events.length === 0, 'open() marks its owner open; nothing called yet');
+  Array.from(menu().children).find(o => o.textContent === 'B').click();
+  check(events.join('|') === 'close true false false|choose b', 'a different choice: onClose({ chosen: true }) with the owner cleared, then onChoose: ' + events.join('|'));
+  events.length = 0;
+  openIt();
+  Array.from(menu().children).find(o => o.textContent === 'A').click();
+  check(events.join('|') === 'close false false false', 'the current choice: onClose({ chosen: false }) only');
+  events.length = 0;
+  openIt();
+  key(document.activeElement, 'Escape');
+  openIt();
+  owner.focus();
+  await frames(2);
+  openIt();
+  await press('b');
+  openIt();
+  document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  openIt();
+  window.DovahHubChoices.close();
+  openIt();
+  owner.remove();
+  await wait(20);
+  check(events.length === 6 && events.every(e => e === 'close false false false'),
+    'Escape, B, a press outside, close(), and the owner going: onClose once each, nothing chosen: ' + events.join('|'));
+  check(!window.DovahHubChoices.isOpen(), 'and nothing is left open');
 
   // ---- DovahHub's own dropdowns: the theme on Settings, by keyboard and mouse. ----
   document.querySelector('.hearth-route-tab[data-route="settings"]').click();

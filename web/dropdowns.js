@@ -12,7 +12,7 @@
    Text goes in with textContent. */
 (function () {
   'use strict';
-  let list = null;  // the open list: { menu, owner, dispose }
+  let list = null;  // the open list: { menu, owner, dispose, onClose }
 
   function setText(element, text) {
     if (window.DovahHubI18n) DovahHubI18n.setText(element, text);
@@ -32,7 +32,8 @@
     return list ? Array.from(list.menu.children).filter(function (row) { return !row.hidden && !row.disabled; }) : [];
   }
 
-  function close(refocus) {
+  // chosen: whether a different choice closed it (onChoose runs right after).
+  function close(refocus, chosen) {
     if (!list) return;
     const current = list;
     list = null;
@@ -41,6 +42,9 @@
     current.owner.classList.remove('is-open');
     current.owner.setAttribute('aria-expanded', 'false');
     if (refocus && document.contains(current.owner)) highlight(current.owner);
+    if (typeof current.onClose === 'function') {
+      try { current.onClose({ chosen: !!chosen }); } catch (error) { if (window.console) console.error('DovahHubChoices onClose', error); }
+    }
   }
 
   function place(menu, owner) {
@@ -61,8 +65,9 @@
   }
 
   // choices: [{ value, label, disabled, hidden, data }] (data: extra data-* on the option). onChoose(value, choice) runs
-  // only for a choice other than current. options: { className, label, refocus } (refocus false: the caller moves the
-  // highlight itself after choosing).
+  // only for a choice other than current. settings: { className, label, refocus, onClose } (refocus false: the caller
+  // moves the highlight itself after choosing; onClose({ chosen }) runs once whenever the list closes, however it closes,
+  // before onChoose when a different choice closed it).
   function open(owner, choices, current, onChoose, settings) {
     close(false);
     settings = settings || {};
@@ -91,7 +96,7 @@
         event.stopPropagation();
         if (option.disabled) return;
         if (chosen) { close(true); return; }
-        close(settings.refocus !== false);
+        close(settings.refocus !== false, true);
         onChoose(choice.value, choice);
       });
       menu.appendChild(option);
@@ -101,7 +106,7 @@
     owner.classList.add('is-open');
     owner.setAttribute('aria-expanded', 'true');
     place(menu, owner);
-    list = { menu: menu, owner: owner, dispose: null };
+    list = { menu: menu, owner: owner, dispose: null, onClose: settings.onClose };
     start = start || options()[0] || null;
     // The pad runs the list: its own navigation scope, B back to the owner.
     if (window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
@@ -183,7 +188,9 @@
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
 
   // For add-on pages inside DovahHub (and DovahHub's own buttons): the same list, without a native <select>.
-  //   DovahHubChoices.open(button, [{ value, label }], currentValue, function (value) { ... })
+  //   DovahHubChoices.open(button, [{ value, label }], currentValue, function (value) { ... }, { onClose })
+  //     (version 2: settings.onClose({ chosen }) runs once when the list closes; the owner's is-open and aria-expanded
+  //     are cleared before it)
   //   DovahHubChoices.button({ choices, value, label, onChoose }) -> a <button> that opens the list and shows the chosen
   //     label; button.setChoice(value) changes it from outside without calling onChoose.
   // onChoose runs only when a different choice is made; nothing else (the wheel, keys, the stick, the highlight
@@ -216,7 +223,7 @@
   }
 
   window.DovahHubChoices = Object.freeze({
-    version: 1,
+    version: 2,
     open: function (owner, choices, current, onChoose, settings) {
       if (!owner || !Array.isArray(choices) || typeof onChoose !== 'function') return null;
       return open(owner, choices, current, onChoose, settings);
