@@ -223,6 +223,7 @@ local native_tests = {
     { 'preview-lifetime' },
     { 'preview-light' },
     { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' }, { 'build/scrapbook-test.jpg' } },
+    { 'settings-log' },
     { 'talk-state' },
     { 'together-state' },
     { 'ui-text' },

@@ -142,7 +142,7 @@
   document.addEventListener('mousedown', function (event) {
     const target = event.target;
     const select = target.closest ? target.closest('select') : null;
-    if (list && !list.menu.contains(target) && target !== list.owner && select !== list.owner) close(false);
+    if (list && !list.menu.contains(target) && !list.owner.contains(target) && select !== list.owner) close(false);
     if (!usable(select)) return;
     event.preventDefault();
     if (list && list.owner === select) { close(true); return; }
@@ -222,8 +222,118 @@
     return button;
   }
 
+  // DHUB-135 (TEAM-RULES, 17 Nov: no native <select> on any page): a <button data-choice> that stands in for a <select>.
+  // Its <option>s (and <optgroup>s) live in a hidden span inside it, and it keeps the parts of a select's interface
+  // DovahHub's pages use: value, selectedIndex, options, selectedOptions, length, appendChild / append / replaceChildren
+  // / insertBefore / removeChild / add for its options, disabled, and an input and change event when a different option
+  // is chosen. A click, Enter, Space or the pad's A opens this list; nothing else changes it. Setting value or
+  // selectedIndex from script shows it without an event, as a select does.
+  //   <button type="button" class="hearth-select" data-choice id="..."><span hidden data-choice-options>
+  //     <option value="a">A</option>...</span></button>      (made into one when this file loads)
+  //   DovahHubChoices.create()                               (one made from script, in place of createElement('select'))
+  const native = {
+    appendChild: Element.prototype.appendChild, append: Element.prototype.append, replaceChildren: Element.prototype.replaceChildren,
+    insertBefore: Element.prototype.insertBefore, removeChild: Element.prototype.removeChild
+  };
+  function upgrade(button) {
+    if (!button || button.__dovahhubChoice) return button;
+    let holder = Array.from(button.children).find(function (child) { return child.hasAttribute('data-choice-options'); });
+    if (!holder) {
+      holder = document.createElement('span');
+      holder.hidden = true;
+      holder.setAttribute('data-choice-options', '');
+    }
+    Array.from(button.childNodes).forEach(function (node) {
+      if (node === holder) return;
+      if (node.nodeType === 1 && (node.tagName === 'OPTION' || node.tagName === 'OPTGROUP')) native.appendChild.call(holder, node);
+      else node.remove();
+    });
+    const label = document.createElement('span');
+    label.className = 'wf-choice-button__label';
+    native.replaceChildren.call(button, label, holder);
+    button.type = 'button';
+    button.setAttribute('data-choice', '');
+    button.classList.add('wf-choice-button');
+    button.setAttribute('aria-haspopup', 'listbox');
+    button.setAttribute('aria-expanded', 'false');
+
+    let chosen = null, none = false;
+    const all = function () { return Array.from(holder.querySelectorAll('option')); };
+    // The selected option, as a select picks one: the chosen one while it's still there, else the first marked
+    // selected, else the first that isn't disabled.
+    const current = function () {
+      const list = all();
+      if (none) return null;
+      if (chosen && list.indexOf(chosen) >= 0) return chosen;
+      chosen = list.find(function (o) { return o.defaultSelected; }) || list.find(function (o) { return !o.disabled; }) || list[0] || null;
+      return chosen;
+    };
+    const refresh = function () {
+      const option = current();
+      setText(label, option ? option.textContent : '');
+      button.dataset.value = option ? option.value : '';
+    };
+    const select = function (option) { chosen = option; none = !option; refresh(); };
+    Object.defineProperties(button, {
+      __dovahhubChoice: { value: true },
+      value: {
+        configurable: true,
+        get: function () { const option = current(); return option ? option.value : ''; },
+        set: function (v) { select(all().find(function (o) { return o.value === String(v); }) || null); }
+      },
+      selectedIndex: {
+        configurable: true,
+        get: function () { return all().indexOf(current()); },
+        set: function (i) { select(all()[Number(i)] || null); }
+      },
+      options: { configurable: true, get: function () { return all(); } },
+      selectedOptions: { configurable: true, get: function () { const option = current(); return option ? [option] : []; } },
+      length: { configurable: true, get: function () { return all().length; } },
+      appendChild: { configurable: true, value: function (node) { native.appendChild.call(holder, node); refresh(); return node; } },
+      add: { configurable: true, value: function (node) { native.appendChild.call(holder, node); refresh(); } },
+      append: { configurable: true, value: function () { native.append.apply(holder, arguments); refresh(); } },
+      replaceChildren: { configurable: true, value: function () { chosen = null; none = false; native.replaceChildren.apply(holder, arguments); refresh(); } },
+      insertBefore: { configurable: true, value: function (node, ref) { native.insertBefore.call(holder, node, ref && ref.parentNode === holder ? ref : null); refresh(); return node; } },
+      removeChild: { configurable: true, value: function (node) { native.removeChild.call(node.parentNode === holder || holder.contains(node) ? node.parentNode : holder, node); refresh(); return node; } }
+    });
+    // Options re-labelled later (a language change, text set after appending) show at once.
+    new MutationObserver(refresh).observe(holder, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['label', 'disabled', 'hidden'] });
+    button.addEventListener('click', function () {
+      if (button.disabled) return;
+      if (list && list.owner === button) { close(true); return; }
+      const choices = [];
+      Array.from(holder.children).forEach(function (child) {
+        const add = function (option) {
+          const index = all().indexOf(option);
+          choices.push({ value: index, label: option.textContent, disabled: option.disabled, hidden: option.hidden, data: { value: option.value } });
+        };
+        if (child.tagName === 'OPTGROUP') {
+          choices.push({ value: 'group-' + choices.length, label: child.label, disabled: true, data: { group: '1' } });
+          Array.from(child.querySelectorAll('option')).forEach(add);
+        } else if (child.tagName === 'OPTION') add(child);
+      });
+      open(button, choices, all().indexOf(current()), function (index) {
+        const option = all()[Number(index)];
+        if (!option || option === current()) return;
+        select(option);
+        button.dispatchEvent(new Event('input', { bubbles: true }));
+        button.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+    refresh();
+    return button;
+  }
+  function create() {
+    const button = document.createElement('button');
+    button.className = 'hearth-select';
+    return upgrade(button);
+  }
+  document.querySelectorAll('button[data-choice]').forEach(upgrade);
+
   window.DovahHubChoices = Object.freeze({
-    version: 2,
+    version: 3,
+    create: create,
+    upgrade: upgrade,
     open: function (owner, choices, current, onChoose, settings) {
       if (!owner || !Array.isArray(choices) || typeof onChoose !== 'function') return null;
       return open(owner, choices, current, onChoose, settings);

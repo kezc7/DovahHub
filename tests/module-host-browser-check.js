@@ -130,7 +130,7 @@ const CHECKS = `
   check(panel.querySelector('#sample-events').textContent.includes('tabHidden'), 'the page hears tabHidden while its settings show');
   check(section.querySelector('.hearth-detail-kicker').textContent === 'Sample module' && section.querySelectorAll('.hearth-setting-row').length === 4, 'its settings are the module section with its four settings');
   check(await until(() => section.querySelector('input.wf-module-text').value === 'From the module'), 'the settings show the values the module sent');
-  const [size, style] = section.querySelectorAll('select.hearth-select');
+  const [size, style] = section.querySelectorAll('[data-choice].hearth-select');
   const toggle = section.querySelector('.wf-check');
   check(size.options[size.selectedIndex].textContent === '150 %' && style.options[style.selectedIndex].textContent === 'Gilded', 'range and choice drop-downs show the module values');
   check(toggle.getAttribute('aria-checked') === 'false', 'the toggle shows the module value');

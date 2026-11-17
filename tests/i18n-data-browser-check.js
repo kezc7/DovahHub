@@ -23,7 +23,7 @@ module.exports = async function () {
     await api.setLanguage(code, false);
     const expected = translated('Detected: {0}. ', [translated('Home')]) + translated('Last attempt: {0}', [translated('Not carried or changed: {0}', ['Home'])]);
     check(document.getElementById('player-outfit-auto-status').textContent === expected, code + ': nested wardrobe result changes live and preserves item name');
-    const selected = document.querySelector('#player-outfit-auto-slots select[data-slot="2"]');
+    const selected = document.querySelector('#player-outfit-auto-slots [data-choice][data-slot="2"]');
     check(selected.value === '2' && selected.options[selected.selectedIndex].textContent === 'Settings', code + ': selected user outfit is preserved');
     check(selected.parentElement.firstChild.firstChild.textContent === translated('Home'), code + ': current situation label updates beside its badge');
   }

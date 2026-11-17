@@ -95,7 +95,7 @@
       const name = document.createElement('span');
       DovahHubI18n.setText(name, row.label);
       if (now || nowEveryday) { const mark = document.createElement('small'); DovahHubI18n.setText(mark, DovahHubI18n.message("s_c9bc849a968f")); name.appendChild(mark); }
-      const select = document.createElement('select');
+      const select = window.DovahHubChoices.create();
       select.className = 'hearth-select'; select.dataset.slot = String(index);
       DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_c62a7dc8c743", [row.label]));
       [[0, row.none]].concat(presets.map(function (p) { return [p.id, p.name]; })).forEach(function (option) {

@@ -142,7 +142,7 @@ module.exports = async function () {
     towards + ' moves in the list and changes nothing yet');
   await press('a');
   const changed = theme.value;
-  check(!menu() && theme.selectedIndex === Number(picked.dataset.value) && changed !== before && themeChanges === 1 && focused() === theme,
+  check(!menu() && theme.value === picked.dataset.value && changed !== before && themeChanges === 1 && focused() === theme,
     'A chooses: the theme changes once (' + before + ' to ' + changed + '), the list closes and the highlight is back on the dropdown');
   await press('down');
   check(focused() !== theme && theme.value === changed, 'Down then moves on to the next row and keeps the new theme');
@@ -282,7 +282,7 @@ module.exports = async function () {
   window.dovahhubModuleCall = raw => { const c = JSON.parse(raw); if (c.module === 'follower' && c.request === 'setting') sentSettings.push(c.payload); answer(raw); };
   document.querySelector('.hearth-route-tab[data-route="module-follower"]').click();
   await wait(100);
-  const relax = Array.from(followerPage.querySelectorAll('.hearth-setting-row')).find(r => r.querySelector('b').textContent === 'Relax in safe places').querySelector('select');
+  const relax = Array.from(followerPage.querySelectorAll('.hearth-setting-row')).find(r => r.querySelector('b').textContent === 'Relax in safe places').querySelector('[data-choice]');
   const rowAt = () => focused() && focused().closest('.hearth-setting-row') ? focused().closest('.hearth-setting-row').querySelector('b').textContent : name(focused());
   const shown = () => relax.options[relax.selectedIndex].textContent;
   relax.focus();

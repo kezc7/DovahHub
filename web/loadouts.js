@@ -216,7 +216,7 @@
     const outfitLabel = document.createElement('span');
     outfitLabel.className = 'wf-loadout-part__label';
     DovahHubI18n.setText(outfitLabel, P('Outfit'));
-    const select = document.createElement('select');
+    const select = window.DovahHubChoices.create();
     select.className = 'hearth-select';
     DovahHubI18n.setAttribute(select, 'aria-label', P('Outfit'));
     const none = document.createElement('option');

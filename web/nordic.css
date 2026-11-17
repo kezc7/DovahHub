@@ -220,7 +220,7 @@ html.is-preview body {
    world's terrain image is ready. */
 .hearth-map-world { display: flex; align-items: center; gap: .7rem; color: var(--muted); font-weight: 600; font-size: .92rem; letter-spacing: .26em; text-transform: uppercase; }
 .hearth-map-world[hidden] { display: none; }
-.hearth-map-world select {
+.hearth-map-world select, .hearth-map-world .wf-choice-button {
   min-width: 11rem;
   height: 2.3rem;
   padding: 0 2.2rem 0 .9rem;
@@ -236,7 +236,7 @@ html.is-preview body {
   appearance: none;
   cursor: pointer;
 }
-.hearth-map-world select:focus { outline: none; border-color: var(--accent); }
+.hearth-map-world select:focus, .hearth-map-world .wf-choice-button:focus { outline: none; border-color: var(--accent); }
 .hearth-map-world option { background: #1d2022; color: var(--ink); text-transform: none; }
 
 /* Before a picture is ready: faint grain and a survey grid on dark slate. */

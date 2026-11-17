@@ -125,7 +125,8 @@
         if (value && value !== wheel.name) edit({ op: 'rename', wheel: wheel.index, name: value });
       }, !editable);
       name.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); rename.click(); } });
-      const layout = el('select', 'hearth-select wf-wheels-layout');
+      const layout = window.DovahHubChoices.create();  // DHUB-135: a dropdown button, never a <select>
+      layout.classList.add('wf-wheels-layout');
       DovahHubI18n.setAttribute(layout, 'aria-label', DovahHubI18n.message("s_972ad8d8a503"));
       [['square', P('Square')], ['circle', P('Circle')]].forEach(function (pair) {
         const option = el('option', '', pair[1]);

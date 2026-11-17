@@ -44,3 +44,7 @@ button.wf-select-option { display: block; width: 100%; margin: 0; border: 0; bor
 .wf-select-option[hidden] { display: none; }
 select.is-open,
 .wf-choice-button.is-open { border-color: var(--accent-bright); }
+/* DHUB-135: a dropdown is a button (never a <select>): the select's look, its label left and cut short with an ellipsis. */
+button.wf-choice-button { display: inline-flex; align-items: center; justify-content: flex-start; text-align: left; overflow: hidden; white-space: nowrap; }
+button.wf-choice-button .wf-choice-button__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wf-select-option[data-group] { color: var(--muted); opacity: 1; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; cursor: default; padding-left: 1rem; }

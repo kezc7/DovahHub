@@ -43,8 +43,8 @@ module.exports = async function () {
   const rows = Array.from(document.querySelectorAll('#companion-wardrobe-slots .wf-wardrobe-slot'));
   check(rows.map(r => text(r.firstChild).replace(/now|in a fight/i, '').trim()).join(',') === 'Everyday,Town,Castle,Home,Cold,Bed', 'six rows: Everyday, Town, Castle, Home, Cold, Bed');
   const row = key => rows.find(r => r.querySelector('[data-slot^="' + key + '"]'));
-  check(text(row('castle').querySelector('select option')) === 'Same as town (Random)', 'Castle with no outfit of its own: same as town, which is Random here');
-  check(row('castle').querySelector('select').value === '0' && row('cold').querySelector('select').value === '5', 'the saved slots read back: Castle falls back, Cold has its outfit');
+  check(text(row('castle').querySelector('[data-choice] option')) === 'Same as town (Random)', 'Castle with no outfit of its own: same as town, which is Random here');
+  check(row('castle').querySelector('[data-choice]').value === '0' && row('cold').querySelector('[data-choice]').value === '5', 'the saved slots read back: Castle falls back, Cold has its outfit');
   check(row('town').querySelectorAll('.wf-wardrobe-chip').length === 2 && text(row('town')).includes('Market day') && text(row('town')).includes('Blue tunic'), 'Town is Random over two outfits');
   check(row('town').classList.contains('is-now') && !row('town').querySelector('.wf-wardrobe-reroll').hidden, 'Town decides now, and Another shows there');
   check(rows.filter(r => r !== row('town')).every(r => r.querySelector('.wf-wardrobe-reroll').hidden), 'and nowhere else');
@@ -64,7 +64,7 @@ module.exports = async function () {
   randomEveryday.checked = true;
   randomEveryday.dispatchEvent(new Event('change'));
   check(last('dovahhubWardrobeRandom').payload.situation === 'adventuring', 'Everyday\'s Random is the adventuring slot');
-  const castleSelect = row('castle').querySelector('select');
+  const castleSelect = row('castle').querySelector('[data-choice]');
   castleSelect.value = '4';
   castleSelect.dispatchEvent(new Event('change'));
   check(JSON.stringify(last('dovahhubWardrobeSituation').payload) === JSON.stringify({ refId: lydia.refId, situation: 'castle', id: 4 }), 'choosing Castle\'s outfit saves the castle slot');
@@ -158,7 +158,7 @@ module.exports = async function () {
   await wait(50);
   const reason = document.querySelector('#wardrobe-when .wf-wardrobe-reason');
   check(!reason.hidden && text(reason).startsWith('Friends are Save only'), 'the reason shows');
-  check(Array.from(document.querySelectorAll('#companion-wardrobe-slots select, #companion-wardrobe-slots input')).every(e => e.disabled), 'every row is locked');
+  check(Array.from(document.querySelectorAll('#companion-wardrobe-slots [data-choice], #companion-wardrobe-slots input')).every(e => e.disabled), 'every row is locked');
   check(document.getElementById('wardrobe-restore').disabled && document.getElementById('wardrobe-pieces-open').disabled, 'Restore and pieces are locked');
   const saveWorn = document.getElementById('wardrobe-save-worn');
   check(!saveWorn.hidden && !saveWorn.disabled, 'Save what they wear is offered');

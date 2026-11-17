@@ -213,10 +213,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.alchemyScreen;
             g_settings.alchemyScreen = on;
             g_alchemyScreen.store(on);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: alchemy screen test set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Alchemy screen test", before, on, saved));
             RefreshSettings(g_view, saved ? "alchemyScreenSaved" : "saveFailed");
         });
     }

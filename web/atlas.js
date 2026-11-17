@@ -174,7 +174,7 @@
       const name = names[layer.id] || [layer.id, ''];
       const label = row(layer.id, name[0], name[1]);
       if (layer.id === 'session') {
-        const select = html('select', 'hearth-select');
+        const select = window.DovahHubChoices.create();  // DHUB-135: a dropdown button, never a <select>
         DovahHubI18n.setAttribute(select, 'aria-label', P('Choose a session'));
         (data.sessions || []).forEach(function (session) {
           const option = document.createElement('option');

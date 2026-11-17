@@ -17,7 +17,7 @@ module.exports = async function () {
   // While a list is open its own navigation scope marks the option, and the dropdown keeps its parent scope's mark.
   const focused = () => (menu() && menu().querySelector('[data-meridian-focused]')) || document.querySelector('[data-meridian-focused]');
 
-  check(window.DovahHubChoices && window.DovahHubChoices.version === 2 && Object.isFrozen(window.DovahHubChoices), 'DovahHubChoices is there for add-on pages, version 2, frozen');
+  check(window.DovahHubChoices && window.DovahHubChoices.version === 3 && Object.isFrozen(window.DovahHubChoices), 'DovahHubChoices is there for add-on pages, version 3, frozen');
   await DovahHubI18n.setLanguage('en', false);
   window.dovahhubSetSettings({ language: 'en', controllerAvailable: true, controllerEnabled: true, openModifier: 'leftShoulder', openButton: 'south', theme: 'skyrim' });
   feed(0);
@@ -117,11 +117,69 @@ module.exports = async function () {
     'Escape, B, a press outside, close(), and the owner going: onClose once each, nothing chosen: ' + events.join('|'));
   check(!window.DovahHubChoices.isOpen(), 'and nothing is left open');
 
-  // ---- DovahHub's own dropdowns: the theme on Settings, by keyboard and mouse. ----
+  // ---- DHUB-135: DovahHub's own dropdowns are buttons, never a native <select>; the theme on Settings. ----
   document.querySelector('.hearth-route-tab[data-route="settings"]').click();
   await wait(150);
-  const select = document.getElementById('setting-theme');
-  const theme = select.selectedIndex;
+  check(document.querySelectorAll('select').length === 0, 'DovahHub draws no native <select> anywhere (17 Nov rule)');
+  check(document.querySelectorAll('button[data-choice]').length >= 15, 'its dropdowns are buttons (' + document.querySelectorAll('button[data-choice]').length + ')');
+  const themeButton = document.getElementById('setting-theme');
+  // What it shows (its options sit hidden inside it, so textContent has them too).
+  const shownOf = b => b.querySelector('.wf-choice-button__label').textContent;
+  check(themeButton.tagName === 'BUTTON' && themeButton.getAttribute('aria-haspopup') === 'listbox' && themeButton.options.length >= 5 &&
+    themeButton.value === themeButton.selectedOptions[0].value && shownOf(themeButton) === themeButton.selectedOptions[0].textContent,
+    'the theme dropdown has a select\'s value, options and label');
+  const themeBefore = themeButton.value;
+  let themeChanges = 0;
+  themeButton.addEventListener('change', () => { themeChanges += 1; });
+  themeButton.value = 'skyrim-blue';
+  check(themeButton.value === 'skyrim-blue' && shownOf(themeButton) === themeButton.options.find(o => o.value === 'skyrim-blue').textContent && themeChanges === 0,
+    'a value set from script shows at once, with no change event (as a select)');
+  themeButton.value = themeBefore;
+  themeButton.click();
+  check(!!menu() && document.activeElement.classList.contains('is-selected') && document.activeElement.dataset.value === themeBefore, 'a click (Enter, Space, A) opens its list on the current choice');
+  key(document.activeElement, 'ArrowDown');
+  check(themeButton.value === themeBefore && themeChanges === 0, 'Down moves in the list and changes nothing');
+  key(document.activeElement, 'Escape');
+  check(!menu() && themeButton.value === themeBefore && document.activeElement === themeButton, 'Escape closes it unchanged, focus back on it');
+  themeButton.click();
+  key(document.activeElement, 'ArrowDown');
+  const themeNext = document.activeElement.dataset.value;
+  key(document.activeElement, 'Enter');
+  check(!menu() && themeChanges === 1 && themeButton.value === themeNext && themeNext !== themeBefore &&
+    shownOf(themeButton) === themeButton.selectedOptions[0].textContent, 'Down, Enter chooses the next one: one change event, the new label');
+  themeButton.click();
+  themeButton.click();
+  check(!menu() && themeChanges === 1, 'a second click closes the list unchanged');
+  // Options made and remade from script, as the pages do: appendChild, replaceChildren, optgroups.
+  const made = window.DovahHubChoices.create();
+  const option = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; return o; };
+  made.appendChild(option('a', 'Apple'));
+  made.appendChild(option('b', 'Birch'));
+  check(made.tagName === 'BUTTON' && made.value === 'a' && made.options.length === 2 && shownOf(made) === 'Apple', 'create(): the first option shows until one is chosen');
+  made.value = 'b';
+  check(made.selectedIndex === 1 && shownOf(made) === 'Birch', 'value picks by option value');
+  made.value = 'nothing';
+  check(made.value === '' && made.selectedIndex === -1 && shownOf(made) === '', 'a value no option has leaves it empty, as a select');
+  made.replaceChildren();
+  const group = document.createElement('optgroup');
+  group.label = 'Trees';
+  group.appendChild(option('c', 'Cedar'));
+  made.append(option('d', 'Daisy'), group);
+  check(made.options.length === 2 && made.value === 'd', 'replaceChildren then append: the new options, the first shown');
+  themeButton.parentNode.appendChild(made);
+  made.click();
+  const header = menu() && menu().querySelector('[data-group]');
+  check(header && header.disabled && header.textContent === 'Trees', 'an optgroup is a header in the list, not a choice');
+  key(document.activeElement, 'Escape');
+  made.remove();
+  themeButton.value = themeBefore;
+  themeButton.dispatchEvent(new Event('change', { bubbles: true }));
+
+  // ---- DHUB-134: an add-on page's own native <select> still opens the list, by keyboard and mouse. ----
+  const select = document.createElement('select');
+  ['One', 'Two', 'Three', 'Four'].forEach(text => select.appendChild(option(text.toLowerCase(), text)));
+  themeButton.parentNode.appendChild(select);
+  const theme = 0;
   let changes = 0;
   select.addEventListener('change', () => { changes += 1; });
   select.selectedIndex = 0;
@@ -149,7 +207,7 @@ module.exports = async function () {
   select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
   check(!menu() && changes === 2, 'a second press on it closes the list unchanged');
   select.selectedIndex = theme;
-  select.dispatchEvent(new Event('change', { bubbles: true }));
+  select.remove();
   window.setTimeout = realSetTimeout;
   return checks;
 };

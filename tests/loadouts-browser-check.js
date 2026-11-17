@@ -54,7 +54,7 @@ module.exports = async function () {
   await until(() => !document.getElementById('loadout-fields').hidden, 'the editor');
   const parts = () => Array.from(document.querySelectorAll('#loadout-parts .wf-loadout-part'));
   verify(parts().length === 5 && parts()[3].classList.contains('is-missing') && /kept, and skipped/.test(parts()[3].textContent), 'the editor shows each part; a missing one greyed and kept');
-  verify(document.querySelector('#loadout-parts select').value === '4', 'the outfit picker shows its outfit');
+  verify(document.querySelector('#loadout-parts [data-choice]').value === '4', 'the outfit picker shows its outfit');
   parts()[1].querySelector('button').click();
   await until(() => document.querySelector('.wf-loadout-picker'), 'the picker');
   const pickerRows = () => Array.from(document.querySelectorAll('.wf-loadout-picker .wf-wardrobe-item'));

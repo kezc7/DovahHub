@@ -720,6 +720,7 @@
             ApplyControllerSettings();
 
             const char* outcome = "saved";
+            const auto controlsBefore = previous;
             if (std::string_view(g_shortcutStatus) == "conflict") {
                 // Another mod already owns an overlapping combination: keep the previous one rather than leave
                 // no controller opener.
@@ -732,9 +733,15 @@
 
             g_openScanCode.store(g_settings.openScanCode);
             DovahHub::ModuleHost::SetMenuHotkey(DovahHub::Core::OpenKeyName());
-            if (!SaveSettings()) {
+            const bool saved = SaveSettings();
+            if (!saved) {
                 outcome = "saveFailed";
             }
+            // DHUB-135: each control the save covers, old and new, once.
+            logger::info("{}", DovahHub::SettingsLog::Line("Controller", controlsBefore.controllerEnabled, g_settings.controllerEnabled, saved));
+            logger::info("{}", DovahHub::SettingsLog::Line("Open with controller", std::string(ControlToName(controlsBefore.openModifier)) + " + " + ControlToName(controlsBefore.openButton),
+                std::string(ControlToName(g_settings.openModifier)) + " + " + ControlToName(g_settings.openButton), saved));
+            logger::info("{}", DovahHub::SettingsLog::Line("Open key", std::format("0x{:02X}", controlsBefore.openScanCode), std::format("0x{:02X}", g_settings.openScanCode), saved));
             RefreshSettings(g_view, outcome);
         });
     }
@@ -750,9 +757,10 @@
                 RefreshSettings(g_view, "invalid");
                 return;
             }
+            const std::string before = g_settings.theme;
             g_settings.theme = theme;
             const bool saved = SaveSettings();
-            logger::info("DovahHub: theme set to {}{}", theme, saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Theme", before, theme, saved));
             RefreshSettings(g_view, saved ? "themeSaved" : "saveFailed");
         });
     }
@@ -765,10 +773,11 @@
                 RefreshSettings(g_view, "invalid");
                 return;
             }
+            const std::string before = g_settings.language;
             g_settings.language = language;
             NoteLanguage(language);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: interface language {}{}", language, saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Language", before, language, saved));
             RefreshSettings(g_view, saved ? "languageSaved" : "saveFailed");
         });
     }
@@ -783,9 +792,10 @@
                 RefreshSettings(g_view, "invalid");
                 return;
             }
+            const std::string before = g_settings.relationshipsLayout;
             g_settings.relationshipsLayout = layout;
             const bool saved = SaveSettings();
-            logger::info("DovahHub: relationships layout set to {}{}", layout, saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Relationships layout", before, layout, saved));
             RefreshSettings(g_view, saved ? "relationshipsLayoutSaved" : "saveFailed");
         });
     }
@@ -798,6 +808,8 @@
         const bool hasStations = std::string_view(a_payload ? a_payload : "").find("\"stations\"") != std::string_view::npos;
         const std::string stations = TakeoverStationList(TakeoverStationMask(ExtractJsonStringField(a_payload, "stations")));
         DovahHub::GameThread::Defer([on, hasStations, stations]() {
+            const bool before = g_settings.craftingTakeover;
+            const std::string stationsBefore = g_settings.takeoverStations;
             g_settings.craftingTakeover = on;
             g_craftingTakeover.store(on);
             if (hasStations) {
@@ -805,9 +817,10 @@
                 g_takeoverStationMask.store(TakeoverStationMask(stations));
             }
             const bool saved = SaveSettings();
-            logger::info("DovahHub: crafting takeover set to {} ({}){}", on ? "on" : "off",
-                         g_settings.takeoverStations.empty() ? std::string("no stations") : g_settings.takeoverStations,
-                         saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Crafting takeover", before, on, saved));
+            if (hasStations) {
+                logger::info("{}", DovahHub::SettingsLog::Line("Crafting takeover stations", stationsBefore, g_settings.takeoverStations, saved));
+            }
             RefreshSettings(g_view, saved ? "craftingTakeoverSaved" : "saveFailed");
         });
     }
@@ -818,10 +831,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.alchemyProbe;
             g_settings.alchemyProbe = on;
             g_alchemyProbe.store(on);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: station probe set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Station probe", before, on, saved));
             RefreshSettings(g_view, saved ? "alchemyProbeSaved" : "saveFailed");
         });
     }
@@ -832,10 +846,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.museumMarkers;
             g_settings.museumMarkers = on;
             g_museumMarkers = on;
             const bool saved = SaveSettings();
-            logger::info("DovahHub: museum markers set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Museum markers", before, on, saved));
             if (on) {
                 std::optional<InventoryMap> inventory;
                 if (auto* player = RE::PlayerCharacter::GetSingleton()) {
@@ -858,6 +873,7 @@
         const bool on = true;
         (void)a_payload;
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.nativeItem3D;
             g_settings.nativeItem3D = on;
             g_nativeItem3D.store(on);
             if (on && g_isOpen) {
@@ -866,7 +882,7 @@
                 StopNativeItem3D();
             }
             const bool saved = SaveSettings();
-            logger::info("DovahHub: item preview game renderer set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Item preview game renderer", before, on, saved));
             RefreshSettings(g_view, saved ? "nativeItem3DSaved" : "saveFailed");
         });
     }
@@ -876,9 +892,10 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.museumTab;
             g_settings.museumTab = on;
             const bool saved = SaveSettings();
-            logger::info("DovahHub: Museum tab set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Museum tab", before, on, saved));
             RefreshSettings(g_view, saved ? "museumTabSaved" : "saveFailed");
         });
     }
@@ -941,6 +958,9 @@
             return;
         }
         DovahHub::GameThread::Defer([request]() {
+            const bool accessBefore = g_settings.webAccess, networkBefore = g_settings.webNetwork;
+            const auto portBefore = g_settings.webPort;
+            const std::string codeBefore = g_settings.webCode;
             if (request.contains("enabled") && request["enabled"].is_boolean()) {
                 g_settings.webAccess = request["enabled"].get<bool>();
             }
@@ -958,8 +978,12 @@
             }
             const bool saved = SaveSettings();
             ApplyWebAccess();
-            logger::info("DovahHub: web access {} on port {}{}{}", g_settings.webAccess ? "on" : "off", g_settings.webPort,
-                         g_settings.webNetwork ? ", home network allowed" : "", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Web access", accessBefore, g_settings.webAccess, saved));
+            logger::info("{}", DovahHub::SettingsLog::Line("Web access port", std::to_string(portBefore), std::to_string(g_settings.webPort), saved));
+            logger::info("{}", DovahHub::SettingsLog::Line("Web access home network", networkBefore, g_settings.webNetwork, saved));
+            if (codeBefore != g_settings.webCode) {
+                logger::info("DovahHub: setting Web access code: a new code was made{}", saved ? "" : " (save failed)");  // never the code itself
+            }
             RefreshSettings(g_view, saved ? "webSaved" : "saveFailed");
         });
     }
@@ -968,10 +992,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", true);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.autoPortraits;
             g_settings.autoPortraits = on;
             g_autoPortraitsOn.store(on);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: automatic portraits set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Automatic portraits", before, on, saved));
             RefreshSettings(g_view, saved ? "autoPortraitsSaved" : "saveFailed");
         });
     }
@@ -981,10 +1006,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.peopleInventories;
             g_settings.peopleInventories = on;
             g_peopleInventories.store(on);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: people's inventories set to {}{}", on ? "shown" : "hidden", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("People's inventories", before, on, saved));
             RefreshSettings(g_view, saved ? "peopleInventoriesSaved" : "saveFailed");
         });
     }
@@ -1047,9 +1073,10 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.hideEncounterCounts;
             g_settings.hideEncounterCounts = on;
             const bool saved = SaveSettings();
-            logger::info("DovahHub: OStim encounter counts {} on Relationships{}", on ? "hidden" : "shown", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Hide OStim encounter counts", before, on, saved));
             RefreshSettings(g_view, saved ? "ostimEncountersSaved" : "saveFailed");
         });
     }
@@ -1058,10 +1085,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", true);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.ostimEncounters;
             g_settings.ostimEncounters = on;
             g_ostimEncounters.store(on);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: OStim encounter counting set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("OStim encounter counting", before, on, saved));
             RefreshPeople(g_view);
             RefreshSettings(g_view, saved ? "ostimEncountersSaved" : "saveFailed");
         });

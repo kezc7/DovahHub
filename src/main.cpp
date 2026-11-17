@@ -33,6 +33,7 @@ using DovahHub::Ui;
 #include "WardrobeRules.h"
 #include "PersonPlace.h"
 #include "PeopleRoles.h"
+#include "SettingsLog.h"
 #include "api/DFC_API.h"
 #include "LoadoutState.h"
 #include "LedgerState.h"

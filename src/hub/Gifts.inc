@@ -205,10 +205,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.giftTest;
             g_settings.giftTest = on;
             g_giftTest.store(on);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: gift test set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Gift test", before, on, saved));
             RefreshSettings(g_view, saved ? "giftTestSaved" : "saveFailed");
         });
     }

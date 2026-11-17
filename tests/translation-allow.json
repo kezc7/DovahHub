@@ -374,6 +374,10 @@
     ]
   },
   "native": {
+    "SettingsLog.h": [
+      "DovahHub: setting ",
+      " (save failed)"
+    ],
     "MilestoneTable.h": [
       "with 150 places discovered",
       "Locations Discovered",

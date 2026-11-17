@@ -435,10 +435,11 @@
     {
         const bool on = ExtractJsonBoolField(a_payload, "on", false);
         DovahHub::GameThread::Defer([on]() {
+            const bool before = g_settings.containerTest;
             g_settings.containerTest = on;
             g_containerTest.store(on);
             const bool saved = SaveSettings();
-            logger::info("DovahHub: container test set to {}{}", on ? "on" : "off", saved ? "" : " (save failed)");
+            logger::info("{}", DovahHub::SettingsLog::Line("Container test", before, on, saved));
             RefreshSettings(g_view, saved ? "containerTestSaved" : "saveFailed");
         });
     }

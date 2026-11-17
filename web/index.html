@@ -544,7 +544,7 @@
               <div class="hearth-toolbar-side">
                 <label class="hearth-map-world" id="location-world-picker" hidden>
                   <span><span data-i18n="s_70c07ec18ef8">World</span></span>
-                  <select id="location-world" aria-label="Choose a world" data-i18n-aria-label="s_e83940c17c80"></select>
+                  <button type="button" data-choice id="location-world" aria-label="Choose a world" data-i18n-aria-label="s_e83940c17c80"><span hidden data-choice-options></span></button>
                 </label>
                 <label class="hearth-search">
                   <svg class="hearth-search__icon" aria-hidden="true"><use href="#ui-search"/></svg>
@@ -1099,7 +1099,7 @@
             <div class="hearth-panel-heading" id="wardrobe-preview-heading"><span data-i18n="s_f2d780ca07ad">Try it on</span></div>
             <label class="wf-wardrobe-situation" id="wardrobe-try-who-row">
               <span><span data-i18n="s_dc7a4ca91615">Companion</span></span>
-              <select class="hearth-select" id="wardrobe-try-who" aria-label="Who tries it on" data-i18n-aria-label="s_7646d9988b31"></select>
+              <button type="button" data-choice class="hearth-select" id="wardrobe-try-who" aria-label="Who tries it on" data-i18n-aria-label="s_7646d9988b31"><span hidden data-choice-options></span></button>
             </label>
             <div class="hearth-companion-portrait-frame hearth-person-portrait wf-wardrobe-try-frame" id="wardrobe-try-frame">
               <div class="hearth-companion-portrait-placeholder" id="wardrobe-try-placeholder">
@@ -1130,11 +1130,11 @@
               <button type="button" class="hearth-filter-chip" data-filter="other" id="relationship-chip-other" hidden><span data-i18n="s_8d7bf5bf136e">Others</span> <small>(<span data-count-for="other">0</span>)</small></button>
             </div>
             <label class="wf-rel-gender"><span data-i18n="s_8a754c61c2ce">Gender</span>
-              <select class="hearth-select" id="relationship-gender" aria-label="Gender" data-i18n-aria-label="s_8a754c61c2ce" data-meridian-id="relationship-gender">
+              <button type="button" data-choice class="hearth-select" id="relationship-gender" aria-label="Gender" data-i18n-aria-label="s_8a754c61c2ce" data-meridian-id="relationship-gender"><span hidden data-choice-options>
                 <option value="all" data-i18n="s_6a72085653e4">All</option>
                 <option value="male" data-i18n="s_3f3a489c72de">Male</option>
                 <option value="female" data-i18n="s_b7c17e97d3d6">Female</option>
-              </select>
+              </span></button>
             </label>
             <label class="hearth-search wf-rel-search">
               <svg class="hearth-search__icon" aria-hidden="true"><use href="#ui-search"/></svg>
@@ -1163,12 +1163,12 @@
             <div class="hearth-panel-toolbar"><div><div class="hearth-detail-kicker" id="story-kicker"><span data-i18n="s_b45c74b5eec5">A living biography</span></div><h2 id="story-title"><span data-i18n="s_b10528f5a3ba">Your Story</span></h2></div></div>
             <form class="wf-story-tools" id="story-search-form" hidden>
               <label class="hearth-search"><svg class="hearth-search__icon" aria-hidden="true"><use href="#ui-search"/></svg><input type="search" id="story-search" maxlength="80" placeholder="Search this record…" data-i18n-placeholder="s_1ce25f296d4d" aria-label="Search story" data-i18n-aria-label="s_1d2b7cf902d2"></label>
-              <select class="hearth-select" id="story-category" aria-label="Story event category" data-i18n-aria-label="s_fc40aff03617"><option value="0" data-i18n="s_3e83afab6dd3">All events</option><option value="1" data-i18n="s_685e262241d8">Progression</option><option value="2" data-i18n="s_eca701b5e1d8">Quests</option><option value="4" data-i18n="s_957464a0f91c">Exploration</option><option value="8" data-i18n="s_af169bb89cfb">Combat</option></select>
+              <button type="button" data-choice class="hearth-select" id="story-category" aria-label="Story event category" data-i18n-aria-label="s_fc40aff03617"><span hidden data-choice-options><option value="0" data-i18n="s_3e83afab6dd3">All events</option><option value="1" data-i18n="s_685e262241d8">Progression</option><option value="2" data-i18n="s_eca701b5e1d8">Quests</option><option value="4" data-i18n="s_957464a0f91c">Exploration</option><option value="8" data-i18n="s_af169bb89cfb">Combat</option></span></button>
               <button type="submit" class="hearth-proof-button"><span data-i18n="s_bce06414177f">Search</span></button>
             </form>
             <div class="wf-story-tools" id="story-chapter-tools" hidden>
               <button type="button" class="hearth-proof-button" id="story-chapter-prev"><span data-i18n="s_878f95211569">Previous chapter</span></button>
-              <select class="hearth-select" id="story-chapter" aria-label="Story chapter" data-i18n-aria-label="s_a7ada6ed18b8"></select>
+              <button type="button" data-choice class="hearth-select" id="story-chapter" aria-label="Story chapter" data-i18n-aria-label="s_a7ada6ed18b8"><span hidden data-choice-options></span></button>
               <button type="button" class="hearth-proof-button" id="story-chapter-next"><span data-i18n="s_153dd67e3285">Next chapter</span></button>
             </div>
             <div class="wf-story-reading" id="story-content"></div>
@@ -1180,7 +1180,7 @@
             <h3 class="hearth-detail-kicker"><span data-i18n="s_3858ee0151d1">Your story</span></h3>
             <label class="wf-family-check"><input type="checkbox" id="story-enabled"><span data-i18n="s_59e15f9afbea">Record my story</span></label>
             <p class="wf-story-hint"><span data-i18n="s_cdb4f1881c43">On from the start. Save your game to keep what is recorded.</span></p>
-            <label class="wf-family-field"><span data-i18n="s_72223d486523">Told as</span><select class="hearth-select" id="story-perspective"><option value="first" data-i18n="s_df2d93b5b030">First person (I)</option><option value="third" data-i18n="s_c56a49969ba5">Third person</option><option value="chronicle" data-i18n="s_de16ad895eea">A chronicle</option></select></label>
+            <label class="wf-family-field"><span data-i18n="s_72223d486523">Told as</span><button type="button" data-choice class="hearth-select" id="story-perspective"><span hidden data-choice-options><option value="first" data-i18n="s_df2d93b5b030">First person (I)</option><option value="third" data-i18n="s_c56a49969ba5">Third person</option><option value="chronicle" data-i18n="s_de16ad895eea">A chronicle</option></span></button></label>
             <label class="wf-family-check"><input type="checkbox" id="story-detail"><span data-i18n="s_2ba26bb2ef3f">Also journal updates and smaller places</span></label>
             <label class="wf-family-check"><input type="checkbox" id="story-photos" checked><span data-i18n="s_558b4540a339">Pictures at big moments</span></label>
             <label class="wf-family-check"><input type="checkbox" id="story-dates" checked><span data-i18n="s_d0370998c107">Show dates</span></label>
@@ -1837,9 +1837,9 @@
             <div class="hearth-rule"></div>
             <div class="hearth-detail-kicker"><span data-i18n="s_c7f73bb54d92">Settings</span></div>
             <label class="wf-family-check"><input type="checkbox" id="ledger-enabled"><span data-i18n="s_b9a11919c0f3">Keep a ledger of my gold</span></label>
-            <label class="wf-family-field"><span data-i18n="s_ac7e682e7b5a">Keep each entry for</span><select class="hearth-select" id="ledger-keep">
+            <label class="wf-family-field"><span data-i18n="s_ac7e682e7b5a">Keep each entry for</span><button type="button" data-choice class="hearth-select" id="ledger-keep"><span hidden data-choice-options>
               <option value="30"><span data-i18n="s_4c75c86fafa3">30 game days</span></option><option value="90"><span data-i18n="s_705ddb165f9b">90 game days</span></option><option value="365"><span data-i18n="s_133ff6f032fa">A game year</span></option><option value="0"><span data-i18n="s_a91bcce893b5">Always</span></option>
-            </select></label>
+            </span></button></label>
             <p class="hearth-detail-note"><span data-i18n="s_5529866bfc61">Older entries are added into daily totals, so the charts keep them. The category comes from what you were doing when the gold changed: trading, training, looting, a quest or a conversation.</span></p>
           </aside>
         </div>
@@ -1930,13 +1930,13 @@
             <form id="family-editor" hidden>
               <div class="hearth-detail-kicker" id="family-editor-title"><span data-i18n="s_9f3720feb87e">Family member</span></div>
               <label class="wf-family-field"><span data-i18n="s_543ab9b49763">Name on this tree</span><input id="family-name" type="text" maxlength="80" required></label>
-              <label class="wf-family-field"><span data-i18n="s_b0867db6e12e">Family role</span><select class="hearth-select" id="family-role"><option value="child" data-i18n="s_6842c74c4d51">Child</option><option value="spouse" data-i18n="s_04aee080b498">Spouse</option></select></label>
+              <label class="wf-family-field"><span data-i18n="s_b0867db6e12e">Family role</span><button type="button" data-choice class="hearth-select" id="family-role"><span hidden data-choice-options><option value="child" data-i18n="s_6842c74c4d51">Child</option><option value="spouse" data-i18n="s_04aee080b498">Spouse</option></span></button></label>
               <div class="wf-family-binding"><span id="family-actor-label"><span data-i18n="s_2ae989bb0337">No NPC assigned</span></span><button type="button" class="hearth-proof-button" id="family-find-actor"><span data-i18n="s_5dd0d33f6559">Find NPC</span></button><button type="button" class="hearth-proof-button" id="family-unlink"><span data-i18n="s_0dc2913c6ee9">Unlink</span></button></div>
               <label class="wf-family-check" id="family-merge-label" hidden><input id="family-merge" type="checkbox"><span id="family-merge-text"></span></label>
               <div id="family-child-fields">
-                <label class="wf-family-field"><span data-i18n="s_b78891162cef">Parentage</span><select class="hearth-select" id="family-parentage"><option value="unspecified" data-i18n="s_a6e7eb706e11">Unspecified</option><option value="biological" data-i18n="s_d23798b7b35e">Biological child</option><option value="adopted" data-i18n="s_0cc9378055c4">Adoptive child</option></select></label>
-                <label class="wf-family-field"><span data-i18n="s_07da38b9e374">Life stage</span><select class="hearth-select" id="family-stage"><option value="unspecified" data-i18n="s_a6e7eb706e11">Unspecified</option><option value="baby" data-i18n="s_13c3d98d3a24">Baby</option><option value="child" data-i18n="s_6842c74c4d51">Child</option><option value="training" data-i18n="s_e306e7bfaf54">In training</option><option value="adult" data-i18n="s_17748728d42a">Adult</option></select></label>
-                <label class="wf-family-field"><span data-i18n="s_985c04dd9d9f">Other parent</span><select class="hearth-select" id="family-parent"></select></label>
+                <label class="wf-family-field"><span data-i18n="s_b78891162cef">Parentage</span><button type="button" data-choice class="hearth-select" id="family-parentage"><span hidden data-choice-options><option value="unspecified" data-i18n="s_a6e7eb706e11">Unspecified</option><option value="biological" data-i18n="s_d23798b7b35e">Biological child</option><option value="adopted" data-i18n="s_0cc9378055c4">Adoptive child</option></span></button></label>
+                <label class="wf-family-field"><span data-i18n="s_07da38b9e374">Life stage</span><button type="button" data-choice class="hearth-select" id="family-stage"><span hidden data-choice-options><option value="unspecified" data-i18n="s_a6e7eb706e11">Unspecified</option><option value="baby" data-i18n="s_13c3d98d3a24">Baby</option><option value="child" data-i18n="s_6842c74c4d51">Child</option><option value="training" data-i18n="s_e306e7bfaf54">In training</option><option value="adult" data-i18n="s_17748728d42a">Adult</option></span></button></label>
+                <label class="wf-family-field"><span data-i18n="s_985c04dd9d9f">Other parent</span><button type="button" data-choice class="hearth-select" id="family-parent"><span hidden data-choice-options></span></button></label>
                 <button type="button" class="hearth-proof-button" id="family-find-parent"><span data-i18n="s_f9d79b86a9bc">Find another parent</span></button>
                 <label class="wf-family-check"><input id="family-adopted" type="checkbox"><span data-i18n="s_bc72e6900a7e">Also adopted into your household</span></label>
               </div>
@@ -2078,7 +2078,7 @@
               <div class="hearth-detail-kicker"><span data-i18n="s_89b86ab0e66f">Language</span></div>
               <div class="hearth-setting-row dv-setting-row">
                 <div class="hearth-setting-label dv-setting-row__label"><b><span data-i18n="s_9407e9ca65ce">Interface language</span></b><small><span data-i18n="s_a2ff0ff67dc5">Applies immediately. Game and mod text keeps its own language.</span></small><small id="setting-language-machine"><span data-i18n="s_d37eceb525ea">Translations other than English are machine translations; corrections welcome.</span></small></div>
-                <select class="hearth-select" id="setting-language" aria-label="Interface language" data-i18n-aria-label="s_9407e9ca65ce"></select>
+                <button type="button" data-choice class="hearth-select" id="setting-language" aria-label="Interface language" data-i18n-aria-label="s_9407e9ca65ce"><span hidden data-choice-options></span></button>
               </div>
               <div class="hearth-rule"></div>
               <div class="hearth-detail-kicker"><span data-i18n="s_a36a5ffa6e0d">Controller</span></div>
@@ -2095,9 +2095,9 @@
                   <small><span data-i18n="s_ecd04653dbee">Hold the first button, then press the second. The second press is absorbed; the first still does its normal in-game action.</span></small>
                 </div>
                 <div class="hearth-setting-chord">
-                  <select class="hearth-select" id="setting-open-modifier" aria-label="Hold this button" data-i18n-aria-label="s_1b14e6b138bb"></select>
+                  <button type="button" data-choice class="hearth-select" id="setting-open-modifier" aria-label="Hold this button" data-i18n-aria-label="s_1b14e6b138bb"><span hidden data-choice-options></span></button>
                   <span aria-hidden="true">+</span>
-                  <select class="hearth-select" id="setting-open-button" aria-label="Then press this button" data-i18n-aria-label="s_d5cea45dc503"></select>
+                  <button type="button" data-choice class="hearth-select" id="setting-open-button" aria-label="Then press this button" data-i18n-aria-label="s_d5cea45dc503"><span hidden data-choice-options></span></button>
                 </div>
               </div>
               <p class="hearth-setting-status" id="setting-controller-status" aria-live="polite"></p>
@@ -2112,7 +2112,7 @@
                   <small class="wf-key-owner" id="setting-open-key-owner" hidden></small>
                   <small id="setting-menu-key" hidden></small>
                 </div>
-                <select class="hearth-select" id="setting-open-key" aria-label="Keyboard key that opens DovahHub" data-i18n-aria-label="s_b1de2ed847f9"></select>
+                <button type="button" data-choice class="hearth-select" id="setting-open-key" aria-label="Keyboard key that opens DovahHub" data-i18n-aria-label="s_b1de2ed847f9"><span hidden data-choice-options></span></button>
               </div>
               <div class="hearth-setting-row dv-setting-row">
                 <div class="hearth-setting-label dv-setting-row__label">
@@ -2195,13 +2195,13 @@
                 </div>
                 <div class="wf-theme-choice">
                   <i class="wf-theme-choice__swatch" id="setting-theme-swatch" aria-hidden="true"></i>
-                  <select class="hearth-select wf-theme-select" id="setting-theme" aria-label="Theme" data-i18n-aria-label="s_a797e30923ac">
+                  <button type="button" data-choice class="hearth-select wf-theme-select" id="setting-theme" aria-label="Theme" data-i18n-aria-label="s_a797e30923ac"><span hidden data-choice-options>
                     <option value="skyrim" data-swatch="#f4f1ea" data-i18n="s_769dbe831b21">Skyrim menus</option>
                     <option value="skyrim-red" data-swatch="#d8433a" data-i18n="s_c2c031f8a086">Skyrim menus, red</option>
                     <option value="skyrim-pink" data-swatch="#e86aa6" data-i18n="s_d2876da04890">Skyrim menus, pink</option>
                     <option value="skyrim-green" data-swatch="#5fbf6a" data-i18n="s_b6520ae401d4">Skyrim menus, green</option>
                     <option value="skyrim-blue" data-swatch="#4f9be0" data-i18n="s_55c09f5cd42f">Skyrim menus, blue</option>
-                  </select>
+                  </span></button>
                 </div>
               </div>
 
@@ -2354,6 +2354,8 @@
     </footer>
   </div>
 
+  <!-- DHUB-135: before the page's own script, so every dropdown (a button, never a <select>) is ready when it first reads one. -->
+  <script src="dropdowns.js"></script>
   <script>
     // Interface text by its English wording, and text native sends in English, in the page's language.
     const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
@@ -8566,7 +8568,7 @@
       row.className = 'wf-wardrobe-situation wf-wardrobe-setting';
       const name = document.createElement('span');
       DovahHubI18n.setText(name, label);
-      const select = document.createElement('select');
+      const select = window.DovahHubChoices.create();
       select.className = 'hearth-select';
       select.dataset.setting = key;
       DovahHubI18n.setAttribute(select, 'aria-label', label);
@@ -8795,7 +8797,7 @@
             chip.append(label, remove);
             chooser.appendChild(chip);
           });
-          const add = document.createElement('select');
+          const add = window.DovahHubChoices.create();
           add.className = 'hearth-select wf-wardrobe-chip__add';
           add.dataset.slot = slot.key;
           DovahHubI18n.setAttribute(add, 'aria-label', P('Add an outfit to Random for {0}', [slot.label]));
@@ -8810,7 +8812,7 @@
           add.addEventListener('change', function () { if (Number(add.value) > 0) setWardrobeRandom(companion, slot, pool.concat([Number(add.value)])); });
           chooser.appendChild(add);
         } else {
-          const select = document.createElement('select');
+          const select = window.DovahHubChoices.create();
           select.className = 'hearth-select';
           select.dataset.slot = slot.key;
           DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_c62a7dc8c743", [slot.label]));
@@ -15393,7 +15395,6 @@
   <script src="homes.js"></script>
   <script src="milestones.js"></script>
   <script src="wheels.js"></script>
-  <script src="dropdowns.js"></script>
   <script src="modules.js"></script>
 </body>
 </html>
