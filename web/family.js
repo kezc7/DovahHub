@@ -254,8 +254,9 @@
     DovahHubI18n.setText(byId('family-search-status'), (target === 'parent' ? DovahHubI18n.message("s_4d395193fc98") : DovahHubI18n.message("s_945761645548")));
     byId('family-search').focus();
   }
-  byId('family-find-actor').addEventListener('click', function () { showSearch(DovahHubI18n.message("s_4ed3655ea94b")); });
-  byId('family-find-parent').addEventListener('click', function () { showSearch(DovahHubI18n.message("s_d8fd39d0bbdd")); });
+  // DHUB-137: which slot a search fills is a key, never translated text (it was, so a pick always set the NPC).
+  byId('family-find-actor').addEventListener('click', function () { showSearch('actor'); });
+  byId('family-find-parent').addEventListener('click', function () { showSearch('parent'); });
   function search() {
     if (!draft || pending) return;
     searchQuery = byId('family-search').value.trim();

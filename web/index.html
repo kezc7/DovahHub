@@ -2734,11 +2734,11 @@
     function pollPreviewStatus(generation) {
       if (generation !== previewGeneration) return;
       if (typeof window.dovahhubGetPreviewStatus !== 'function') {
-        failPreview(generation, DovahHubI18n.message("s_5a013c495082"));
+        failPreview(generation, 'missing');  // DHUB-137: a reason key, never translated
         return;
       }
       if (previewPollAttemptsLeft <= 0) {
-        failPreview(generation, DovahHubI18n.message("s_56d3c9490be2"));
+        failPreview(generation, 'timeout');
         return;
       }
       previewPollAttemptsLeft -= 1;
@@ -7214,7 +7214,7 @@
     function pollPeopleStatus(generation) {
       if (generation !== peopleGeneration) return;
       if (typeof window.dovahhubGetPeopleStatus !== 'function' || peoplePollAttemptsLeft <= 0) {
-        failLivePortrait(generation, typeof window.dovahhubGetPeopleStatus !== 'function' ? DovahHubI18n.message("s_5a013c495082") : DovahHubI18n.message("s_56d3c9490be2"));
+        failLivePortrait(generation, typeof window.dovahhubGetPeopleStatus !== 'function' ? 'missing' : 'timeout');  // DHUB-137: reason keys
         return;
       }
       peoplePollAttemptsLeft -= 1;
@@ -11605,7 +11605,8 @@
       };
       const effects = Object.keys(counts).sort(function (a, b) { return a.localeCompare(b); });
       if (activeCraftFilter !== 'all' && !counts[activeCraftFilter.slice(3)]) activeCraftFilter = 'all';
-      const buttons = [button(DovahHubI18n.message("s_d87c448044de"), DovahHubI18n.message("s_6a72085653e4"), latestRecipes.length, 'cat-ingredients')].concat(effects.map(function (effect) {
+      // DHUB-137: 'all' is the filter key, never translated (the label beside it is).
+      const buttons = [button('all', DovahHubI18n.message("s_6a72085653e4"), latestRecipes.length, 'cat-ingredients')].concat(effects.map(function (effect) {
         return button(DovahHubI18n.message("s_69f693698011", [effect]), effect, counts[effect], null);
       }));
       craftingRail.replaceChildren.apply(craftingRail, buttons);
