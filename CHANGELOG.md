@@ -1,3 +1,10 @@
+# 0.99.12-beta
+Release candidate. Everything in 0.99.11-beta, and:
+- Dropdowns (DHUB-135): every dropdown on DovahHub's pages is now a button that opens DovahHub's own list, never the game's plain system list: Settings, Story, Family, Wardrobe, Loadouts, the Map, the Atlas, wheels, and the settings DovahHub shows for other mods. On a controller, A opens it, the D-pad moves in it, A chooses, B closes; closed, the D-pad moves past it.
+- Settings (DHUB-135): every setting saved from DovahHub is written to DovahHub.log once, with its old and new value.
+- Family (DHUB-137): "Find another parent" sets the person you pick as the other parent (it set them as the family member). In languages other than English, the alchemy lab's first rail button shows every ingredient again, and a preview that couldn't load says why.
+- Checked with the build and all of the native, source and browser tests (DHUB-136). Not yet run in the game.
+
 # 0.99.11-beta
 Release candidate. Everything in 0.99.10-beta, and:
 - Dropdowns on a controller (DHUB-134): A on any dropdown opens its list, on DovahHub's pages, on the settings it shows for other mods (such as Follower Control's "Relax in safe places") and on add-on pages. Up and Down move in the list, A chooses and saves once, B closes it with nothing changed. A closed dropdown never changes under the D-pad, the arrow keys or a typed letter, and the highlight moves past it like any other control. Add-on pages can use the same list (window.DovahHubChoices).
