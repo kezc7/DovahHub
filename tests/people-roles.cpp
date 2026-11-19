@@ -87,6 +87,18 @@ int main()
     CHECK(!Following(DfcFollow{}, true, -1));                          // a teammate flag alone
     CHECK(!Following(DfcFollow{}, false, 2));                          // a leftover faction rank alone
 
+    // DHUB-138: the Companions log line: who, the verdict, its source and what it rested on.
+    CHECK(FollowLine("Lydia", 0x000A2C94, true, DfcFollow{ 4, false, false, false }, true, 0) ==
+          "DovahHub: companions: Lydia (000A2C94): not following by DFC v4 IsFollowingPlayer (says no)");
+    CHECK(FollowLine("Serana", 0x02002B74, true, v4, false, -1) == "DovahHub: companions: Serana (02002B74): following by DFC v4 IsFollowingPlayer (says yes)");
+    CHECK(FollowLine("Willow", 0xFEB2D011, true, DfcFollow{ 3, false, false, true }, true, 0) ==
+          "DovahHub: companions: Willow (FEB2D011): following by DFC party (in DFC's party: no; listed, not held: yes)");
+    CHECK(FollowLine("Denise", 0xFEB2F816, true, DfcFollow{}, true, -1) ==
+          "DovahHub: companions: Denise (FEB2F816): not following by fallback, no DFC (teammate: yes; CurrentFollowerFaction rank: none)");
+    CHECK(FollowLine("Lydia", 0x000A2C94, false, v4, true, 0) ==
+          "DovahHub: companions: Lydia (000A2C94): following by DFC v4 IsFollowingPlayer (says yes); not loaded near you, so not listed");
+    CHECK(FollowLine("", 0x1, true, DfcFollow{}, false, 0).starts_with("DovahHub: companions: unnamed (00000001): "));
+
     std::cout << "PASS people roles: effect text with the game's numbers, Find Item matching, training tiers, Track on map hiding and showing quests; Lover only from rank, marriage or choice; built-in ranks kept; real items only; DFC's party" << std::endl;
     return 0;
 }

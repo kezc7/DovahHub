@@ -419,6 +419,7 @@
     };
 
     bool InPlayerParty(RE::Actor* a_actor);  // PeopleRoles.inc (DHUB-130)
+    void LogCompanionVerdicts();  // PeopleRoles.inc (DHUB-138)
 
     void RefreshCompanions(Host::View::ViewHandle view)
     {
@@ -538,6 +539,8 @@
                     return RE::BSContainer::ForEachResult::kContinue;
                 });
             }
+            // DHUB-138: who could be a companion, and why each is listed or not.
+            LogCompanionVerdicts();
         }
 
         std::string script = "window.dovahhubSetCompanions({\"companions\":[";

@@ -374,6 +374,12 @@
     ]
   },
   "native": {
+    "PeopleRoles.h": [
+      "DFC v4 IsFollowingPlayer",
+      "not following",
+      " (in DFC's party: {0}; listed, not held: {1})",
+      " (teammate: {0}; CurrentFollowerFaction rank: {1})"
+    ],
     "SettingsLog.h": [
       "DovahHub: setting ",
       " (save failed)"

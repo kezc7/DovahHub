@@ -128,6 +128,35 @@ namespace DovahHub::PeopleRoles
         return a_teammate && a_followerRank >= 0;
     }
 
+    // DHUB-138: where a following verdict came from, for DovahHub.log.
+    inline const char* FollowSource(const DfcFollow& a_dfc)
+    {
+        if (a_dfc.api >= 4) return "DFC v4 IsFollowingPlayer";
+        if (a_dfc.api >= 1) return "DFC party";
+        return "fallback, no DFC";
+    }
+
+    // DHUB-138: one DovahHub.log line per person at a Companions snapshot: who, the verdict, its source and what it
+    // rested on. a_near: in the game's process lists (loaded near the player); Companions only lists those.
+    inline std::string FollowLine(std::string_view a_name, std::uint32_t a_formId, bool a_near, const DfcFollow& a_dfc, bool a_teammate, int a_followerRank)
+    {
+        const bool following = Following(a_dfc, a_teammate, a_followerRank);
+        std::string line = std::format("DovahHub: companions: {} ({:08X}): {} by {}", a_name.empty() ? std::string_view("unnamed") : a_name, a_formId,
+            following ? "following" : "not following", FollowSource(a_dfc));
+        const auto yes = [](bool a_on) { return a_on ? "yes" : "no"; };
+        if (a_dfc.api >= 4) {
+            line += std::format(" (says {})", yes(a_dfc.verdict));
+        } else if (a_dfc.api >= 1) {
+            line += std::format(" (in DFC's party: {}; listed, not held: {})", yes(a_dfc.inParty), yes(a_dfc.notImported));
+        } else {
+            line += std::format(" (teammate: {}; CurrentFollowerFaction rank: {})", yes(a_teammate), a_followerRank >= 0 ? std::to_string(a_followerRank) : std::string("none"));
+        }
+        if (!a_near) {
+            line += "; not loaded near you, so not listed";
+        }
+        return line;
+    }
+
     // Lower-cased for matching: ASCII letters only, so other languages' text (UTF-8) is compared as it is.
     inline std::string Folded(std::string_view a_text)
     {

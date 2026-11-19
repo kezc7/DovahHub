@@ -32,10 +32,17 @@ assert(/item\.value >= 0 \? nlohmann::json\(item\.value\) : nlohmann::json\(null
 // DHUB-130: Companions and People's Following tag: DFC's party, or the follower faction and the teammate flag together.
 const facegen = read('src/hub/FaceGen.inc');
 assert(/const bool following = InPlayerParty\(actor\);/.test(facegen) && /row\.following = InPlayerParty\(actor\);/.test(nearby), 'both use the party rule');
-assert(/DFC_API::RequestApi4\(\); v4 && v4->IsFollowingPlayer\) \{\s*dfc\.api = 4;\s*dfc\.verdict = v4->IsFollowingPlayer\(id\);/.test(inc), 'DFC\'s own verdict first (API 4)');
-assert(/dfc\.inParty = v1->IsInParty\(id\);\s*dfc\.notImported = !dfc\.inParty && DfcNotImported\(v1\)\.contains\(id\);/.test(inc) && /member\.value\("imported", true\)\) continue;/.test(inc),
+assert(/DFC_API::RequestApi4\(\); v4 && v4->IsFollowingPlayer\) \{\s*out\.dfc\.api = 4;\s*out\.dfc\.verdict = v4->IsFollowingPlayer\(id\);/.test(inc), 'DFC\'s own verdict first (API 4)');
+assert(/out\.dfc\.inParty = v1->IsInParty\(id\);\s*out\.dfc\.notImported = !out\.dfc\.inParty && DfcNotImported\(v1\)\.contains\(id\);/.test(inc) && /member\.value\("imported", true\)\) continue;/.test(inc),
   'an older DFC: its party and the followers it lists but doesn\'t hold');
 assert(/GetFactionRank\(set\.currentFollower, false\)/.test(inc) && !/GetFollowerKind/.test(inc), 'without DFC the follower faction; never GetFollowerKind for this');
+// DHUB-138: InPlayerParty is CheckFollowing's verdict, and each Companions snapshot logs one line per person who could
+// be a companion (loaded near the player and following, a teammate, in the follower faction or on DFC's roster), then
+// the rest of DFC's roster, not loaded and so not listed.
+assert(/bool InPlayerParty\(RE::Actor\* a_actor\)\s*\{\s*return a_actor && CheckFollowing\(a_actor\)\.following;/.test(inc), 'InPlayerParty is CheckFollowing\'s verdict');
+assert(/if \(check\.following \|\| check\.teammate \|\| check\.rank >= 0 \|\| roster\.contains\(actor->GetFormID\(\)\)\) \{\s*LogFollowCheck\(actor, true, check\);/.test(inc), 'one line per loaded person who could be a companion');
+assert(/for \(const auto id : roster\) \{\s*if \(logged\.contains\(id\)\) continue;[\s\S]{0,400}LogFollowCheck\(actor, false, CheckFollowing\(actor\)\);/.test(inc), 'and one for each roster member not loaded');
+assert(/\}\);\s*\}\s*\/\/ DHUB-138: who could be a companion, and why each is listed or not\.\s*LogCompanionVerdicts\(\);/.test(facegen), 'at each Companions snapshot, after the party is read');
 assert(/IsFollowingPlayer\)\(std::uint32_t formID\);/.test(read('src/api/DFC_API.h')), 'DFC_API.h is version 4\'s (DFC 250bc0a)');
 assert(!/RemoveItem|AddObjectToContainer|AddItem|PickUpObject|Activate\(|DropObject|Barter|PlayerCharacter::GetSingleton\(\)->Add/.test(inc), 'nothing is taken, moved or bought');
 assert(/if \(!object \|\| count <= 0 \|\| object->GetFormType\(\) == RE::FormType::LeveledItem\) continue;[\s\S]{0,200}object->IsGold\(\)[\s\S]{0,200}entry->IsQuestObject\(\)\) continue;/.test(inc), 'gold apart, quest items left out');

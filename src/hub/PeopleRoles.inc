@@ -139,22 +139,90 @@
     // DHUB-130: following the player, for Companions and People's Following tag: DFC's own verdict (API 4,
     // IsFollowingPlayer), an older DFC's party and the followers it lists but doesn't hold, or without DFC
     // CurrentFollowerFaction (rank 0 or above) and a player teammate. Game thread.
-    bool InPlayerParty(RE::Actor* a_actor)
+    // DHUB-138: the verdict with everything it rested on, for the Companions log line.
+    struct FollowCheck
     {
-        if (!a_actor) return false;
         DovahHub::PeopleRoles::DfcFollow dfc;
+        bool teammate = false;
+        int rank = -1;
+        bool following = false;
+    };
+    FollowCheck CheckFollowing(RE::Actor* a_actor)
+    {
+        FollowCheck out;
+        if (!a_actor) return out;
         const auto id = a_actor->GetFormID();
         if (const auto* v4 = DFC_API::RequestApi4(); v4 && v4->IsFollowingPlayer) {
-            dfc.api = 4;
-            dfc.verdict = v4->IsFollowingPlayer(id);
+            out.dfc.api = 4;
+            out.dfc.verdict = v4->IsFollowingPlayer(id);
         } else if (const auto* v1 = DFC_API::RequestApi(); v1 && v1->IsInParty) {
-            dfc.api = 1;
-            dfc.inParty = v1->IsInParty(id);
-            dfc.notImported = !dfc.inParty && DfcNotImported(v1).contains(id);
+            out.dfc.api = 1;
+            out.dfc.inParty = v1->IsInParty(id);
+            out.dfc.notImported = !out.dfc.inParty && DfcNotImported(v1).contains(id);
         }
         const auto& set = RoleFactions();
-        const int rank = set.currentFollower ? a_actor->GetFactionRank(set.currentFollower, false) : -1;
-        return DovahHub::PeopleRoles::Following(dfc, a_actor->IsPlayerTeammate(), rank);
+        out.rank = set.currentFollower ? a_actor->GetFactionRank(set.currentFollower, false) : -1;
+        out.teammate = a_actor->IsPlayerTeammate();
+        out.following = DovahHub::PeopleRoles::Following(out.dfc, out.teammate, out.rank);
+        return out;
+    }
+
+    bool InPlayerParty(RE::Actor* a_actor)
+    {
+        return a_actor && CheckFollowing(a_actor).following;
+    }
+
+    // DHUB-138: everyone on DFC's roster (GetPartyJson "members", held or not), by form ID: empty without DFC.
+    std::set<RE::FormID> DfcRoster()
+    {
+        std::set<RE::FormID> ids;
+        const auto* dfc = DFC_API::RequestApi();
+        const char* text = dfc && dfc->GetPartyJson ? dfc->GetPartyJson() : nullptr;
+        const auto party = nlohmann::json::parse(text ? text : "", nullptr, false);
+        if (party.is_object() && party.contains("members") && party["members"].is_array()) {
+            for (const auto& member : party["members"]) {
+                const auto id = member.is_object() ? member.value("id", std::string()) : std::string();
+                if (id.size() == 8 && id.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos) ids.insert(static_cast<RE::FormID>(std::stoul(id, nullptr, 16)));
+            }
+        }
+        return ids;
+    }
+
+    // DHUB-138: the Companions log line for one person.
+    void LogFollowCheck(RE::Actor* a_actor, bool a_near, const FollowCheck& a_check)
+    {
+        const char* name = a_actor ? PersonName(a_actor) : nullptr;
+        logger::info("{}", DovahHub::PeopleRoles::FollowLine(name ? name : "", a_actor ? a_actor->GetFormID() : 0, a_near, a_check.dfc, a_check.teammate, a_check.rank));
+    }
+
+    // DHUB-138: at each Companions snapshot, one line for everyone who could be a companion: anyone loaded near the
+    // player who is following, a teammate, in the follower faction or on DFC's roster; then everyone else on DFC's
+    // roster, who isn't loaded near the player and so isn't asked about or listed. Game thread.
+    void LogCompanionVerdicts()
+    {
+        const auto roster = DfcRoster();
+        std::set<RE::FormID> logged;
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (auto* processLists = RE::ProcessLists::GetSingleton()) {
+            processLists->ForAllActors([&](RE::Actor* actor) {
+                if (!actor || actor == player) return RE::BSContainer::ForEachResult::kContinue;
+                const auto check = CheckFollowing(actor);
+                if (check.following || check.teammate || check.rank >= 0 || roster.contains(actor->GetFormID())) {
+                    LogFollowCheck(actor, true, check);
+                    logged.insert(actor->GetFormID());
+                }
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
+        }
+        for (const auto id : roster) {
+            if (logged.contains(id)) continue;
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+            if (!actor) {
+                logger::info("DovahHub: companions: {:08X}: on DFC's roster, but no such actor", id);
+                continue;
+            }
+            LogFollowCheck(actor, false, CheckFollowing(actor));
+        }
     }
 
     RE::TESQuest* TrackQuest()
