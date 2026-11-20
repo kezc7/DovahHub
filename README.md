@@ -97,10 +97,11 @@ the checkout, or through these environment variables:
 - `DOVAH_CHECK_ZIP`: a release zip for the allowlist test to check as well (optional).
 
 `scripts\release.ps1` keeps xmake's packages and temporary files in `xmake-global\DovahHub` at the
-root of the drive the checkout is on, so no user folder ends up in the build. It builds through two
-drives it makes with `subst` and removes afterwards, `W:` for the checkout and `V:` for that folder,
-so the DLL and its PDB name no folder on the machine that built them: the sources read
-`\src\DovahHub\...` and the DLL names its PDB by file name. Both letters must be free.
+root of the drive the checkout is on, so no user folder ends up in the build. It builds through a
+drive it makes with `subst` on the first free letter from `W:` down, and removes afterwards. The
+drive shows the checkout as `src\DovahHub` and that folder as `pkgs`, through links kept in
+`xmake-global\neutral-roots\DovahHub`, so the DLL and its PDB name no folder on the machine that
+built them: the sources read `\src\DovahHub\...` and the DLL names its PDB by file name.
 
 The SVG art in `web/art/` is generated and committed. Re-run `node scripts/generate-art.js`
 only if you change the art.

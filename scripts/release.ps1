@@ -24,62 +24,56 @@ New-Item -ItemType Directory -Force -Path $globalDir, (Join-Path $globalDir 'pac
 
 # DHUB-142 (TEAM-RULES): the DLL and its PDB name no folder on this machine. The compiler records every source and
 # header it read (the log macros' file names are in the DLL itself), and the linker records its own folder, its command
-# line and every object and library by full path, so the release builds through two drives made for it: $repoDrive is
-# the repository and $pkgDrive is xmake's global folder. MSVC's linker has no option that rewrites the paths it records
-# (its /PATHMAP renames its working folder and nothing else), so they read $repoDrive\build\... and
-# $pkgDrive\packages\..., the repository's and the package folder's own layout. The compiler's path map
-# (/experimental:deterministic /pathmap) then writes the sources as \src\DovahHub\... and the packages' headers as
-# \pkgs\...; only the source folders are mapped, because cl opens its /Fd and /Fp files under the mapped name, and the
-# build folder's would not exist. /PDBALTPATH:%_PDB% has the DLL name its debug file without a folder. The letters
-# are fixed, so the paths are the same in every release: a letter already in use for anything else stops the release.
-$repoDrive = 'W:'
-$pkgDrive = 'V:'
-$mounted = @()
-function Get-SubstTarget([string]$Drive) {
-    foreach ($line in @(subst)) {
-        if ($line -match '^([A-Z]):\\: => (.+)$' -and "$($Matches[1]):" -eq $Drive.ToUpperInvariant()) {
-            return $Matches[2]
-        }
+# line and every object and library by full path. MSVC's linker has no option that rewrites those (its /PATHMAP renames
+# its working folder and nothing else), so the release builds through a drive made for it, in the suite's layout
+# (DovahHeraldry's DHR-77, DovahHub Keepsakes' DKS-42): the first free letter is mapped to
+# "xmake-global\neutral-roots\DovahHub" beside the package folder, which holds two junctions, src\DovahHub (this
+# repository) and pkgs (xmake's global folder). The linker's paths then read <drive>:\src\DovahHub\build\... and
+# <drive>:\pkgs\packages\..., whatever the letter. The compiler's path map (/experimental:deterministic /pathmap) writes
+# the sources as \src\DovahHub\... and the packages' headers as \pkgs\packages\...; only the source folders are mapped,
+# because cl opens its /Fd and /Fp files under the mapped name and the build folder's would not exist.
+# /PDBALTPATH:%_PDB% has the DLL name its debug file without a folder. The junctions are made for each run and removed
+# after it, the drive too; the targets are never touched.
+$neutralHolder = [IO.Path]::GetFullPath((Join-Path ([IO.Path]::GetPathRoot($root)) 'xmake-global\neutral-roots\DovahHub'))
+$buildDrive = $null
+$junctions = @()
+function Get-FreeDriveLetter {
+    $used = @([IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() })
+    foreach ($letter in 'W', 'V', 'U', 'T', 'S', 'R', 'O', 'N', 'M', 'I') {
+        if ($used -notcontains $letter) { return $letter }
     }
-    return $null
+    throw 'No free drive letter for the build (W to I are all in use)'
 }
-function Mount-BuildDrive([string]$Drive, [string]$Target) {
-    $current = Get-SubstTarget $Drive
-    if ($current) {
-        if ($current.TrimEnd('\') -ne $Target.TrimEnd('\')) {
-            throw "$Drive is already a drive for $current; the release needs it for $Target (subst $Drive /d frees it)"
-        }
-        return $false
+# Another mod's release can take the same letter at the same moment, so a refused letter is tried again with the next.
+function New-BuildDrive([string]$Folder) {
+    foreach ($attempt in 1..5) {
+        $letter = Get-FreeDriveLetter
+        subst "${letter}:" $Folder | Out-Host
+        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath "${letter}:\src\DovahHub\xmake.lua")) { return "${letter}:" }
     }
-    if (Test-Path -LiteralPath "$Drive\") {
-        throw "$Drive is in use; the release builds through it (DHUB-142)"
-    }
-    subst $Drive $Target
-    if ($LASTEXITCODE -ne 0) {
-        throw "subst $Drive $Target failed ($LASTEXITCODE)"
-    }
-    return $true
+    throw "Could not make a drive for $Folder"
 }
-$buildRoot = "$repoDrive\"
-$neutralFlags = @{
-    cx = "/experimental:deterministic /pathmap:$repoDrive\src=\src\DovahHub\src /pathmap:$repoDrive\lib=\src\DovahHub\lib /pathmap:$repoDrive\build\.gens=\src\DovahHub\build\.gens /pathmap:$pkgDrive\packages=\pkgs"
-    sh = "/PDBALTPATH:%_PDB% /EXPERIMENTAL:DETERMINISTIC /PATHMAP:$repoDrive\=\src\DovahHub\"
+function New-BuildJunction([string]$Link, [string]$Target) {
+    $item = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
+    if ($item) {
+        if ($item.LinkType -ne 'Junction' -or "$($item.Target)".TrimEnd('\') -ne $Target.TrimEnd('\')) {
+            throw "$Link is in the way of the build drive's link to $Target"
+        }
+        Remove-BuildJunction $Link
+    }
+    New-Item -ItemType Junction -Path $Link -Target $Target | Out-Null
+}
+# Only the link itself goes: a junction is deleted as a link, never followed.
+function Remove-BuildJunction([string]$Link) {
+    $item = Get-Item -LiteralPath $Link -Force -ErrorAction SilentlyContinue
+    if ($item -and $item.LinkType -eq 'Junction') {
+        [IO.Directory]::Delete($Link, $false)
+    }
 }
 
-# xmake keeps installed packages and their cache apart from its global folder (under the user's local app data by
-# default), and the compiler and linker write temporary files whose paths are recorded too. All of them go there, by
-# way of $pkgDrive.
-$env:XMAKE_GLOBALDIR = $globalDir
-$env:XMAKE_PKG_INSTALLDIR = "$pkgDrive\packages"
-$env:XMAKE_PKG_CACHEDIR = "$pkgDrive\cache"
-$buildTemp = "$pkgDrive\tmp"
-$env:XMAKE_TMPDIR = $buildTemp
-$env:TMP = $buildTemp
-$env:TEMP = $buildTemp
 # TEAM-RULES: with NoDefaultCurrentDirectoryInExePath set, DirectXTK's package build can't find its own
 # CompileShaders.cmd, and installing the packages fails (directxtk, and spdlog with it) with an empty log.
 Remove-Item Env:NoDefaultCurrentDirectoryInExePath -ErrorAction SilentlyContinue
-"xmake global, package and temporary folders: $globalDir"
 
 # Every entry named with '/', as the zip format requires, whichever PowerShell runs this: Windows PowerShell 5.1's
 # Compress-Archive writes '\', and some installers then extract flat files with backslashes in their names.
@@ -120,9 +114,28 @@ function Write-ReleaseZip([string]$Folder, [string]$Zip) {
 
 Push-Location $root
 try {
-    if (Mount-BuildDrive $repoDrive $root) { $mounted += $repoDrive }
-    if (Mount-BuildDrive $pkgDrive $globalDir) { $mounted += $pkgDrive }
-    "Build drives: $repoDrive = the repository, $pkgDrive = $globalDir"
+    New-Item -ItemType Directory -Force -Path (Join-Path $neutralHolder 'src') | Out-Null
+    foreach ($link in @(@((Join-Path $neutralHolder 'src\DovahHub'), $root), @((Join-Path $neutralHolder 'pkgs'), $globalDir))) {
+        New-BuildJunction $link[0] $link[1]
+        $junctions += $link[0]
+    }
+    $buildDrive = New-BuildDrive $neutralHolder
+    $buildRoot = "$buildDrive\src\DovahHub"
+    # xmake keeps installed packages and their cache apart from its global folder (under the user's local app data by
+    # default), and the compiler and linker write temporary files whose paths are recorded too. All of them go to its
+    # folder, by way of the drive.
+    $env:XMAKE_GLOBALDIR = $globalDir
+    $env:XMAKE_PKG_INSTALLDIR = "$buildDrive\pkgs\packages"
+    $env:XMAKE_PKG_CACHEDIR = "$buildDrive\pkgs\cache"
+    $buildTemp = "$buildDrive\pkgs\tmp"
+    $env:XMAKE_TMPDIR = $buildTemp
+    $env:TMP = $buildTemp
+    $env:TEMP = $buildTemp
+    $neutralFlags = @{
+        cx = "/experimental:deterministic /pathmap:$buildRoot\src=\src\DovahHub\src /pathmap:$buildRoot\lib=\src\DovahHub\lib /pathmap:$buildRoot\build\.gens=\src\DovahHub\build\.gens /pathmap:$buildDrive\pkgs\packages=\pkgs\packages"
+        sh = "/PDBALTPATH:%_PDB% /EXPERIMENTAL:DETERMINISTIC /PATHMAP:$buildRoot=\src\DovahHub"
+    }
+    "Build drive: $buildDrive = $neutralHolder (src\DovahHub = the repository, pkgs = $globalDir)"
     $version = [regex]::Match((Get-Content -Raw 'xmake.lua'), "set_version\('([^']+)'\)").Groups[1].Value
     if (!$version) {
         throw 'No set_version in xmake.lua'
@@ -149,7 +162,7 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "xmake-requires.lock has uncommitted changes: review them (git diff xmake-requires.lock) and commit or restore them before releasing"
         }
-        # DHUB-142: xmake runs from $repoDrive, so the compiler and the linker work there.
+        # DHUB-142: xmake runs from the build drive, so the compiler and the linker work there.
         Push-Location $buildRoot
         xmake f -P $buildRoot -y -p windows -a x64 -m release --vs=2022 --skyrim_ae=y --skyrim_se=n --skyrim_vr=n "--cxflags=$($neutralFlags.cx)" "--shflags=$($neutralFlags.sh)"
         $configured = $LASTEXITCODE
@@ -289,8 +302,8 @@ try {
         throw "an entry in $zip names the build's user or a user folder, or the scan couldn't run ($LASTEXITCODE); the zip was deleted"
     }
     # DHUB-142 (TEAM-RULES): no folder on this machine in the DLL or the PDB: every drive-letter path in them is the
-    # toolchain's, Microsoft's own build folders in its libraries, or on the two build drives.
-    python -I tools/pdb-paths.py --neutral $repoDrive --neutral $pkgDrive $zip
+    # toolchain's, Microsoft's own build folders in its libraries, or the build drive's src\DovahHub and pkgs.
+    python -I tools/pdb-paths.py $zip
     if ($LASTEXITCODE -ne 0) {
         Remove-Item -LiteralPath $zip -Force
         throw "DovahHub.dll or DovahHub.pdb in $zip names a folder on this machine, or the scan couldn't run ($LASTEXITCODE); the zip was deleted"
@@ -311,8 +324,11 @@ try {
 }
 finally {
     Pop-Location
-    # Only the drives this run made.
-    foreach ($drive in $mounted) {
-        subst $drive /d
+    # The drive and the links this run made; never what they point to.
+    if ($buildDrive) {
+        subst $buildDrive /d
+    }
+    foreach ($link in $junctions) {
+        Remove-BuildJunction $link
     }
 }
