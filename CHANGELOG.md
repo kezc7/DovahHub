@@ -1,3 +1,11 @@
+# 0.99.15-beta
+Release candidate for the public beta. Everything in 0.99.14-beta, and:
+- Saving no longer crashes when a mod in your load order has names or a file name in an older Windows text encoding (Russian, Polish, Czech and other accented names). DovahHub wrote such text into its save records as it was, and the encoder stopped the save. A character it can't read is now kept as a placeholder instead. Saves from earlier betas load as before.
+- A page call that fails is now written to DovahHub.log and dropped, on Magelight and on PrismaUI, instead of being able to take the game down.
+- The Atlas trail: a very long session with no load could save more map points than the next load accepts, losing the whole trail. The current session now gives way too, keeping the places it crossed.
+- The README and the third-party notices are complete for the public release, and the host versions are stated: Magelight UI 1.9.3 or later, or PrismaUI 1.5 or later.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.14-beta
 Release candidate. Everything in 0.99.13-beta, and:
 - Coming back after the game runs short of video memory (DHUB-139): Magelight lets go of hidden pages when the game is over its video-memory budget, and loads them again later. DovahHub now comes back whole: your theme, your settings as saved, every add-on tab (Chronicle, DovahDamage, DovahWorks, MiniPets, DovahHeraldry and the rest) with its own state, and the tab you were on. If it was open, it opens again where you were and the controller works; if it was closed, it stays closed. Its setup no longer runs twice each time. The same on PrismaUI.
