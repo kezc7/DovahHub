@@ -1,3 +1,8 @@
+# 0.99.16-beta
+Release candidate for the public beta. Everything in 0.99.15-beta, and:
+- The source repository names no folder on any one machine: the tests and tools find what they need beside the checkout or through environment variables, listed in the README. Nothing changes in the game.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.15-beta
 Release candidate for the public beta. Everything in 0.99.14-beta, and:
 - Saving no longer crashes when a mod in your load order has names or a file name in an older Windows text encoding (Russian, Polish, Czech and other accented names). DovahHub wrote such text into its save records as it was, and the encoder stopped the save. A character it can't read is now kept as a placeholder instead. Saves from earlier betas load as before.
