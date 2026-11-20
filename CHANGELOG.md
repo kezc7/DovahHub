@@ -1,3 +1,8 @@
+# 0.99.17-beta
+Release candidate for the public beta. Everything in 0.99.16-beta, and:
+- The debug file (DovahHub.pdb) still ships, so a crash log can name the functions it went through, but neither it nor DovahHub.dll names a folder on the machine that built them any more. The log lines that give a source file now show it as \src\DovahHub\..., and the DLL finds its debug file beside it by name. Nothing changes in the game.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.16-beta
 Release candidate for the public beta. Everything in 0.99.15-beta, and:
 - The source repository names no folder on any one machine: the tests and tools find what they need beside the checkout or through environment variables, listed in the README. Nothing changes in the game.
