@@ -1,3 +1,8 @@
+# 0.99.13-beta
+Release candidate. Everything in 0.99.12-beta, and:
+- Companions (DHUB-138): each time the Companions list is read, DovahHub.log has one line for each person who could be a companion: whether they count as following, what decided it (Follower Control's own answer, its party, or the game's follower faction without it), and whether they're loaded near you. Follower Control's party members who aren't loaded near you get a line too, saying they aren't listed.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.12-beta
 Release candidate. Everything in 0.99.11-beta, and:
 - Dropdowns (DHUB-135): every dropdown on DovahHub's pages is now a button that opens DovahHub's own list, never the game's plain system list: Settings, Story, Family, Wardrobe, Loadouts, the Map, the Atlas, wheels, and the settings DovahHub shows for other mods. On a controller, A opens it, the D-pad moves in it, A chooses, B closes; closed, the D-pad moves past it.
