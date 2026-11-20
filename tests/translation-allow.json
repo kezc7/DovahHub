@@ -374,6 +374,11 @@
     ]
   },
   "native": {
+    "PageLoads.h": [
+      "DovahHub is closed, so it gets the first-load calls and stays hidden",
+      "DovahHub is open, so it gets the first-load calls and the open again",
+      "DovahHub is open for the {0} screen, so it gets the first-load calls and that open again"
+    ],
     "PeopleRoles.h": [
       "DFC v4 IsFollowingPlayer",
       "not following",

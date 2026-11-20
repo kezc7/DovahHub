@@ -244,11 +244,16 @@
     entry.eventHandlers.forEach(function (fn) { safe(fn, entry.id + ' ' + event + ' handler', event); });
   }
 
+  // DHUB-139: a module's tab is only "shown" while the Hub is on screen. Native says dovahhubClosed at every page load
+  // while it's closed (the first, and each time the host loads the page again), so the last tab put back then is told
+  // nothing; the next open tells it tabShown. A page with no native (the web page, tests) is on screen.
+  let onScreen = true;
+
   // index.html's route switch calls this after every tab change.
   window.dovahhubModulesRouteChanged = function (route) {
-    if (activeModuleRoute && activeModuleRoute !== route) fire(activeModuleRoute, 'tabHidden');
+    if (onScreen && activeModuleRoute && activeModuleRoute !== route) fire(activeModuleRoute, 'tabHidden');
     const next = route && route.indexOf(PREFIX) === 0 ? route : '';
-    if (next && next !== activeModuleRoute) fire(next, 'tabShown');
+    if (onScreen && next && next !== activeModuleRoute) fire(next, 'tabShown');
     activeModuleRoute = next;
     if (route === pendingRoute) pendingRoute = '';
   };
@@ -270,13 +275,16 @@
   // The page shows on open and hides on close; module pages see that as their tab shown or hidden.
   const opening = window.dovahhubOpening;
   window.dovahhubOpening = function (screen) {
+    onScreen = true;
     if (typeof opening === 'function') opening(screen);
     if (activeModuleRoute) fire(activeModuleRoute, 'tabShown');
   };
   const closed = window.dovahhubClosed;
   window.dovahhubClosed = function () {
+    const was = onScreen;
+    onScreen = false;
     if (typeof closed === 'function') closed();
-    if (activeModuleRoute) fire(activeModuleRoute, 'tabHidden');
+    if (was && activeModuleRoute) fire(activeModuleRoute, 'tabHidden');
   };
 
   // ---- tabs and panels ----
@@ -426,7 +434,7 @@
       script.textContent = String(file.text || '') + '\n//# sourceURL=dovahhub-modules/' + entry.id + '/' + String(file.name || 'module.js');
       document.head.appendChild(script);
     });
-    if (activeModuleRoute === PREFIX + entry.id) fire(activeModuleRoute, 'tabShown');
+    if (onScreen && activeModuleRoute === PREFIX + entry.id) fire(activeModuleRoute, 'tabShown');
     if (pendingRoute === PREFIX + entry.id) window.dovahhubShowTab(pendingRoute);
   };
 

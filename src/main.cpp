@@ -32,6 +32,7 @@ using DovahHub::Ui;
 #include "PlayerOutfits.h"
 #include "WardrobeRules.h"
 #include "PersonPlace.h"
+#include "PageLoads.h"
 #include "PeopleRoles.h"
 #include "SettingsLog.h"
 #include "api/DFC_API.h"

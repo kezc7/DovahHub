@@ -216,6 +216,7 @@ local native_tests = {
     { 'module-registry', { 'src/ModuleRegistry.cpp' }, { 'DOVAHHUB_MODULE_TEST' } },
     { 'native-text' },
     { 'now-sections' },
+    { 'page-loads' },
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
     { 'people-roles' },
     { 'person-place' },

@@ -618,11 +618,22 @@
         }
     }
 
+    // DHUB-139: each view's page loads, so a page the host loads again is told apart from its first. Game thread.
+    DovahHub::PageLoads::Counter g_pageLoads;
+
+    // Every page load, on both hosts: the first, and each time the host loads the page again (Magelight releases hidden
+    // pages when video memory runs short). The page has lost everything sent to it before, so it gets these first-load
+    // calls each time, and the open again when DovahHub is open (ReplayOpen).
     void OnDOMReady(Host::View::ViewHandle view)
     {
         logger::info("DovahHub: DOM ready for view {}", view);
         DovahHub::GameThread::Defer([view]() {
-            // The view starts hidden, so no gamepad polling until the first open.
+            const bool again = g_pageLoads.Loaded(view);
+            if (again) {
+                logger::info("{}", DovahHub::PageLoads::AgainLine(view, g_pageLoads.Reloads(), g_isOpen && !g_closePending, g_openScreen));
+            }
+            // The view starts hidden, so no gamepad polling until the first open. A page loaded again while DovahHub is
+            // closed is told so too, and nothing here shows or focuses it.
             if (!g_isOpen && g_viewApi) {
                 g_viewApi->ExecuteJavaScript(view, "window.dovahhubClosed && window.dovahhubClosed();");
             }
@@ -638,6 +649,9 @@
             // Meridian recommends (re)configuring input from DOM-ready;
             // native configuration also persists across page reloads.
             ConfigureControllerInput();
+            if (again && g_isOpen) {
+                ReplayOpen(view);
+            }
         });
     }
 

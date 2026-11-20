@@ -73,8 +73,13 @@ namespace Host::View
                 return;
             }
             switch (a_event->type) {
-            case ML::Event::ViewDomReady:
-            case ML::Event::ViewReloaded: {
+            // DHUB-139: once per page load. Magelight sends ViewReloaded right after ViewDomReady for the same load (a
+            // reload, or a page it released for video memory and loaded again), so it only logs; answering both ran the
+            // DOM-ready setup twice.
+            case ML::Event::ViewReloaded:
+                logger::info("DovahHub: Magelight loaded view {} again", a_event->view);
+                break;
+            case ML::Event::ViewDomReady: {
                 g_ready = true;
                 DOMReadyCallback ready = nullptr;
                 {

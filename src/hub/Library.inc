@@ -306,6 +306,11 @@
                !ui->IsMenuOpen(RE::MainMenu::MENU_NAME) && !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME);
     }
 
+    // DHUB-139: what the last open sent the page, so a page the host loads again while DovahHub is open gets the same
+    // open. Game thread.
+    std::string g_openScreen;
+    std::function<void(Host::View::ViewHandle)> g_openFirst;
+
     // True when the host gave focus (or already had it).
     bool OpenView(std::string_view a_screen = {}, std::function<void(Host::View::ViewHandle)> a_first = {})
     {
@@ -346,6 +351,8 @@
             focusResult == Host::View::FocusResult::AlreadyFocused) {
             g_isOpen = true;
             DovahHub::ModuleHost::SetOpen(true);
+            g_openScreen = std::string(a_screen);
+            g_openFirst = a_first;
             g_viewApi->ExecuteJavaScript(g_view,"window.dovahhubStoryResume && window.dovahhubStoryResume();");
             logger::info("DovahHub: TEST view open");
             DovahHub::GameThread::Defer([]() { DovahHub::Together::Checkpoint(); });
@@ -376,5 +383,31 @@
         logger::warn("DovahHub: focus failed; view hidden ({})",
                      hidden ? "true" : "false");
         return false;
+    }
+
+    // DHUB-139: a page the host loads again while DovahHub is open (Magelight loads a page it released when it's next
+    // shown) gets the open again, as OpenView sent it: the screen (the pad's poll back on, an add-on tab told it's
+    // shown), the story resumed, and the open's refresh. Settings, modules and the player's name came with the
+    // first-load calls just before. Game thread.
+    void ReplayOpen(Host::View::ViewHandle view)
+    {
+        if (!g_viewApi || !g_isOpen || g_closePending) {
+            return;
+        }
+        const std::string script = std::format("window.dovahhubOpening && window.dovahhubOpening({});", EscapeJavaScriptString(g_openScreen));
+        g_viewApi->ExecuteJavaScript(view, script.c_str());
+        g_viewApi->ExecuteJavaScript(view, "window.dovahhubStoryResume && window.dovahhubStoryResume();");
+        if (!g_saveReady.load()) {
+            return;
+        }
+        if (!g_openScreen.empty()) {
+            if (g_openFirst) {
+                g_openFirst(view);
+            }
+            logger::info("DovahHub: the page loaded again was opened for the {} screen again", g_openScreen);
+            return;
+        }
+        RefreshEverything(view);
+        logger::info("DovahHub: the page loaded again was opened again and refreshed");
     }
 
