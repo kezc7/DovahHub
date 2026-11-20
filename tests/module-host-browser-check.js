@@ -19,7 +19,17 @@ const WEB = path.join(ROOT, 'web');
 const SAMPLE = path.join(__dirname, 'fixtures', 'modules', 'sample');
 const PORT = 5191;
 const DEBUG_PORT = 9335;
-const EDGE = 'msedge.exe';
+// Edge: DOVAH_EDGE names msedge.exe; otherwise Edge's usual install folders, from Windows' own folder variables.
+const EDGE = (() => {
+  const candidates = [process.env.DOVAH_EDGE].concat(['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA']
+    .map(name => process.env[name] && path.join(process.env[name], 'Microsoft', 'Edge', 'Application', 'msedge.exe')));
+  const found = candidates.find(file => file && fs.existsSync(file));
+  if (!found) {
+    console.error('Microsoft Edge not found: set DOVAH_EDGE to the full path of msedge.exe');
+    process.exit(2);
+  }
+  return found;
+})();
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'application/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

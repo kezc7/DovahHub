@@ -74,7 +74,7 @@ namespace DOVAHHERALDRY_API
     };
 
     // ---- version 2 (0.4.4, DHR-42): barding for DovahStable's horses --------------------------------------------------
-    // Version 1's table, then three calls. The contract: <projects>\DovahSuite PO\DHR-42-BARDING-API.md.
+    // Version 1's table, then three calls. The contract: DHR-42, DovahHeraldry's barding API.
     // DovahHeraldry owns the barding (the item, its mesh and each horse's texture, live, one horse at a time);
     // DovahStable equips it and says whose arms each horse shows.
     inline constexpr std::uint32_t kApiVersion2 = 2;

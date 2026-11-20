@@ -67,9 +67,9 @@ try {
     assert.equal(result.status, 1, what + ' (' + entry + ') stops the release');
     assert(result.stdout.includes(entry + ' is not one of the mod\'s own files'), what + ': the entry is named');
   }
-  // The real 0.99.9 zip, when it's here, passes as it is.
-  const real = path.join('..', 'Release Candidates', 'Next', 'DovahHub-v0.99.9-beta.zip');
-  if (fs.existsSync(real)) assert.equal(run(real).status, 0, 'the 0.99.9 zip passes');
+  // A real release zip, named by DOVAH_CHECK_ZIP, passes as it is.
+  const real = process.env.DOVAH_CHECK_ZIP || '';
+  if (real && fs.existsSync(real)) assert.equal(run(real).status, 0, path.basename(real) + ' passes');
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }

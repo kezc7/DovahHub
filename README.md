@@ -80,6 +80,25 @@ The packaged mod ends up in `dist\DovahHub-v<version>`; `scripts\release.ps1` bu
 a release. Tests are in `tests/`: plain C++ files for the parts with no game types, Node scripts that
 check the sources, and browser checks that drive the real page in headless Edge.
 
+Nothing in the build or tests names a folder on any one machine. They find what they need beside
+the checkout, or through these environment variables:
+
+- `DOVAH_EDGE`: the full path of `msedge.exe`, for the browser checks. Without it they look in Edge's
+  usual install folders and say so if it isn't there.
+- `DOVAH_SIBLINGS`: the folder holding checkouts of DovahHeraldry, DovahHub Keepsakes and
+  DovahStable, for the check that runs their real pages inside DovahHub. Without it, the folder beside
+  this checkout; the check is skipped, with a message, when they aren't there.
+- `DOVAH_ADDRESS_LIBRARY` and `DOVAH_ADDRESS_LIBRARY_SE`: other address library files for the pump
+  test. Without them it uses the ones CommonLibSSE-NG ships in its tests.
+- `DOVAH_CJK_FONTS`: the folder holding the Noto Sans CJK 2.004 sources, needed only to rebuild the
+  CJK font subsets (`tools/subset_cjk.py`).
+- `DOVAH_ESP_TOOLS`: a folder with Spriggit and the .NET SDK for `scripts/esp.ps1`, if you don't
+  want them fetched into `tools/`.
+- `DOVAH_CHECK_ZIP`: a release zip for the allowlist test to check as well (optional).
+
+`scripts\release.ps1` keeps xmake's packages and temporary files in `xmake-global\DovahHub` at the
+root of the drive the checkout is on, so no user folder ends up in the build.
+
 The SVG art in `web/art/` is generated and committed. Re-run `node scripts/generate-art.js`
 only if you change the art.
 

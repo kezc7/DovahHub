@@ -12,8 +12,7 @@ catalogue changes; tests/cjk-fonts.cjs fails until the fonts cover it.
 
 The sources are Noto Sans CJK 2.004 Regular (OTF) from https://github.com/notofonts/noto-cjk under
 the SIL Open Font License 1.1 (no Reserved Font Name). They are 48 MB, so they stay out of git:
-the suite keeps one copy in <font sources>\NotoSansCJK-2.004 (DOVAH_CJK_FONTS or --source
-for another folder); their SHA-256 are checked below. --check only reports what each subset would hold and
+name the folder that holds them with DOVAH_CJK_FONTS or --source; their SHA-256 are checked below. --check only reports what each subset would hold and
 whether the shipped files cover it. Development only: needs fontTools 4.55.3
 (`python -m fontTools.subset`).
 """
@@ -22,7 +21,7 @@ import argparse, glob, hashlib, json, os, re, sys, unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, 'web')
 FONTS = os.path.join(WEB, 'fonts')
-SOURCES = os.environ.get('DOVAH_CJK_FONTS', r'<font sources>\NotoSansCJK-2.004')
+SOURCES = os.environ.get('DOVAH_CJK_FONTS', '')  # the Noto Sans CJK 2.004 folder; --source overrides it
 # variant: (source file, catalogue language, SHA-256 of the source)
 VARIANTS = {
     'sc': ('NotoSansCJKsc-Regular.otf', 'zh-CN', '2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b'),
@@ -99,6 +98,9 @@ def main():
     ap.add_argument('--source', default=SOURCES, help='folder holding the Noto Sans CJK Regular OTF files')
     ap.add_argument('--check', action='store_true', help='report coverage of the shipped subsets; write nothing')
     args = ap.parse_args()
+    if not args.check and not (args.source and os.path.isdir(args.source)):
+        sys.exit('No Noto Sans CJK 2.004 sources: set DOVAH_CJK_FONTS (or pass --source) to the folder holding '
+                 + ', '.join(name for name, _, _ in VARIANTS.values()))
     failed = False
     for variant, (source_name, language, digest) in VARIANTS.items():
         codes = wanted(language)

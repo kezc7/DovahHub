@@ -7,8 +7,21 @@ const path = require('path');
 const vm = require('vm');
 const { execFileSync } = require('child_process');
 const PINNED = { DovahHeraldry: 'v0.4.39-beta', 'DovahHub Keepsakes': 'v0.1.19-beta', DovahStable: 'v0.3.35-beta' };
-const sibling = name => path.resolve(__dirname, '../..', name);
+// The sibling checkouts: in DOVAH_SIBLINGS, or beside this one. One that isn't there, or lacks its pinned tag, skips
+// this check with a message saying so.
+const SIBLINGS = process.env.DOVAH_SIBLINGS || path.resolve(__dirname, '../..');
+const sibling = name => path.join(SIBLINGS, name);
 const git = (repo, args) => execFileSync('git', ['-C', sibling(repo)].concat(args), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const missing = Object.keys(PINNED).filter(repo => {
+  try { git(repo, ['rev-parse', '--verify', '--quiet', PINNED[repo] + '^{commit}']); return false; } catch (e) { return true; }
+});
+if (missing.length) {
+  const why = 'skipped: no ' + missing.map(r => r + ' checkout with tag ' + PINNED[r]).join(', ') + ' in ' + SIBLINGS + ' (set DOVAH_SIBLINGS to the folder that holds them)';
+  console.log('SKIP integration-polish: ' + why);
+  // The harness runs the function's text in the page, so the message goes in as a literal.
+  module.exports = new Function('return async function () { return ' + JSON.stringify([why]) + '; }')();
+  return;
+}
 const show = (repo, file) => git(repo, ['show', PINNED[repo] + ':' + file]);
 function files(repo, directory) {
   const names = git(repo, ['ls-tree', '--name-only', PINNED[repo], directory + '/']).split('\n').filter(Boolean).map(n => path.posix.basename(n));
