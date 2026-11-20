@@ -1,3 +1,9 @@
+# 0.99.14-beta
+Release candidate. Everything in 0.99.13-beta, and:
+- Coming back after the game runs short of video memory (DHUB-139): Magelight lets go of hidden pages when the game is over its video-memory budget, and loads them again later. DovahHub now comes back whole: your theme, your settings as saved, every add-on tab (Chronicle, DovahDamage, DovahWorks, MiniPets, DovahHeraldry and the rest) with its own state, and the tab you were on. If it was open, it opens again where you were and the controller works; if it was closed, it stays closed. Its setup no longer runs twice each time. The same on PrismaUI.
+- Add-on tabs hear that they're shown only when DovahHub is on screen, not while it's closed.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.13-beta
 Release candidate. Everything in 0.99.12-beta, and:
 - Companions (DHUB-138): each time the Companions list is read, DovahHub.log has one line for each person who could be a companion: whether they count as following, what decided it (Follower Control's own answer, its party, or the game's follower faction without it), and whether they're loaded near you. Follower Control's party members who aren't loaded near you get a line too, saying they aren't listed.
