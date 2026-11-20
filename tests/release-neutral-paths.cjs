@@ -83,6 +83,8 @@ try {
     // A long command line kept in pieces, and binary data that happens to read like a drive.
     ascii(' -I"C:\\Program Files'),
     ascii('W:\\src'),
+    // The linker's own command line, with its path map.
+    ascii(' /PATHMAP:W:\\src\\DovahHub=\\src\\DovahHub -libpath:"W:\\pkgs\\packages\\s\\spdlog\\lib"'),
     Buffer.from([0x39, 0x11, 0x6b, 0x3a, 0x2f, 0x00, 0x26, 0xef, 0x4b, 0x3a, 0x2f, 0x77, 0xed, 0x0c]),
   ]);
   const ok = make('clean.zip', [['SKSE/Plugins/DovahHub.dll', ascii('\\src\\DovahHub\\src\\Hub.cpp')], ['SKSE/Plugins/DovahHub.pdb', clean], ['DovahHub.esp', ascii('K:\\Development\\not scanned')]]);
@@ -94,6 +96,8 @@ try {
     ['xmake\'s real package folder, as UTF-16', wide('K:\\xmake-global\\DovahHub\\packages\\s\\spdlog\\x.h'), 'SKSE/Plugins/DovahHub.pdb'],
     ['another mod\'s layout', ascii('W:\\src\\Keepsakes\\build\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
     ['a drive root outside the layout', ascii('V:\\build\\.objs\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
+    ['a package object built outside the layout', ascii('V:\\cache\\2611\\s\\spdlog\\v1.16.0\\source\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
+    ['a real folder after a command-line option', ascii(' /PATHMAP:K:\\Development\\DovahHub=\\src\\DovahHub'), 'SKSE/Plugins/DovahHub.pdb'],
     ['a user folder', ascii('C:\\Users\\someone\\AppData\\Local\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
   ]) {
     result = scanZip(make('hit.zip', [[entry, Buffer.concat([clean, bytes])]]));

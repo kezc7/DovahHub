@@ -41,6 +41,8 @@ def roots(data):
             text = match.group().decode(encoding, 'replace')
             if not FIRST.match(text[3:]):
                 continue
+            # On a command line a path ends at a quote, or at the '=' of an option like /PATHMAP:<from>=<to>.
+            text = re.split(r'["=;]', text, maxsplit=1)[0]
             parts = [part for part in re.split(r'[\\/]+', text) if part]
             found['\\'.join(parts[:3])] += 1
     return found
