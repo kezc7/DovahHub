@@ -33,8 +33,8 @@ num('kCallOffsetVR');
   assert(line > 0 && line < install.indexOf('HasIds('), 'the game and its relocations are logged first');
 }
 
-const library = process.env.DOVAH_ADDRESS_LIBRARY ||
-  '<modlist>/mods/Address Library for SKSE Plugins/SKSE/Plugins/versionlib-1-6-1170-0.bin';
+// AE 1.6.1170's library: CommonLibSSE-NG ships it in its tests, or name another with DOVAH_ADDRESS_LIBRARY.
+const library = process.env.DOVAH_ADDRESS_LIBRARY || path.join(__dirname, '..', 'lib', 'commonlibsse-ng', 'tests', 'REL', 'versionlib-1-6-1170-0.bin');
 if (!fs.existsSync(library)) {
   console.log('SKIP pump relocations: no address library at ' + library + ' (set DOVAH_ADDRESS_LIBRARY)');
   process.exit(0);
@@ -96,7 +96,7 @@ if (fs.existsSync(logs)) {
 }
 // SE 1.5.97's library (CommonLibSSE-NG ships one in its tests): both of SE's IDs are in it.
 let se = 'no SE 1.5.97 address library here';
-const seLibrary = process.env.DOVAH_ADDRESS_LIBRARY_SE || '<sdk folder>/CommonLibSSE-NG/tests/REL/version-1-5-97-0.bin';
+const seLibrary = process.env.DOVAH_ADDRESS_LIBRARY_SE || path.join(__dirname, '..', 'lib', 'commonlibsse-ng', 'tests', 'REL', 'version-1-5-97-0.bin');
 if (fs.existsSync(seLibrary)) {
   const seLib = load(seLibrary);
   const loopSE = num('kLoopIdSE'), updateSE = num('kUpdateIdSE');

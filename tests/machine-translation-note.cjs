@@ -13,5 +13,5 @@ for (const code of ['en', 'fr', 'de', 'it', 'es', 'pl', 'tr', 'zh-CN', 'ja', 'ko
 const catalog = context.window.DovahHubTranslations;
 assert.equal(catalog.source[key], english);
 for (const [code, entries] of Object.entries(catalog.locales)) assert(entries[key] && entries[key] !== english, code + ' has its own note');
-assert(fs.readFileSync('README.md', 'utf8').includes('Translations other than English are machine translations;'));
+assert(/the other languages are machine\s+translations/.test(fs.readFileSync('README.md', 'utf8')), 'the README says so, in the author\'s voice');
 console.log('PASS machine-translation note: under Language in all ten catalogues, and in the README');

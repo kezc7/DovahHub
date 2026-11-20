@@ -6,7 +6,7 @@
 const path = require('path');
 const vm = require('vm');
 const { execFileSync } = require('child_process');
-const PINNED = { DovahHeraldry: 'v0.4.38-beta', 'DovahHub Keepsakes': 'v0.1.19-beta', DovahStable: 'v0.3.35-beta' };
+const PINNED = { DovahHeraldry: 'v0.4.39-beta', 'DovahHub Keepsakes': 'v0.1.19-beta', DovahStable: 'v0.3.35-beta' };
 const sibling = name => path.resolve(__dirname, '../..', name);
 const git = (repo, args) => execFileSync('git', ['-C', sibling(repo)].concat(args), { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const show = (repo, file) => git(repo, ['show', PINNED[repo] + ':' + file]);
@@ -40,7 +40,7 @@ async function check(fixtures) {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const until = async predicate => { for (let i = 0; i < 100; ++i) { if (predicate()) return; await wait(30); } throw new Error('Timed out: ' + predicate); };
   const show = route => document.querySelector('[data-route="' + route + '"]').click();
-  const requests = [], loads = [], rects = [];
+  const requests = [], loads = [], rects = [], calls = [];
   let autoArms = true, failModel = false;
   window.dovahhubGetArms = raw => {
     const request = JSON.parse(raw); requests.push(request);
@@ -59,6 +59,7 @@ async function check(fixtures) {
     values: { health: 300, stamina: 200, speed: 100, carry: 50, rideable: true }, saddlebagItems: 0, distanceKm: 0, generation: 1, perkChoices: 0, appraised: false };
   window.dovahhubModuleCall = raw => {
     const call = JSON.parse(raw), payload = call.payload || {};
+    calls.push(call.module + ':' + call.request);
     let reply = {};
     if (call.module === 'heraldry') {
       if (call.request === 'party') reply = { party: [{ self: true, key: 'player', name: 'You' }].concat(Array.from({ length: 20 }, (_, i) => ({ key: 'Skyrim.esm|0x' + (1000 + i).toString(16), name: 'Follower ' + (i + 1) + ' Longname' }))) };
@@ -134,5 +135,27 @@ async function check(fixtures) {
   await wait(400);
   verify(!document.querySelector('.ds-horse-model').classList.contains('is-ready') && getComputedStyle(document.querySelector('.ds-horse-model .portrait')).visibility === 'visible', 'a failed native preview keeps the illustrated horse and closes the cutout');
   show('module-heraldry');
+
+  // DHUB-139: an add-on's tab is only shown while DovahHub is on screen. Native says dovahhubClosed at every page load
+  // while it's closed, and the last tab is put back then: the add-on hears nothing and asks nothing. The next open tells
+  // it tabShown, and it asks for its data as it always has.
+  const asked = id => calls.filter(c => c.startsWith(id + ':'));
+  await wait(300);
+  window.dovahhubClosed();
+  calls.length = 0;
+  show('module-keepsakes'); await wait(300);
+  verify(!asked('keepsakes').length, 'closed: Keepsakes put on screen asks nothing (' + calls.join(', ') + ')');
+  window.dovahhubOpening('');
+  await until(() => asked('keepsakes').length);
+  await until(() => document.querySelector('.dks__row'));
+  verify(true, 'the open: Keepsakes hears tabShown and refreshes (' + asked('keepsakes').join(', ') + ')');
+  window.dovahhubClosed();
+  calls.length = 0;
+  show('module-heraldry'); await wait(300);
+  verify(!asked('heraldry').length, 'closed: Heraldry put on screen asks nothing (' + calls.join(', ') + ')');
+  window.dovahhubOpening('');
+  await until(() => calls.includes('heraldry:party') && calls.includes('heraldry:state'));
+  await until(() => document.querySelectorAll('[data-dher-who]').length === 21);
+  verify(true, 'the open: Heraldry hears tabShown and loads its party and arms (' + asked('heraldry').join(', ') + ')');
   return checks;
 }

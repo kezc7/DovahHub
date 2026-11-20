@@ -1,4 +1,4 @@
-// DHUB-68: the reads agreed with DovahHub Keepsakes (DovahSuite PO\DKS-HUB-API.md), appended to the table in
+// DHUB-68: the reads agreed with DovahHub Keepsakes (its API notes), appended to the table in
 // the agreed order behind HasKeepsakes (0.97.0). Game thread only; keys in the API's form; a portrait is only
 // ever a picture DovahHub already saved, never a render or a copy of live 3D (DHUB-49).
 const fs = require('node:fs'), assert = require('node:assert/strict');

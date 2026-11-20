@@ -15,10 +15,10 @@ assert(/zip-allowlist\.txt \$zip\s*if \(\$LASTEXITCODE -ne 0\) \{\s*Remove-Item 
 const pack = fs.readFileSync('scripts/package.ps1', 'utf8');
 assert(pack.includes("'..\\THIRD_PARTY_NOTICES.txt') -Destination (Join-Path $outputRoot 'SKSE\\Plugins\\DovahHub-THIRD_PARTY_NOTICES.txt')"), 'the third-party notices are packaged');
 const notices = fs.readFileSync('THIRD_PARTY_NOTICES.txt', 'utf8');
-for (const name of ['CommonLibSSE-NG', 'nlohmann/json', 'miniz', 'cpp-httplib', 'Magelight UI API header', 'spdlog', 'DirectXTK', 'DirectXMath']) {
+for (const name of ['CommonLibSSE-NG', 'nlohmann/json', 'miniz', 'cpp-httplib', 'Magelight UI API header', 'Meridian UI API headers', 'spdlog', 'DirectXTK', 'DirectXMath']) {
   assert(new RegExp('-{78}\\r?\\n\\r?\\n' + name.replace(/[/.]/g, '\\$&') + '\\r?\\n').test(notices), name + ' has its section');
 }
-assert.equal((notices.match(/Permission is hereby granted/g) || []).length, 8, 'each MIT licence in full');
+assert.equal((notices.match(/Permission is hereby granted/g) || []).length, 9, 'each MIT licence in full');
 // TEAM-RULES: the CommonLibSSE-NG licence is the one of the commit DovahHub is built against (the submodule's pin),
 // named, and quoted exactly. A new pin fails this until the notices are made again from it.
 const pin = spawnSync('git', ['ls-tree', 'HEAD', 'lib/commonlibsse-ng'], { encoding: 'utf8' }).stdout.split(/\s+/)[2];
