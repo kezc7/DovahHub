@@ -9,7 +9,7 @@ const release = fs.readFileSync('scripts/release.ps1', 'utf8');
 const pack = fs.readFileSync('scripts/package.ps1', 'utf8');
 // The six folders, set before anything is configured or built, and never under the user's folder.
 const six = ['XMAKE_GLOBALDIR', 'XMAKE_PKG_INSTALLDIR', 'XMAKE_PKG_CACHEDIR', 'XMAKE_TMPDIR', 'TMP', 'TEMP'];
-const configure = release.indexOf('xmake f -P $root -y');
+const configure = release.indexOf('xmake f -P $buildRoot -y');
 assert(configure > 0, 'the release configures xmake itself');
 for (const name of six) {
   const at = release.search(new RegExp('\\$env:' + name + ' = '));
@@ -21,14 +21,14 @@ assert(/\$env:TMP = \$buildTemp/.test(release) && /\$env:TEMP = \$buildTemp/.tes
 assert(/StartsWith\(\$userHome, \[StringComparison\]::OrdinalIgnoreCase\)[\s\S]{0,200}throw "The build must not run from, or keep xmake's packages in, the user's own folder/.test(release),
   'a global folder (or a repository) under the user\'s folder stops the build');
 // TEAM-RULES: Visual Studio 2022 only, and the DLL's linker checked before anything is zipped.
-assert(/xmake f -P \$root -y [^\n]*--vs=2022 /.test(release), 'configured for Visual Studio 2022');
+assert(/xmake f -P \$buildRoot -y [^\n]*--vs=2022 /.test(release), 'configured for Visual Studio 2022');
 assert(/\$linkerMajor -ne 14 -or \$linkerMinor -lt 40 -or \$linkerMinor -gt 49\) \{\s*throw/.test(release) && release.indexOf('$linkerMajor') < release.indexOf('Write-ReleaseZip $stage $zip'), 'a DLL not linked by MSVC 14.4x is never zipped');
-assert(/xmake f -P \$root[^\n]*\n[\s\S]{0,900}xmake clean -P \$root[\s\S]{0,600}xmake build -P \$root -y -j 6/.test(release), 'configured, cleaned, then built');
+assert(/xmake f -P \$buildRoot[^\n]*\n[\s\S]{0,1100}xmake clean -P \$buildRoot[\s\S]{0,800}xmake build -P \$buildRoot -y -j 6/.test(release), 'configured, cleaned, then built');
 // TEAM-RULES: the lock file is never rewritten silently: committed before the configure, unchanged after it and after
 // the build, or the release stops.
 assert(!/git checkout -- xmake-requires\.lock/.test(release), 'the lock is never restored silently');
 assert.equal((release.match(/git -C \$root diff --quiet -- xmake-requires\.lock\s*if \(\$LASTEXITCODE -ne 0\) \{\s*throw/g) || []).length, 3, 'checked before and after the configure, and after the build');
-assert(release.indexOf('diff --quiet -- xmake-requires.lock') < release.indexOf('xmake f -P $root -y'), 'the first check comes before the configure');
+assert(release.indexOf('diff --quiet -- xmake-requires.lock') < release.indexOf('xmake f -P $buildRoot -y'), 'the first check comes before the configure');
 // TEAM-RULES: every object Visual Studio 2022's, by the DLL's Rich header, before anything is zipped.
 const rich = release.indexOf("python -I tools/rich-header.py (Join-Path $stage 'SKSE\\Plugins\\DovahHub.dll') --below 35700");
 assert(rich > 0 && rich < release.indexOf('Write-ReleaseZip $stage $zip') && /--below 35700\s*if \(\$LASTEXITCODE -ne 0\) \{\s*throw/.test(release), 'an object from VS 2026 (or no Rich header) stops the release before the zip');

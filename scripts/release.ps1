@@ -1,6 +1,6 @@
 # Builds the release DLL from clean, packages it and zips it as dist\DovahHub-v<version>.zip, then checks that the
-# packaged DLL's FileVersion and ProductVersion are the version in xmake.lua, and that no zip entry names a user
-# folder or the user who built it.
+# packaged DLL's FileVersion and ProductVersion are the version in xmake.lua, that no zip entry names a user
+# folder or the user who built it, and that the DLL and its PDB name no folder on the machine that built them.
 # -RepackOnly zips the existing dist\DovahHub-v<version> folder again without building, so the DLL stays the same.
 param([switch]$RepackOnly)
 $ErrorActionPreference = 'Stop'
@@ -20,16 +20,62 @@ $userHome = [IO.Path]::GetFullPath($env:USERPROFILE).TrimEnd('\') + '\'
 if (($globalDir.TrimEnd('\') + '\').StartsWith($userHome, [StringComparison]::OrdinalIgnoreCase) -or $root.StartsWith($userHome, [StringComparison]::OrdinalIgnoreCase)) {
     throw "The build must not run from, or keep xmake's packages in, the user's own folder: its path would end up in the DLL"
 }
+New-Item -ItemType Directory -Force -Path $globalDir, (Join-Path $globalDir 'packages'), (Join-Path $globalDir 'cache'), (Join-Path $globalDir 'tmp') | Out-Null
+
+# DHUB-142 (TEAM-RULES): the DLL and its PDB name no folder on this machine. The compiler records every source and
+# header it read (the log macros' file names are in the DLL itself), and the linker records its own folder, its command
+# line and every object and library by full path, so the release builds through two drives made for it: $repoDrive is
+# the repository and $pkgDrive is xmake's global folder. MSVC's linker has no option that rewrites the paths it records
+# (its /PATHMAP renames its working folder and nothing else), so they read $repoDrive\build\... and
+# $pkgDrive\packages\..., the repository's and the package folder's own layout. The compiler's path map
+# (/experimental:deterministic /pathmap) then writes the sources as \src\DovahHub\... and the packages' headers as
+# \pkgs\...; only the source folders are mapped, because cl opens its /Fd and /Fp files under the mapped name, and the
+# build folder's would not exist. /PDBALTPATH:%_PDB% has the DLL name its debug file without a folder. The letters
+# are fixed, so the paths are the same in every release: a letter already in use for anything else stops the release.
+$repoDrive = 'W:'
+$pkgDrive = 'V:'
+$mounted = @()
+function Get-SubstTarget([string]$Drive) {
+    foreach ($line in @(subst)) {
+        if ($line -match '^([A-Z]):\\: => (.+)$' -and "$($Matches[1]):" -eq $Drive.ToUpperInvariant()) {
+            return $Matches[2]
+        }
+    }
+    return $null
+}
+function Mount-BuildDrive([string]$Drive, [string]$Target) {
+    $current = Get-SubstTarget $Drive
+    if ($current) {
+        if ($current.TrimEnd('\') -ne $Target.TrimEnd('\')) {
+            throw "$Drive is already a drive for $current; the release needs it for $Target (subst $Drive /d frees it)"
+        }
+        return $false
+    }
+    if (Test-Path -LiteralPath "$Drive\") {
+        throw "$Drive is in use; the release builds through it (DHUB-142)"
+    }
+    subst $Drive $Target
+    if ($LASTEXITCODE -ne 0) {
+        throw "subst $Drive $Target failed ($LASTEXITCODE)"
+    }
+    return $true
+}
+$buildRoot = "$repoDrive\"
+$neutralFlags = @{
+    cx = "/experimental:deterministic /pathmap:$repoDrive\src=\src\DovahHub\src /pathmap:$repoDrive\lib=\src\DovahHub\lib /pathmap:$repoDrive\build\.gens=\src\DovahHub\build\.gens /pathmap:$pkgDrive\packages=\pkgs"
+    sh = "/PDBALTPATH:%_PDB% /EXPERIMENTAL:DETERMINISTIC /PATHMAP:$repoDrive\=\src\DovahHub\"
+}
+
 # xmake keeps installed packages and their cache apart from its global folder (under the user's local app data by
-# default), and the compiler and linker write temporary files whose paths are recorded too. All of them go here.
+# default), and the compiler and linker write temporary files whose paths are recorded too. All of them go there, by
+# way of $pkgDrive.
 $env:XMAKE_GLOBALDIR = $globalDir
-$env:XMAKE_PKG_INSTALLDIR = Join-Path $globalDir 'packages'
-$env:XMAKE_PKG_CACHEDIR = Join-Path $globalDir 'cache'
-$buildTemp = Join-Path $globalDir 'tmp'
+$env:XMAKE_PKG_INSTALLDIR = "$pkgDrive\packages"
+$env:XMAKE_PKG_CACHEDIR = "$pkgDrive\cache"
+$buildTemp = "$pkgDrive\tmp"
 $env:XMAKE_TMPDIR = $buildTemp
 $env:TMP = $buildTemp
 $env:TEMP = $buildTemp
-New-Item -ItemType Directory -Force -Path $globalDir, $env:XMAKE_PKG_INSTALLDIR, $env:XMAKE_PKG_CACHEDIR, $buildTemp | Out-Null
 # TEAM-RULES: with NoDefaultCurrentDirectoryInExePath set, DirectXTK's package build can't find its own
 # CompileShaders.cmd, and installing the packages fails (directxtk, and spdlog with it) with an empty log.
 Remove-Item Env:NoDefaultCurrentDirectoryInExePath -ErrorAction SilentlyContinue
@@ -74,6 +120,9 @@ function Write-ReleaseZip([string]$Folder, [string]$Zip) {
 
 Push-Location $root
 try {
+    if (Mount-BuildDrive $repoDrive $root) { $mounted += $repoDrive }
+    if (Mount-BuildDrive $pkgDrive $globalDir) { $mounted += $pkgDrive }
+    "Build drives: $repoDrive = the repository, $pkgDrive = $globalDir"
     $version = [regex]::Match((Get-Content -Raw 'xmake.lua'), "set_version\('([^']+)'\)").Groups[1].Value
     if (!$version) {
         throw 'No set_version in xmake.lua'
@@ -100,25 +149,35 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw "xmake-requires.lock has uncommitted changes: review them (git diff xmake-requires.lock) and commit or restore them before releasing"
         }
-        xmake f -P $root -y -p windows -a x64 -m release --vs=2022 --skyrim_ae=y --skyrim_se=n --skyrim_vr=n
-        if ($LASTEXITCODE -ne 0) {
-            throw "xmake configuration failed ($LASTEXITCODE)"
+        # DHUB-142: xmake runs from $repoDrive, so the compiler and the linker work there.
+        Push-Location $buildRoot
+        xmake f -P $buildRoot -y -p windows -a x64 -m release --vs=2022 --skyrim_ae=y --skyrim_se=n --skyrim_vr=n "--cxflags=$($neutralFlags.cx)" "--shflags=$($neutralFlags.sh)"
+        $configured = $LASTEXITCODE
+        Pop-Location
+        if ($configured -ne 0) {
+            throw "xmake configuration failed ($configured)"
         }
         git -C $root diff --quiet -- xmake-requires.lock
         if ($LASTEXITCODE -ne 0) {
             throw "xmake-requires.lock changed during the configure: review the change (git diff xmake-requires.lock) and commit or restore it before releasing"
         }
         Assert-NoWorktree -Path (Join-Path $root 'build') -Repo $root
-        xmake clean -P $root
-        if ($LASTEXITCODE -ne 0) {
-            throw "xmake clean failed ($LASTEXITCODE)"
+        Push-Location $buildRoot
+        xmake clean -P $buildRoot
+        $cleaned = $LASTEXITCODE
+        Pop-Location
+        if ($cleaned -ne 0) {
+            throw "xmake clean failed ($cleaned)"
         }
         # xmake writes the version resource only when the generated .rc is missing, so an old one keeps an
         # old FileVersion through rebuilds.
         Get-ChildItem -Path 'build\.gens' -Recurse -Filter 'commonlib-plugin.rc' -ErrorAction SilentlyContinue | Remove-Item -Force
-        xmake build -P $root -y -j 6
-        if ($LASTEXITCODE -ne 0) {
-            throw "xmake build failed ($LASTEXITCODE)"
+        Push-Location $buildRoot
+        xmake build -P $buildRoot -y -j 6
+        $built = $LASTEXITCODE
+        Pop-Location
+        if ($built -ne 0) {
+            throw "xmake build failed ($built)"
         }
         git -C $root diff --quiet -- xmake-requires.lock
         if ($LASTEXITCODE -ne 0) {
@@ -126,9 +185,12 @@ try {
         }
 
         # The build runs it too; run it again here so a release never ships past a failed pump check.
-        xmake run -P $root dhub-pump-tests
-        if ($LASTEXITCODE -ne 0) {
-            throw "the game-thread pump's queue test failed ($LASTEXITCODE)"
+        Push-Location $buildRoot
+        xmake run -P $buildRoot dhub-pump-tests
+        $pumped = $LASTEXITCODE
+        Pop-Location
+        if ($pumped -ne 0) {
+            throw "the game-thread pump's queue test failed ($pumped)"
         }
 
         # DHUB-136 (TEAM-RULES): the release runs every test file in the repository. The native tests (tests\*.cpp) ran
@@ -192,6 +254,12 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "DovahHub.pdb is missing, unreadable, or not the debug file of the DovahHub.dll being released ($LASTEXITCODE)"
     }
+    # DHUB-142: and it still works as one: Windows' own symbol engine finds it beside the DLL by file name, takes it as
+    # an exact match, and turns an address inside SKSEPlugin_Load back into its name and its \src\DovahHub\ source line.
+    python -I tools/pdb-symbols.py (Join-Path $stage 'SKSE\Plugins\DovahHub.dll')
+    if ($LASTEXITCODE -ne 0) {
+        throw "DovahHub.pdb doesn't load beside DovahHub.dll as its debug file, or names no function or neutral source ($LASTEXITCODE)"
+    }
 
     $zip = "$stage.zip"
     Write-ReleaseZip $stage $zip
@@ -220,6 +288,13 @@ try {
         Remove-Item -LiteralPath $zip -Force
         throw "an entry in $zip names the build's user or a user folder, or the scan couldn't run ($LASTEXITCODE); the zip was deleted"
     }
+    # DHUB-142 (TEAM-RULES): no folder on this machine in the DLL or the PDB: every drive-letter path in them is the
+    # toolchain's, Microsoft's own build folders in its libraries, or on the two build drives.
+    python -I tools/pdb-paths.py --neutral $repoDrive --neutral $pkgDrive $zip
+    if ($LASTEXITCODE -ne 0) {
+        Remove-Item -LiteralPath $zip -Force
+        throw "DovahHub.dll or DovahHub.pdb in $zip names a folder on this machine, or the scan couldn't run ($LASTEXITCODE); the zip was deleted"
+    }
 
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $stage 'SKSE\Plugins\DovahHub.dll'))
     $file = '{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
@@ -236,4 +311,8 @@ try {
 }
 finally {
     Pop-Location
+    # Only the drives this run made.
+    foreach ($drive in $mounted) {
+        subst $drive /d
+    }
 }

@@ -14,7 +14,7 @@ const hub = xmake.slice(xmake.indexOf("target('DovahHub')"), xmake.indexOf("targ
 assert(/\n\s*set_symbols\('debug'\)/.test(hub), 'DovahHub builds with debug symbols, in release too');
 // Release mode's own optimisation and strip (/OPT:REF, /OPT:ICF) stay: nothing overrides them.
 assert(!/set_optimize|set_strip|add_ldflags|add_shflags|\/OPT:|\/INCREMENTAL/i.test(hub.replace(/--[^\n]*/g, '')), 'optimisation and the linker\'s REF and ICF are left to release mode');
-assert(/xmake f -P \$root -y [^\n]*-m release /.test(release), 'the release is still built in release mode');
+assert(/xmake f -P \$buildRoot -y [^\n]*-m release /.test(release), 'the release is still built in release mode');
 
 // package.ps1: the PDB is required and copied beside the DLL.
 assert(/\$pdb = Join-Path \$buildRoot 'DovahHub\.pdb'/.test(pack), 'package.ps1 takes the build\'s DovahHub.pdb');

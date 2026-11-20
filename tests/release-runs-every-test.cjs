@@ -21,7 +21,7 @@ for (const name of native) {
 }
 assert(/after_build\(function\(target\)\s*os\.execv\(target:targetfile\(\), arguments/.test(xmake), 'each native test runs after it is built');
 
-const build = release.indexOf('xmake build -P $root -y -j 6');
+const build = release.indexOf('xmake build -P $buildRoot -y -j 6');
 const sourceLoop = release.indexOf("Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*.cjs' -File");
 const browserLoop = release.indexOf("Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*-browser-check.js' -File");
 const zipped = release.indexOf('Write-ReleaseZip $stage $zip');

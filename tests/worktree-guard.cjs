@@ -18,7 +18,7 @@ for (const [name, text] of [['release.ps1', release], ['package.ps1', pack]]) {
   assert(!/worktree (prune|remove)/.test(text), name + ' never prunes or removes a worktree');
   assert(!/Remove-Item[^\n]*output/i.test(text), name + ' never deletes output\\');
 }
-assert(/Assert-NoWorktree -Path \(Join-Path \$root 'build'\) -Repo \$root\s*xmake clean -P \$root/.test(release), 'build\\ is checked before xmake clean');
+assert(/Assert-NoWorktree -Path \(Join-Path \$root 'build'\) -Repo \$root\s*Push-Location \$buildRoot\s*xmake clean -P \$buildRoot/.test(release), 'build\\ is checked before xmake clean');
 
 const ask = target => {
   const script = ". './scripts/worktree-guard.ps1'; try { Assert-NoWorktree -Path '" + target.replace(/'/g, "''") + "' -Repo '.'; 'OK' } catch { 'REFUSED: ' + $_.Exception.Message }";
