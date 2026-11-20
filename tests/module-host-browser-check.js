@@ -364,13 +364,25 @@ async function main() {
     let id = 0;
     const waiting = new Map();
     const errors = [];
+    // DHUB-139: only the page's own scripts fail a check. Edge's built-in extensions run in worlds of their own in the
+    // page, and around a reload one can throw "Could not establish connection. Receiving end does not exist."; that's
+    // reported, not counted. A context not yet seen counts as the page's.
+    const elsewhere = new Set();
+    const ignored = [];
     const listeners = new Set();
     const onEvent = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
     ws.addEventListener('message', (m) => {
       const d = JSON.parse(m.data);
       if (d.id && waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); }
       if (d.method) listeners.forEach((fn) => fn(d));
-      if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception ? d.params.exceptionDetails.exception.description : d.params.exceptionDetails.text);
+      if (d.method === 'Runtime.executionContextCreated' && d.params.context.auxData && d.params.context.auxData.isDefault === false) elsewhere.add(d.params.context.id);
+      if (d.method === 'Runtime.exceptionThrown') {
+        const details = d.params.exceptionDetails;
+        const text = details.exception ? details.exception.description : details.text;
+        const frame = details.stackTrace && details.stackTrace.callFrames && details.stackTrace.callFrames[0];
+        const url = String(details.url || (frame && frame.url) || '');
+        (elsewhere.has(details.executionContextId) || /^(chrome-)?extension:\/\//.test(url) ? ignored : errors).push(text);
+      }
     });
     const send = (method, params = {}) => new Promise((resolve) => { const n = ++id; waiting.set(n, resolve); ws.send(JSON.stringify({ id: n, method, params })); });
     const run = async (body) => {
@@ -408,6 +420,7 @@ async function main() {
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(shotPath, Buffer.from(shot.result.data, 'base64'));
     }
+    if (ignored.length) console.log('note: not from the page itself, not counted: ' + ignored.join(' | '));
     if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
     console.log('PASS ' + (checkFile ? path.basename(checkFile) : 'module host page') + ': ' + checks.length + ' checks (simulated native)');
     ws.close();
