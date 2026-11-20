@@ -1533,7 +1533,7 @@
             if (a_ok) reply["path"] = path;
             else reply["reason"] = std::string(a_reason);
             DovahHub::Core::RunScript("window.dovahhubModuleCaptureReply && window.dovahhubModuleCaptureReply(" +
-                                      EscapeJavaScriptString(a_request.moduleToken) + "," + reply.dump() + ");");
+                                      EscapeJavaScriptString(a_request.moduleToken) + "," + reply.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");");
         }
     }
 

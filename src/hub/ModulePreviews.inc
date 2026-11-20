@@ -328,14 +328,14 @@
         const auto token = root.value("token", std::string{});
         const auto module = root.value("module", std::string{});
         if (token.empty() || token.size() > 80) return;
-        const auto spec = root.contains("spec") ? root["spec"].dump() : std::string("{}");
+        const auto spec = root.contains("spec") ? root["spec"].dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : std::string("{}");
         DovahHub::GameThread::Defer([token, module, spec]() {
             std::uint32_t handle = 0;
             DOVAHHUB_API::Result result = DOVAHHUB_API::Result::InvalidModule;
             if (DovahHub::ModuleHost::HasModule(module)) result = RequestModulePreview(module, spec, handle);
             const nlohmann::json reply = { { "handle", handle }, { "result", static_cast<int>(result) } };
             DovahHub::Core::RunScript("window.dovahhubModulePreviewReply && window.dovahhubModulePreviewReply(" + EscapeJavaScriptString(token) + "," +
-                                      reply.dump() + ");");
+                                      reply.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");");
         });
     }
 
@@ -357,7 +357,7 @@
             if (result != DOVAHHUB_API::Result::Ok) {
                 const nlohmann::json reply = { { "status", "failed" }, { "reason", PreviewResultName(result) } };
                 DovahHub::Core::RunScript("window.dovahhubModuleCaptureReply && window.dovahhubModuleCaptureReply(" + EscapeJavaScriptString(token) +
-                                          "," + reply.dump() + ");");
+                                          "," + reply.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");");
             }
         });
     }

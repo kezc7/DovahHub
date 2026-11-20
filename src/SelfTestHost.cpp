@@ -186,7 +186,7 @@ namespace DovahHub::SelfTestHost
         {
             const Json run{ { "runId", a_runId }, { "lang", Core::LanguageCode() }, { "host", std::string(Plugin::VERSION_TEXT) },
                             { "hubOpen", ModuleHost::IsOpen() } };
-            return run.dump();
+            return run.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         }
 
         void HostStart(const char* a_runJson, void*)

@@ -37,7 +37,7 @@ namespace DovahHub::Family
         void TellModules(const char* reason)
         {
             logger::info("DovahHub: family changed ({}); modules told", reason);
-            DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgFamilyChanged, Json({{"reason",reason}}).dump());
+            DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgFamilyChanged, Json({{"reason",reason}}).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
         }
 
         std::string Lower(std::string_view value)

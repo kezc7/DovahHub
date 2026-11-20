@@ -304,7 +304,7 @@ namespace DovahHub::Scrapbook
         const std::lock_guard lock{ mutex };
         Json list = Json::object();
         for (const auto& [id, file] : photos) list[std::to_string(id)] = file;
-        const auto text = Json{ { "v", kVersion }, { "token", token }, { "enabled", enabled }, { "photos", std::move(list) } }.dump();
+        const auto text = Json{ { "v", kVersion }, { "token", token }, { "enabled", enabled }, { "photos", std::move(list) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         if (!intfc->OpenRecord(kRecord, kVersion) || !intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
             logger::error("DovahHub: scrapbook co-save write failed");
         }

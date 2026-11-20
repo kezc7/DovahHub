@@ -185,7 +185,7 @@ namespace DovahHub::Modules
                 action.quick = row.value("quick", true);
                 if (row.contains("payload")) {
                     if (!row["payload"].is_object()) return std::nullopt;
-                    action.payload = row["payload"].dump();
+                    action.payload = row["payload"].dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                     if (action.payload.size() > 2048) return std::nullopt;
                 }
                 out.actions.push_back(std::move(action));
@@ -314,7 +314,7 @@ namespace DovahHub::Modules
         if (a_module == 0 || it == modules_.end()) {
             return Result::InvalidModule;
         }
-        it->settings = schema.dump();
+        it->settings = schema.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         // A status whose setting is gone goes with it.
         for (auto status = it->statuses.begin(); status != it->statuses.end();) {
             const bool kept = std::any_of(schema["settings"].begin(), schema["settings"].end(), [&](const nlohmann::json& a_setting) {

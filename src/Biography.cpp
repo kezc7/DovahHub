@@ -361,7 +361,7 @@ namespace DovahHub::Biography
         const auto select=[&](const Json& source) {
             for(const auto& row:source) {
                 if(row.value("hidden",false) && search.empty()) continue;
-                if(!search.empty() && lower(row.dump()).find(search)==std::string::npos) continue;
+                if(!search.empty() && lower(row.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)).find(search)==std::string::npos) continue;
                 if(view=="timeline" && category && !(row.value("category",CategoryOf(row.value("kind",std::string{})))&category)) continue;
                 filtered.push_back(&row);
             }

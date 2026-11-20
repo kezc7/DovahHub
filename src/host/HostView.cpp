@@ -3,8 +3,12 @@
 #include "host/HostView.h"
 #include "host/PrismaUI_API.h"
 
+#include <array>
+#include <exception>
 #include <mutex>
+#include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace Host::View
 {
@@ -30,6 +34,32 @@ namespace Host::View
                 callback(a_view);
             }
         }
+
+        // DHUB-140: PrismaUI calls a listener on its own thread with only the argument, so each listener gets a slot
+        // of its own: a thunk that calls it and logs and drops anything it throws, so nothing escapes into PrismaUI.
+        constexpr std::size_t kListenerSlots = 256;
+        std::array<ListenerCallback, kListenerSlots> g_slotCallbacks{};
+        std::array<std::string, kListenerSlots> g_slotNames;
+        std::size_t g_slotsUsed = 0;  // registration happens once, on one thread
+
+        template <std::size_t I>
+        void SafeListener(const char* a_argument)
+        {
+            try {
+                g_slotCallbacks[I](a_argument);
+            } catch (const std::exception& e) {
+                logger::error("DovahHub: page call {} failed and was dropped: {}", g_slotNames[I], e.what());
+            } catch (...) {
+                logger::error("DovahHub: page call {} failed and was dropped", g_slotNames[I]);
+            }
+        }
+
+        template <std::size_t... I>
+        constexpr std::array<ListenerCallback, sizeof...(I)> MakeSafeListeners(std::index_sequence<I...>)
+        {
+            return { &SafeListener<I>... };
+        }
+        constexpr auto kSafeListeners = MakeSafeListeners(std::make_index_sequence<kListenerSlots>{});
 
         ConsoleCallback g_consoleCallback = nullptr;
 
@@ -91,7 +121,15 @@ namespace Host::View
                 if (!IsValid(a_view) || !a_name || !a_callback) {
                     return false;
                 }
-                _prisma->RegisterJSListener(a_view, a_name, a_callback);
+                auto callback = a_callback;
+                if (g_slotsUsed < kListenerSlots) {
+                    g_slotCallbacks[g_slotsUsed] = a_callback;
+                    g_slotNames[g_slotsUsed] = a_name;
+                    callback = kSafeListeners[g_slotsUsed++];
+                } else {
+                    logger::warn("DovahHub: no guarded slot left for listener {}; registered as it is", a_name);
+                }
+                _prisma->RegisterJSListener(a_view, a_name, callback);
                 return true;
             }
 

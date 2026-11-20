@@ -204,7 +204,7 @@ namespace DovahHub::Core
         {
             a_request["epoch"] = DovahHub::PlayerOutfits::Epoch();
             g_playerReply = {};
-            DovahHub::PlayerOutfits::Change(a_request.dump(), PlayerOutfitInventoryBusy, a_notify);
+            DovahHub::PlayerOutfits::Change(a_request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), PlayerOutfitInventoryBusy, a_notify);
             return g_playerReply;
         }
 
@@ -543,7 +543,7 @@ namespace DovahHub::Core
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player || !player->Is3DLoaded()) {
             add("features", false, "no save is loaded", true);
-            return Json{ { "steps", std::move(steps) } }.dump();
+            return Json{ { "steps", std::move(steps) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         }
 
         // Loadouts (DHUB-91/92): the co-save record reads back the same; one DovahWheel slice per loadout (DHUB-93).

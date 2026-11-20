@@ -531,7 +531,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 // The bridge and what it needs: the session token and the calls it may make.
                 // DHUB-102: whether this device may act, so the Now page greys its quick actions when it can't.
                 const Json config{ { "token", Token() }, { "calls", BrowserCalls() }, { "canAct", Identify(a_req).actions } };
-                const auto inject = "<script>window.__dovahhubWeb=" + config.dump() + ";</script><script src=\"web-bridge.js\"></script>";
+                const auto inject = "<script>window.__dovahhubWeb=" + config.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ";</script><script src=\"web-bridge.js\"></script>";
                 const auto head = content.find("<head>");
                 content.insert(head == std::string::npos ? 0 : head + 6, inject);
             }
@@ -737,7 +737,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                     call["origin"] = "remote";
                     call["actions"] = caller.actions;
                     call["device"] = caller.name;
-                    payload = call.dump();
+                    payload = call.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 }
                 // DHUB-102: a device's call that changes something waits for the game to allow it.
                 if (!caller.local && !kBrowserReads.contains(name) && hooks.remoteCall) {

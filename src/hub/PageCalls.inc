@@ -59,7 +59,7 @@
             const auto parsed = nlohmann::json::parse(wardrobe, nullptr, false);
             const auto ranks = read(GetPortraitDirectory() / "ranks.txt");
             // Merged into what the save already has; the save's own choices win (CharacterChoices.h).
-            const auto merged = DovahHub::CharacterChoices::MergeLegacy(SaveChoices(), { parsed.is_object() ? parsed.dump() : "{}", ranks });
+            const auto merged = DovahHub::CharacterChoices::MergeLegacy(SaveChoices(), { parsed.is_object() ? parsed.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : "{}", ranks });
             const auto imported = DovahHub::CharacterChoices::Encode(merged.state);
             DovahHub::CharacterChoices::State choices;
             if (!imported || !DovahHub::CharacterChoices::Decode(*imported, 1, choices)) {
@@ -260,7 +260,7 @@
             return;
         }
         const nlohmann::json result{ { "ok", a_ok }, { "message", a_message } };
-        const std::string script = "window.dovahhubWardrobeResult && window.dovahhubWardrobeResult(" + result.dump() + ");";
+        const std::string script = "window.dovahhubWardrobeResult && window.dovahhubWardrobeResult(" + result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
     }
 
@@ -341,7 +341,7 @@
                 return;
             }
             const nlohmann::json result{ { "q", query }, { "wigs", wigs }, { "total", total }, { "items", items } };
-            const std::string script = "window.dovahhubWardrobeSearchResults && window.dovahhubWardrobeSearchResults(" + result.dump() + ");";
+            const std::string script = "window.dovahhubWardrobeSearchResults && window.dovahhubWardrobeSearchResults(" + result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
             g_viewApi->ExecuteJavaScript(g_view, script.c_str());
         });
     }
@@ -463,7 +463,7 @@
             }
             result["refId"] = static_cast<std::uint32_t>(refId);
             if (g_viewApi && g_viewApi->IsValid(g_view)) {
-                const std::string script = "window.dovahhubDismissResult && window.dovahhubDismissResult(" + result.dump() + ");";
+                const std::string script = "window.dovahhubDismissResult && window.dovahhubDismissResult(" + result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
                 g_viewApi->ExecuteJavaScript(g_view, script.c_str());
             }
             std::thread([]() {

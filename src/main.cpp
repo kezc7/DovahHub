@@ -365,7 +365,7 @@ namespace
                     nlohmann::json result = { { "ok", error.empty() },
                         { "message", error.empty() ? "Homes list updated. Save your game to keep this choice." : error } };
                     if (submitted.is_object() && submitted.contains("epoch")) result["epoch"] = submitted["epoch"];
-                    const auto resultScript = "window.dovahhubHomesResult && window.dovahhubHomesResult(" + result.dump() + ");";
+                    const auto resultScript = "window.dovahhubHomesResult && window.dovahhubHomesResult(" + result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
                     g_viewApi->ExecuteJavaScript(g_view, resultScript.c_str());
                     if (error.empty()) {
                         const auto data = DovahHub::Homes::Snapshot();

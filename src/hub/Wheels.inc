@@ -235,7 +235,7 @@
             state["message"] = a_message;
             state["ok"] = a_ok;
         }
-        const std::string script = "window.dovahhubSetWheels && window.dovahhubSetWheels(" + state.dump() + ");";
+        const std::string script = "window.dovahhubSetWheels && window.dovahhubSetWheels(" + state.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
     }
 

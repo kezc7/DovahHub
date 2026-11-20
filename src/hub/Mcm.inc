@@ -557,7 +557,7 @@
         nlohmann::json payload = a_dialog;
         payload["id"] = slot;
         payload["index"] = index;
-        SendMcmScript("window.dovahhubModDialog && window.dovahhubModDialog(" + payload.dump() + ");");
+        SendMcmScript("window.dovahhubModDialog && window.dovahhubModDialog(" + payload.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");");
     }
 
     // Page: {id, index, action, value?, text?}. action is select, default,

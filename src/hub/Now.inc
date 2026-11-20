@@ -171,7 +171,7 @@
                 titles[module.id] = section->second;
                 if (!sections.ShouldAsk(module.id, now)) continue;
                 const Json ask{ { "tab", "now" }, { "language", DovahHub::Core::LanguageCode() } };
-                const auto payload = ask.dump();
+                const auto payload = ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 const char* raw = module.onRequest("section", payload.c_str(), module.user);
                 const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxSettingsBytes)), nullptr, false) : Json();
                 Json rows = Json();
@@ -182,7 +182,7 @@
                         const auto label = row.value("label", std::string()).substr(0, 40);
                         if (label.empty()) continue;
                         const auto& value = row.contains("value") ? row["value"] : Json();
-                        rows.push_back({ { "label", label }, { "value", (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump() : std::string()).substr(0, 120) } });
+                        rows.push_back({ { "label", label }, { "value", (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : std::string()).substr(0, 120) } });
                     }
                 }
                 sections.Answer(module.id, rows, now);

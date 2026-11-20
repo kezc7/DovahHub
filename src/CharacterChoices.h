@@ -21,7 +21,7 @@ inline bool Decode(std::string_view text, std::uint32_t version, State& output) 
     for (const auto* field : {"assignments", "situations", "wigs", "hair"})
         if (wardrobe.contains(field) && !wardrobe[field].is_object()) return false;
     if (wardrobe.contains("outfits") && !wardrobe["outfits"].is_array()) return false;
-    State parsed{wardrobe.dump(), data["ranks"].get<std::string>()};
+    State parsed{wardrobe.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), data["ranks"].get<std::string>()};
     if (parsed.ranks.find('\0') != std::string::npos) return false;
     output = std::move(parsed);
     return true;
@@ -37,7 +37,7 @@ inline Merged MergeLegacy(const State& save, const State& legacy) {
     Merged out;
     auto wardrobe = Json::parse(save.wardrobe, nullptr, false);
     if (!wardrobe.is_object()) wardrobe = Json::object();
-    out.state = {wardrobe.dump(), save.ranks};
+    out.state = {wardrobe.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), save.ranks};
     const auto older = Json::parse(legacy.wardrobe, nullptr, false);
     std::set<std::string> added;
     if (older.is_object()) {
@@ -115,14 +115,14 @@ inline Merged MergeLegacy(const State& save, const State& legacy) {
         if (line.starts_with("#rank\t")) ++out.ranks; else added.insert(line.substr(0, line.find('\t')));
     }
     out.people = static_cast<int>(added.size());
-    out.state = {wardrobe.dump(), ranks};
+    out.state = {wardrobe.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), ranks};
     return out;
 }
 
 inline std::optional<std::string> Encode(const State& state) {
     const auto wardrobe = nlohmann::json::parse(state.wardrobe, nullptr, false);
     if (!wardrobe.is_object()) return std::nullopt;
-    auto text = nlohmann::json{{"wardrobe", wardrobe}, {"ranks", state.ranks}}.dump();
+    auto text = nlohmann::json{{"wardrobe", wardrobe}, {"ranks", state.ranks}}.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     State checked;
     if (!Decode(text, 1, checked)) return std::nullopt;
     return text;

@@ -142,7 +142,7 @@
             for (const auto& moment : a_moments) {
                 const Json json{ { "kind", moment.kind }, { "key", moment.key }, { "subject", moment.subject }, { "value", (std::min<std::int64_t>)(moment.value, 1000000) } };
                 std::string why;
-                auto read = DovahHub::Biography::ReadModuleMoment("ledger", json.dump(), &why);
+                auto read = DovahHub::Biography::ReadModuleMoment("ledger", json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), &why);
                 if (!read) {
                     logger::info("DovahHub: ledger story moment not told: {}", why);
                     continue;
@@ -358,7 +358,7 @@
                 const auto section = module.sections.find("ledger");
                 if (section == module.sections.end() || !module.onRequest) continue;
                 const Json ask{ { "tab", "ledger" }, { "language", DovahHub::Core::LanguageCode() } };
-                const auto payload = ask.dump();
+                const auto payload = ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 const char* raw = module.onRequest("section", payload.c_str(), module.user);
                 const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxSettingsBytes)), nullptr, false) : Json();
                 if (!reply.is_array()) continue;
@@ -499,7 +499,7 @@
             auto request = nlohmann::json::parse(payload, nullptr, false);
             if (!request.is_object()) request = nlohmann::json::object();
             request["action"] = "view";
-            LedgerImpl::Change(request.dump());
+            LedgerImpl::Change(request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
         });
     }
 

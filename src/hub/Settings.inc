@@ -659,7 +659,7 @@
                 { "running", DovahHub::Web::Running() }, { "problem", DovahHub::Web::Problem() },
                 { "addresses", DovahHub::Web::Addresses() }, { "browsers", DovahHub::Web::Clients() } };
             script += ",\"web\":";
-            script += web.dump();
+            script += web.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         }
         script += ",\"nativeItem3D\":";
         script += g_settings.nativeItem3D ? "true" : "false";

@@ -1331,7 +1331,7 @@ namespace DovahHub::ModuleHost
                     const auto field = [](const Json& a_row, const char* a_key, std::size_t a_max) {
                         if (!a_row.contains(a_key)) return std::string();
                         const auto& value = a_row[a_key];
-                        return (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump() : std::string()).substr(0, a_max);
+                        return (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : std::string()).substr(0, a_max);
                     };
                     for (const auto& row : reply) {
                         if (rows.size() >= 16 || !row.is_object()) {

@@ -435,7 +435,7 @@
                     afterOutfit = a_op;
                     const Json request{ { "action", "equip" }, { "id", loadout }, { "epoch", DovahHub::PlayerOutfits::Epoch() } };
                     // OutfitDone continues the loadout, whether the outfit is refused at once or goes on over a few frames.
-                    DovahHub::PlayerOutfits::Change(request.dump(), PlayerOutfitInventoryBusy, OutfitDone);
+                    DovahHub::PlayerOutfits::Change(request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), PlayerOutfitInventoryBusy, OutfitDone);
                     return;
                 }
                 break;

@@ -324,7 +324,7 @@
             script += ",\"lastLocation\":" + EscapeJavaScriptString(entry.lastLocation);
             if (!entry.raceKey.empty()) script += ",\"raceKey\":" + EscapeJavaScriptString(entry.raceKey);  // DHUB-108
             if (const auto it = damage.find(entry.race); it != damage.end()) {
-                script += ",\"damage\":" + DovahHub::BestiaryRaces::ToJson(it->second).dump();
+                script += ",\"damage\":" + DovahHub::BestiaryRaces::ToJson(it->second).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
             }
             script += '}';
         }

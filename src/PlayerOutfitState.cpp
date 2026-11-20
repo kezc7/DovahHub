@@ -105,7 +105,7 @@ namespace DovahHub::PlayerOutfits
         for(const auto& p:state.presets){Json pieces=Json::array();for(const auto& item:p.pieces)pieces.push_back(PieceJson(item));out["presets"].push_back({{"id",p.id},{"name",p.name},{"pieces",pieces}});}
         Json remembered=Json::array();for(const auto& item:state.automatic.remembered)remembered.push_back(PieceJson(item));
         out["auto"]={{"enabled",state.automatic.enabled},{"slots",state.automatic.slots},{"remembered",std::move(remembered)},{"wearing",state.automatic.wearing}};
-        return out.dump();
+        return out.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     }
     bool Decode(std::string_view text,State& state)
     {

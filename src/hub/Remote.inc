@@ -192,7 +192,7 @@
                 payload["origin"] = "remote";
                 payload["language"] = DovahHub::Core::LanguageCode();
                 const auto title = action->title;
-                Enqueue(title, device, [moduleId, requestName, title, body = payload.dump()]() {
+                Enqueue(title, device, [moduleId, requestName, title, body = payload.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)]() {
                     const auto found = DovahHub::Modules::Modules().Find(moduleId);
                     if (!found || !found->onRequest) return;
                     const char* raw = found->onRequest(requestName.c_str(), body.c_str(), found->user);

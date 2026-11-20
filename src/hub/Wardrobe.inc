@@ -344,7 +344,7 @@
         for (const auto& [person, colour] : g_wardrobe.hair) {
             root["hair"][person] = colour;
         }
-        SetSaveWardrobe(root.dump());
+        SetSaveWardrobe(root.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
         RebuildWardrobeAssigned();
     }
 
@@ -955,7 +955,7 @@
         static constexpr const char* kNames[] = { "everyday", "town", "home", "bed" };
         const nlohmann::json message{ { "actor", a_actor }, { "outfit", (std::max)(0, a_outfit) },
                                       { "situation", kNames[WardrobeLegacySituation(a_situation)] }, { "reason", a_reason } };
-        DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump());
+        DovahHub::ModuleHost::Dispatch(DOVAHHUB_API::kMsgOutfitChanged, message.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
     }
 
     // The player's: the same message, with which of the player's own outfits went on.

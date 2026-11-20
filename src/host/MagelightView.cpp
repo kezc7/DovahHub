@@ -48,10 +48,17 @@ namespace Host::View
             std::string argument;
         };
 
+        // DHUB-140: a page call that throws is logged and dropped; nothing escapes into the pump or the host.
         void RunOnGameThread(void* a_user)
         {
             std::unique_ptr<Call> call(static_cast<Call*>(a_user));
-            call->callback(call->argument.c_str());
+            try {
+                call->callback(call->argument.c_str());
+            } catch (const std::exception& e) {
+                logger::error("DovahHub: a page call failed and was dropped: {}", e.what());
+            } catch (...) {
+                logger::error("DovahHub: a page call failed and was dropped");
+            }
         }
 
         void Trampoline(ML::ViewId, const char* a_argument, void* a_user)

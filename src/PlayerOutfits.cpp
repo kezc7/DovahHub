@@ -194,7 +194,7 @@ namespace DovahHub::PlayerOutfits
             const bool remove=!plan.remove.empty();
             const auto index=remove ? plan.remove.front() : plan.equip.front();
             const auto& item=inventory.carried[index];
-            const std::string signature=std::string(remove ? "remove:" : "equip:")+PieceJson(item.piece).dump();
+            const std::string signature=std::string(remove ? "remove:" : "equip:")+PieceJson(item.piece).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
             if(++op->steps>static_cast<int>(kMaxPieces*2+1) || signature==op->previous) {
                 Complete(op,false,op->kind==OperationKind::Automatic,"The game refused an equipment change. Check your equipment; no items were created.");
                 return;

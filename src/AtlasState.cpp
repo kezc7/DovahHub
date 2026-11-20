@@ -145,6 +145,22 @@ namespace DovahHub::Atlas
             Grid(a_state, a_state.sessions.front());
             a_state.sessions.erase(a_state.sessions.begin());
         }
+        // DHUB-140: the open session alone over the cap (a very long session with no load). Its cells go into the grid,
+        // then its oldest legs, and if need be the oldest points of its first leg, give way down to nine tenths of the
+        // cap, so the record saved always loads (Decode refuses more than twice the cap) and this runs seldom.
+        if (PointCount(a_state) > kMaxPoints && !a_state.sessions.empty() && a_state.sessions.back().open) {
+            auto& open = a_state.sessions.back();
+            Grid(a_state, open);
+            constexpr std::size_t keep = kMaxPoints - kMaxPoints / 10;
+            while (PointCount(a_state) > keep && open.legs.size() > 1) {
+                open.legs.erase(open.legs.begin());
+            }
+            if (const auto total = PointCount(a_state); total > keep && !open.legs.empty()) {
+                auto& points = open.legs.front().points;
+                const auto drop = (std::min)(points.size(), total - keep);
+                points.erase(points.begin(), points.begin() + static_cast<std::ptrdiff_t>(drop));
+            }
+        }
     }
 
     void Kill(State& a_state, std::string_view a_world, float a_x, float a_y)

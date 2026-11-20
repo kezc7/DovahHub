@@ -92,7 +92,7 @@
             Json clean = DovahHub::MapLayers::Clean(Json());
             if (a_module.onRequest) {
                 const Json ask{ { "layer", a_layer }, { "worldspace", DovahHub::ApiKey(a_world) }, { "language", DovahHub::Core::LanguageCode() } };
-                const auto payload = ask.dump();
+                const auto payload = ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 const char* raw = a_module.onRequest("mapLayer", payload.c_str(), a_module.user);
                 const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)), nullptr, false) : Json();
                 clean = DovahHub::MapLayers::Clean(reply);
@@ -113,7 +113,7 @@
                 a_world = RootWorldKey(form->As<RE::TESWorldSpace>());  // Core::MapPinsJson made it DovahHub's key form
             }
             Json out = { { "worldspace", a_world.empty() ? std::string() : DovahHub::ApiKey(a_world) }, { "layers", Json::array() } };
-            if (a_world.empty()) return out.dump();
+            if (a_world.empty()) return out.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
             for (const auto& module : DovahHub::Modules::Modules().List()) {
                 for (const auto& [layer, title] : module.mapLayers) {
                     auto clean = Provider(module, layer, a_world, false);

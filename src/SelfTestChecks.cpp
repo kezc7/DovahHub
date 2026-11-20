@@ -108,7 +108,7 @@ namespace DovahHub::SelfTestChecks
             auto reply = std::make_shared<Json>();
             g.onPage = [answered, reply](const Json& a_reply) { *reply = a_reply; *answered = true; };
             const Json ask{ { "token", g.pageToken }, { "kind", a_kind }, { "lang", g.lang } };
-            Core::RunScript("window.dovahhubSelfTestAsk ? window.dovahhubSelfTestAsk(" + ask.dump() + ") : 0;");
+            Core::RunScript("window.dovahhubSelfTestAsk ? window.dovahhubSelfTestAsk(" + ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ") : 0;");
             WaitFor(a_turn, a_ms, [answered]() { return *answered; }, [a_then = std::move(a_then), reply](bool a_ok) {
                 g.onPage = nullptr;
                 a_then(a_ok ? *reply : Json());
@@ -273,7 +273,7 @@ namespace DovahHub::SelfTestChecks
             const Json spec{ { "base", g.horseKey },
                              { "overrides", Json::array({ Json{ { "match", std::format("dovahhub-selftest-cycle-{}", a_index) }, { "diffuse", std::string(kCoat) } } }) } };
             std::uint32_t handle = 0;
-            const auto requested = Core::RequestPreview(kModule, spec.dump().c_str(), &handle);
+            const auto requested = Core::RequestPreview(kModule, spec.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace).c_str(), &handle);
             const auto shown = requested == DOVAHHUB_API::Result::Ok ? Core::ShowPreview(handle, kStage) : requested;
             if (shown != DOVAHHUB_API::Result::Ok) {
                 if (a_run->trouble.empty()) a_run->trouble = std::format("look {}: {}", a_index + 1, ResultName(shown));
@@ -425,7 +425,7 @@ namespace DovahHub::SelfTestChecks
             g.horseKey = key;
             const Json spec{ { "base", key }, { "overrides", Json::array({ Json{ { "match", "actors\\horse" }, { "diffuse", std::string(kCoat) } } }) } };
             std::uint32_t handle = 0;
-            const auto result = Core::RequestPreview(kModule, spec.dump().c_str(), &handle);
+            const auto result = Core::RequestPreview(kModule, spec.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace).c_str(), &handle);
             if (result != DOVAHHUB_API::Result::Ok || !handle) {
                 Step("preview.request", Outcome::Fail, std::format("RequestPreview answered {}", ResultName(result)));
                 Tabs(a_turn);

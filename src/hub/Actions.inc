@@ -246,7 +246,7 @@
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
             return;
         }
-        const std::string script = "window.dovahhubChargeResult && window.dovahhubChargeResult(" + a_result.dump() + ");";
+        const std::string script = "window.dovahhubChargeResult && window.dovahhubChargeResult(" + a_result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
     }
 
@@ -650,7 +650,7 @@
                     }
                 }
             }
-            const std::string script = "window.dovahhubSetItemDetail && window.dovahhubSetItemDetail(" + detail.dump() + ");";
+            const std::string script = "window.dovahhubSetItemDetail && window.dovahhubSetItemDetail(" + detail.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
             g_viewApi->ExecuteJavaScript(g_view, script.c_str());
         });
     }

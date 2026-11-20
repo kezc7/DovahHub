@@ -59,6 +59,20 @@ int main()
     CHECK(PointCount(big) <= kMaxPoints && !big.grid.empty() && big.sessions.back().open);
     std::cout << "PASS over 20,000 points, the oldest sessions fold into the grid; the newest stay as routes" << std::endl;
 
+    // DHUB-140: one very long session with no load: the open session gives way too, so the record it saves loads.
+    State marathon;
+    BeginSession(marathon, 0);
+    for (int i = 0; i < 60000; ++i) {
+        // A zigzag simplifying can't shorten, now and then a jump to a new leg.
+        Sample(marathon, tamriel, static_cast<float>((i % 400) * 300 + (i / 400) * 10), static_cast<float>((i % 2) * 2000 + (i / 400) * 7000), i * 0.0001);
+    }
+    CHECK(marathon.sessions.size() == 1 && marathon.sessions.back().open);
+    CHECK(PointCount(marathon) <= kMaxPoints + kMaxPoints / 10 && !marathon.grid.empty());
+    const auto longText = Encode(marathon);
+    State longLoaded;
+    CHECK(Decode(longText, longLoaded) && longLoaded.sessions.size() == 1 && longLoaded.grid == marathon.grid);
+    std::cout << "PASS one 60,000-sample session stays under the cap, keeps its cells in the grid, and its record loads" << std::endl;
+
     // Layers: remembered, with a default when never set.
     CHECK(LayerOn(state, "story", true) && !LayerOn(state, "trail", false));
     SetLayer(state, "trail", true);

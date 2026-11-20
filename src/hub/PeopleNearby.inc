@@ -610,7 +610,7 @@
         std::string script = std::string("window.dovahhubSetPeople({\"obodyAvailable\":") +
             (obodyAvailable ? "true" : "false") + ",\"portraitKnownStarted\":" + (g_portraitKnownStarted ? "true" : "false") +
             (g_autoPortraitsOn.load() ? "" : ",\"autoPortraits\":false") + (g_peopleInventories.load() ? ",\"inventories\":true" : "") +
-            ",\"track\":" + TrackStateJson().dump() + ",\"people\":[";
+            ",\"track\":" + TrackStateJson().dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ",\"people\":[";
         const auto field = [&script](const char* key, const std::string& value) {
             script += ",\"";
             script += key;
