@@ -61,6 +61,7 @@ using DovahHub::Ui;
 #include "third_party/miniz/miniz.h"
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
+#include "PeopleFacts.h"
 #include "PageBridge.h"
 #include "SafeNumber.h"
 #include "SaveLifecycle.h"
