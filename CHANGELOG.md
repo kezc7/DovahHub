@@ -1,3 +1,9 @@
+# 0.99.19-beta
+Release candidate. Everything in 0.99.18-beta, and the edge between DovahHub and the outside made safe in one place. Nothing should look or play differently:
+- A number the game or a mod breaks (a modded value that isn't a number) shows as 0 on Collections, Bestiary, Journey, Loot and the crafting pages, instead of stopping the whole page update.
+- A fault inside DovahHub while the game saves or loads, or while DovahMenu, DovahWheel, Chronicle, DovahHeraldry or an MCM page calls in, is written to DovahHub.log and skipped, instead of ending the game.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.18-beta
 Release candidate for the public beta. Everything in 0.99.17-beta, and a full pass over crashes, save data, web access and the controller:
 - Wardrobe outfits no longer carry over onto people in the next save or a new game; each load puts the game's own outfits back first. A wardrobe change asked for while a save is loading is refused (the page says to wait) instead of landing in the wrong save or emptying the saved wardrobe.
