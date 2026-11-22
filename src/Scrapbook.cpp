@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "JsonRead.h"
 #include "GameThread.h"
+#include "WorkQueue.h"
 #include "Scrapbook.h"
 #include "ScrapbookImage.h"
 #include <d3d11_1.h>
@@ -74,7 +75,8 @@ namespace DovahHub::Scrapbook
 
         void Finish(Frame frame, Shot taken)
         {
-            std::thread([frame = std::move(frame), taken]() {
+            // DHUB-193: on the shared disk workers; with too many waiting the shot isn't written, as a failed write.
+            DovahHub::PostDiskWork([frame = std::move(frame), taken]() {
                 std::uint32_t width = 0, height = 0;
                 const auto bgr = Shrink(frame, kWidth, width, height);
                 const auto folder = helpers.folder ? helpers.folder() / kFolder : std::filesystem::path{};
@@ -88,7 +90,9 @@ namespace DovahHub::Scrapbook
                     if (photos.size() < kMaxPhotos) photos[taken.eventId] = taken.file;
                     logger::info("DovahHub: scrapbook picture {} ({} x {}) for story event {}", taken.file, width, height, taken.eventId);
                 });
-            }).detach();
+            }, [taken]() {
+                DovahHub::GameThread::Defer([taken]() { logger::warn("DovahHub: scrapbook picture {} not written: too many pictures waiting", taken.file); });
+            });
         }
 
         // Render thread.

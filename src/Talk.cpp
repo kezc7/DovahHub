@@ -136,13 +136,11 @@ namespace DovahHub::Talk
         {
             static std::atomic<bool> started{ false }, pending{ false };
             if (started.exchange(true)) return;
-            std::thread([]() {
-                for (;;) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                    if (!following.load() || pending.exchange(true)) continue;
-                    DovahHub::GameThread::Defer([]() { pending = false; PollAll(); });
-                }
-            }).detach();
+            // DHUB-193: every 150 ms on the timer thread, not a sleeping thread of its own.
+            DovahHub::Timer::Shared().Every(std::chrono::milliseconds(150), []() {
+                if (!following.load() || pending.exchange(true)) return;
+                DovahHub::GameThread::Defer([]() { pending = false; PollAll(); });
+            }, DovahHub::Timer::LogName("the talk poll"));
         }
 
         void Begin(RE::FormID speaker, RE::FormID infoId)

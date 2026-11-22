@@ -491,14 +491,11 @@
                 const std::string script = "window.dovahhubDismissResult && window.dovahhubDismissResult(" + result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
                 g_viewApi->ExecuteJavaScript(g_view, script.c_str());
             }
-            std::thread([]() {
-                std::this_thread::sleep_for(std::chrono::milliseconds(2500));
-                DovahHub::GameThread::Defer([]() {
-                    if (g_isOpen) {
-                        RefreshCompanions(g_view);
-                    }
-                });
-            }).detach();
+            DovahHub::GameThread::After(std::chrono::milliseconds(2500), []() {  // DHUB-193
+                if (g_isOpen) {
+                    RefreshCompanions(g_view);
+                }
+            });
         });
     }
 

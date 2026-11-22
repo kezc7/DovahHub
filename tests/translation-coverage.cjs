@@ -285,7 +285,8 @@ function withoutQuietCalls(source) {
   // DHUB-191: Boundary::Run and Boundary::Value name their place for the log only; just that first string is blanked, so
   // the body after it is still checked.
   // DHUB-192: a save step's part and description (hub/Lifecycle.inc's add) are for the log too.
-  const label = /\b(?:Boundary::(?:Run|Value)|add)\(\s*"(?:[^"\\]|\\.)*"(?:\s*,\s*"(?:[^"\\]|\\.)*")?/g;
+  // DHUB-193: and a timer call's LogName.
+  const label = /\b(?:Boundary::(?:Run|Value)|add|LogName)\(\s*"(?:[^"\\]|\\.)*"(?:\s*,\s*"(?:[^"\\]|\\.)*")?/g;
   while ((m = label.exec(source))) {
     if (/^add\(/.test(m[0]) && !/Phase::/.test(source.slice(m.index, m.index + m[0].length + 40))) continue;
     for (const s of m[0].matchAll(/"(?:[^"\\]|\\.)*"/g)) {

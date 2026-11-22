@@ -10,7 +10,7 @@ assert(native.includes('std::chrono::seconds(20)')&&native.includes('> 5000'));
 assert(native.includes('depthPriority = 0;')&&native.includes('inputContext = Context::kNone;')&&!/kPausesGame|kUsesCursor/.test(native));
 // Copy on one frame, read on the next; encode off the game's threads.
 // DHUB-179: the phase shares one word with its arming count, so a stale callback can't move a newer shot on.
-assert(native.includes('phaseWord.compare_exchange_strong(armed, (word & ~std::uint64_t{ 3 }) | Copied)')&&!/Attempt[^]*staging->Release[^]*void Later/.test(native)&&native.includes('std::thread([frame = std::move(frame), taken]()'));
+assert(native.includes('phaseWord.compare_exchange_strong(armed, (word & ~std::uint64_t{ 3 }) | Copied)')&&!/Attempt[^]*staging->Release[^]*void Later/.test(native)&&native.includes('DovahHub::PostDiskWork([frame = std::move(frame), taken]()'));  // DHUB-193
 // Your Story calls out after its lock is released.
 assert(bio.includes('if (id && recorded) recorded(id,photo ? std::string("module-photo") : kind);  // outside the lock'));
 // Co-save and page wiring.

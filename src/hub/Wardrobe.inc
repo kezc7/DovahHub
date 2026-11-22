@@ -846,17 +846,14 @@
         const auto generation = ++g_hairRetintGeneration[id];
         const auto loadGeneration = g_wardrobeGeneration.load();
         for (const int seconds : a_seconds) {
-            std::thread([handle, id, generation, loadGeneration, seconds]() {
-                std::this_thread::sleep_for(std::chrono::seconds(seconds));
-                DovahHub::GameThread::Defer([handle, id, generation, loadGeneration]() {
-                    if (loadGeneration != g_wardrobeGeneration.load() || g_hairRetintGeneration[id] != generation) {
-                        return;
-                    }
-                    if (auto actor = handle.get()) {
-                        WardrobeRetintHair(actor.get());
-                    }
-                });
-            }).detach();
+            DovahHub::GameThread::After(std::chrono::seconds(seconds), [handle, id, generation, loadGeneration]() {  // DHUB-193
+                if (loadGeneration != g_wardrobeGeneration.load() || g_hairRetintGeneration[id] != generation) {
+                    return;
+                }
+                if (auto actor = handle.get()) {
+                    WardrobeRetintHair(actor.get());
+                }
+            });
         }
     }
 
@@ -1130,33 +1127,30 @@
     void ScheduleWardrobeReapply(RE::ActorHandle a_handle, RE::FormID a_id, std::chrono::milliseconds a_delay, int a_tries,
                                  std::uint64_t a_generation, const char* a_reason)
     {
-        std::thread([a_handle, a_id, a_delay, a_tries, a_generation, a_reason]() {
-            std::this_thread::sleep_for(a_delay);
-            DovahHub::GameThread::Defer([a_handle, a_id, a_tries, a_generation, a_reason]() {
-                if (a_generation != g_wardrobeGeneration.load()) {
-                    return;  // a load since: the set was cleared
-                }
-                const auto done = [a_id]() {
-                    const std::lock_guard lock{ g_wardrobePendingMutex };
-                    g_wardrobePending.erase(a_id);
-                };
-                auto actor = a_handle.get();
-                if (!actor) {
-                    done();
-                    return;
-                }
-                if (!actor->Is3DLoaded()) {
-                    if (a_tries > 0) {
-                        ScheduleWardrobeReapply(a_handle, a_id, std::chrono::milliseconds(100), a_tries - 1, a_generation, a_reason);
-                    } else {
-                        done();
-                    }
-                    return;
-                }
+        DovahHub::GameThread::After(a_delay, [a_handle, a_id, a_tries, a_generation, a_reason]() {  // DHUB-193
+            if (a_generation != g_wardrobeGeneration.load()) {
+                return;  // a load since: the set was cleared
+            }
+            const auto done = [a_id]() {
+                const std::lock_guard lock{ g_wardrobePendingMutex };
+                g_wardrobePending.erase(a_id);
+            };
+            auto actor = a_handle.get();
+            if (!actor) {
                 done();
-                WardrobeApplyAssigned(actor.get(), false, a_reason);
-            });
-        }).detach();
+                return;
+            }
+            if (!actor->Is3DLoaded()) {
+                if (a_tries > 0) {
+                    ScheduleWardrobeReapply(a_handle, a_id, std::chrono::milliseconds(100), a_tries - 1, a_generation, a_reason);
+                } else {
+                    done();
+                }
+                return;
+            }
+            done();
+            WardrobeApplyAssigned(actor.get(), false, a_reason);
+        });
     }
 
     // Re-dresses an assigned actor once their 3D is loaded: a_delay first, then every 100 ms for
@@ -1280,24 +1274,22 @@
     void StartWardrobePoll()
     {
         static std::atomic<bool> pending{ false };
-        std::thread([]() {
-            for (;;) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(300));
-                if (pending.exchange(true)) {
-                    continue;
-                }
-                DovahHub::GameThread::Defer([]() {
-                    pending = false;
-                    WardrobePollSituations();
-                    PlayerAutoOutfitTick(false);
-                    LoadoutsImpl::Tick();
-                    LedgerImpl::Tick();
-                    AtlasImpl::Tick();
-                    NowImpl::Tick();
-                    SeenPeopleTick();
-                });
+        // DHUB-193: every 300 ms on the timer thread, not a sleeping thread of its own.
+        DovahHub::Timer::Shared().Every(std::chrono::milliseconds(300), []() {
+            if (pending.exchange(true)) {
+                return;
             }
-        }).detach();
+            DovahHub::GameThread::Defer([]() {
+                pending = false;
+                WardrobePollSituations();
+                PlayerAutoOutfitTick(false);
+                LoadoutsImpl::Tick();
+                LedgerImpl::Tick();
+                AtlasImpl::Tick();
+                NowImpl::Tick();
+                SeenPeopleTick();
+            });
+        }, DovahHub::Timer::LogName("the wardrobe poll"));
     }
 
     void WardrobeOnDataLoaded()

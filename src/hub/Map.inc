@@ -384,8 +384,14 @@
         logger::info("DovahHub: map terrain starting for {} worlds ({} markers) over {} plugins",
                      request.worlds.size(), markerIds.size(), request.loadOrder.size());
 
-        std::thread([request = std::move(request)]() {
-            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        // DHUB-193: one map build at a time on its own worker, below normal priority while it runs; a few may wait.
+        struct MapBuilds;
+        const bool queued = DovahHub::WorkQueue::Shared<1, 4, MapBuilds>().Post([request = std::move(request)]() {
+            struct Priority
+            {
+                Priority() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); }
+                ~Priority() { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL); }
+            } priority;
             WorldMap::Build(
                 request,
                 [](const std::string& line) { logger::info("{}", line); },
@@ -396,7 +402,10 @@
                     }
                     QueueMapResend();
                 });
-        }).detach();
+        });
+        if (!queued) {
+            logger::warn("DovahHub: map build not started: four builds are already waiting");
+        }
     }
 
     struct PersonFaction

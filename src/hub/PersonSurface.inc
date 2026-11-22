@@ -1727,7 +1727,8 @@
         }
         logger::info("DovahHub: portrait of {:08X}: {} x {} from the frame, writing {}", request.formId, width, height,
                      request.moduleTicket ? path.filename().string() : request.name);
-        std::thread([path, pixels = std::move(rgba), width, height, formId = request.formId, name = request.name, request]() {
+        // DHUB-193: on the shared disk workers; with too many waiting it fails as a write that didn't happen.
+        DovahHub::PostDiskWork([path, pixels = std::move(rgba), width, height, formId = request.formId, name = request.name, request]() {
             std::size_t length = 0;
             void* png = tdefl_write_image_to_png_file_in_memory_ex(pixels.data(), static_cast<int>(width), static_cast<int>(height), 4,
                                                                    &length, MZ_DEFAULT_LEVEL, MZ_FALSE);
@@ -1762,7 +1763,17 @@
                 logger::info("DovahHub: portrait of {:08X} saved as {}", formId, name);
                 SendPortraitSaved(formId, name, "saved");
             });
-        }).detach();
+        }, [request]() {
+            DovahHub::GameThread::Defer([request]() {
+                if (request.moduleTicket) {
+                    FinishModuleCapture(request, false, "not written");
+                    return;
+                }
+                if (request.generation != g_characterGeneration.load()) return;
+                logger::warn("DovahHub: portrait of {:08X} not written: too many pictures waiting", request.formId);
+                ReplyPortrait(request, {}, "failed");
+            });
+        });
     }
 
     // ---- DHUB-19: the light a person is drawn in (src/PreviewLight.h) ----
@@ -2029,7 +2040,7 @@
             char stamp[32];
             std::strftime(stamp, sizeof(stamp), "%Y-%m-%d-%H%M%S", &local);
             const auto path = cards / (stem + "-" + stamp + ".png");
-            std::thread([upload = std::move(upload), path, generation]() {
+            DovahHub::PostDiskWork([upload = std::move(upload), path, generation]() {  // DHUB-193
                 auto bytes = DecodeBase64(upload.data);
                 std::vector<std::uint8_t> png;
                 if (upload.format == "png" && bytes.size() > 8 && bytes[0] == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G') {
@@ -2064,7 +2075,13 @@
                     logger::info("DovahHub: character card {} {}", ok ? "saved to" : "not saved:", text);
                     SendCardSaved(ok, ok ? text : std::string("The card could not be saved."));
                 });
-            }).detach();
+            }, [generation]() {
+                DovahHub::GameThread::Defer([generation]() {
+                    if (generation != g_characterGeneration.load()) return;
+                    logger::info("DovahHub: character card not saved: too many pictures waiting");
+                    SendCardSaved(false, std::string("The card could not be saved."));
+                });
+            });
         });
     }
 

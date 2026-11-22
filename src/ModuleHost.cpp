@@ -827,14 +827,12 @@ namespace DovahHub::ModuleHost
                     const std::lock_guard lock{ g_manifestMutex };
                     handle = g_manifests[id].handle;
                 }
-                std::thread([handle, id]() {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-                    DovahHub::Boundary::Run("a page-only module's test push", [&]() {  // DHUB-191: its own thread, so nothing may leave it
-                        const auto json = Dump(Json{ { "pushed", true }, { "module", id }, { "from", "a worker thread, through PushJson" } });
-                        const auto result = ApiPushJson(handle, json.c_str());
-                        logger::info("DovahHub: page-only module {} pushed a test message ({})", id, ResultName(result));
-                    });
-                }).detach();
+                // DHUB-193: on the timer thread, still a worker thread as PushJson's test needs; the timer catches a throw.
+                Timer::Shared().After(std::chrono::milliseconds(1500), [handle, id]() {
+                    const auto json = Dump(Json{ { "pushed", true }, { "module", id }, { "from", "a worker thread, through PushJson" } });
+                    const auto result = ApiPushJson(handle, json.c_str());
+                    logger::info("DovahHub: page-only module {} pushed a test message ({})", id, ResultName(result));
+                }, Timer::LogName("a page-only module's test push"));
                 reply = R"({"queued":true})";
             } else if (request == "settings") {
                 const std::lock_guard lock{ g_manifestMutex };

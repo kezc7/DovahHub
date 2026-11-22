@@ -315,14 +315,11 @@
                 }
                 // DovahHub closes first: the wheel won't open over a menu.
                 CloseView();
-                std::thread([]() {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(400));
-                    DovahHub::GameThread::Defer([]() {
-                        const auto* wheelApi = DOVAHWHEEL_API::RequestApi();
-                        const auto result = wheelApi && wheelApi->Open ? wheelApi->Open() : DOVAHWHEEL_API::Result::HostAbsent;
-                        logger::info("DovahHub: wheel: try it -> {}", static_cast<int>(result));
-                    });
-                }).detach();
+                DovahHub::GameThread::After(std::chrono::milliseconds(400), []() {  // DHUB-193
+                    const auto* wheelApi = DOVAHWHEEL_API::RequestApi();
+                    const auto result = wheelApi && wheelApi->Open ? wheelApi->Open() : DOVAHWHEEL_API::Result::HostAbsent;
+                    logger::info("DovahHub: wheel: try it -> {}", static_cast<int>(result));
+                });
                 return;
             }
             if (api->IsInEditMode() || api->IsWheelOpen()) {

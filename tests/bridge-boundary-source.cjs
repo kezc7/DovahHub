@@ -35,7 +35,7 @@ assert(/Boundary::Value\("the hub's input handler", RE::BSEventNotifyControl::kC
 
 const host = read('src/ModuleHost.cpp');
 assert(host.includes('Boundary::Run("opening DovahHub from DovahMenu"') && host.includes('Boundary::Run("opening a DovahHub tab from DovahMenu"'), 'DovahMenu entries run behind Boundary');
-assert(host.includes('Boundary::Run("a page-only module\'s test push"'), 'the test push thread runs behind Boundary');
+assert(host.includes('Timer::LogName("a page-only module\'s test push")'), 'the test push runs on the timer, which catches a throw (DHUB-193)');
 
 const loadouts = read('src/hub/Loadouts.inc');
 assert(loadouts.includes('Boundary::Run("a loadout from DovahWheel"') && loadouts.includes('Boundary::Value("DovahWheel\'s loadout check", false'), 'DovahWheel calls run behind Boundary');

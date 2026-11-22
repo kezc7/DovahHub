@@ -455,10 +455,7 @@
                 logger::info("DovahHub: improve test: after: '{}' -> '{}'", before, after);
                 SendImproveSnapshot("after improve");
                 // Again once the game has rebuilt its list.
-                std::thread([]() {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(700));
-                    DovahHub::GameThread::Defer([]() { SendImproveSnapshot("after rebuild"); });
-                }).detach();
+                DovahHub::GameThread::After(std::chrono::milliseconds(700), []() { SendImproveSnapshot("after rebuild"); });  // DHUB-193
                 SendCraftResult(true, after.empty() || after == before
                     ? Ui("Improved {0}.", before) : Ui("{0} is now {1}.", before, after));
             };

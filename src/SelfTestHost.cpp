@@ -239,15 +239,18 @@ namespace DovahHub::SelfTestHost
             if (!g_runner.Running() && g_ticking.exchange(false)) EndRun();
         }
 
-        // One worker thread per run: it sleeps and posts Tick to the game thread, so no task queues itself again.
+        // Every 100 ms while a run is on it posts Tick to the game thread, so no task queues itself again. DHUB-193: on the
+        // timer thread, not a sleeping thread of its own; it stops itself when the run ends.
         void StartTicker()
         {
-            std::thread([]() {
-                while (g_ticking.load()) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                    if (g_ticking.load()) GameThread::Defer([]() { Tick(); });
+            static std::atomic<DovahHub::Timer::Id> ticker{ 0 };
+            ticker = DovahHub::Timer::Shared().Every(std::chrono::milliseconds(100), []() {
+                if (!g_ticking.load()) {
+                    DovahHub::Timer::Shared().Cancel(ticker.load());
+                    return;
                 }
-            }).detach();
+                GameThread::Defer([]() { Tick(); });
+            }, DovahHub::Timer::LogName("the self-test ticker"));
         }
     }
 

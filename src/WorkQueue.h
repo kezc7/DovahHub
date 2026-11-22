@@ -16,6 +16,11 @@
 
 namespace DovahHub
 {
+    // DHUB-193: picture and file writes (portraits, cards, Scrapbook shots) share two workers. When 64 are already
+    // waiting the job is refused and a_full runs instead, on the caller's thread, to answer as a failed write would.
+    struct DiskWrites;
+    inline void PostDiskWork(std::function<void()> a_job, std::function<void()> a_full);
+
     class WorkQueue
     {
     public:
@@ -98,4 +103,9 @@ namespace DovahHub
         std::deque<std::function<void()>> _jobs;
         std::size_t _running = 0;
     };
+
+    inline void PostDiskWork(std::function<void()> a_job, std::function<void()> a_full)
+    {
+        if (!WorkQueue::Shared<2, 64, DiskWrites>().Post(std::move(a_job)) && a_full) a_full();
+    }
 }

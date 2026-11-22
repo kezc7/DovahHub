@@ -9,6 +9,7 @@
 // whose wait is on a thread of its own.
 #include "api/DovahGameThread.h"
 #include "Boundary.h"
+#include "Timer.h"
 
 #include <atomic>
 #include <chrono>
@@ -76,15 +77,17 @@ namespace DovahHub::GameThread
 
     // On the game thread once a_delay has passed (at least about a frame). For work that waits for the game:
     // a task that tries again this way lets the game run between tries.
-    inline void After(std::chrono::milliseconds a_delay, std::function<void()> a_work, std::uint32_t a_fallback = 0,
+    inline Timer::Id After(std::chrono::milliseconds a_delay, std::function<void()> a_work, std::uint32_t a_fallback = 0,
                       std::source_location a_where = std::source_location::current())
     {
+        // DHUB-193: on the one timer thread (Timer.h), not a thread of its own per call. Returns the timer's id, for Cancel.
         const auto delay = (std::max)(a_delay, kFrame);
-        std::thread([delay, work = std::move(a_work), a_fallback, a_where]() mutable {
-            std::this_thread::sleep_for(delay);
-            Defer(std::move(work), a_fallback, a_where);
-        }).detach();
+        return Timer::Shared().After(delay, [work = std::move(a_work), a_fallback, a_where]() { Defer(work, a_fallback, a_where); },
+                                     Timer::LogName("a wait for the game thread"));
     }
+
+    // DHUB-193: a wait from After that hasn't run yet won't; false when it already ran.
+    inline bool Cancel(Timer::Id a_id) { return Timer::Shared().Cancel(a_id); }
 
     // Logs once per name when work meant for the game thread runs on another one, so DovahHub.log shows it.
     inline void Note(const char* a_what)

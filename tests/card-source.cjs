@@ -10,7 +10,7 @@ assert(main.includes('{ "dovahhubCardPicture", OnWebCardPicture }')&&main.includ
 assert(page.includes('window.dovahhubCardPictureSaved = function')&&!page.includes('window.dovahhubCardPicture = function'));
 // Upload: bounded pieces in order; PNG checked or raw pixels sized exactly; written off the game thread.
 assert(main.includes('total > 64')&&main.includes('g_cardUpload.next != index')&&main.includes("bytes[1] == 'P'")&&main.includes('upload.width) * upload.height * 4'));
-assert(main.includes('std::thread([upload = std::move(upload), path, generation]()'));
+assert(main.includes('DovahHub::PostDiskWork([upload = std::move(upload), path, generation]()'));  // DHUB-193
 // The file name only has letters, digits and dashes.
 assert(main.includes("(c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')"));
 assert(html.includes('id="character-card-open"')&&html.includes('id="card-canvas"')&&html.includes('<script src="card.js"></script>')&&pack.includes('card.js')&&pack.includes('card.css'));

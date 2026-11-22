@@ -38,7 +38,8 @@ assert(run.includes('"DovahSuite-SelfTest-" + runId + ".log"') && run.includes('
 assert(/void WriteLine\(const std::string& a_line\)\s*\{\s*logger::info\("\{\}", a_line\);[\s\S]{0,200}g_file << a_line << '\\n';\s*g_file\.flush\(\);/.test(run), 'each line to DovahHub.log and flushed to the file');
 assert(run.includes('next->start(runJson.c_str(), next->user);') && run.includes('{ "hubOpen", ModuleHost::IsOpen() }'), 'start(runJson) with the documented keys');
 assert(/std::string Start\(\)\s*\{\s*if \(!g_enabled\.load\(\)\) return "off";/.test(run), 'never runs while switched off');
-assert(/while \(g_ticking\.load\(\)\) \{\s*std::this_thread::sleep_for\(std::chrono::milliseconds\(100\)\);\s*if \(g_ticking\.load\(\)\) GameThread::Defer/.test(run), 'the ticker posts each tick to the game thread');
+// DHUB-193: every 100 ms on the timer thread while the run is on.
+assert(/Timer::Shared\(\)\.Every\(std::chrono::milliseconds\(100\), \[\]\(\) \{\s*if \(!g_ticking\.load\(\)\) \{[\s\S]{0,120}\}\s*GameThread::Defer\(\[\]\(\) \{ Tick\(\); \}\);/.test(run), 'the ticker posts each tick to the game thread');
 
 // The INI switch: off by default, read from [Debug] bSelfTest, written back so saving settings keeps it.
 // (DHUB-76 moved the [Debug] keys to src/DebugSettings.h; tests/debug-settings.cpp checks the round trip.)
