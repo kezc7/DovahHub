@@ -1,3 +1,10 @@
+# 0.99.22-beta
+Release candidate. Everything in 0.99.21-beta, and every dialog, list and picker on the page follows one set of rules:
+- Escape closes only what opened last. A dropdown opened inside a dialog closes first and the dialog stays; the game's own question still waits for one of its buttons.
+- Closing DovahHub closes an open dropdown, key capture or add-on question first, as before.
+- The controller works as before: B closes each dialog, and the full pad walk and dropdown checks pass.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.21-beta
 Release candidate. Everything in 0.99.20-beta, and DovahHub's waiting and file writing tidied. Nothing should look or play differently:
 - Everything DovahHub waits for (a refresh a moment later, a retry, its regular checks) runs on one timer, not a thread each, so a busy session no longer piles up sleeping threads.
