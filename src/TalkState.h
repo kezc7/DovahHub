@@ -2,6 +2,7 @@
 // Lines named NPCs have said to the player, kept in the co-save.
 // No game types here so tests/talk-state.cpp can use it directly.
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 #include <algorithm>
 #include <cstdint>
 #include <map>
@@ -149,14 +150,14 @@ namespace DovahHub::Talk
         bool Decode(const std::string& text)
         {
             const Json data = Json::parse(text, nullptr, false);
-            if (!data.is_object() || data.value("v", 0u) != kVersion || !data.contains("p") || !data["p"].is_array()) return false;
+            if (!data.is_object() || DovahHub::JsonRead::Value(data, "v", 0u) != kVersion || !data.contains("p") || !data["p"].is_array()) return false;
             Store next;
             try {
                 for (const auto& row : data["p"]) {
                     if (next.people.size() >= kMaxPeople) break;
-                    Person person{ Clip(row.at("k").get<std::string>(), 160), Clip(row.value("n", std::string{}), 160), {} };
+                    Person person{ Clip(row.at("k").get<std::string>(), 160), Clip(DovahHub::JsonRead::Value(row, "n", std::string{}), 160), {} };
                     if (person.key.empty()) continue;
-                    const Json lines = row.value("l", Json::array());
+                    const Json lines = DovahHub::JsonRead::Value(row, "l", Json::array());
                     for (const auto& l : lines) {
                         if (person.lines.size() >= kMaxLines || !l.is_array() || l.size() < 7) continue;
                         Line line{ l[0].get<double>(), l[1].get<double>(), Clip(l[2].get<std::string>(), 128), Clip(l[3].get<std::string>(), 160),

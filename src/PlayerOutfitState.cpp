@@ -1,6 +1,7 @@
 #ifndef DOVAHHUB_PLAYER_OUTFIT_TEST
 #include "pch.h"
 #endif
+#include "JsonRead.h"
 #include "PlayerOutfitState.h"
 #include "UiText.h"
 #include <algorithm>
@@ -121,7 +122,7 @@ namespace DovahHub::PlayerOutfits
             const auto piece=[&](const Json& item,Piece& x) {
                 x.form=number(item,"form");x.enchantment=number(item,"enchantment");x.uniqueOwner=number(item,"uniqueOwner");
                 const auto unique=number(item,"unique");if(unique>UINT16_MAX)return false;x.unique=static_cast<std::uint16_t>(unique);
-                x.health=item.at("health").get<float>();x.name=item.at("name").get<std::string>();x.unresolved=item.value("unresolved",false);
+                x.health=item.at("health").get<float>();x.name=item.at("name").get<std::string>();x.unresolved=DovahHub::JsonRead::Value(item, "unresolved",false);
                 return !((!x.form && !x.unresolved) || !std::isfinite(x.health) || x.health<=0 || x.name.size()>512);
             };
             loaded.nextId=number(json,"nextId");

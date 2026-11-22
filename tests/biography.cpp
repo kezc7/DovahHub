@@ -212,6 +212,28 @@ void Run() {
     Check(NarrateTravel({"Riften","Shor's Stone","Fort Greenwall"},"the Rift","first","Ada")=="I explored the Rift, discovering Riften, Shor's Stone and Fort Greenwall.","three places");
     Check(NarrateTravel({"A","B","C","D","E"},"","third","Ada")=="Ada travelled on, discovering A, B, C and 2 more places.","more places, no common place");
     Check(NarrateTravel({"A","B","C","D"},"","chronicle","Ada")=="The road led on through A, B, C and 1 more place.","one more place");
+    {
+        // DHUB-165: a store filled to its byte cap stays there: facts noticed afterwards never push it past the cap,
+        // so the next event is still refused and the story still fits the save.
+        Store full; full.options.enabled=true; full.options.categories=All;
+        std::size_t added=0;
+        for (std::size_t i=0; i<kMaxEvents; ++i) {
+            auto big=Make("level",1); big.key=std::to_string(i)+std::string(700,'k'); big.subjectId=std::string(320,'s');
+            big.subject=std::string(192,'n'); big.race=std::string(160,'r'); big.affiliation=std::string(160,'a');
+            big.detail=std::string(1024,'d'); big.source=std::string(256,'o'); big.locationId=std::string(320,'l');
+            big.location=std::string(192,'p'); big.region=std::string(192,'g'); big.date=std::string(128,'t');
+            if (!full.Record(big)) break;
+            ++added;
+        }
+        Check(added>0 && added<kMaxEvents && full.dropped==1,"the byte cap, not the event cap, stopped it");
+        std::vector<LifeFact> facts;
+        for (int i=0; i<200; ++i) facts.push_back({"spouse:"+std::to_string(i)+std::string(300,'f'),"marriage","Someone","x","","","",-1,0});
+        full.Notice(facts);  // the first notice remembers them
+        auto more=Make("level",1); more.key="after the facts";
+        Check(!full.Record(more) && full.dropped==2,"still full after facts were noticed");
+        Check(full.Encode().size()<=kMaxBytes,"the story still fits the save");
+        Store reread; Check(reread.Decode(full.Encode()) && reread.events.size()==added,"and reads back whole");
+    }
     std::cout<<"PASS biography: "<<checks<<" assertions (portable production store and narrative)\n";
 }
 int main() {

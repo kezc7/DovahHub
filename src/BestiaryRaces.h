@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 
 namespace DovahHub::BestiaryRaces
 {
@@ -52,13 +53,13 @@ namespace DovahHub::BestiaryRaces
             Record record;
             record.formId = static_cast<std::uint32_t>(row["formId"].get<std::uint64_t>());
             if (!record.formId) continue;
-            record.name = row.value("name", std::string());
+            record.name = DovahHub::JsonRead::Value(row, "name", std::string());
             record.kills = static_cast<std::uint64_t>(number(row, "kills"));
             record.hits = static_cast<std::uint64_t>(number(row, "hits"));
             record.dealt = number(row, "dealt");
             record.taken = number(row, "taken");
             record.biggestHit = number(row, "biggestHit");
-            const auto date = row.value("firstKillDate", std::string());
+            const auto date = DovahHub::JsonRead::Value(row, "firstKillDate", std::string());
             const bool dated = date.size() >= 9 && date.size() <= 12 && date.starts_with("4E") &&
                                std::all_of(date.begin() + 2, date.end(), [](unsigned char c) { return std::isdigit(c) || c == '-'; });
             if (dated) record.firstKillDate = date;

@@ -10,6 +10,7 @@
 #include "api/DovahMenu_API.h"
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 
 #include <algorithm>
 #include <atomic>
@@ -95,8 +96,11 @@ namespace DovahHub::ModuleHost
             if (!a_module.onEvent) {
                 return;
             }
-            GameThread::Run([onEvent = a_module.onEvent, user = a_module.user, event = std::string(a_event)]() { onEvent(event.c_str(), user); },
-                g_gameThread.load());
+            // DHUB-159: only if it's still registered when the event runs, and held while it runs.
+            GameThread::Run([handle = a_module.handle, onEvent = a_module.onEvent, user = a_module.user, event = std::string(a_event)]() {
+                const Modules::Registry::Call call{ Modules::Modules(), handle };
+                if (call) onEvent(event.c_str(), user);
+            }, g_gameThread.load());
         }
 
         void FireAll(const char* a_event)
@@ -312,7 +316,13 @@ namespace DovahHub::ModuleHost
         {
             const bool gameThread = OnGameThread();
             const auto module = Modules::Modules().Get(a_module);
-            const auto result = Modules::Modules().Unregister(a_module);
+            // DHUB-159: off the game thread, the add-on may free what its callbacks use as soon as this returns, so it
+            // returns only once a call into it that is running has finished (up to 2 s).
+            bool timedOut = false;
+            const auto result = Modules::Modules().Unregister(a_module, gameThread ? std::chrono::milliseconds(0) : std::chrono::milliseconds(2000), &timedOut);
+            if (timedOut) {
+                logger::warn("DovahHub: module {} unregistered while a call into it was still running after 2 s", module ? module->id : std::string("?"));
+            }
             if (result == Result::Ok) {
                 SelfTestHost::Forget(a_module);
                 const std::string id = module ? module->id : std::string("?");
@@ -683,6 +693,48 @@ namespace DovahHub::ModuleHost
         std::string g_hostVersion;
         DOVAHHUB_API::DovahHubApi1 g_api{};
 
+        // DHUB-148: every table entry is Guarded<&ApiX>::Call, with ApiX's own signature (the table and the add-ons'
+        // side are unchanged). An exception (a JSON value of the wrong type, an allocation failure) is logged and the
+        // call gets its failure value; it never unwinds into the calling add-on's DLL.
+        template <class R>
+        R ApiFailed()
+        {
+            if constexpr (std::is_void_v<R>) {
+                return;
+            } else if constexpr (std::is_same_v<R, Result>) {
+                return Result::InvalidArgument;
+            } else if constexpr (std::is_same_v<R, DOVAHHUB_API::CaptureStatus>) {
+                return DOVAHHUB_API::CaptureStatus::Unknown;
+            } else {
+                return R{};
+            }
+        }
+
+        template <auto F>
+        struct Guarded;
+
+        template <class R, class... A, R (*F)(A...)>
+        struct Guarded<F>
+        {
+            static R Call(A... a_args) noexcept
+            {
+                try {
+                    return F(a_args...);
+                } catch (const std::exception& e) {
+                    try {
+                        logger::error("DovahHub: an add-on's API call failed and was refused: {}", e.what());
+                    } catch (...) {
+                    }
+                } catch (...) {
+                    try {
+                        logger::error("DovahHub: an add-on's API call failed and was refused");
+                    } catch (...) {
+                    }
+                }
+                return ApiFailed<R>();
+            }
+        };
+
         const DOVAHHUB_API::DovahHubApi1* Table()
         {
             static std::once_flag once;
@@ -692,52 +744,53 @@ namespace DovahHub::ModuleHost
                 g_api.apiVersion = DOVAHHUB_API::kApiVersion1;
                 g_api.hostVersion = g_hostVersion.c_str();
                 g_api.hostVersionNumber = DOVAHHUB_API::PackVersion(v.major(), v.minor(), v.patch());
-                g_api.RegisterModule = &ApiRegister;
-                g_api.UnregisterModule = &ApiUnregister;
-                g_api.PushJson = &ApiPushJson;
-                g_api.OpenTab = &ApiOpenTab;
-                g_api.AddSettings = &ApiAddSettings;
-                g_api.IsOpen = &ApiIsOpen;
-                g_api.SaveOutfit = &ApiSaveOutfit;
-                g_api.EquipOutfit = &ApiEquipOutfit;
-                g_api.SetSituationOutfit = &ApiSetSituationOutfit;
-                g_api.GetOutfitsJson = &ApiGetOutfitsJson;
-                g_api.Close = &ApiClose;
-                g_api.AddStoryEvent = &ApiAddStoryEvent;
-                g_api.AddSection = &ApiAddSection;
-                g_api.SetSettingStatus = &ApiSetSettingStatus;
-                g_api.GetLanguage = &ApiGetLanguage;
-                g_api.GetBestiaryJson = &ApiGetBestiaryJson;
-                g_api.GetPeopleJson = &ApiGetPeopleJson;
-                g_api.GetPersonJson = &ApiGetPersonJson;
-                g_api.GetHomesJson = &ApiGetHomesJson;
-                g_api.GetPortraitJson = &ApiGetPortraitJson;
-                g_api.AddLibraryEntry = &ApiAddLibraryEntry;
-                g_api.RemoveLibraryEntry = &ApiRemoveLibraryEntry;
-                g_api.RunOnGameThread = &ApiRunOnGameThread;
-                g_api.IsGameThread = &ApiIsGameThread;
-                g_api.GameThreadId = &ApiGameThreadId;
-                g_api.RequestPreview = &ApiRequestPreview;
-                g_api.ShowPreview = &ApiShowPreview;
-                g_api.HidePreview = &ApiHidePreview;
-                g_api.CapturePreview = &ApiCapturePreview;
-                g_api.GetCaptureStatus = &ApiGetCaptureStatus;
-                g_api.GetCapturePath = &ApiGetCapturePath;
-                g_api.ReleasePreview = &ApiReleasePreview;
-                g_api.RegisterSelfTest = &ApiRegisterSelfTest;
-                g_api.ReportSelfTestStep = &ApiReportSelfTestStep;
-                g_api.FinishSelfTest = &ApiFinishSelfTest;
-                g_api.GetFamilyJson = &ApiGetFamilyJson;
-                g_api.SaveLoadout = &ApiSaveLoadout;
-                g_api.EquipLoadout = &ApiEquipLoadout;
-                g_api.GetLoadoutsJson = &ApiGetLoadoutsJson;
-                g_api.SetRemote = &ApiSetRemote;
-                g_api.AddMapLayer = &ApiAddMapLayer;
-                g_api.AddLedgerEntry = &ApiAddLedgerEntry;
-                g_api.GetMapPinsJson = &ApiGetMapPinsJson;
+                g_api.RegisterModule = &Guarded<&ApiRegister>::Call;
+                g_api.UnregisterModule = &Guarded<&ApiUnregister>::Call;
+                g_api.PushJson = &Guarded<&ApiPushJson>::Call;
+                g_api.OpenTab = &Guarded<&ApiOpenTab>::Call;
+                g_api.AddSettings = &Guarded<&ApiAddSettings>::Call;
+                g_api.IsOpen = &Guarded<&ApiIsOpen>::Call;
+                g_api.SaveOutfit = &Guarded<&ApiSaveOutfit>::Call;
+                g_api.EquipOutfit = &Guarded<&ApiEquipOutfit>::Call;
+                g_api.SetSituationOutfit = &Guarded<&ApiSetSituationOutfit>::Call;
+                g_api.GetOutfitsJson = &Guarded<&ApiGetOutfitsJson>::Call;
+                g_api.Close = &Guarded<&ApiClose>::Call;
+                g_api.AddStoryEvent = &Guarded<&ApiAddStoryEvent>::Call;
+                g_api.AddSection = &Guarded<&ApiAddSection>::Call;
+                g_api.SetSettingStatus = &Guarded<&ApiSetSettingStatus>::Call;
+                g_api.GetLanguage = &Guarded<&ApiGetLanguage>::Call;
+                g_api.GetBestiaryJson = &Guarded<&ApiGetBestiaryJson>::Call;
+                g_api.GetPeopleJson = &Guarded<&ApiGetPeopleJson>::Call;
+                g_api.GetPersonJson = &Guarded<&ApiGetPersonJson>::Call;
+                g_api.GetHomesJson = &Guarded<&ApiGetHomesJson>::Call;
+                g_api.GetPortraitJson = &Guarded<&ApiGetPortraitJson>::Call;
+                g_api.AddLibraryEntry = &Guarded<&ApiAddLibraryEntry>::Call;
+                g_api.RemoveLibraryEntry = &Guarded<&ApiRemoveLibraryEntry>::Call;
+                g_api.RunOnGameThread = &Guarded<&ApiRunOnGameThread>::Call;
+                g_api.IsGameThread = &Guarded<&ApiIsGameThread>::Call;
+                g_api.GameThreadId = &Guarded<&ApiGameThreadId>::Call;
+                g_api.RequestPreview = &Guarded<&ApiRequestPreview>::Call;
+                g_api.ShowPreview = &Guarded<&ApiShowPreview>::Call;
+                g_api.HidePreview = &Guarded<&ApiHidePreview>::Call;
+                g_api.CapturePreview = &Guarded<&ApiCapturePreview>::Call;
+                g_api.GetCaptureStatus = &Guarded<&ApiGetCaptureStatus>::Call;
+                g_api.GetCapturePath = &Guarded<&ApiGetCapturePath>::Call;
+                g_api.ReleasePreview = &Guarded<&ApiReleasePreview>::Call;
+                g_api.RegisterSelfTest = &Guarded<&ApiRegisterSelfTest>::Call;
+                g_api.ReportSelfTestStep = &Guarded<&ApiReportSelfTestStep>::Call;
+                g_api.FinishSelfTest = &Guarded<&ApiFinishSelfTest>::Call;
+                g_api.GetFamilyJson = &Guarded<&ApiGetFamilyJson>::Call;
+                g_api.SaveLoadout = &Guarded<&ApiSaveLoadout>::Call;
+                g_api.EquipLoadout = &Guarded<&ApiEquipLoadout>::Call;
+                g_api.GetLoadoutsJson = &Guarded<&ApiGetLoadoutsJson>::Call;
+                g_api.SetRemote = &Guarded<&ApiSetRemote>::Call;
+                g_api.AddMapLayer = &Guarded<&ApiAddMapLayer>::Call;
+                g_api.AddLedgerEntry = &Guarded<&ApiAddLedgerEntry>::Call;
+                g_api.GetMapPinsJson = &Guarded<&ApiGetMapPinsJson>::Call;
             });
-            // The UI host is found at kInputLoaded, after some callers have asked.
-            g_api.host = Core::HostName();
+            // The UI host is found at kInputLoaded, after some callers have asked: HostChosen sets it then. DHUB-175: one
+            // atomic store, so a reader in another plugin never sees a half-written pointer.
+            std::atomic_ref<const char*>(g_api.host).store(Core::HostName());
             return &g_api;
         }
 
@@ -1033,6 +1086,12 @@ namespace DovahHub::ModuleHost
         });
     }
 
+    void HostChosen()
+    {
+        std::atomic_ref<const char*>(g_api.host).store(Core::HostName());
+        logger::info("DovahHub: API host is {}", Core::HostName());
+    }
+
     void SetMenuHotkey(const std::string& a_key)
     {
         if (g_menu.api && g_menu.hub) {
@@ -1135,7 +1194,7 @@ namespace DovahHub::ModuleHost
         const auto rows = Json::parse(SuiteJson(), nullptr, false);
         logger::info("DovahHub: Dovah suite:");
         for (const auto& row : rows) {
-            logger::info("DovahHub:   {:<32} {:<10} {}", row.value("name", std::string()), row.value("version", std::string()), row.value("status", std::string()));
+            logger::info("DovahHub:   {:<32} {:<10} {}", DovahHub::JsonRead::Value(row, "name", std::string()), DovahHub::JsonRead::Value(row, "version", std::string()), DovahHub::JsonRead::Value(row, "status", std::string()));
         }
     }
 
@@ -1158,7 +1217,7 @@ namespace DovahHub::ModuleHost
         if (text("origin") == "remote") {
             const auto found = Modules::Modules().Find(module);
             const auto verdict = found ? Modules::JudgeRemote(found->remote, request) : Modules::RemoteVerdict::Refused;
-            const bool mayAct = call.value("actions", false);
+            const bool mayAct = DovahHub::JsonRead::Value(call, "actions", false);
             const auto refuse = [&](const std::string& a_why) {
                 Later([token, a_why]() { Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(Json{ { "error", a_why }, { "refused", true } }) + ");"); });
             };
@@ -1173,13 +1232,14 @@ namespace DovahHub::ModuleHost
             if (verdict == Modules::RemoteVerdict::Action) {
                 if (!mayAct) return refuse(UiText::Ui("This device can only look. Turn on its Actions in DovahHub's Settings in the game."));
                 const auto listed = std::find_if(found->remote.actions.begin(), found->remote.actions.end(), [&](const auto& a) { return a.request == request; });
-                if (listed->confirm && !values.value("confirmed", false)) return refuse(UiText::Ui("{0} needs a confirm tap.", listed->title));
+                if (listed->confirm && !DovahHub::JsonRead::Value(values, "confirmed", false)) return refuse(UiText::Ui("{0} needs a confirm tap.", listed->title));
                 const auto title = listed->title;
                 const auto device = text("device").substr(0, 40);
                 const bool queued = Core::RemoteEnqueue(title, device, [token, module, request, sent]() {
                     const auto again = Modules::Modules().Find(module);
                     if (!again || !again->onRequest) return;
-                    const char* raw = again->onRequest(request.c_str(), sent.c_str(), again->user);
+                    const Modules::Registry::Call call{ Modules::Modules(), again->handle };  // DHUB-159
+                    const char* raw = !call ? nullptr : again->onRequest(request.c_str(), sent.c_str(), again->user);
                     auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxPushBytes + 1)), nullptr, false) : Json{ { "error", "unknown request" } };
                     if (reply.is_discarded()) reply = { { "error", "bad reply" } };
                     Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(reply) + ");");
@@ -1211,7 +1271,8 @@ namespace DovahHub::ModuleHost
             } else if (request.empty()) {
                 reply = { { "error", "unknown request" } };
             } else {
-                const char* raw = found->onRequest(request.c_str(), payload.c_str(), found->user);
+                const Modules::Registry::Call call{ Modules::Modules(), found->handle };  // DHUB-159
+                const char* raw = !call ? nullptr : found->onRequest(request.c_str(), payload.c_str(), found->user);
                 if (!raw) {
                     reply = { { "error", "unknown request" } };
                 } else {
@@ -1302,13 +1363,14 @@ namespace DovahHub::ModuleHost
             const auto payload = Dump(ask);
             Json blocks = Json::array();
             const bool gallery = tab == "familyGallery";
-            if (gallery || !ask.value("actor", std::string()).empty()) {
+            if (gallery || !DovahHub::JsonRead::Value(ask, "actor", std::string()).empty()) {
                 for (const auto& module : Modules::Modules().List()) {
                     const auto section = module.sections.find(tab);
                     if (section == module.sections.end()) {
                         continue;
                     }
-                    const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                    const Modules::Registry::Call call{ Modules::Modules(), module.handle };  // DHUB-159
+                    const char* raw = !call ? nullptr : module.onRequest("section", payload.c_str(), module.user);
                     if (gallery) {
                         // DHUB-110: shields, cleaned; DovahHub draws each one with GetArmsSvg itself.
                         const auto clean = raw ? Modules::CleanGallery(std::string_view(raw, strnlen(raw, Modules::kMaxSettingsBytes + 1))) : std::nullopt;

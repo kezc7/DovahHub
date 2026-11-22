@@ -166,30 +166,32 @@
         state["wheels"] = nlohmann::json::array();
         state["host"] = api ? (WheelerApi::g_dovahWheel ? "DovahWheel" : "Wheeler") : "";
         const auto* dovahWheel = api && WheelerApi::g_dovahWheel ? DOVAHWHEEL_API::RequestApi() : nullptr;
-        auto model = dovahWheel && dovahWheel->GetModelJson ? nlohmann::json::parse(dovahWheel->GetModelJson(), nullptr, false) : nlohmann::json();
+        // DHUB-165: the text it returns may be null (not only the function).
+        const char* modelText = dovahWheel && dovahWheel->GetModelJson ? dovahWheel->GetModelJson() : nullptr;
+        auto model = modelText ? nlohmann::json::parse(modelText, nullptr, false) : nlohmann::json();
         if (model.is_object() && model["wheels"].is_array()) {
             // DovahWheel: names, layouts, owners and action slots too, and the actions other mods
             // offer (0.1.6 lists them; before that only the registered ones already on a wheel).
             state["busy"] = api->IsInEditMode() || api->IsWheelOpen();
-            state["active"] = model.value("active", 0);
+            state["active"] = DovahHub::JsonRead::Value(model, "active", 0);
             nlohmann::json actions = nlohmann::json::object();
             std::int32_t w = 0;
             for (const auto& wheel : model["wheels"]) {
-                nlohmann::json out{ { "index", w++ }, { "managed", wheel.value("managed", false) }, { "name", wheel.value("name", std::string()) },
-                                    { "layout", wheel.value("layout", std::string()) }, { "owner", wheel.value("owner", std::string()) },
+                nlohmann::json out{ { "index", w++ }, { "managed", DovahHub::JsonRead::Value(wheel, "managed", false) }, { "name", DovahHub::JsonRead::Value(wheel, "name", std::string()) },
+                                    { "layout", DovahHub::JsonRead::Value(wheel, "layout", std::string()) }, { "owner", DovahHub::JsonRead::Value(wheel, "owner", std::string()) },
                                     { "entries", nlohmann::json::array() } };
-                for (const auto& slot : wheel.value("slots", nlohmann::json::array())) {
+                for (const auto& slot : DovahHub::JsonRead::Value(wheel, "slots", nlohmann::json::array())) {
                     nlohmann::json entry{ { "items", nlohmann::json::array() } };
                     if (slot.is_object() && slot.contains("action")) {
-                        const auto id = slot.value("action", std::string());
-                        const bool registered = slot.value("registered", false);
-                        entry["action"] = { { "id", id }, { "name", slot.value("name", id) }, { "registered", registered } };
+                        const auto id = DovahHub::JsonRead::Value(slot, "action", std::string());
+                        const bool registered = DovahHub::JsonRead::Value(slot, "registered", false);
+                        entry["action"] = { { "id", id }, { "name", DovahHub::JsonRead::Value(slot, "name", id) }, { "registered", registered } };
                         if (registered) {
-                            actions[id] = slot.value("name", id);
+                            actions[id] = DovahHub::JsonRead::Value(slot, "name", id);
                         }
                     } else if (slot.is_object() && slot.contains("formId")) {
                         const auto formId = slot["formId"].is_number() ? slot["formId"].get<std::uint32_t>() : 0u;
-                        entry["items"].push_back({ { "formId", std::to_string(formId) }, { "name", slot.value("name", std::format("{:08X}", formId)) } });
+                        entry["items"].push_back({ { "formId", std::to_string(formId) }, { "name", DovahHub::JsonRead::Value(slot, "name", std::format("{:08X}", formId)) } });
                     }
                     out["entries"].push_back(std::move(entry));
                 }
@@ -200,9 +202,9 @@
             auto offered = listed ? nlohmann::json::parse(listed, nullptr, false) : model["actions"];
             if (offered.is_array()) {
                 for (const auto& action : offered) {
-                    if (action.is_object() && action.value("id", std::string()).size()) {
-                        state["actions"].push_back({ { "id", action.value("id", std::string()) }, { "name", action.value("name", action.value("id", std::string())) },
-                                                     { "mod", action.value("mod", std::string()) }, { "description", action.value("description", std::string()) } });
+                    if (action.is_object() && DovahHub::JsonRead::Value(action, "id", std::string()).size()) {
+                        state["actions"].push_back({ { "id", DovahHub::JsonRead::Value(action, "id", std::string()) }, { "name", DovahHub::JsonRead::Value(action, "name", DovahHub::JsonRead::Value(action, "id", std::string())) },
+                                                     { "mod", DovahHub::JsonRead::Value(action, "mod", std::string()) }, { "description", DovahHub::JsonRead::Value(action, "description", std::string()) } });
                     }
                 }
             } else {
@@ -283,17 +285,17 @@
         if (!request.is_object()) {
             return;
         }
-        const std::string op = request.value("op", std::string());
-        const auto wheel = request.value("wheel", -1);
-        const auto entry = request.value("entry", -1);
-        const auto item = request.value("item", -1);
+        const std::string op = DovahHub::JsonRead::Value(request, "op", std::string());
+        const auto wheel = DovahHub::JsonRead::Value(request, "wheel", -1);
+        const auto entry = DovahHub::JsonRead::Value(request, "entry", -1);
+        const auto item = DovahHub::JsonRead::Value(request, "item", -1);
         RE::FormID formId = 0;
-        if (const auto text = request.value("formId", std::string()); !text.empty()) {
+        if (const auto text = DovahHub::JsonRead::Value(request, "formId", std::string()); !text.empty()) {
             std::from_chars(text.data(), text.data() + text.size(), formId);
         }
-        const std::string text = request.value("name", std::string()).substr(0, 48);
-        const std::string layout = request.value("layout", std::string());
-        const std::string action = request.value("action", std::string());
+        const std::string text = DovahHub::JsonRead::Value(request, "name", std::string()).substr(0, 48);
+        const std::string layout = DovahHub::JsonRead::Value(request, "layout", std::string());
+        const std::string action = DovahHub::JsonRead::Value(request, "action", std::string());
         DovahHub::GameThread::Defer([op, wheel, entry, item, formId, text, layout, action]() {
             std::string why;
             auto* api = WheelerApi::Get(&why);

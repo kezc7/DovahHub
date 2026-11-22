@@ -3,6 +3,7 @@
 // a title, an icon from DovahHub's fixed set and an optional tab to open; lines of points with a style. Anything out of
 // shape is left out, and the counts are capped. Pure, so tests/atlas-state.cpp checks it with a fake provider's answers.
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -30,19 +31,19 @@ namespace DovahHub::MapLayers
     {
         nlohmann::json pins = nlohmann::json::array(), lines = nlohmann::json::array();
         if (a_reply.is_object()) {
-            for (const auto& pin : a_reply.value("pins", nlohmann::json::array())) {
+            for (const auto& pin : DovahHub::JsonRead::Value(a_reply, "pins", nlohmann::json::array())) {
                 if (pins.size() >= kMaxPins) break;
                 if (!pin.is_object() || !pin.contains("x") || !pin.contains("y") || !Finite(pin["x"]) || !Finite(pin["y"])) continue;
-                auto title = pin.value("title", std::string());
+                auto title = DovahHub::JsonRead::Value(pin, "title", std::string());
                 if (title.size() > 80) title.resize(80);
-                auto icon = pin.value("icon", std::string("dot"));
+                auto icon = DovahHub::JsonRead::Value(pin, "icon", std::string("dot"));
                 if (std::find(kIcons.begin(), kIcons.end(), icon) == kIcons.end()) icon = "dot";
                 nlohmann::json out{ { "x", pin["x"].get<double>() }, { "y", pin["y"].get<double>() }, { "title", title }, { "icon", icon } };
-                const auto open = pin.value("open", std::string());
+                const auto open = DovahHub::JsonRead::Value(pin, "open", std::string());
                 if (IsTabId(open)) out["open"] = open;
                 pins.push_back(std::move(out));
             }
-            for (const auto& line : a_reply.value("lines", nlohmann::json::array())) {
+            for (const auto& line : DovahHub::JsonRead::Value(a_reply, "lines", nlohmann::json::array())) {
                 if (lines.size() >= kMaxLines) break;
                 if (!line.is_object() || !line.contains("points") || !line["points"].is_array()) continue;
                 nlohmann::json points = nlohmann::json::array();
@@ -51,7 +52,7 @@ namespace DovahHub::MapLayers
                     if (point.is_array() && point.size() == 2 && Finite(point[0]) && Finite(point[1])) points.push_back({ point[0].get<double>(), point[1].get<double>() });
                 }
                 if (points.size() < 2) continue;
-                lines.push_back({ { "points", std::move(points) }, { "style", line.value("style", std::string()) == "route" ? "route" : "link" } });
+                lines.push_back({ { "points", std::move(points) }, { "style", DovahHub::JsonRead::Value(line, "style", std::string()) == "route" ? "route" : "link" } });
             }
         }
         return { { "pins", std::move(pins) }, { "lines", std::move(lines) } };

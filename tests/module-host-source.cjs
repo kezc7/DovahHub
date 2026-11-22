@@ -23,7 +23,14 @@ assert(main.includes('DovahHub::ModuleHost::SetViewReady(true);'));
 assert(main.includes('DovahHub::ModuleHost::RegisteredIds()') && main.includes('"registeredModules') && main.includes('"suite'));
 // Load order: page-only modules and the suite log at data load; DovahMenu at post-post-load and data load.
 assert(main.includes('DovahHub::ModuleHost::LoadManifests();') && main.includes('DovahHub::ModuleHost::LogSuite();'));
-assert(main.split('DovahHub::ModuleHost::ConnectDovahMenu();').length === 3);
+// DHUB-152: once, at kDataLoaded, after the UI host is chosen and the settings read at kInputLoaded (not at kPostPostLoad).
+assert(main.split('DovahHub::ModuleHost::ConnectDovahMenu();').length === 2);
+{
+  const postPost = main.slice(main.indexOf('case SKSE::MessagingInterface::kPostPostLoad:'), main.indexOf('case SKSE::MessagingInterface::kInputLoaded:'));
+  const dataLoaded = main.slice(main.indexOf('case SKSE::MessagingInterface::kDataLoaded:'), main.indexOf('case SKSE::MessagingInterface::kDataLoaded:') + 2000);
+  assert(!postPost.includes('ConnectDovahMenu();') && dataLoaded.includes('DovahHub::ModuleHost::ConnectDovahMenu();'), 'joined at kDataLoaded only');
+  assert(/HostChosen\(\);[\s\S]{0,200}LoadSettings\(\);\s*DovahHub::ModuleHost::SetMenuHotkey\(DovahHub::Core::OpenKeyName\(\)\);/.test(main), 'the host and the loaded hotkey follow');
+}
 assert(main.includes('DovahHub::ModuleHost::SetMenuHotkey(DovahHub::Core::OpenKeyName());'));
 // Every wardrobe re-dress tells listeners.
 assert(main.includes('DispatchOutfitChanged(person, outfit ? id : 0, situation, a_reason);') && main.includes('DOVAHHUB_API::kMsgOutfitChanged'));

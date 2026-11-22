@@ -19,13 +19,14 @@ assert(/if \(!caller\.local && !kBrowserReads\.contains\(name\) && hooks\.remote
 // The module relay from a phone.
 const gate = host.slice(host.indexOf('if (text("origin") == "remote") {'), host.indexOf('Later([token, module, request, sent]() {'));
 assert(gate.includes('Modules::JudgeRemote(found->remote, request)') && gate.includes('UiText::Ui("Not allowed from a phone or tablet.")'), 'only listed requests reach the module');
-assert(gate.includes('if (!mayAct) return refuse(') && gate.includes('if (listed->confirm && !values.value("confirmed", false))'), 'actions need the device\'s Actions on, and a confirm tap when listed so');
+assert(gate.includes('if (!mayAct) return refuse(') && gate.includes('if (listed->confirm && !DovahHub::JsonRead::Value(values, "confirmed", false))'), 'actions need the device\'s Actions on, and a confirm tap when listed so');
 assert(gate.includes('Core::RemoteEnqueue(title, device,'), 'and wait in the queue');
 assert(gate.includes('values["origin"] = "remote";'), 'the module is told the call came from a phone');
-assert(/call\["origin"\] = "remote";\s*call\["actions"\] = caller\.actions;/.test(web), 'web access sets origin and actions itself');
+// DHUB-158: remote only for another device; this PC's own browser has any origin it sent taken off.
+assert(/if \(caller\.local\) \{\s*call\.erase\("origin"\);\s*\} else \{\s*call\["origin"\] = "remote";\s*\}\s*call\["actions"\] = caller\.actions;/.test(web), 'web access sets origin and actions itself');
 // Quick actions and the API.
 assert(main.includes('NowImpl::g_quickActions = RemoteImpl::QuickActions;') && remote.includes('"loadout." + std::to_string(loadout.id)'), 'the Now page lists loadouts and modules\' quick actions');
 const table = header.slice(header.indexOf('struct DovahHubApi1'), header.indexOf('    };', header.indexOf('struct DovahHubApi1')));
 assert(table.indexOf('Result (*SetRemote)(ModuleId module, const char* remoteJson);') > table.indexOf('const char* (*GetLoadoutsJson)(const char* actorKey);'), 'SetRemote is appended after the loadout calls');
-assert(host.includes('g_api.SetRemote = &ApiSetRemote;') && host.includes('manifest.contains("remote")'), 'from the API and from module.json');
+assert(host.includes('g_api.SetRemote = &Guarded<&ApiSetRemote>::Call;') && host.includes('manifest.contains("remote")'), 'from the API and from module.json');
 console.log('PASS remote actions: one queue drained only when the game allows, dropped after 5 s with why; the relay passes only listed reads and actions from phones');

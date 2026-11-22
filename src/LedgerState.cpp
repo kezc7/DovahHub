@@ -1,6 +1,7 @@
 #ifndef DOVAHHUB_LEDGER_TEST
 #include "pch.h"
 #endif
+#include "JsonRead.h"
 #include "LedgerState.h"
 #include <algorithm>
 #include <cmath>
@@ -360,7 +361,7 @@ namespace DovahHub::Ledger
             }
             State loaded;
             loaded.nextId = json.at("nextId").get<std::uint64_t>();
-            loaded.session = json.value("session", 0u);
+            loaded.session = DovahHub::JsonRead::Value(json, "session", 0u);
             std::set<std::uint64_t> ids;
             for (const auto& row : json.at("entries")) {
                 Entry e;
@@ -374,11 +375,11 @@ namespace DovahHub::Ledger
                 e.note = Text(row, "note", 120);
                 e.place = Text(row, "place", 120);
                 e.who = Text(row, "who", 120);
-                e.sold = row.value("sold", 0u);
-                e.bought = row.value("bought", 0u);
+                e.sold = DovahHub::JsonRead::Value(row, "sold", 0u);
+                e.bought = DovahHub::JsonRead::Value(row, "bought", 0u);
                 e.bestName = Text(row, "bestName", 120);
-                e.bestValue = row.value("bestValue", static_cast<std::int64_t>(0));
-                e.session = row.value("session", 0u);
+                e.bestValue = DovahHub::JsonRead::Value(row, "bestValue", static_cast<std::int64_t>(0));
+                e.session = DovahHub::JsonRead::Value(row, "session", 0u);
                 e.module = Text(row, "module", 32);
                 e.open = false;  // a barter can't span a save and a load
                 loaded.entries.push_back(std::move(e));
@@ -389,7 +390,7 @@ namespace DovahHub::Ledger
                 for (const auto& [cat, value] : row.at("income").items()) d.income[cat.substr(0, 32)] = value.get<std::int64_t>();
                 for (const auto& [cat, value] : row.at("spending").items()) d.spending[cat.substr(0, 32)] = value.get<std::int64_t>();
                 d.balance = Int(row, "balance");
-                d.count = row.value("count", 0u);
+                d.count = DovahHub::JsonRead::Value(row, "count", 0u);
                 loaded.daily.push_back(std::move(d));
             }
             if (json.contains("notes")) {
@@ -398,7 +399,7 @@ namespace DovahHub::Ledger
                     loaded.notes.push_back({ Days(row, "days"), Text(row, "module", 32), Text(row, "category", 32), Text(row, "note", 120), Text(row, "key", 120), Int(row, "amount") });
                 }
             }
-            for (const auto& row : json.value("runs", Json::array())) {
+            for (const auto& row : DovahHub::JsonRead::Value(json, "runs", Json::array())) {
                 if (loaded.runs.size() >= kMaxRuns) break;
                 Run r;
                 r.place = Text(row, "place", 120);
@@ -409,7 +410,7 @@ namespace DovahHub::Ledger
                 r.valueIn = Int(row, "valueIn");
                 r.valueOut = Int(row, "valueOut");
                 r.boughtBefore = Int(row, "bought");
-                r.cleared = row.value("cleared", false);
+                r.cleared = DovahHub::JsonRead::Value(row, "cleared", false);
                 loaded.runs.push_back(std::move(r));
             }
             // DHUB-111: a run under way when the game was saved. A record from before has none: no run is open.
@@ -423,12 +424,12 @@ namespace DovahHub::Ledger
                 loaded.open.locationKey = Text(*it, "location", 120);
             }
             const auto& settings = json.at("settings");
-            loaded.settings.enabled = settings.value("enabled", true);
-            loaded.settings.keepDays = (std::min)(settings.value("keepDays", 90u), 100000u);
+            loaded.settings.enabled = DovahHub::JsonRead::Value(settings, "enabled", true);
+            loaded.settings.keepDays = (std::min)(DovahHub::JsonRead::Value(settings, "keepDays", 90u), 100000u);
             const auto& records = json.at("records");
-            loaded.records.passed10k = records.value("passed10k", false);
-            loaded.records.passed100k = records.value("passed100k", false);
-            loaded.records.biggestPurchase = records.value("biggestPurchase", static_cast<std::int64_t>(0));
+            loaded.records.passed10k = DovahHub::JsonRead::Value(records, "passed10k", false);
+            loaded.records.passed100k = DovahHub::JsonRead::Value(records, "passed100k", false);
+            loaded.records.biggestPurchase = DovahHub::JsonRead::Value(records, "biggestPurchase", static_cast<std::int64_t>(0));
             loaded.records.biggestPurchaseName = Text(records, "biggestPurchaseName", 120);
             a_state = std::move(loaded);
             return true;

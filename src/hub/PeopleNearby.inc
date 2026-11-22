@@ -408,7 +408,7 @@
                 // Rank alone doesn't let anyone in: mods give many NPCs Lover or Friend ranks by default, and
                 // a plugin's rank looks the same as one earned in play. It stays as a label; being listed
                 // needs evidence: you've talked, they follow you, or an OStim encounter.
-                const bool following = !summon && !actor->IsDynamicForm() && actor->IsPlayerTeammate();
+                const bool following = !summon && !actor->IsDynamicForm() && InPlayerParty(actor);  // DHUB-162
                 // Seen nearby counts too (see SeenPeopleTick), shown as such until you talk to them.
                 const bool seen = !summon && !actor->IsDynamicForm() && SeenPerson(personId);
                 const auto quested = questTargets.find(actor->GetFormID());

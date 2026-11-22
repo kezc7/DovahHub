@@ -7,9 +7,12 @@
 #define DOVAHHUB_API_NO_LOADER
 #include "api/DovahHub_API.h"
 
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <map>
 #include <mutex>
+#include <unordered_map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -97,7 +100,10 @@ namespace DovahHub::Modules
         // module tab goes under Integrations. a_fromManifest marks a page-only module DovahHub
         // registered itself from module.json.
         Result Register(const DOVAHHUB_API::ModuleDesc* a_desc, ModuleId* a_out, bool a_fromManifest = false);
-        Result Unregister(ModuleId a_module);
+        // DHUB-159: a_wait > 0 (a caller off the game thread): returns only once no call into the module is running
+        // (Call below), or a_wait has passed; a_timedOut says which. With 0 (the game thread, where nothing else can be
+        // inside the module's callbacks) it returns at once.
+        Result Unregister(ModuleId a_module, std::chrono::milliseconds a_wait = std::chrono::milliseconds(0), bool* a_timedOut = nullptr);
         Result SetSettings(ModuleId a_module, std::string_view a_schema);
         // AddSection: InvalidArgument for a tab not in kSectionTabs or a title over 64 bytes; an empty
         // title removes the block.
@@ -122,8 +128,33 @@ namespace DovahHub::Modules
         std::uint64_t Generation() const;
         void Clear();  // tests
 
+        // DHUB-159: a call into a module's callbacks (onRequest, onEvent), held for as long as the callback (and the
+        // reading of what it returned) runs. False when the module isn't registered any more: don't call it.
+        class Call
+        {
+        public:
+            Call(const Registry& a_registry, ModuleId a_module) : registry_(&a_registry), module_(a_module), entered_(a_registry.Enter(a_module)) {}
+            ~Call()
+            {
+                if (entered_) registry_->Leave(module_);
+            }
+            Call(const Call&) = delete;
+            Call& operator=(const Call&) = delete;
+            explicit operator bool() const { return entered_; }
+
+        private:
+            const Registry* registry_;
+            ModuleId module_;
+            bool entered_;
+        };
+        bool Enter(ModuleId a_module) const;
+        void Leave(ModuleId a_module) const;
+        std::size_t Running(ModuleId a_module) const;  // tests
+
     private:
         mutable std::mutex mutex_;
+        mutable std::condition_variable left_;
+        mutable std::unordered_map<ModuleId, std::size_t> running_;
         std::vector<Module> modules_;
         ModuleId next_ = 1;
         std::uint64_t generation_ = 1;

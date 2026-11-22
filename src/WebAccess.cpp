@@ -2,6 +2,7 @@
 #include "UiText.h"
 #include "NativeText.h"
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 #include "third_party/httplib/httplib.h"
 #include "WebPairing.h"
 #include "WebDevices.h"
@@ -59,6 +60,8 @@ namespace DovahHub::Web
             "dovahhubRequestModulePreview", "dovahhubLoadModulePreview", "dovahhubCaptureModulePreview",
             // DHUB-101: the device list is managed from the game only; a phone can't revoke the others or let itself act.
             "dovahhubWebDevices", "dovahhubWebDeviceChange",
+            // DHUB-174: the page's text for DovahMenu's entries, which changes DovahMenu's own list.
+            "dovahhubMenuText",
         };
 
         // DHUB-101: what a device whose Actions are off may still call: reading pages. Everything else a browser may
@@ -68,7 +71,7 @@ namespace DovahHub::Web
             "dovahhubAtlasGet", "dovahhubFamilyGet", "dovahhubFamilySearch", "dovahhubGetArms", "dovahhubGetHomes", "dovahhubGetImage",
             "dovahhubGetMods", "dovahhubGetMuseum", "dovahhubGetOBodyPreset", "dovahhubGetPersonGoods", "dovahhubFindItem", "dovahhubGetStats", "dovahhubGetStory", "dovahhubGetTalk",
             "dovahhubGetTogether", "dovahhubItemDetail", "dovahhubItemIcon", "dovahhubKeyOwner", "dovahhubLedgerGet", "dovahhubLoadoutsGet",
-            "dovahhubLog", "dovahhubMenuText", "dovahhubModuleCall", "dovahhubModuleFiles", "dovahhubModuleSections", "dovahhubMuseumPage",
+            "dovahhubLog", "dovahhubModuleCall", "dovahhubModuleFiles", "dovahhubModuleSections", "dovahhubMuseumPage",
             "dovahhubPingNative", "dovahhubPlayerOutfitsGet", "dovahhubRemoteAction", "dovahhubWardrobeGet", "dovahhubWardrobeSearch",
             "dovahhubWheelGet",
         };
@@ -98,6 +101,8 @@ namespace DovahHub::Web
             bool closed = false;
             bool remote = false;
             std::uint64_t generation = 0;
+            // DHUB-156: set when its server stops; a stream that started as it stopped ends too.
+            std::shared_ptr<const std::atomic<bool>> stopping;
         };
         constexpr std::size_t kMaxBacklog = 64 * 1024 * 1024;  // a browser this far behind is dropped
         constexpr std::size_t kMaxClients = 24;                  // each holds a server thread
@@ -124,7 +129,7 @@ namespace DovahHub::Web
 
         bool Stale(const Client& a_client)
         {
-            return a_client.remote && a_client.generation != securityGeneration.load();
+            return (a_client.stopping && a_client.stopping->load()) || (a_client.remote && a_client.generation != securityGeneration.load());
         }
 
         // Closes every other device's stream (this PC's stay). Never under the access lock: it takes the clients'.
@@ -286,7 +291,13 @@ namespace DovahHub::Web
                 if (!learned.empty()) {
                     const auto script = learned + (a_script ? a_script : "");
                     Broadcast(script.c_str());
-                    return browsersOnly || real->ExecuteJavaScript(a_view, script.c_str());
+                    if (browsersOnly) {
+                        // DHUB-174: the script is for browsers only, but the texts are the in-game page's too: taken
+                        // here, they'd otherwise never reach it.
+                        real->ExecuteJavaScript(a_view, learned.c_str());
+                        return true;
+                    }
+                    return real->ExecuteJavaScript(a_view, script.c_str());
                 }
                 Broadcast(a_script);
                 return browsersOnly || real->ExecuteJavaScript(a_view, a_script);
@@ -312,6 +323,12 @@ namespace DovahHub::Web
         std::mutex serverMutex;
         httplib::Server* server = nullptr;  // deleted in StopLocked once its thread is done; never at exit
         std::shared_ptr<std::atomic<bool>> serverDone;
+        std::shared_ptr<std::atomic<bool>> serverStopping;  // DHUB-156: the running server's stop flag
+        // DHUB-155: the pairing form and a refresh carry a few bytes; every other body is capped at 4 MiB, both before
+        // they are read (the server's own limit and the declared length).
+        constexpr std::size_t kSmallBody = 4 * 1024;
+        constexpr std::size_t kMaxBody = 4 * 1024 * 1024;
+        constexpr std::uintmax_t kMaxServedFile = 32 * 1024 * 1024;  // DHUB-157: a page file, picture or font
         Settings current;
         bool running = false;
         std::string problem;
@@ -372,7 +389,15 @@ namespace DovahHub::Web
         {
             std::string host = a_req.get_header_value("Host");
             if (host.starts_with('[')) {
-                return host.starts_with("[::1]") || a_network;
+                // DHUB-188: "[address]" or "[address]:port", the address a real IPv6 one.
+                const auto close = host.find(']');
+                if (close == std::string::npos) return false;
+                const auto rest = std::string_view(host).substr(close + 1);
+                if (!rest.empty() && (rest[0] != ':' || rest.size() == 1 || rest.substr(1).find_first_not_of("0123456789") != std::string_view::npos)) return false;
+                const auto literal = host.substr(1, close - 1);
+                in6_addr parsed{};
+                if (literal.empty() || inet_pton(AF_INET6, literal.c_str(), &parsed) != 1) return false;
+                return literal == "::1" || a_network;
             }
             if (const auto colon = host.find(':'); colon != std::string::npos) {
                 host.resize(colon);
@@ -389,8 +414,13 @@ namespace DovahHub::Web
             return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         }
 
+        // DHUB-172: several threads report a change; each list is encoded and handed on under one more lock, in turn, so
+        // the game thread (which writes them in the order it gets them) writes the newest last. An older list written
+        // after a revoke brought the revoked device back on the next start.
+        std::mutex devicesOrderMutex;
         void DevicesChanged()
         {
+            const std::lock_guard order{ devicesOrderMutex };
             std::string saved;
             {
                 const std::lock_guard lock{ accessMutex };
@@ -406,14 +436,16 @@ namespace DovahHub::Web
             std::string name;
         };
 
-        // a_res, when given, gets a new cookie for a device that paired with DovahHub 0.98.8 (moved to a device of its own).
-        Caller Identify(const httplib::Request& a_req, httplib::Response* a_res = nullptr)
+        // DHUB-173: a cookie from DovahHub 0.98.8 and older (made from the access code) isn't taken any more. Every visit
+        // with one moved it to a device of its own from 0.99.0 on; one kept after its device was revoked could pair again
+        // (revoking changes neither the code nor the key) and push the others out. Such a device pairs again with the code.
+        Caller Identify(const httplib::Request& a_req, httplib::Response* = nullptr)
         {
             if (IsLocal(a_req)) {
                 return { true, true, true, "this PC" };
             }
             const auto cookie = Pairing::CookieValue(a_req.get_header_value("Cookie"), Pairing::kCookie);
-            bool save = false, evicted = false;
+            bool save = false;
             Caller caller;
             {
                 const std::lock_guard lock{ accessMutex };
@@ -421,21 +453,8 @@ namespace DovahHub::Web
                 if (auto* device = Devices::Find(devices, accessKey, cookie)) {
                     save = Devices::Seen(*device, a_req.remote_addr, Now());
                     caller = { true, false, device->actions, device->name };
-                } else if (a_res && Pairing::CookieValid(cookie, accessKey, accessCode)) {
-                    // DHUB-101: a 0.98.8 pairing becomes a device of its own, read-only, without pairing again.
-                    const auto before = devices.size();
-                    const auto paired = Devices::Pair(devices, accessKey, "", a_req.remote_addr, Now());
-                    evicted = !paired.token.empty() && devices.size() <= before;
-                    if (evicted) securityGeneration.fetch_add(1);
-                    if (!paired.token.empty()) {
-                        a_res->set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
-                        caller = { true, false, false, paired.device.name };
-                        save = true;
-                        logger::info("DovahHub: web access: {} moved to a device of its own", a_req.remote_addr);
-                    }
                 }
             }
-            if (evicted) CloseRemote("a device was pushed out by a new one");
             if (save) DevicesChanged();
             return caller;
         }
@@ -513,14 +532,28 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             if (rel.empty()) {
                 rel = "index.html";
             }
-            if (root.empty() || rel.find("..") != std::string::npos || rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos) {
+            // DHUB-157: no control byte either. A decoded %00 stayed in the path: the type was read after it while
+            // Windows opened the name before it, so a file of any type could be asked for as .txt.
+            const bool control = std::ranges::any_of(rel, [](unsigned char c) { return c < 0x20 || c == 0x7F; });
+            if (root.empty() || control || rel.find("..") != std::string::npos || rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos) {
                 a_res.status = 404;
                 return;
             }
             const auto file = root / std::filesystem::path(std::u8string(rel.begin(), rel.end()));
             const auto type = ContentType(file);
-            std::ifstream in(file, std::ios::binary);
-            if (type.empty() || !in) {
+            // DHUB-157: the file as Windows resolves it (links and junctions followed) must still be inside the page
+            // folder as resolved, and not over kMaxServedFile.
+            std::error_code error;
+            const auto realRoot = std::filesystem::weakly_canonical(root, error);
+            const auto realFile = error ? std::filesystem::path{} : std::filesystem::weakly_canonical(file, error);
+            const auto inside = !error && std::mismatch(realRoot.begin(), realRoot.end(), realFile.begin(), realFile.end()).first == realRoot.end();
+            const auto size = inside ? std::filesystem::file_size(realFile, error) : 0;
+            if (type.empty() || !inside || error || size > kMaxServedFile) {
+                a_res.status = 404;
+                return;
+            }
+            std::ifstream in(realFile, std::ios::binary);
+            if (!in) {
                 a_res.status = 404;
                 return;
             }
@@ -540,7 +573,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             a_res.set_content(std::move(content), type);
         }
 
-        void Routes(httplib::Server& a_server)
+        void Routes(httplib::Server& a_server, std::shared_ptr<const std::atomic<bool>> a_stopping)
         {
             a_server.set_pre_routing_handler([](const httplib::Request& a_req, httplib::Response& a_res) {
                 bool network = false;
@@ -565,6 +598,17 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                     a_res.status = 403;
                     return httplib::Server::HandlerResponse::Handled;
                 }
+                // DHUB-155: refused before the body is read. The library reads a body in full before a handler runs;
+                // these two take next to nothing, and chunked bodies have no length to check here.
+                if (a_req.method == "POST" && (a_req.path == "/pair" || a_req.path == "/api/refresh") &&
+                    (a_req.get_header_value_u64("Content-Length") > kSmallBody || a_req.has_header("Transfer-Encoding"))) {
+                    a_res.status = 413;
+                    return httplib::Server::HandlerResponse::Handled;
+                }
+                if (a_req.get_header_value_u64("Content-Length") > kMaxBody) {
+                    a_res.status = 413;
+                    return httplib::Server::HandlerResponse::Handled;
+                }
                 if (a_req.path == "/pair" || Paired(a_req, &a_res)) {
                     return httplib::Server::HandlerResponse::Unhandled;
                 }
@@ -587,7 +631,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                     a_res.set_content(PairPage("Too many tries. Wait a minute.", a_req.get_param_value("name")), "text/html; charset=utf-8");
                     return;
                 }
-                if (!networkAllowed || accessCode.empty() || code != accessCode) {
+                if (!networkAllowed || accessCode.empty() || !Pairing::SameSecret(code, accessCode)) {  // DHUB-188
                     count = count >= kMaxFailures ? 1 : count + 1;
                     when = Clock::now();
                     a_res.set_content(PairPage("That code isn't right.", a_req.get_param_value("name")), "text/html; charset=utf-8");
@@ -615,9 +659,13 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 }).detach();
             });
 
-            a_server.Get("/api/events", [](const httplib::Request& a_req, httplib::Response& a_res) {
-                if (a_req.get_param_value("t") != Token()) {
+            a_server.Get("/api/events", [a_stopping](const httplib::Request& a_req, httplib::Response& a_res) {
+                if (!Pairing::SameSecret(a_req.get_param_value("t"), Token())) {  // DHUB-188
                     a_res.status = 401;
+                    return;
+                }
+                if (a_stopping->load()) {  // DHUB-156: this server is stopping
+                    a_res.status = 503;
                     return;
                 }
                 // DHUB-124: the security state first, then the pairing checked again under it, so a change after
@@ -631,6 +679,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 auto client = std::make_shared<Client>();
                 client->remote = remote;
                 client->generation = generation;
+                client->stopping = a_stopping;
                 {
                     const std::lock_guard lock{ clientsMutex };
                     if (clients.size() >= kMaxClients) {
@@ -707,7 +756,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             });
 
             a_server.Post("/api/call", [](const httplib::Request& a_req, httplib::Response& a_res) {
-                if (a_req.get_header_value("X-DovahHub-Token") != Token() || a_req.body.size() > 4 * 1024 * 1024) {
+                if (!Pairing::SameSecret(a_req.get_header_value("X-DovahHub-Token"), Token()) || a_req.body.size() > kMaxBody) {  // DHUB-188
                     a_res.status = 401;
                     return;
                 }
@@ -718,7 +767,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                     return;
                 }
                 const auto name = request["name"].get<std::string>();
-                auto payload = request.value("payload", std::string{});
+                auto payload = DovahHub::JsonRead::Value(request, "payload", std::string{});
                 const auto caller = Identify(a_req);
                 // DHUB-101: a device can only look until its Actions are on.
                 if (!caller.actions && !kBrowserReads.contains(name)) {
@@ -734,7 +783,12 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                         a_res.status = 400;
                         return;
                     }
-                    call["origin"] = "remote";
+                    // DHUB-158: only another device's calls are remote; this PC's own browser is as the game's page.
+                    if (caller.local) {
+                        call.erase("origin");
+                    } else {
+                        call["origin"] = "remote";
+                    }
                     call["actions"] = caller.actions;
                     call["device"] = caller.name;
                     payload = call.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -759,7 +813,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             });
 
             a_server.Post("/api/refresh", [](const httplib::Request& a_req, httplib::Response& a_res) {
-                if (a_req.get_header_value("X-DovahHub-Token") != Token()) {
+                if (!Pairing::SameSecret(a_req.get_header_value("X-DovahHub-Token"), Token())) {  // DHUB-188
                     a_res.status = 401;
                     return;
                 }
@@ -812,8 +866,12 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             return list;
         }
 
-        void StopLocked()
+        // DHUB-156: the server's streams are told first (its flag, then every stream woken), so one accepted while it
+        // stops ends too; then the server stops. a_wait: a new server is about to take the port, so wait for this one
+        // (short: idle connections are kept 1 s); otherwise it stops on a thread of its own and the game never waits.
+        void StopLocked(bool a_wait)
         {
+            if (serverStopping) serverStopping->store(true);
             {
                 const std::lock_guard lock{ clientsMutex };
                 for (const auto& client : clients) {
@@ -821,17 +879,24 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 }
             }
             if (server) {
-                server->stop();
-                // Wait for its thread, but never hang the game on it.
-                for (int i = 0; i < 500 && !serverDone->load(); ++i) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-                }
-                if (serverDone->load()) {
-                    delete server;
-                } else {
-                    logger::warn("DovahHub: web access server thread did not stop; leaving it");
-                }
+                const auto finish = [old = server, done = serverDone]() {
+                    old->stop();
+                    for (int i = 0; i < 500 && !done->load(); ++i) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    }
+                    if (done->load()) {
+                        delete old;
+                    } else {
+                        logger::warn("DovahHub: web access server thread did not stop; leaving it");
+                    }
+                };
                 server = nullptr;
+                serverStopping.reset();
+                if (a_wait) {
+                    finish();
+                } else {
+                    std::thread(finish).detach();
+                }
             }
             if (running) {
                 logger::info("DovahHub: web access stopped");
@@ -874,7 +939,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             current = a_settings;
             return;
         }
-        StopLocked();
+        StopLocked(a_settings.enabled);
         current = a_settings;
         problem.clear();
         if (!a_settings.enabled) {
@@ -888,7 +953,11 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             int on = 1;
             setsockopt(a_socket, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&on), sizeof(on));
         });
-        Routes(*next);
+        // DHUB-155: no body over 4 MiB is read; DHUB-156: idle connections close after 1 s, so a stop is quick.
+        next->set_payload_max_length(kMaxBody);
+        next->set_keep_alive_timeout(1);
+        auto stopping = std::make_shared<std::atomic<bool>>(false);
+        Routes(*next, stopping);
         const char* host = a_settings.network ? "0.0.0.0" : "127.0.0.1";
 #ifdef DOVAHHUB_WEB_TEST
         host = "127.0.0.1";  // the tests pair over loopback and never open the firewall
@@ -899,6 +968,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             return;
         }
         server = next.release();
+        serverStopping = stopping;
         serverDone = std::make_shared<std::atomic<bool>>(false);
         std::thread([s = server, done = serverDone] {
             s->listen_after_bind();

@@ -17,7 +17,7 @@ assert(hostH.includes('const char* LanguageCode();'));
 // Appended after SetSettingStatus; 0.97.0's reads come after it, in order.
 assert(/Result \(\*SetSettingStatus\)\(ModuleId module, const char\* key, const char\* text\);[\s\S]*?const char\* \(\*GetLanguage\)\(\);[\s\S]*?const char\* \(\*GetBestiaryJson\)/.test(api), 'GetLanguage follows SetSettingStatus, before the 0.97.0 reads');
 assert(api.includes('kHostWithLanguage = 9517') && /inline bool HasLanguage\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithLanguage;/.test(api));
-assert(host.includes('g_api.GetLanguage = &ApiGetLanguage;'));
+assert(host.includes('g_api.GetLanguage = &Guarded<&ApiGetLanguage>::Call;'));
 // Page: both asked again on a real change only.
 assert(page.includes("window.addEventListener('dovahhubLanguageChanged'") && page.includes('if (language === askedLanguage) return;'));
 assert(style.includes('`DovahHubI18n.getLanguage()`') && style.includes('Follow DovahHub') && style.includes('HasLanguage(hub)'));

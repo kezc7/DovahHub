@@ -1,6 +1,7 @@
 #ifndef DOVAHHUB_FAMILY_TEST
 #include "pch.h"
 #endif
+#include "JsonRead.h"
 #include "FamilyState.h"
 #include <algorithm>
 #include <limits>
@@ -75,9 +76,9 @@ namespace DovahHub::Family
                 return it->get<std::uint32_t>();
             };
             m.id=number("id"); m.actor=number("actor"); m.otherParent=number("otherParent");
-            m.name=data.value("name",""); m.role=data.value("role","child"); m.parentage=data.value("parentage","unspecified");
-            m.stage=data.value("stage","unspecified"); m.adopted=data.value("adopted",false); m.hidden=data.value("hidden",false);
-            m.edited=data.value("edited",false); m.source=data.value("source","Manual"); m.sourceKey=data.value("sourceKey","");
+            m.name=DovahHub::JsonRead::Value(data, "name",""); m.role=DovahHub::JsonRead::Value(data, "role","child"); m.parentage=DovahHub::JsonRead::Value(data, "parentage","unspecified");
+            m.stage=DovahHub::JsonRead::Value(data, "stage","unspecified"); m.adopted=DovahHub::JsonRead::Value(data, "adopted",false); m.hidden=DovahHub::JsonRead::Value(data, "hidden",false);
+            m.edited=DovahHub::JsonRead::Value(data, "edited",false); m.source=DovahHub::JsonRead::Value(data, "source","Manual"); m.sourceKey=DovahHub::JsonRead::Value(data, "sourceKey","");
             Normalise(m);
             if (!Validate(m).empty()) return false;
             member=std::move(m); return true;

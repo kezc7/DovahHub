@@ -25,6 +25,7 @@ namespace DovahHub::Homes
         std::function<std::string()> date;
         std::function<bool(RE::Actor*)> known;                       // you have talked, or they follow you
         std::function<std::map<std::uint32_t, std::string>()> family;  // actor FormID -> "spouse" / "child"
+        std::function<bool(RE::Actor*)> following;                   // DHUB-162: in your party, as Companions decides it
     };
     void Configure(Helpers helpers);  // kDataLoaded: also starts listening
     void SetReady(bool ready);

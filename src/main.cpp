@@ -59,6 +59,8 @@ using DovahHub::Ui;
 #include "plugin.h"
 #include "third_party/miniz/miniz.h"
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
+#include "TrackRecord.h"
 
 #include <d3d11_1.h>
 
@@ -413,7 +415,9 @@ namespace
         g_rightHandSlot = RE::TESForm::LookupByID<RE::BGSEquipSlot>(0x00013F42);
         logger::info("DovahHub: right-hand equip slot {}", g_rightHandSlot ? "resolved" : "not found; Equip Right (spells) disabled");
 
+        DovahHub::ModuleHost::HostChosen();  // DHUB-175: add-ons that asked for the API earlier see the host too
         LoadSettings();
+        DovahHub::ModuleHost::SetMenuHotkey(DovahHub::Core::OpenKeyName());  // DHUB-152
         ApplyControllerSettings();
         // Web access: the page files, and everything sent fresh when a browser connects.
         DovahHub::Web::Configure({ GetWritableWebDirectory, []() {
@@ -501,7 +505,15 @@ namespace
             ++g_obodyPresetRequest;
             g_saveReady = false;
             ++g_characterGeneration;
+            WardrobeRestoreBaseOutfits();  // DHUB-145: before the next save's people are read
+            // DHUB-165: a preview still up when the load begins is let go now, leaving the 3D manager to the load screen.
+            if (g_item3DActive.load()) {
+                g_item3DYieldToLoad = true;
+                StopNativeItem3D(true);
+            }
+            RemovePerson(false);
             ClearCharacterFileState();
+            ResetMcm();  // DHUB-165: no reply or question watch from this save's menus runs in the next
             TellPageSaveChanging();
             ++g_storyUiRequest;
             DovahHub::Biography::SetReady(false);
@@ -522,7 +534,8 @@ namespace
                 });
                 logger::info("DovahHub: coat of arms updates from DovahHeraldry {}", connected ? "connected" : "unavailable");
             }
-            DovahHub::ModuleHost::ConnectDovahMenu();
+            // DHUB-152: DovahHub joins DovahMenu at kDataLoaded, once its UI host is chosen and its settings (the hotkey)
+            // are read at kInputLoaded; joining here registered it as "Other" with the default key.
             break;
         case SKSE::MessagingInterface::kInputLoaded:
             logger::info("DovahHub: received kInputLoaded");
@@ -550,18 +563,18 @@ namespace
             [](){
                 std::vector<DovahHub::Biography::LifeFact> facts;
                 const auto family=DovahHub::Family::Snapshot(true);
-                for(const auto& member:family.value("members",nlohmann::json::array())) {
-                    const auto role=member.value("role",std::string{}), name=member.value("name",std::string{});
+                for(const auto& member:DovahHub::JsonRead::Value(family, "members",nlohmann::json::array())) {
+                    const auto role=DovahHub::JsonRead::Value(member, "role",std::string{}), name=DovahHub::JsonRead::Value(member, "name",std::string{});
                     if((role!="spouse" && role!="child") || name.empty()) continue;
-                    auto* actor=member.value("actor",0u) ? RE::TESForm::LookupByID<RE::Actor>(member.value("actor",0u)) : nullptr;
-                    const auto key=actor ? FormKey(actor) : "family:"+std::to_string(member.value("id",0u));
-                    facts.push_back({(role=="spouse" ? "spouse:" : "child:")+key,role=="spouse" ? "marriage" : "adoption",name,key,member.value("adopted",false) ? "adopted" : ""});
+                    auto* actor=DovahHub::JsonRead::Value(member, "actor",0u) ? RE::TESForm::LookupByID<RE::Actor>(DovahHub::JsonRead::Value(member, "actor",0u)) : nullptr;
+                    const auto key=actor ? FormKey(actor) : "family:"+std::to_string(DovahHub::JsonRead::Value(member, "id",0u));
+                    facts.push_back({(role=="spouse" ? "spouse:" : "child:")+key,role=="spouse" ? "marriage" : "adoption",name,key,DovahHub::JsonRead::Value(member, "adopted",false) ? "adopted" : ""});
                 }
                 for(const auto& [key,name]:DovahHub::Homes::Owned()) if(!name.empty()) facts.push_back({"home:"+key,"home",name,key});
                 for(const auto& companion:DovahHub::Together::Joined()) {
-                    DovahHub::Biography::LifeFact fact{"companion:"+companion.value("key",std::string{}),"companion",companion.value("name",std::string{}),companion.value("key",std::string{})};
+                    DovahHub::Biography::LifeFact fact{"companion:"+DovahHub::JsonRead::Value(companion, "key",std::string{}),"companion",DovahHub::JsonRead::Value(companion, "name",std::string{}),DovahHub::JsonRead::Value(companion, "key",std::string{})};
                     if(fact.subject.empty() || fact.subjectId.empty()) continue;
-                    fact.days=companion.value("days",-1.0); fact.date=companion.value("date",std::string{}); fact.place=companion.value("place",std::string{});
+                    fact.days=DovahHub::JsonRead::Value(companion, "days",-1.0); fact.date=DovahHub::JsonRead::Value(companion, "date",std::string{}); fact.place=DovahHub::JsonRead::Value(companion, "place",std::string{});
                     facts.push_back(std::move(fact));
                 }
                 const auto stats=DovahHub::VanillaStats::Read();
@@ -610,19 +623,20 @@ namespace
                 },
                 [](RE::Actor* actor) {
                     auto* player = RE::PlayerCharacter::GetSingleton();
-                    return actor && player && (HasTalkedToPlayer(actor, player) || actor->IsPlayerTeammate());
+                    return actor && player && (HasTalkedToPlayer(actor, player) || InPlayerParty(actor));  // DHUB-162
                 },
                 []() {
                     // Family's spouse and children, by actor.
                     std::map<std::uint32_t, std::string> roles;
                     const auto family = DovahHub::Family::Snapshot();
-                    for (const auto& member : family.value("members", nlohmann::json::array())) {
-                        const auto actor = member.value("actor", 0u);
-                        const auto role = member.value("role", std::string{});
+                    for (const auto& member : DovahHub::JsonRead::Value(family, "members", nlohmann::json::array())) {
+                        const auto actor = DovahHub::JsonRead::Value(member, "actor", 0u);
+                        const auto role = DovahHub::JsonRead::Value(member, "role", std::string{});
                         if (actor && (role == "spouse" || role == "child")) roles[actor] = role;
                     }
                     return roles;
-                } });
+                },
+                [](RE::Actor* actor) { return InPlayerParty(actor); } });
             FoldPerSaveFolders(GetPortraitDirectory());
             FoldPerSaveFolders(GetPortraitStore());
             MigratePortraitFolder();
@@ -662,6 +676,7 @@ namespace
         case SKSE::MessagingInterface::kNewGame:
             g_saveReady = true;
             ++g_characterGeneration;
+            WardrobeRestoreBaseOutfits();  // DHUB-145: no kPreLoadGame comes before a new game
             ClearCharacterFileState();
             // No kPreLoadGame comes before a new game: the page forgets the last character here.
             TellPageSaveChanging();

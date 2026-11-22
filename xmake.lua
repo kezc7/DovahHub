@@ -208,6 +208,8 @@ local native_tests = {
     { 'icon-key' },
     { 'journey-text' },
     { 'js-escape' },
+    { 'json-read' },
+    { 'track-record' },
     { 'ledger-state', { 'src/LedgerState.cpp' }, { 'DOVAHHUB_LEDGER_TEST' } },
     { 'library-book-return' },
     { 'loadout-state', { 'src/LoadoutState.cpp', 'src/PlayerOutfitState.cpp' }, { 'DOVAHHUB_LOADOUT_TEST', 'DOVAHHUB_PLAYER_OUTFIT_TEST' } },

@@ -136,10 +136,10 @@
         {
             const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
             if (!request.is_object()) return;
-            const auto id = request.value("id", std::string()).substr(0, 100);
-            const bool mayAct = request.value("origin", std::string()) != "remote" || request.value("actions", false);
-            const auto device = request.value("device", std::string()).substr(0, 40);
-            const bool confirmed = request.value("confirmed", false);
+            const auto id = DovahHub::JsonRead::Value(request, "id", std::string()).substr(0, 100);
+            const bool mayAct = DovahHub::JsonRead::Value(request, "origin", std::string()) != "remote" || DovahHub::JsonRead::Value(request, "actions", false);
+            const auto device = DovahHub::JsonRead::Value(request, "device", std::string()).substr(0, 40);
+            const bool confirmed = DovahHub::JsonRead::Value(request, "confirmed", false);
             DovahHub::GameThread::Defer([id, mayAct, device, confirmed]() {
                 if (!mayAct) {
                     Tell(false, DovahHub::Ui("This device can only look. Turn on its Actions in DovahHub's Settings in the game."));
@@ -195,7 +195,8 @@
                 Enqueue(title, device, [moduleId, requestName, title, body = payload.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)]() {
                     const auto found = DovahHub::Modules::Modules().Find(moduleId);
                     if (!found || !found->onRequest) return;
-                    const char* raw = found->onRequest(requestName.c_str(), body.c_str(), found->user);
+                    const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), found->handle };  // DHUB-159
+                    const char* raw = !call ? nullptr : found->onRequest(requestName.c_str(), body.c_str(), found->user);
                     const auto reply = Json::parse(raw ? std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)) : std::string_view("{}"), nullptr, false);
                     const bool failed = reply.is_object() && reply.contains("error");
                     const auto said = reply.is_object() ? reply.value(failed ? "error" : "message", std::string()) : std::string();

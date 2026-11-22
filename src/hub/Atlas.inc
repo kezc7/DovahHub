@@ -93,7 +93,8 @@
             if (a_module.onRequest) {
                 const Json ask{ { "layer", a_layer }, { "worldspace", DovahHub::ApiKey(a_world) }, { "language", DovahHub::Core::LanguageCode() } };
                 const auto payload = ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-                const char* raw = a_module.onRequest("mapLayer", payload.c_str(), a_module.user);
+                const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), a_module.handle };  // DHUB-159
+                const char* raw = !call ? nullptr : a_module.onRequest("mapLayer", payload.c_str(), a_module.user);
                 const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)), nullptr, false) : Json();
                 clean = DovahHub::MapLayers::Clean(reply);
             }
@@ -153,26 +154,26 @@
                 out["sessions"] = SessionsJson(state);
             }
             for (auto& session : out["sessions"]) {
-                session["startDate"] = DovahHub::Core::GameDate(session.value("start", 0.0));
-                session["endDate"] = DovahHub::Core::GameDate(session.value("end", 0.0));
+                session["startDate"] = DovahHub::Core::GameDate(DovahHub::JsonRead::Value(session, "start", 0.0));
+                session["endDate"] = DovahHub::Core::GameDate(DovahHub::JsonRead::Value(session, "end", 0.0));
             }
             // Your Story: one pin per moment whose place has a map marker in this world.
             for (const auto& event : DovahHub::Biography::Located(400)) {
                 RE::NiPoint3 at;
                 std::string world;
-                if (!MarkerOf(event.value("locationId", std::string()), at, world) || world != a_world) continue;
+                if (!MarkerOf(DovahHub::JsonRead::Value(event, "locationId", std::string()), at, world) || world != a_world) continue;
                 out["story"].push_back({ { "x", at.x }, { "y", at.y }, { "id", event["id"] }, { "kind", event["kind"] }, { "subject", event["subject"] },
                                          { "detail", event["detail"] }, { "location", event["location"] }, { "date", event["date"] } });
             }
             // Homes, with who is there now.
             const auto homes = DovahHub::Homes::Snapshot();
-            for (const auto& home : homes.value("homes", Json::array())) {
+            for (const auto& home : DovahHub::JsonRead::Value(homes, "homes", Json::array())) {
                 RE::NiPoint3 at;
                 std::string world;
-                if (!MarkerOf(home.value("key", std::string()), at, world) || world != a_world) continue;
+                if (!MarkerOf(DovahHub::JsonRead::Value(home, "key", std::string()), at, world) || world != a_world) continue;
                 Json people = Json::array();
-                for (const auto& person : home.value("people", Json::array())) people.push_back(person.value("name", std::string()));
-                out["homes"].push_back({ { "x", at.x }, { "y", at.y }, { "name", home["name"] }, { "people", std::move(people) }, { "here", home.value("here", false) } });
+                for (const auto& person : DovahHub::JsonRead::Value(home, "people", Json::array())) people.push_back(DovahHub::JsonRead::Value(person, "name", std::string()));
+                out["homes"].push_back({ { "x", at.x }, { "y", at.y }, { "name", home["name"] }, { "people", std::move(people) }, { "here", DovahHub::JsonRead::Value(home, "here", false) } });
             }
             // DHUB-97: other mods' layers, asked on the game thread while on; they answer from positions they keep.
             out["modules"] = Json::array();
@@ -200,11 +201,11 @@
         {
             const auto request = Json::parse(a_payload, nullptr, false);
             if (!request.is_object()) return;
-            const auto world = request.value("world", std::string());
-            if (request.value("action", std::string()) == "layer") {
-                const auto id = request.value("id", std::string());
+            const auto world = DovahHub::JsonRead::Value(request, "world", std::string());
+            if (DovahHub::JsonRead::Value(request, "action", std::string()) == "layer") {
+                const auto id = DovahHub::JsonRead::Value(request, "id", std::string());
                 const std::lock_guard lock{ mutex };
-                SetLayer(state, id, request.value("on", false));
+                SetLayer(state, id, DovahHub::JsonRead::Value(request, "on", false));
             }
             if (world.size() <= 120) Send(world);  // an empty world still gets the session list (Journey > Sessions)
         }

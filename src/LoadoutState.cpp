@@ -1,6 +1,7 @@
 #ifndef DOVAHHUB_LOADOUT_TEST
 #include "pch.h"
 #endif
+#include "JsonRead.h"
 #include "LoadoutState.h"
 #include "UiText.h"
 #include <algorithm>
@@ -67,10 +68,10 @@ namespace DovahHub::Loadouts
             if (!a_json.is_object()) return key;
             key.code = Number(a_json, "code");
             if (key.code > 0xFFFF) throw std::runtime_error("invalid key");
-            key.shift = a_json.value("shift", false);
-            key.ctrl = a_json.value("ctrl", false);
-            key.alt = a_json.value("alt", false);
-            key.name = a_json.value("name", std::string());
+            key.shift = DovahHub::JsonRead::Value(a_json, "shift", false);
+            key.ctrl = DovahHub::JsonRead::Value(a_json, "ctrl", false);
+            key.alt = DovahHub::JsonRead::Value(a_json, "alt", false);
+            key.name = DovahHub::JsonRead::Value(a_json, "name", std::string());
             if (key.name.size() > 40) key.name.resize(40);
             if (!key.code) key = {};
             return key;
@@ -122,15 +123,15 @@ namespace DovahHub::Loadouts
                 const auto unique = item.contains("unique") ? Number(item, "unique") : 0;
                 if (unique > 0xFFFF) return std::nullopt;
                 part.item.unique = static_cast<std::uint16_t>(unique);
-                part.item.health = item.value("health", 1.0f);
+                part.item.health = DovahHub::JsonRead::Value(item, "health", 1.0f);
                 if (!std::isfinite(part.item.health) || part.item.health <= 0 || part.item.health > 100) return std::nullopt;
-                part.item.name = item.value("name", std::string());
+                part.item.name = DovahHub::JsonRead::Value(item, "name", std::string());
                 if (part.item.name.size() > 512) part.item.name.resize(512);
-                part.item.unresolved = item.value("unresolved", false);
+                part.item.unresolved = DovahHub::JsonRead::Value(item, "unresolved", false);
                 if (!part.item.form && !part.item.unresolved) return std::nullopt;
-                part.twoHanded = a_json.value("twoHanded", false) && a_slot == Slot::Right && part.kind != PartKind::Shout;
-                part.bound = a_json.value("bound", false) && part.kind == PartKind::Spell;
-                part.mountedOk = a_json.value("mountedOk", true);
+                part.twoHanded = DovahHub::JsonRead::Value(a_json, "twoHanded", false) && a_slot == Slot::Right && part.kind != PartKind::Shout;
+                part.bound = DovahHub::JsonRead::Value(a_json, "bound", false) && part.kind == PartKind::Spell;
+                part.mountedOk = DovahHub::JsonRead::Value(a_json, "mountedOk", true);
             }
             return part;
         } catch (const std::exception&) {
@@ -325,7 +326,7 @@ namespace DovahHub::Loadouts
             State loaded;
             loaded.nextId = Number(json, "nextId");
             loaded.last = json.contains("last") ? Number(json, "last") : 0;
-            loaded.cycleKey = KeyFromJson(json.value("cycleKey", Json()));
+            loaded.cycleKey = KeyFromJson(DovahHub::JsonRead::Value(json, "cycleKey", Json()));
             std::set<std::uint32_t> ids;
             for (const auto& row : json.at("loadouts")) {
                 Loadout loadout;
@@ -341,8 +342,8 @@ namespace DovahHub::Loadouts
                     loadout.parts[i] = *part;
                 }
                 loadout.outfit = row.contains("outfit") ? Number(row, "outfit") : 0;
-                loadout.key = KeyFromJson(row.value("key", Json()));
-                loadout.temporary = row.value("temporary", false);
+                loadout.key = KeyFromJson(DovahHub::JsonRead::Value(row, "key", Json()));
+                loadout.temporary = DovahHub::JsonRead::Value(row, "temporary", false);
                 loaded.loadouts.push_back(std::move(loadout));
             }
             if (loaded.last && !Find(loaded, loaded.last)) loaded.last = 0;

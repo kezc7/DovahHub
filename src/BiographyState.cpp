@@ -1,6 +1,7 @@
 #ifndef DOVAHHUB_BIOGRAPHY_TEST
 #include "pch.h"
 #endif
+#include "JsonRead.h"
 #include "BiographyState.h"
 #include <algorithm>
 #include <cctype>
@@ -17,6 +18,11 @@ namespace DovahHub::Biography
                     e.questClass == "background" || e.questClass == "technical") &&
                 Text(e.locationId, 320) && Text(e.location, 192) && Text(e.region, 192) && Text(e.date, 128) &&
                 std::isfinite(e.days) && e.days >= 0 && e.days <= 1e8 && e.value <= 1000000;
+        }
+        // DHUB-165: room for a_add more bytes beside a_used, with no unsigned underflow (kMaxBytes-a_used wrapped to a
+        // huge number once a_used passed the cap, and then every event fitted and the save was too big to write).
+        bool Fits(std::size_t a_used, std::size_t a_add) {
+            return a_used <= kMaxBytes && a_add <= kMaxBytes - a_used;
         }
         bool Unsigned(const Json& value, std::uint64_t max) {
             return value.is_number_integer() && value.get<double>() >= 0 && value.get<double>() <= static_cast<double>(max);
@@ -66,7 +72,7 @@ namespace DovahHub::Biography
             m.days = data["date"].get<double>();
         }
         if (data.contains("photo") && !data["photo"].is_boolean()) return fail("photo is not true or false");
-        m.photo = data.value("photo", false);
+        m.photo = DovahHub::JsonRead::Value(data, "photo", false);
         m.event.kind = "milestone";
         m.event.key = "module:" + m.module + ":" + key;
         m.event.subject = subject;
@@ -144,7 +150,7 @@ namespace DovahHub::Biography
             Options next;
             next.enabled=data.at("enabled"); next.detailed=data.at("detailed"); next.notifications=data.at("notifications");
             next.chapters=data.at("chapters"); next.dates=data.at("dates"); next.categories=data.at("categories").get<unsigned>() & All;
-            next.chosen=data.value("chosen",false);
+            next.chosen=DovahHub::JsonRead::Value(data, "chosen",false);
             next.perspective=data.at("perspective").get<std::string>();
             if (next.perspective!="first" && next.perspective!="third" && next.perspective!="chronicle") return false;
             out=std::move(next); return true;
@@ -167,7 +173,7 @@ namespace DovahHub::Biography
         if (!e.key.empty() && keys.contains(e.key)) return false;
         e.id=events.size()+1;
         const auto bytes=EventJson(e).dump(-1,' ',false,Json::error_handler_t::replace).size()+1;
-        if (events.size() >= kMaxEvents || bytes > kMaxBytes-encodedBytes) {
+        if (events.size() >= kMaxEvents || !Fits(encodedBytes, bytes)) {
             if (dropped < UINT32_MAX) ++dropped; ++revision; return false;
         }
         encodedBytes+=bytes; Index(e); events.push_back(std::move(e)); ++revision; return true;
@@ -178,7 +184,7 @@ namespace DovahHub::Biography
         const bool first=!baselined; baselined=true;
         for (const auto& fact:facts) {
             if (fact.key.empty() || fact.key.size()>320 || !(CategoryOf(fact.kind)&Life) || known.contains(fact.key)) continue;
-            if (known.size()>=kMaxKnown) break;
+            if (known.size()>=kMaxKnown || !Fits(encodedBytes, fact.key.size()+4)) break;  // DHUB-165: within the cap
             known.insert(fact.key); encodedBytes+=fact.key.size()+4;
             if (first) continue;  // already true when the story began: remembered, not told
             Event e; e.kind=fact.kind; e.key="life:"+fact.key; e.subject=fact.subject.substr(0,192); e.subjectId=fact.subjectId.substr(0,320);
@@ -209,6 +215,7 @@ namespace DovahHub::Biography
                 if (!facts.is_array() || facts.size()>kMaxKnown) return false;
                 for (const auto& key:facts) {
                     if (!key.is_string() || key.get_ref<const std::string&>().empty() || key.get_ref<const std::string&>().size()>320) return false;
+                    if (!Fits(next.encodedBytes, key.get_ref<const std::string&>().size()+4)) return false;
                     next.known.insert(key.get<std::string>()); next.encodedBytes+=key.get_ref<const std::string&>().size()+4;
                 }
             }
@@ -217,13 +224,13 @@ namespace DovahHub::Biography
                 if (!Unsigned(row.at("id"),kMaxEvents) || !Unsigned(row.at("value"),1000000)) return false;
                 e.id=row.at("id"); e.value=row.at("value");
                 e.kind=row.at("kind"); e.key=row.at("key"); e.subjectId=row.at("subjectId"); e.subject=row.at("subject");
-                e.race=row.at("race"); e.affiliation=row.at("affiliation"); e.detail=row.at("detail"); e.source=row.value("source",std::string{});
-                e.questClass=row.value("questClass",std::string{"unknown"});
+                e.race=row.at("race"); e.affiliation=row.at("affiliation"); e.detail=row.at("detail"); e.source=DovahHub::JsonRead::Value(row, "source",std::string{});
+                e.questClass=DovahHub::JsonRead::Value(row, "questClass",std::string{"unknown"});
                 e.locationId=row.at("locationId"); e.location=row.at("location"); e.region=row.at("region"); e.date=row.at("date");
                 if (!row.at("days").is_number()) return false; e.days=row.at("days");
                 if (e.id!=next.events.size()+1 || !Valid(e) || (!e.key.empty() && next.keys.contains(e.key))) return false;
                 const auto bytes=EventJson(e).dump(-1,' ',false,Json::error_handler_t::replace).size()+1;
-                if(bytes>kMaxBytes-next.encodedBytes) return false;
+                if(!Fits(next.encodedBytes, bytes)) return false;
                 next.encodedBytes+=bytes; next.Index(e); next.events.push_back(std::move(e));
             }
             next.revision=revision+1; next.generation=generation+1; *this=std::move(next); return true;

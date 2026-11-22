@@ -32,7 +32,8 @@
             const std::lock_guard lock{ g_wardrobePendingMutex };
             g_wardrobePending.clear();
         }
-        g_wardrobeOutfitForms.clear();
+        // DHUB-145: g_wardrobeOutfitForms is kept: its outfits are taken off the NPC records before a save changes
+        // (WardrobeRestoreBaseOutfits) and used again.
         g_wardrobeWorn.clear();
         g_wardrobePreviewing.clear();
         g_wardrobeSituational.clear();
@@ -101,8 +102,8 @@
         if(auto* player=RE::PlayerCharacter::GetSingleton(); player && player->Is3DLoaded() && data.contains("auto")) data["auto"]["situation"]=PlayerSituationOf(player);
         // Inventory busy: read it again shortly (a few times) rather than leave the page waiting.
         static std::atomic<int> retries{ 0 };
-        if (data.value("available", false)) retries = 0;
-        else if (data.value("reason", std::string{}) == "lock" && retries.fetch_add(1) < 4) {
+        if (DovahHub::JsonRead::Value(data, "available", false)) retries = 0;
+        else if (DovahHub::JsonRead::Value(data, "reason", std::string{}) == "lock" && retries.fetch_add(1) < 4) {
             DovahHub::GameThread::After(std::chrono::milliseconds(400), []() { SendPlayerOutfitState(); });
         }
         const auto script="window.dovahhubSetPlayerOutfits && window.dovahhubSetPlayerOutfits("+data.dump(-1,' ',false,nlohmann::json::error_handler_t::replace)+");";
@@ -254,6 +255,23 @@
         });
     }
 
+    void SendWardrobeResult(bool a_ok, const std::string& a_message);
+
+    // DHUB-154: a wardrobe call is for the save that was loaded when the page asked. During a load, or once another save
+    // is in, it's refused (the page is told); otherwise this save's wardrobe is loaded before anything changes it.
+    bool WardrobeCallStale(std::uint64_t a_generation)
+    {
+        if (!g_saveReady.load() || a_generation != g_characterGeneration.load()) {
+            logger::info("DovahHub: a wardrobe change from the page was dropped: the save changed or isn't ready");
+            SendWardrobeResult(false, "Wait for the game to finish loading.");
+            return true;
+        }
+        if (!g_wardrobeLoaded) {
+            LoadWardrobe();
+        }
+        return false;
+    }
+
     void SendWardrobeResult(bool a_ok, const std::string& a_message)
     {
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
@@ -288,7 +306,7 @@
     {
         // {wigs: true}: only hair-slot pieces that aren't helmets or bodies.
         const auto request = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
-        const bool wigs = request.is_object() && request.value("wigs", false);
+        const bool wigs = request.is_object() && DovahHub::JsonRead::Value(request, "wigs", false);
         std::string query = ExtractJsonStringField(a_payload, "q");
         std::transform(query.begin(), query.end(), query.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         DovahHub::GameThread::Defer([query, wigs]() {
@@ -354,19 +372,21 @@
             return;
         }
         WardrobeOutfit outfit;
-        outfit.id = root.value("id", 0);
-        outfit.name = root.value("name", std::string());
+        outfit.id = DovahHub::JsonRead::Value(root, "id", 0);
+        outfit.name = DovahHub::JsonRead::Value(root, "name", std::string());
         if (outfit.name.size() > 80) {
             outfit.name.resize(80);
         }
         if (const auto items = root.find("items"); items != root.end() && items->is_array()) {
             for (const auto& item : *items) {
                 if (item.is_object() && item.contains("key") && outfit.items.size() < 32) {
-                    outfit.items.push_back({ item.value("key", std::string()), item.value("name", std::string()) });
+                    outfit.items.push_back({ DovahHub::JsonRead::Value(item, "key", std::string()), DovahHub::JsonRead::Value(item, "name", std::string()) });
                 }
             }
         }
-        DovahHub::GameThread::Defer([outfit]() mutable {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, outfit]() mutable {
+            if (WardrobeCallStale(generation)) return;
             if (!g_wardrobeLoaded) {
                 LoadWardrobe();
             }
@@ -420,7 +440,7 @@
         if (!root.is_object()) {
             return;
         }
-        const double refId = root.value("refId", 0.0);
+        const double refId = DovahHub::JsonRead::Value(root, "refId", 0.0);
         std::vector<std::string> keys;
         if (const auto items = root.find("items"); items != root.end() && items->is_array()) {
             for (const auto& key : *items) {
@@ -429,7 +449,9 @@
                 }
             }
         }
-        DovahHub::GameThread::Defer([refId, keys]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, keys]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -456,7 +478,7 @@
             nlohmann::json result;
             if (!actor || actor->IsPlayerRef()) {
                 result = { { "ok", false }, { "route", "none" }, { "message", "They aren't here." } };
-            } else if (!actor->IsPlayerTeammate()) {
+            } else if (!InPlayerParty(actor)) {  // DHUB-162: Follower Control's followers too, not only the game's teammates
                 result = { { "ok", false }, { "route", "none" }, { "message", "They aren't following you." } };
             } else {
                 result = DovahHub::Dismiss::Companion(actor, force);
@@ -480,7 +502,9 @@
     void OnWebWardrobeCancel(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        DovahHub::GameThread::Defer([refId]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             if (auto* actor = WardrobeTarget(refId, &why)) {
                 WardrobeApplyAssigned(actor, true);
@@ -496,7 +520,9 @@
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
-        DovahHub::GameThread::Defer([refId, id]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, id]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -544,7 +570,9 @@
         if (name.size() > 80) {
             name.resize(80);
         }
-        DovahHub::GameThread::Defer([refId, key, name]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, key, name]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -590,7 +618,9 @@
                 colour = value;
             }
         }
-        DovahHub::GameThread::Defer([refId, colour]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, colour]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -618,7 +648,9 @@
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
         const std::string which = ExtractJsonStringField(a_payload, "situation");
-        DovahHub::GameThread::Defer([refId, id, which]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, id, which]() {
+            if (WardrobeCallStale(generation)) return;
             const auto found = std::find(kWardrobeSituationNames.begin(), kWardrobeSituationNames.begin() + kWardrobeSlots, which);
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
@@ -651,7 +683,9 @@
     void OnWebWardrobeDelete(const char* a_payload)
     {
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
-        DovahHub::GameThread::Defer([id]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, id]() {
+            if (WardrobeCallStale(generation)) return;
             std::erase_if(g_wardrobe.outfits, [id](const WardrobeOutfit& o) { return o.id == id; });
             std::vector<std::string> undressed;
             for (auto it = g_wardrobe.assignments.begin(); it != g_wardrobe.assignments.end();) {

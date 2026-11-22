@@ -42,23 +42,33 @@
     void OnWebWardrobeRandom(const char* a_payload)
     {
         const auto json = WardrobePayload(a_payload);
-        const double refId = json.value("refId", 0.0);
-        const int slot = WardrobeSlotNamed(json.value("situation", std::string()));
-        std::vector<int> ids;
+        const double refId = DovahHub::JsonRead::Value(json, "refId", 0.0);
+        const int slot = WardrobeSlotNamed(DovahHub::JsonRead::Value(json, "situation", std::string()));
+        // DHUB-161: only the numbers here (the page's thread); they're checked against the wardrobe on the game thread,
+        // once it's loaded, so a pick is never dropped for a wardrobe that wasn't read yet.
+        std::vector<int> asked;
         if (const auto it = json.find("ids"); it != json.end() && it->is_array()) {
             for (const auto& id : *it) {
-                if (id.is_number_integer() && WardrobeOutfitById(id.get<int>()) && ids.size() < 16 &&
-                    std::find(ids.begin(), ids.end(), id.get<int>()) == ids.end()) {
-                    ids.push_back(id.get<int>());
+                if (id.is_number_integer() && asked.size() < 64) {
+                    const auto value = id.get<std::int64_t>();
+                    if (value > 0 && value <= (std::numeric_limits<int>::max)()) asked.push_back(static_cast<int>(value));
                 }
             }
         }
-        DovahHub::GameThread::Defer([refId, slot, ids]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, slot, asked]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor || slot < 0) {
                 SendWardrobeResult(false, actor ? "Unknown situation." : why);
                 return;
+            }
+            std::vector<int> ids;
+            for (const int id : asked) {
+                if (id > 0 && WardrobeOutfitById(id) && ids.size() < 16 && std::find(ids.begin(), ids.end(), id) == ids.end()) {
+                    ids.push_back(id);
+                }
             }
             const auto person = FormKey(actor);
             auto pools = g_wardrobe.random[person];
@@ -80,7 +90,9 @@
     void OnWebWardrobeReroll(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        DovahHub::GameThread::Defer([refId]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -106,17 +118,19 @@
     void OnWebWardrobeSettings(const char* a_payload)
     {
         const auto json = WardrobePayload(a_payload);
-        DovahHub::GameThread::Defer([json]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, json]() {
+            if (WardrobeCallStale(generation)) return;
             using namespace DovahHub::WardrobeRules;
             if (!g_wardrobeLoaded) {
                 LoadWardrobe();
             }
             const auto before = g_wardrobe.emptySlots;
-            if (json.contains("emptySlots")) g_wardrobe.emptySlots = EmptySlotsFrom(json.value("emptySlots", std::string()));
-            if (json.contains("followers")) g_wardrobe.who.followers = AccessFrom(json.value("followers", std::string()), g_wardrobe.who.followers);
-            if (json.contains("friends")) g_wardrobe.who.friends = AccessFrom(json.value("friends", std::string()), g_wardrobe.who.friends);
-            if (json.contains("others")) g_wardrobe.who.others = AccessFrom(json.value("others", std::string()), g_wardrobe.who.others);
-            if (json.contains("keepFavourites")) g_wardrobe.keepFavourites = json.value("keepFavourites", true);
+            if (json.contains("emptySlots")) g_wardrobe.emptySlots = EmptySlotsFrom(DovahHub::JsonRead::Value(json, "emptySlots", std::string()));
+            if (json.contains("followers")) g_wardrobe.who.followers = AccessFrom(DovahHub::JsonRead::Value(json, "followers", std::string()), g_wardrobe.who.followers);
+            if (json.contains("friends")) g_wardrobe.who.friends = AccessFrom(DovahHub::JsonRead::Value(json, "friends", std::string()), g_wardrobe.who.friends);
+            if (json.contains("others")) g_wardrobe.who.others = AccessFrom(DovahHub::JsonRead::Value(json, "others", std::string()), g_wardrobe.who.others);
+            if (json.contains("keepFavourites")) g_wardrobe.keepFavourites = DovahHub::JsonRead::Value(json, "keepFavourites", true);
             SaveWardrobe();
             logger::info("DovahHub: wardrobe settings: empty slots {}, followers and spouse {}, friends {}, everyone else {}, favourites {}",
                          EmptySlotsName(g_wardrobe.emptySlots), AccessName(g_wardrobe.who.followers), AccessName(g_wardrobe.who.friends),
@@ -138,7 +152,9 @@
     void OnWebWardrobeSaveWorn(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        DovahHub::GameThread::Defer([refId]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why, true);
             if (!actor) {
@@ -201,7 +217,9 @@
     void OnWebWardrobeMovable(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        DovahHub::GameThread::Defer([refId]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeMoveTarget(refId, &why);
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -233,16 +251,18 @@
     void OnWebWardrobeMove(const char* a_payload)
     {
         const auto json = WardrobePayload(a_payload);
-        const double refId = json.value("refId", 0.0);
+        const double refId = DovahHub::JsonRead::Value(json, "refId", 0.0);
         std::vector<DovahHub::WardrobeRules::Moved> wanted;
         if (const auto it = json.find("pieces"); it != json.end() && it->is_array()) {
             for (const auto& piece : *it) {
                 if (piece.is_object() && wanted.size() < 32) {
-                    wanted.push_back({ piece.value("key", std::string()), piece.value("enchant", std::string()), piece.value("temper", 0), "" });
+                    wanted.push_back({ DovahHub::JsonRead::Value(piece, "key", std::string()), DovahHub::JsonRead::Value(piece, "enchant", std::string()), DovahHub::JsonRead::Value(piece, "temper", 0), "" });
                 }
             }
         }
-        DovahHub::GameThread::Defer([refId, wanted]() {
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, wanted]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeMoveTarget(refId, &why);
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -282,9 +302,11 @@
     void OnWebWardrobeRestore(const char* a_payload)
     {
         const auto json = WardrobePayload(a_payload);
-        const double refId = json.value("refId", 0.0);
-        const bool giveBack = json.value("giveBack", true);
-        DovahHub::GameThread::Defer([refId, giveBack]() {
+        const double refId = DovahHub::JsonRead::Value(json, "refId", 0.0);
+        const bool giveBack = DovahHub::JsonRead::Value(json, "giveBack", true);
+        const auto generation = g_characterGeneration.load();  // DHUB-154
+        DovahHub::GameThread::Defer([generation, refId, giveBack]() {
+            if (WardrobeCallStale(generation)) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -356,7 +378,7 @@
                                { "group", verdict.group == DovahHub::WardrobeRules::Group::FollowersAndSpouse ? "followers" :
                                           verdict.group == DovahHub::WardrobeRules::Group::Friends ? "friends" : "others" },
                                { "access", DovahHub::WardrobeRules::AccessName(verdict.access) }, { "why", verdict.why },
-                               { "following", a_actor->IsPlayerTeammate() } } });
+                               { "following", InPlayerParty(a_actor) } } });  // DHUB-162
             return RE::BSContainer::ForEachResult::kContinue;
         });
         std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.group != b.group ? a.group < b.group : a.name < b.name; });
@@ -503,7 +525,7 @@
             RE::Actor* found = nullptr;
             if (auto* lists = RE::ProcessLists::GetSingleton()) {
                 lists->ForAllActors([&](RE::Actor* a_actor) {
-                    if (!found && a_actor && a_actor != player && a_actor->IsPlayerTeammate() && a_actor->Is3DLoaded() && !a_actor->IsDead() &&
+                    if (!found && a_actor && a_actor != player && InPlayerParty(a_actor) && a_actor->Is3DLoaded() && !a_actor->IsDead() &&  // DHUB-162
                         !a_actor->IsInCombat() && !a_actor->IsDisabled() && !g_wardrobePreviewing.contains(a_actor->GetFormID()) &&
                         AccessFor(g_wardrobe.who, WardrobePersonOf(a_actor, spouses)).access == Access::Full) {
                         found = a_actor;

@@ -172,14 +172,15 @@
                 if (!sections.ShouldAsk(module.id, now)) continue;
                 const Json ask{ { "tab", "now" }, { "language", DovahHub::Core::LanguageCode() } };
                 const auto payload = ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-                const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), module.handle };  // DHUB-159
+                const char* raw = !call ? nullptr : module.onRequest("section", payload.c_str(), module.user);
                 const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxSettingsBytes)), nullptr, false) : Json();
                 Json rows = Json();
                 if (reply.is_array()) {
                     rows = Json::array();
                     for (const auto& row : reply) {
                         if (rows.size() >= 16 || !row.is_object()) continue;
-                        const auto label = row.value("label", std::string()).substr(0, 40);
+                        const auto label = DovahHub::JsonRead::Value(row, "label", std::string()).substr(0, 40);
                         if (label.empty()) continue;
                         const auto& value = row.contains("value") ? row["value"] : Json();
                         rows.push_back({ { "label", label }, { "value", (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : std::string()).substr(0, 120) } });

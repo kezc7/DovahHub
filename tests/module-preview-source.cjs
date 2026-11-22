@@ -19,7 +19,7 @@ assert(header.includes('kHostWithPreviews = 9707;') && /inline bool HasPreviews\
 assert(header.includes('using PreviewHandle = std::uint32_t;') && /enum class CaptureStatus : std::int32_t\s*\{\s*Pending = 0,\s*Saved = 1,\s*Failed = 2,\s*Unknown = 3,/.test(header), 'handles and capture states');
 
 // The table serves every call; the game-thread ones refuse off it.
-for (const call of CALLS) assert(host.includes('g_api.' + call + ' = &Api' + call + ';'), call + ' is in the table');
+for (const call of CALLS) assert(host.includes('g_api.' + call + ' = &Guarded<&Api' + call + '>::Call;'), call + ' is in the table');
 for (const call of ['RequestPreview', 'ShowPreview', 'HidePreview', 'CapturePreview', 'ReleasePreview']) {
   assert(host.includes('GameThreadOnly("' + call + '")'), call + ' is game thread only');
 }

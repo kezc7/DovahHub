@@ -8,7 +8,55 @@
 #include "AtlasState.h"
 #include "MapLayers.h"
 
+#include <algorithm>
+#include <cmath>
+#include <random>
+
 using namespace DovahHub::Atlas;
+
+namespace
+{
+    // DHUB-165: the recursive reduction the work-list version replaced, kept here as the reference it must match.
+    float RefDistance(const Point& a, const Point& b) { return std::hypot(a.x - b.x, a.y - b.y); }
+    float RefLine(const Point& p, const Point& s, const Point& e)
+    {
+        const float dx = e.x - s.x, dy = e.y - s.y, length = dx * dx + dy * dy;
+        if (length <= 0.0f) return RefDistance(p, s);
+        const float t = std::clamp(((p.x - s.x) * dx + (p.y - s.y) * dy) / length, 0.0f, 1.0f);
+        return RefDistance(p, { s.x + t * dx, s.y + t * dy });
+    }
+    void RefReduce(const std::vector<Point>& p, std::size_t first, std::size_t last, float tolerance, std::vector<bool>& keep)
+    {
+        if (last <= first + 1) return;
+        float worst = 0;
+        std::size_t at = first;
+        for (std::size_t i = first + 1; i < last; ++i) {
+            const auto d = RefLine(p[i], p[first], p[last]);
+            if (d > worst) {
+                worst = d;
+                at = i;
+            }
+        }
+        if (worst <= tolerance) return;
+        keep[at] = true;
+        RefReduce(p, first, at, tolerance, keep);
+        RefReduce(p, at, last, tolerance, keep);
+    }
+    std::vector<Point> RefSimplify(const std::vector<Point>& p, float tolerance)
+    {
+        if (p.size() < 3) return p;
+        std::vector<bool> keep(p.size(), false);
+        keep.front() = keep.back() = true;
+        RefReduce(p, 0, p.size() - 1, tolerance, keep);
+        std::vector<Point> out;
+        for (std::size_t i = 0; i < p.size(); ++i) if (keep[i]) out.push_back(p[i]);
+        return out;
+    }
+    bool Same(const std::vector<Point>& a, const std::vector<Point>& b)
+    {
+        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const Point& x, const Point& y) { return x.x == y.x && x.y == y.y; });
+    }
+}
 
 int main()
 {
@@ -39,6 +87,29 @@ int main()
     BeginSession(state, 2.0);
     CHECK(state.sessions.size() == 2 && !state.sessions[0].open && state.sessions[0].legs.size() == 1 && state.sessions[1].open);
     std::cout << "PASS simplifying keeps corners and ends within 160 units; a load finishes the last session" << std::endl;
+
+    // DHUB-165: the reduction runs on its own work list (no recursion) and keeps exactly the points the recursive one did.
+    {
+        std::mt19937 random(20261122);
+        std::uniform_real_distribution<float> step(-600.0f, 600.0f);
+        for (int path = 0; path < 300; ++path) {
+            std::vector<Point> walk{ { 0, 0 } };
+            const int length = 3 + path * 7;
+            for (int i = 1; i < length; ++i) walk.push_back({ walk.back().x + step(random), walk.back().y + step(random) });
+            for (const float tolerance : { 0.0f, 40.0f, kSimplifyTolerance, 2000.0f }) {
+                CHECK(Same(Simplify(walk, tolerance), RefSimplify(walk, tolerance)));
+            }
+        }
+        // A long winding trail, every point a corner (tolerance 0): it comes through whole, ends first and last.
+        std::vector<Point> spiral;
+        for (int i = 0; i < 200000; ++i) {
+            const float angle = i * 0.01f, radius = 10.0f + i * 0.5f;
+            spiral.push_back({ radius * std::cos(angle), radius * std::sin(angle) });
+        }
+        const auto all = Simplify(spiral, 0.0f);
+        CHECK(all.size() > 2 && all.front().x == spiral.front().x && all.back().y == spiral.back().y);
+    }
+    std::cout << "PASS the reduction keeps what the recursive one kept, on 300 random paths, and takes a 200,000-point trail" << std::endl;
 
     // The page: the legs in one worldspace, and the session list newest first.
     for (int i = 0; i < 10; ++i) Sample(state, tamriel, static_cast<float>(i * 500), static_cast<float>(i * 500), 2.0 + i * 0.001);

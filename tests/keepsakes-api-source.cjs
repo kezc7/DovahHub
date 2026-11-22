@@ -15,7 +15,7 @@ for (const name of order) {
 }
 assert(/\(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);\s*\/\/ ---- appended in 0\.97\.4/.test(api), 'RemoveLibraryEntry was the last 0.97.0 entry; 0.97.4 appends after it');
 assert(api.includes('kHostWithKeepsakes = 9700;') && /inline bool HasKeepsakes\(const DovahHubApi1\* api\)\s*\{\s*return api && api->hostVersionNumber >= kHostWithKeepsakes;/.test(api));
-for (const name of order.slice(1)) assert(host.includes('g_api.' + name + ' = &Api' + name + ';'), name + ' filled in');
+for (const name of order.slice(1)) assert(host.includes('g_api.' + name + ' = &Guarded<&Api' + name + '>::Call;'), name + ' filled in');
 // Game thread only for the reads; "" off it.
 assert(host.includes('out = GameThreadOnly(a_call) ? a_read() : std::string();'));
 for (const name of ['GetBestiaryJson', 'GetPeopleJson', 'GetPersonJson', 'GetHomesJson', 'GetPortraitJson']) assert(host.includes('Answer("' + name + '"'), name + ' answers through the game-thread check');

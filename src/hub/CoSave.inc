@@ -467,7 +467,9 @@
         }
         const std::lock_guard lock{ g_encounterMutex };
         g_encounters.clear();
-        ClearCharacterFileState();
+        // DHUB-153: the page caches ClearCharacterFileState empties are the game thread's. SKSE may call this on another
+        // thread, so they're left to kPreLoadGame, kPostLoadGame and kNewGame, which clear them on the game thread and
+        // come with every revert.
     }
 
     void RefreshSettings(Host::View::ViewHandle view, const char* outcome);

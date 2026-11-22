@@ -5,7 +5,7 @@
     {
         const auto root = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
         if (root.is_discarded() || !root.is_object()) return;
-        const auto token = root.value("token", std::string{});
+        const auto token = DovahHub::JsonRead::Value(root, "token", std::string{});
         const auto list = root.find("keys");
         if (token.empty() || token.size() > 80 || list == root.end() || !list->is_array()) return;
         std::vector<std::string> keys;

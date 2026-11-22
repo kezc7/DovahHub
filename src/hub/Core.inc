@@ -211,7 +211,7 @@ namespace DovahHub::Core
         bool PlayerPresetExists(std::uint32_t a_id)
         {
             for (const auto& outfit : DovahHub::PlayerOutfits::Presets()["outfits"]) {
-                if (outfit.value("id", 0u) == a_id) {
+                if (DovahHub::JsonRead::Value(outfit, "id", 0u) == a_id) {
                     return true;
                 }
             }
@@ -491,7 +491,7 @@ namespace DovahHub::Core
                 slots = nlohmann::json::array({ 0, 0, 0, 0 });
             }
             slots[situation] = wanted;
-            const bool enabled = presets.value("automatic", false) || wanted != 0;
+            const bool enabled = DovahHub::JsonRead::Value(presets, "automatic", false) || wanted != 0;
             const auto reply = PlayerChange({ { "action", "auto" }, { "enabled", enabled }, { "slots", slots } }, PlayerApiNotify);
             return reply.called && reply.ok ? Result::Ok : Result::Refused;
         }
@@ -604,7 +604,7 @@ namespace DovahHub::Core
             add("atlas.pins", false, "indoors: interiors have no map", true);
         } else {
             const auto pins = Json::parse(AtlasImpl::PinsJson(std::string()), nullptr, false);
-            const bool ok = pins.is_object() && pins.value("worldspace", std::string()).size() && pins.contains("layers") && pins["layers"].is_array();
+            const bool ok = pins.is_object() && DovahHub::JsonRead::Value(pins, "worldspace", std::string()).size() && pins.contains("layers") && pins["layers"].is_array();
             add("atlas.pins", ok, ok ? std::format("GetMapPinsJson answers for {}: {} layers from other mods", pins["worldspace"].get<std::string>(), pins["layers"].size())
                                      : "GetMapPinsJson's answer isn't what the API describes");
         }
@@ -652,14 +652,14 @@ namespace DovahHub::Core
             const auto snapshot = NowImpl::Build(player);
             const bool ok = snapshot.is_object() && snapshot.contains("health") && snapshot.contains("place");
             add("now.snapshot", ok, ok ? std::format("{} bytes, {} followers", snapshot.dump(-1, ' ', false, Json::error_handler_t::replace).size(),
-                                                     snapshot.value("followers", Json::array()).size())
+                                                     DovahHub::JsonRead::Value(snapshot, "followers", Json::array()).size())
                                        : "the snapshot is missing its health or place");
         }
         {
             const auto devices = Json::parse(DovahHub::Web::DevicesJson(), nullptr, false);
             std::size_t acting = 0;
             if (devices.is_array()) {
-                for (const auto& d : devices) acting += d.value("actions", false) ? 1 : 0;
+                for (const auto& d : devices) acting += DovahHub::JsonRead::Value(d, "actions", false) ? 1 : 0;
             }
             add("remote.devices", devices.is_array(), devices.is_array() ? std::format("{} paired devices, {} may act", devices.size(), acting) : "the device list doesn't read");
         }
@@ -702,8 +702,8 @@ namespace DovahHub::Core
         }
         if (target.player) {
             const auto presets = DovahHub::PlayerOutfits::Presets();
-            const auto slots = presets.value("slots", nlohmann::json::array({ 0, 0, 0, 0 }));
-            json = { { "outfits", presets["outfits"] }, { "automatic", presets.value("automatic", false) }, { "usual", slots[0] } };
+            const auto slots = DovahHub::JsonRead::Value(presets, "slots", nlohmann::json::array({ 0, 0, 0, 0 }));
+            json = { { "outfits", presets["outfits"] }, { "automatic", DovahHub::JsonRead::Value(presets, "automatic", false) }, { "usual", slots[0] } };
             for (std::size_t i = 0; i < 4; ++i) {
                 json["situations"][kApiSituations[i]] = slots[i];
             }
@@ -842,17 +842,17 @@ namespace DovahHub::Core
         const auto talk = DovahHub::Talk::Snapshot(target.key);
         if (const auto person = talk.find("person"); person != talk.end() && person->is_object() && person->contains("lines")) {
             std::vector<nlohmann::json> lines((*person)["lines"].begin(), (*person)["lines"].end());
-            std::ranges::stable_sort(lines, [](const nlohmann::json& a, const nlohmann::json& b) { return a.value("days", 0.0) > b.value("days", 0.0); });
+            std::ranges::stable_sort(lines, [](const nlohmann::json& a, const nlohmann::json& b) { return DovahHub::JsonRead::Value(a, "days", 0.0) > DovahHub::JsonRead::Value(b, "days", 0.0); });
             for (auto& line : lines) {
                 if (told.size() >= (std::min)(a_lines, 50u)) break;
-                auto text = line.value("text", std::string());
+                auto text = DovahHub::JsonRead::Value(line, "text", std::string());
                 if (text.size() > 240) {
                     std::size_t cut = 240;
                     while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) --cut;  // a whole character
                     text.resize(cut);
                 }
-                told.push_back({ { "text", text }, { "place", line.value("place", std::string()) }, { "date", line.value("date", std::string()) },
-                    { "days", line.value("days", 0.0) }, { "kind", line.value("kind", std::string()) } });
+                told.push_back({ { "text", text }, { "place", DovahHub::JsonRead::Value(line, "place", std::string()) }, { "date", DovahHub::JsonRead::Value(line, "date", std::string()) },
+                    { "days", DovahHub::JsonRead::Value(line, "days", 0.0) }, { "kind", DovahHub::JsonRead::Value(line, "kind", std::string()) } });
             }
         }
         out["told"] = std::move(told);
@@ -864,8 +864,8 @@ namespace DovahHub::Core
         if (!g_saveReady.load()) return Text({ { "total", 0 }, { "items", nlohmann::json::array() } });
         auto homes = DovahHub::Homes::OwnedDetails();
         for (auto& home : homes) {
-            home["key"] = ApiKey(home.value("key", std::string()));
-            home["holdKey"] = home.value("holdKey", std::string()).empty() ? std::string() : ApiKey(home.value("holdKey", std::string()));
+            home["key"] = ApiKey(DovahHub::JsonRead::Value(home, "key", std::string()));
+            home["holdKey"] = DovahHub::JsonRead::Value(home, "holdKey", std::string()).empty() ? std::string() : ApiKey(DovahHub::JsonRead::Value(home, "holdKey", std::string()));
             nlohmann::json cells = nlohmann::json::array();
             for (const auto& cell : home["cells"]) cells.push_back(ApiKey(cell.get<std::string>()));
             home["cells"] = std::move(cells);

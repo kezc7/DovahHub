@@ -21,7 +21,7 @@ for (const call of ['Result (*AddMapLayer)(ModuleId module, const char* layerId,
 assert(table.trimEnd().endsWith('const char* (*GetMapPinsJson)(const char* worldspace);'), 'and GetMapPinsJson (DHUB-98) is the last entry');
 assert(/return api && api->hostVersionNumber >= kHostWithAtlas && api->AddMapLayer && api->AddLedgerEntry && api->GetMapPinsJson;/.test(header), 'HasAtlas asks for all three');
 assert(header.includes('inline constexpr std::uint32_t kHostWithAtlas = 9900;') && header.includes('inline bool HasAtlas(const DovahHubApi1* api)'), 'behind 0.99.0');
-assert(host.includes('g_api.AddMapLayer = &ApiAddMapLayer;') && host.includes('g_api.AddLedgerEntry = &ApiAddLedgerEntry;') && host.includes('g_api.GetMapPinsJson = &ApiGetMapPinsJson;'), 'in the table');
+assert(host.includes('g_api.AddMapLayer = &Guarded<&ApiAddMapLayer>::Call;') && host.includes('g_api.AddLedgerEntry = &Guarded<&ApiAddLedgerEntry>::Call;') && host.includes('g_api.GetMapPinsJson = &Guarded<&ApiGetMapPinsJson>::Call;'), 'in the table');
 // DHUB-98: GetMapPinsJson answers from the same cached provider answers as the Map, on the game thread only.
 assert(/ApiGetMapPinsJson[\s\S]{0,200}GameThreadOnly\("GetMapPinsJson"\)/.test(host), 'GetMapPinsJson: game thread only');
 assert(/std::string PinsJson\([\s\S]{0,1200}Provider\(module, layer, a_world, false\)/.test(atlas), 'and shares the Map\'s provider cache');
@@ -31,7 +31,7 @@ assert(/if \(!Core::CoreRouteAvailable\("map"\)\) return Result::NotFound;/.test
 const layers = atlas.slice(atlas.indexOf('// DHUB-97: other mods\' layers'), atlas.indexOf('if (g_moduleLayers)'));
 const provider = atlas.slice(atlas.indexOf('Json Provider('), atlas.indexOf('std::string PinsJson('));
 assert(/if \(!on \|\| a_world\.empty\(\)\) continue;\s*auto clean = Provider\(module, layer, a_world, true\);/.test(layers), 'a provider is asked only for a layer that is on (fresh when the Map asks)');
-assert(/if \(a_module\.onRequest\)[\s\S]{0,400}a_module\.onRequest\("mapLayer", payload\.c_str\(\), a_module\.user\)/.test(provider), 'through its onRequest');
+assert(/if \(a_module\.onRequest\)[\s\S]{0,600}Registry::Call call\{ DovahHub::Modules::Modules\(\), a_module\.handle \};[\s\S]{0,200}a_module\.onRequest\("mapLayer", payload\.c_str\(\), a_module\.user\)/.test(provider), 'through its onRequest, while it is registered');
 assert(provider.includes('clean = DovahHub::MapLayers::Clean(reply);'), 'its answer is cleaned');
 assert(modules.includes("typeof json.mapLayerChanged === 'string' && window.dovahhubAtlasLayerChanged"), 'a "mapLayerChanged" push asks again');
 // DHUB-106: any thread, copied and queued, matched on the game thread a moment later.

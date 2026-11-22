@@ -51,6 +51,13 @@ int main()
         Check(Ascii(EscapeJavaScriptString("\xC3")) && Ascii(EscapeJavaScriptString("\xE2\x80")) && Ascii(EscapeJavaScriptString("\xC0\xAF")) &&
               Ascii(EscapeJavaScriptString("\xED\xA0\x80")) && Ascii(EscapeJavaScriptString("\xF4\x90\x80\x80")), "broken sequences come out ASCII");
         Check(EscapeJavaScriptString("\xC0\xAF") == "\"\\u00c0\\u00af\"", "an overlong sequence is read as Windows-1252");
+        // DHUB-151: 0xF5..0xFF never start UTF-8. Followed by two bytes in 0x80..0xBF (Windows-1252 quotes, dashes,
+        // the ellipsis, a no-break space) they are three Windows-1252 letters, not one wrong character.
+        Check(EscapeJavaScriptString("\xF8\x93\x94") == "\"\\u00f8\\u201c\\u201d\"", "o-slash then curly quotes");
+        Check(EscapeJavaScriptString("\xFC\x85\xA0") == "\"\\u00fc\\u2026\\u00a0\"", "u-umlaut, ellipsis, no-break space");
+        Check(EscapeJavaScriptString("\xFF\x96\x97") == "\"\\u00ff\\u2013\\u2014\"", "y-umlaut, en and em dash");
+        Check(EscapeJavaScriptString("\xF5\xAB\xBB") == "\"\\u00f5\\u00ab\\u00bb\"", "o-tilde, guillemets");
+        Check(EscapeJavaScriptString("\xEF\xBF\xBD") == "\"\\ufffd\"", "0xEF still starts three bytes");
         std::string every;
         for (int byte = 1; byte < 256; ++byte) {
             every.push_back(static_cast<char>(byte));

@@ -1,6 +1,7 @@
 #ifndef DOVAHHUB_ATLAS_TEST
 #include "pch.h"
 #endif
+#include "JsonRead.h"
 #include "AtlasState.h"
 #include <algorithm>
 #include <cmath>
@@ -25,22 +26,29 @@ namespace DovahHub::Atlas
             return Distance(a_point, { a_start.x + t * dx, a_start.y + t * dy });
         }
 
+        // DHUB-165: the same reduction with its own work list, not recursion: a winding trail of thousands of points
+        // recursed that deep, on the game's stack (the co-save writes from here).
         void Reduce(const std::vector<Point>& a_points, std::size_t a_first, std::size_t a_last, float a_tolerance, std::vector<bool>& a_keep)
         {
-            if (a_last <= a_first + 1) return;
-            float worst = 0;
-            std::size_t at = a_first;
-            for (std::size_t i = a_first + 1; i < a_last; ++i) {
-                const auto d = LineDistance(a_points[i], a_points[a_first], a_points[a_last]);
-                if (d > worst) {
-                    worst = d;
-                    at = i;
+            std::vector<std::pair<std::size_t, std::size_t>> work{ { a_first, a_last } };
+            while (!work.empty()) {
+                const auto [first, last] = work.back();
+                work.pop_back();
+                if (last <= first + 1) continue;
+                float worst = 0;
+                std::size_t at = first;
+                for (std::size_t i = first + 1; i < last; ++i) {
+                    const auto d = LineDistance(a_points[i], a_points[first], a_points[last]);
+                    if (d > worst) {
+                        worst = d;
+                        at = i;
+                    }
                 }
+                if (worst <= a_tolerance) continue;
+                a_keep[at] = true;
+                work.emplace_back(at, last);
+                work.emplace_back(first, at);
             }
-            if (worst <= a_tolerance) return;
-            a_keep[at] = true;
-            Reduce(a_points, a_first, at, a_tolerance, a_keep);
-            Reduce(a_points, at, a_last, a_tolerance, a_keep);
         }
 
         void Finish(Session& a_session)
@@ -283,15 +291,15 @@ namespace DovahHub::Atlas
                 }
                 loaded.sessions.push_back(std::move(session));  // loaded sessions are finished: a load begins a new one
             }
-            for (const auto& cell : json.value("grid", Json::array())) {
+            for (const auto& cell : DovahHub::JsonRead::Value(json, "grid", Json::array())) {
                 if (loaded.grid.size() >= 200000) break;
                 loaded.grid.insert({ cell.at(0).get<std::string>(), cell.at(1).get<std::int32_t>(), cell.at(2).get<std::int32_t>() });
             }
-            for (const auto& cell : json.value("kills", Json::array())) {
+            for (const auto& cell : DovahHub::JsonRead::Value(json, "kills", Json::array())) {
                 if (loaded.kills.size() >= kMaxKillCells) break;
                 loaded.kills[{ cell.at(0).get<std::string>(), cell.at(1).get<std::int32_t>(), cell.at(2).get<std::int32_t>() }] = cell.at(3).get<std::uint32_t>();
             }
-            for (const auto& [id, on] : json.value("layers", Json::object()).items()) {
+            for (const auto& [id, on] : DovahHub::JsonRead::Value(json, "layers", Json::object()).items()) {
                 if (on.is_boolean()) SetLayer(loaded, id, on.get<bool>());
             }
             a_state = std::move(loaded);

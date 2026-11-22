@@ -312,21 +312,31 @@
         return texts;
     }
 
+    // DHUB-160: waits for a_done on the game thread (RE::UI::IsMenuOpen reads the UI's menu map, which only the game
+    // thread may), a_step apart, at most a_tries times; then a_then runs there too.
+    void WhenOnGameThread(std::function<bool()> a_done, std::function<void()> a_then, int a_tries,
+                          std::chrono::milliseconds a_step = std::chrono::milliseconds(50))
+    {
+        DovahHub::GameThread::After(a_step, [a_done, a_then, a_tries, a_step]() {
+            if (a_tries <= 0 || a_done()) {
+                a_then();
+                return;
+            }
+            WhenOnGameThread(a_done, a_then, a_tries - 1, a_step);
+        });
+    }
+
     void FinishChargeMenu()
     {
         if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
             queue->AddMessage(RE::InventoryMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
         }
         // DovahHub's item 3D back once the game's menu has gone.
-        std::thread([]() {
-            for (int i = 0; i < 60; ++i) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(50));
-                auto* ui = RE::UI::GetSingleton();
-                if (!ui || !ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME)) {
-                    break;
-                }
-            }
-            DovahHub::GameThread::Defer([]() {
+        WhenOnGameThread([]() {
+            auto* ui = RE::UI::GetSingleton();
+            return !ui || !ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME);
+        }, []() {
+            {
                 if (g_isOpen) {
                     StartNativeItem3D();
                 }
@@ -335,8 +345,8 @@
                     RefreshInventory(g_view);  // the charge and the soul gems used
                     g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubChargeMenuClosed && window.dovahhubChargeMenuClosed();");
                 }
-            });
-        }).detach();
+            }
+        }, 60);
     }
 
     // With the menu open: select the item, open the gem list, and either
@@ -459,10 +469,10 @@
             return;
         }
         ChargeRequest charge;
-        const std::string text = request.value("formId", std::string());
+        const std::string text = DovahHub::JsonRead::Value(request, "formId", std::string());
         std::from_chars(text.data(), text.data() + text.size(), charge.formId);
-        charge.gemIndex = request.value("gem", -1);
-        charge.gemText = request.value("gemText", std::string());
+        charge.gemIndex = DovahHub::JsonRead::Value(request, "gem", -1);
+        charge.gemText = DovahHub::JsonRead::Value(request, "gemText", std::string());
         if (!charge.formId) {
             return;
         }
@@ -912,16 +922,11 @@
             CloseView();
             // Ask for the Journal only once our focus menu has really closed; asking in the same frame
             // raced the close and left the game paused with no menu.
-            std::thread([]() {
-                for (int i = 0; i < 60; ++i) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-                    auto* ui = RE::UI::GetSingleton();
-                    if (ui && !ui->IsMenuOpen(g_viewApi ? g_viewApi->FocusMenuName() : Host::View::FOCUS_MENU_NAME) && !g_isOpen) {
-                        break;
-                    }
-                }
-                std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                DovahHub::GameThread::Defer([]() {
+            WhenOnGameThread([]() {
+                auto* ui = RE::UI::GetSingleton();
+                return ui && !ui->IsMenuOpen(g_viewApi ? g_viewApi->FocusMenuName() : Host::View::FOCUS_MENU_NAME) && !g_isOpen;
+            }, []() {
+                DovahHub::GameThread::After(std::chrono::milliseconds(100), []() {
                     if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
                         queue->AddMessage(RE::JournalMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kShow, nullptr);
                         logger::info("DovahHub: Journal menu show queued (after DovahHub's focus closed)");
@@ -929,7 +934,7 @@
                         logger::error("DovahHub: Journal menu unavailable because the UI message queue is unavailable");
                     }
                 });
-            }).detach();
+            }, 60);
         });
     }
 

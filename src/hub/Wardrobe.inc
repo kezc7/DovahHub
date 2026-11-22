@@ -161,19 +161,19 @@
             logger::warn("DovahHub: wardrobe.json could not be read; starting empty");
             return;
         }
-        g_wardrobe.nextId = root.value("nextId", 1);
+        g_wardrobe.nextId = DovahHub::JsonRead::Value(root, "nextId", 1);
         if (const auto it = root.find("outfits"); it != root.end() && it->is_array()) {
             for (const auto& entry : *it) {
                 if (!entry.is_object()) {
                     continue;
                 }
                 WardrobeOutfit outfit;
-                outfit.id = entry.value("id", 0);
-                outfit.name = entry.value("name", std::string());
+                outfit.id = DovahHub::JsonRead::Value(entry, "id", 0);
+                outfit.name = DovahHub::JsonRead::Value(entry, "name", std::string());
                 if (const auto items = entry.find("items"); items != entry.end() && items->is_array()) {
                     for (const auto& item : *items) {
                         if (item.is_object() && item.contains("key")) {
-                            outfit.items.push_back({ item.value("key", std::string()), item.value("name", std::string()) });
+                            outfit.items.push_back({ DovahHub::JsonRead::Value(item, "key", std::string()), DovahHub::JsonRead::Value(item, "name", std::string()) });
                         }
                     }
                 }
@@ -242,8 +242,8 @@
                 for (const auto& piece : pieces) {
                     if (piece.is_object() && piece.contains("key")) {
                         DovahHub::WardrobeRules::AddMoved(g_wardrobe.moved[person],
-                                                          { piece.value("key", std::string()), piece.value("enchant", std::string()),
-                                                            piece.value("temper", 0), piece.value("name", std::string()) });
+                                                          { DovahHub::JsonRead::Value(piece, "key", std::string()), DovahHub::JsonRead::Value(piece, "enchant", std::string()),
+                                                            DovahHub::JsonRead::Value(piece, "temper", 0), DovahHub::JsonRead::Value(piece, "name", std::string()) });
                     }
                 }
             }
@@ -259,7 +259,7 @@
         if (const auto it = root.find("wigs"); it != root.end() && it->is_object()) {
             for (const auto& [person, wig] : it->items()) {
                 if (wig.is_object() && wig.contains("key")) {
-                    g_wardrobe.wigs[person] = { wig.value("key", std::string()), wig.value("name", std::string()) };
+                    g_wardrobe.wigs[person] = { DovahHub::JsonRead::Value(wig, "key", std::string()), DovahHub::JsonRead::Value(wig, "name", std::string()) };
                 }
             }
         }
@@ -283,6 +283,11 @@
 
     void SaveWardrobe()
     {
+        // DHUB-154: never an empty wardrobe over the save's: only once a save is ready and its wardrobe was read.
+        if (!g_saveReady.load() || !g_wardrobeLoaded) {
+            logger::warn("DovahHub: wardrobe not saved: {}", g_saveReady.load() ? "this save's wardrobe wasn't read first" : "no save is ready");
+            return;
+        }
         nlohmann::json root;
         root["version"] = 1;
         root["nextId"] = g_wardrobe.nextId;
@@ -559,6 +564,42 @@
             next->outfitItems.push_back(form);
         }
         return WardrobeDress(a_actor, next, a_sleep ? a_sleep : next, a_now);
+    }
+
+    // DHUB-145: the runtime outfits live on the NPC records, which outlast a save. Before another save loads or a new
+    // game starts, every record left in one of them gets its own outfits back (as they were at data load), so a person
+    // dressed in one save isn't still dressed in the next. The runtime outfits stay in g_wardrobeOutfitForms and are
+    // used again (the engine never frees them: they have no FormID), so loading doesn't leave a new pair behind each time.
+    void WardrobeRestoreBaseOutfits()
+    {
+        std::unordered_set<const RE::BGSOutfit*> ours;
+        for (const auto& [actor, pair] : g_wardrobeOutfitForms) {
+            for (auto* form : pair) {
+                if (form) ours.insert(form);
+            }
+        }
+        auto* data = RE::TESDataHandler::GetSingleton();
+        if (ours.empty() || !data) {
+            return;
+        }
+        std::size_t restored = 0;
+        for (auto* npc : data->GetFormArray<RE::TESNPC>()) {
+            if (!npc || (!ours.contains(npc->defaultOutfit) && !ours.contains(npc->sleepOutfit))) {
+                continue;
+            }
+            const auto it = g_originalOutfits.find(npc->GetFormID());
+            npc->SetDefaultOutfit(it != g_originalOutfits.end() ? it->second.first : nullptr);
+            npc->SetSleepOutfit(it != g_originalOutfits.end() ? it->second.second : nullptr);
+            npc->RemoveChange(RE::TESNPC::ChangeFlags::kDefaultOutfit);
+            npc->RemoveChange(RE::TESNPC::ChangeFlags::kSleepOutfit);
+            ++restored;
+        }
+        for (auto& [actor, pair] : g_wardrobeOutfitForms) {
+            for (auto* form : pair) {
+                if (form) form->outfitItems.clear();
+            }
+        }
+        logger::info("DovahHub: wardrobe gave {} NPC record(s) their own outfits back before the next save", restored);
     }
 
     // These armour records, plus their wig.
@@ -1317,8 +1358,8 @@
         const auto family = DovahHub::Family::Snapshot(true);
         if (const auto it = family.find("members"); it != family.end() && it->is_array()) {
             for (const auto& member : *it) {
-                if (member.is_object() && member.value("role", std::string()) == "spouse" && member.value("actor", 0u) != 0) {
-                    out.insert(member.value("actor", 0u));
+                if (member.is_object() && DovahHub::JsonRead::Value(member, "role", std::string()) == "spouse" && DovahHub::JsonRead::Value(member, "actor", 0u) != 0) {
+                    out.insert(DovahHub::JsonRead::Value(member, "actor", 0u));
                 }
             }
         }
@@ -1333,7 +1374,7 @@
         auto* playerBase = player ? player->GetActorBase() : nullptr;
         person.child = a_actor->IsChild();
         person.unique = base && base->IsUnique();
-        person.follower = a_actor->IsPlayerTeammate();
+        person.follower = InPlayerParty(a_actor);  // DHUB-162: who follows you, as Companions decides it
         person.spouse = a_spouses.contains(a_actor->GetFormID());
         if (base && playerBase) {
             auto* relationship = RE::BGSRelationship::GetRelationship(base, playerBase);
@@ -1365,7 +1406,7 @@
             const std::lock_guard lock{ g_wardrobePendingMutex };
             g_wardrobePending.clear();
         }
-        g_wardrobeOutfitForms.clear();
+        // DHUB-145: the runtime outfits are kept and used again (see WardrobeRestoreBaseOutfits).
         g_wardrobeWorn.clear();
         g_wardrobeRolls.clear();
         g_wardrobePreviewing.clear();

@@ -24,7 +24,7 @@ assert(/inline bool HasSelfTest\(const DovahHubApi1\* api\)\s*\{\s*return api &&
 assert(header.includes('SELFTEST <module id> <step> PASS|FAIL|SKIP <detail>') && header.includes('SELFTEST <module id> DONE pass=N fail=N skip=N ms=N'));
 
 // The table; an unregistered module's test goes with it.
-for (const call of ['RegisterSelfTest', 'ReportSelfTestStep', 'FinishSelfTest']) assert(host.includes('g_api.' + call + ' = &Api' + call + ';'), call + ' is in the table');
+for (const call of ['RegisterSelfTest', 'ReportSelfTestStep', 'FinishSelfTest']) assert(host.includes('g_api.' + call + ' = &Guarded<&Api' + call + '>::Call;'), call + ' is in the table');
 assert(/if \(result == Result::Ok\) \{\s*SelfTestHost::Forget\(a_module\);/.test(host), 'UnregisterModule forgets its test');
 assert(/Result ApiRegisterSelfTest[\s\S]{0,200}if \(!module\) return Result::InvalidModule;/.test(host), 'only a registered module');
 

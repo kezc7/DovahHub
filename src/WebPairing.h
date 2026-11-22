@@ -109,6 +109,15 @@ namespace DovahHub::Web::Pairing
         return mac.empty() ? std::string{} : nonce + "." + mac;
     }
 
+    // DHUB-188: a secret compared in the same time whatever it holds (the length alone may show).
+    inline bool SameSecret(std::string_view a_given, std::string_view a_expected)
+    {
+        if (a_given.size() != a_expected.size()) return false;
+        unsigned char diff = 0;
+        for (std::size_t i = 0; i < a_given.size(); ++i) diff |= static_cast<unsigned char>(a_given[i] ^ a_expected[i]);
+        return diff == 0;
+    }
+
     inline bool CookieValid(std::string_view a_cookie, std::string_view a_key, std::string_view a_code)
     {
         if (a_key.empty() || a_code.empty() || a_cookie.size() != 32 + 1 + 64 || a_cookie[32] != '.') {

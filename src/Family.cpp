@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "JsonRead.h"
 #include "UiText.h"
 #include "Family.h"
 #include "ApiKey.h"
@@ -269,7 +270,7 @@ namespace DovahHub::Family
         try {
             const auto data=Json::parse(payload);
             if (!data.contains("epoch") || !data["epoch"].is_number_unsigned() || data["epoch"].get<std::uint64_t>()!=epoch) return "The loaded save changed. Refresh Family before editing.";
-            const auto action=data.value("action","");
+            const auto action=DovahHub::JsonRead::Value(data, "action","");
             Member member;
             if (!FromJson(data,member)) return "Invalid family member details.";
             auto found=std::ranges::find(state.members,member.id,&Member::id);
@@ -284,7 +285,7 @@ namespace DovahHub::Family
             if (found!=state.members.end()) { member.source=found->source; member.sourceKey=found->sourceKey; }
             else { member.source="Manual"; member.sourceKey.clear(); }
             member.hidden=false; member.edited=true;
-            const auto mergeId=data.value("mergeId",0u);
+            const auto mergeId=DovahHub::JsonRead::Value(data, "mergeId",0u);
             return mergeId ? Merge(state,std::move(member),mergeId) : Put(state,std::move(member));
         } catch (const std::exception&) { return "Invalid family request."; }
     }

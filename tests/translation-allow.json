@@ -676,6 +676,13 @@
     ],
     "SelfTestHost.cpp": [
       "the player"
+    ],
+    "CreaturePreview.cpp": [
+      "shared shader properties",
+      "untracked caller",
+      "no fade node",
+      "skin model missing",
+      "no drawable skin"
     ]
   },
   "_why": {

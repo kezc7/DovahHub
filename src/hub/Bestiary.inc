@@ -229,7 +229,7 @@
                 if(data.contains("entity") && (!data["entity"].is_string() || data["entity"].get_ref<const std::string&>().size()>768)) return;
                 std::string message;
                 if(action) {
-                    const auto op=data.value("op",std::string{});
+                    const auto op=DovahHub::JsonRead::Value(data, "op",std::string{});
                     if(op=="options") message=DovahHub::Biography::Change(data);
                     else if(op=="export") message=DovahHub::Biography::Export(data);
                     else if(op=="book") {
@@ -241,7 +241,7 @@
                             g_viewApi->ExecuteJavaScript(g_view,script.c_str());
                         }
                     }
-                    else if(op=="photos") { DovahHub::Scrapbook::SetEnabled(data.value("on",true)); message=DovahHub::Scrapbook::Enabled() ? "Pictures of big moments are on." : "Pictures of big moments are off."; }
+                    else if(op=="photos") { DovahHub::Scrapbook::SetEnabled(DovahHub::JsonRead::Value(data, "on",true)); message=DovahHub::Scrapbook::Enabled() ? "Pictures of big moments are on." : "Pictures of big moments are off."; }
                     else if(op=="remove-photo") message=data.contains("id") && data["id"].is_number_unsigned() && DovahHub::Scrapbook::Remove(data["id"].get<std::uint64_t>()) ? "Picture removed." : "That picture is already gone.";
                     else message="Unsupported story action.";
                 }
@@ -251,13 +251,13 @@
                 for(const char* list:{"rows","latest","related"}) {
                     if(!result.contains(list) || !result[list].is_array()) continue;
                     for(auto& row:result[list]) {
-                        const auto kind=row.value("kind",std::string{});
+                        const auto kind=DovahHub::JsonRead::Value(row, "kind",std::string{});
                         if((kind!="quest-start" && kind!="quest-complete") || !row.contains("subjectId") || !row["subjectId"].is_string()) continue;
-                        if(auto quote=DovahHub::Talk::Quote(row["subjectId"].get<std::string>(),row.value("days",0.0)); !quote.is_null()) row["quote"]=std::move(quote);
+                        if(auto quote=DovahHub::Talk::Quote(row["subjectId"].get<std::string>(),DovahHub::JsonRead::Value(row, "days",0.0)); !quote.is_null()) row["quote"]=std::move(quote);
                     }
                 }
                 if(result.contains("coverPhoto") && result["coverPhoto"].is_object())
-                    result["coverPhoto"]["entry"]=DovahHub::Biography::Entry(result["coverPhoto"].value("id",std::uint64_t{0}));
+                    result["coverPhoto"]["entry"]=DovahHub::Biography::Entry(DovahHub::JsonRead::Value(result["coverPhoto"], "id",std::uint64_t{0}));
                 result["photos"]=DovahHub::Scrapbook::Enabled();
                 // This playthrough's card picture, for the cover, when there is one.
                 { std::error_code error; const auto card=CardPictureName();

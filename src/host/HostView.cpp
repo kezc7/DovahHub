@@ -86,9 +86,18 @@ namespace Host::View
                 if (view == INVALID_VIEW_HANDLE) {
                     return view;
                 }
+                // DHUB-149: PrismaUI can call OnPrismaDomReady on its own thread before CreateView returns, when no
+                // callback is stored yet. Under the same lock: store it, and if the page was already ready, run it here.
+                bool readyAlready = false;
                 {
                     std::lock_guard lock(g_readyMutex);
                     g_readyCallbacks[view] = a_info->onDOMReady;
+                    const auto it = g_ready.find(view);
+                    readyAlready = it != g_ready.end() && it->second;
+                }
+                if (readyAlready && a_info->onDOMReady) {
+                    logger::info("DovahHub: PrismaUI view {} was ready before its callback was stored; running it now", view);
+                    a_info->onDOMReady(view);
                 }
                 if (!a_info->initiallyVisible) {
                     _prisma->Hide(view);

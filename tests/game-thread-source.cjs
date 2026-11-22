@@ -64,7 +64,7 @@ assert(/std::call_once\(once, \[\]\(\) \{\s*std::thread\(\[\]\(\) \{/.test(pump)
 assert(api.includes('inline constexpr std::uint32_t kHostWithPump = 9704;'));
 assert(/Result \(\*RemoveLibraryEntry\)\(ModuleId module, const char\* key\);[\s\S]{0,2200}Result \(\*RunOnGameThread\)\(void \(\*fn\)\(void\* ctx\), void\* ctx\);[\s\S]{0,200}bool \(\*IsGameThread\)\(\);[\s\S]{0,200}std::uint32_t \(\*GameThreadId\)\(\);/.test(api), 'appended after RemoveLibraryEntry (later versions append after it)');
 assert(api.includes('return api && api->hostVersionNumber >= kHostWithPump && api->RunOnGameThread'), 'version first, then the fields');
-assert(host.includes('g_api.RunOnGameThread = &ApiRunOnGameThread;') && host.includes('g_api.IsGameThread = &ApiIsGameThread;') && host.includes('g_api.GameThreadId = &ApiGameThreadId;'));
+assert(host.includes('g_api.RunOnGameThread = &Guarded<&ApiRunOnGameThread>::Call;') && host.includes('g_api.IsGameThread = &Guarded<&ApiIsGameThread>::Call;') && host.includes('g_api.GameThreadId = &Guarded<&ApiGameThreadId>::Call;'));
 assert(/Result ApiRunOnGameThread\(void \(\*a_fn\)\(void\*\), void\* a_ctx\)\s*\{\s*if \(!a_fn\) return Result::InvalidArgument;[\s\S]{0,300}return DovahGameThread::detail::Send\(\{ a_fn, a_ctx, nullptr \}\) \? Result::Ok : Result::Busy;/.test(host), 'refused work is Busy, and ctx stays the caller\'s');
 // Magelight's page calls come in by the pump (a queue: safe inside a frame); its PostGameTask only without one.
 assert(/if \(DovahGameThread::Pumping\(\)\) \{\s*if \(!DovahGameThread::detail::Send\(\{ &RunOnGameThread, call, "a Magelight page call" \}\)\) delete call;\s*return;\s*\}\s*if \(g_api->PostGameTask/.test(magelight));
@@ -86,7 +86,8 @@ assert(!all.some(({ s }) => /tasks->AddTask|task->AddTask/.test(s)), 'no AddTask
 // Everything module-facing goes through it.
 assert(!/GetTaskInterface\(\)->AddTask\(|tasks->AddTask\(/.test(host), 'ModuleHost queues nothing with AddTask');
 assert(/void Dispatch\(std::uint32_t a_type, const std::string& a_json\)\s*\{\s*GameThread::Run\(/.test(host), 'messages are sent on the game thread');
-assert(/void Fire\(const Module& a_module, const char\* a_event\)[\s\S]{0,200}GameThread::Run\(\[onEvent = a_module\.onEvent/.test(host), 'onEvent on the game thread');
+// DHUB-159: on the game thread, and only while the module is still registered (Registry::Call).
+assert(/void Fire\(const Module& a_module, const char\* a_event\)[\s\S]{0,400}GameThread::Run\(\[handle = a_module\.handle, onEvent = a_module\.onEvent[\s\S]{0,200}Registry::Call call\{ Modules::Modules\(\), handle \};\s*if \(call\) onEvent\(/.test(host), 'onEvent on the game thread, only while registered');
 assert(/Later\(\[token, module, request, sent\]\(\) \{/.test(host) && /Later\(\[tab, token, refId, name, race, raceKey, role\]\(\) \{/.test(host), 'onRequest ("call", "section") on the game thread');
 assert(bio.includes('if (!message.empty()) ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message);'), 'story messages through Dispatch');
 // No task queues its own function again straight away (same pass); waiting goes through After.

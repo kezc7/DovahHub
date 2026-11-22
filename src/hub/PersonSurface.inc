@@ -543,7 +543,7 @@
     {
         if (!g_viewApi || !g_viewApi->IsValid(view)) return;
         auto data=DovahHub::Family::Snapshot();
-        if (data.value("available",false)) data["player"]["name"]=ResolvePlayerName();
+        if (DovahHub::JsonRead::Value(data, "available",false)) data["player"]["name"]=ResolvePlayerName();
         const auto addPortrait=[&](nlohmann::json& row, std::uint32_t id, const char* imageField, const char* keyField) {
             row[imageField]=nullptr;
             row[keyField]=nullptr;
@@ -555,8 +555,8 @@
             else if (const auto portrait=AutoPortraitFor(actor);!portrait.empty()) row[imageField]=portrait;
         };
         for (auto& member:data["members"]) {
-            addPortrait(member,member.value("actor",0u),"portrait","portraitKey");
-            addPortrait(member,member.value("otherParent",0u),"otherParentPortrait","otherParentPortraitKey");
+            addPortrait(member,DovahHub::JsonRead::Value(member, "actor",0u),"portrait","portraitKey");
+            addPortrait(member,DovahHub::JsonRead::Value(member, "otherParent",0u),"otherParentPortrait","otherParentPortraitKey");
         }
         const std::string script="window.dovahhubSetFamily("+data.dump(-1,' ',false,nlohmann::json::error_handler_t::replace)+");";
         if (!g_viewApi->ExecuteJavaScript(view,script.c_str())) logger::error("DovahHub: family snapshot dispatch failed");
@@ -1995,15 +1995,15 @@
             if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             const auto data = nlohmann::json::parse(payload, nullptr, false);
             if (!data.is_object()) return;
-            const auto id = data.value("id", std::string{});
-            const int index = data.value("index", -1), total = data.value("total", 0);
+            const auto id = DovahHub::JsonRead::Value(data, "id", std::string{});
+            const int index = DovahHub::JsonRead::Value(data, "index", -1), total = DovahHub::JsonRead::Value(data, "total", 0);
             if (id.empty() || index < 0 || total < 1 || total > 64 || index >= total) return;
             if (index == 0) {
-                g_cardUpload = CardUpload{ id, data.value("name", std::string("Dragonborn")), data.value("format", std::string{}), {},
-                    data.value("width", 0), data.value("height", 0), 0, generation };
+                g_cardUpload = CardUpload{ id, DovahHub::JsonRead::Value(data, "name", std::string("Dragonborn")), DovahHub::JsonRead::Value(data, "format", std::string{}), {},
+                    DovahHub::JsonRead::Value(data, "width", 0), DovahHub::JsonRead::Value(data, "height", 0), 0, generation };
             }
             if (g_cardUpload.id != id || g_cardUpload.next != index || g_cardUpload.generation != generation) return;  // out of order: ignore
-            g_cardUpload.data += data.value("data", std::string{});
+            g_cardUpload.data += DovahHub::JsonRead::Value(data, "data", std::string{});
             ++g_cardUpload.next;
             if (g_cardUpload.next < total) return;
             auto upload = std::move(g_cardUpload);

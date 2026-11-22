@@ -130,6 +130,10 @@
     std::atomic_bool g_improveHidden{ false };  // the game's smithing screen is hidden behind DovahHub
     std::atomic_bool g_improveVisit{ false };   // this crafting menu visit is the improve test's
     std::atomic_bool g_item3DActive{ false };
+    // DHUB-165: set when DovahHub closes because a load screen (or a load) has begun. The load screen draws its own model
+    // with the same Inventory3DManager, so the next stop leaves the manager to it: DovahHub's state goes, the manager's
+    // item and 3D session are the game's to replace.
+    std::atomic_bool g_item3DYieldToLoad{ false };
     std::atomic<std::uint32_t> g_item3DPostDisplays{ 0 };
     constexpr const char* kItem3DMenuName = "DovahHubItem3DMenu";
 
@@ -562,9 +566,19 @@
     void StopNativeItem3D(bool a_endSession = true)
     {
         if (!g_item3DActive.exchange(false)) {
+            g_item3DYieldToLoad = false;
             return;
         }
         RemovePerson(false);
+        if (g_item3DYieldToLoad.exchange(false)) {
+            g_item3DLoadedForm = 0;
+            g_item3DSavedPose.valid = false;
+            if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
+                queue->AddMessage(kItem3DMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
+            }
+            logger::info("DovahHub: item 3D test: stopped for a load; the game's 3D manager is left to the load screen");
+            return;
+        }
         if (auto* manager = RE::Inventory3DManager::GetSingleton()) {
             manager->UnloadInventoryItem();
             g_item3DLoadedForm = 0;

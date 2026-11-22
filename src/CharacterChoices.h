@@ -1,5 +1,6 @@
 #pragma once
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 #include <algorithm>
 #include <cstdint>
 #include <map>
@@ -42,20 +43,20 @@ inline Merged MergeLegacy(const State& save, const State& legacy) {
     std::set<std::string> added;
     if (older.is_object()) {
         if (!wardrobe.contains("outfits") || !wardrobe["outfits"].is_array()) wardrobe["outfits"] = Json::array();
-        int next = wardrobe.value("nextId", 1);
+        int next = DovahHub::JsonRead::Value(wardrobe, "nextId", 1);
         for (const auto& outfit : wardrobe["outfits"])
-            if (outfit.is_object() && outfit.value("id", 0) >= next) next = outfit.value("id", 0) + 1;
+            if (outfit.is_object() && DovahHub::JsonRead::Value(outfit, "id", 0) >= next) next = DovahHub::JsonRead::Value(outfit, "id", 0) + 1;
         std::map<int, int> ids;  // legacy outfit id -> its id in the save
-        for (const auto& outfit : older.value("outfits", Json::array())) {
-            if (!outfit.is_object() || outfit.value("id", 0) <= 0) continue;
+        for (const auto& outfit : DovahHub::JsonRead::Value(older, "outfits", Json::array())) {
+            if (!outfit.is_object() || DovahHub::JsonRead::Value(outfit, "id", 0) <= 0) continue;
             const auto same = std::find_if(wardrobe["outfits"].begin(), wardrobe["outfits"].end(), [&](const Json& mine) {
-                return mine.is_object() && mine.value("name", std::string()) == outfit.value("name", std::string()) &&
-                       mine.value("items", Json::array()) == outfit.value("items", Json::array());
+                return mine.is_object() && DovahHub::JsonRead::Value(mine, "name", std::string()) == DovahHub::JsonRead::Value(outfit, "name", std::string()) &&
+                       DovahHub::JsonRead::Value(mine, "items", Json::array()) == DovahHub::JsonRead::Value(outfit, "items", Json::array());
             });
-            if (same != wardrobe["outfits"].end()) { ids[outfit.value("id", 0)] = same->value("id", 0); continue; }
+            if (same != wardrobe["outfits"].end()) { ids[DovahHub::JsonRead::Value(outfit, "id", 0)] = same->value("id", 0); continue; }
             auto copy = outfit;
             copy["id"] = next;
-            ids[outfit.value("id", 0)] = next++;
+            ids[DovahHub::JsonRead::Value(outfit, "id", 0)] = next++;
             wardrobe["outfits"].push_back(std::move(copy));
             ++out.outfits;
         }

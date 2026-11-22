@@ -16,7 +16,7 @@ assert(header.includes('inline constexpr std::uint32_t kMsgFamilyChanged = 0x444
 assert(header.indexOf('kMsgFamilyChanged = 0x44484206') > header.indexOf('kMsgStoryEvent = 0x44484205'));
 
 // The table, with GetOutfitsJson's rules.
-assert(host.includes('g_api.GetFamilyJson = &ApiGetFamilyJson;'));
+assert(host.includes('g_api.GetFamilyJson = &Guarded<&ApiGetFamilyJson>::Call;'));
 assert(/const char\* ApiGetFamilyJson\(\)\s*\{\s*if \(!GameThreadOnly\("GetFamilyJson"\)\) \{\s*return R"\(\{"error":"called off the game thread"\}\)";/.test(host), 'off the game thread');
 assert(family.includes('return R"({"error":"no save loaded"})";'), 'before a save');
 assert(family.includes('out.key=DovahHub::ApiKey(DovahHub::Core::ActorKey(id));'), 'keys in the API\'s "Plugin.esp|0x1234" form');

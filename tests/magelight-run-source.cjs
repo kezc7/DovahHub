@@ -76,7 +76,7 @@ const register = host.slice(host.indexOf('        Result ApiRegister('), host.in
 assert(!register.includes('GameThreadOnly(') && register.includes('SyncMenuOnGameThread(gameThread, id);'));
 console.log('PASS module registration from any thread');
 // Unregistering is taken from any thread too, and the game thread is marked again from a task.
-const unregister = host.slice(host.indexOf('        Result ApiUnregister('), host.indexOf('        Result ApiUnregister(') + 900);
+const unregister = host.slice(host.indexOf('        Result ApiUnregister('), host.indexOf('        Result ApiPushJson('));
 assert(!unregister.includes('GameThreadOnly(') && unregister.includes('SyncMenuOnGameThread(gameThread, id);'));
 assert(host.includes('DovahMenu entries synced on the game thread for module {}'));
 // DHUB-69: the game thread is RE::Main's; the kDataLoaded task only logs it beside the thread it ran on.

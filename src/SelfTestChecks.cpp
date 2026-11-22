@@ -4,6 +4,7 @@
 #include "GameThread.h"
 #include "ModuleHost.h"
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 
 #include <chrono>
 #include <cstdio>
@@ -125,9 +126,9 @@ namespace DovahHub::SelfTestChecks
             }
             for (const auto& item : *steps) {
                 if (!item.is_object() || !item.contains("step") || !item["step"].is_string()) continue;
-                const auto result = item.value("result", std::string("fail"));
+                const auto result = DovahHub::JsonRead::Value(item, "result", std::string("fail"));
                 Step(item["step"].get<std::string>(), result == "pass" ? Outcome::Pass : result == "skip" ? Outcome::Skip : Outcome::Fail,
-                     item.value("detail", std::string()));
+                     DovahHub::JsonRead::Value(item, "detail", std::string()));
             }
         }
 
@@ -158,7 +159,7 @@ namespace DovahHub::SelfTestChecks
             if (!Live(a_turn)) return;
             const auto reply = Json::parse(Core::SelfTestPeopleJson(a_stage), nullptr, false);
             ReportPageSteps(reply, {}, "");
-            if (!reply.is_object() || !reply.value("more", false) || a_stage >= 2) {
+            if (!reply.is_object() || !DovahHub::JsonRead::Value(reply, "more", false) || a_stage >= 2) {
                 Done(a_turn);
                 return;
             }
@@ -170,7 +171,7 @@ namespace DovahHub::SelfTestChecks
             if (!Live(a_turn)) return;
             const auto reply = Json::parse(Core::SelfTestWardrobeJson(a_stage), nullptr, false);
             ReportPageSteps(reply, {}, "");
-            if (!reply.is_object() || !reply.value("more", false) || a_stage >= 3) {
+            if (!reply.is_object() || !DovahHub::JsonRead::Value(reply, "more", false) || a_stage >= 3) {
                 People(a_turn, 0);
                 return;
             }
@@ -492,7 +493,7 @@ namespace DovahHub::SelfTestChecks
         const auto run = Json::parse(a_runJson, nullptr, false);
         g = State{};
         g.turn = a_turn;
-        g.lang = run.is_object() ? run.value("lang", std::string("en")) : std::string("en");
+        g.lang = run.is_object() ? DovahHub::JsonRead::Value(run, "lang", std::string("en")) : std::string("en");
         logger::info("DovahHub: self-test: DovahHub's own checks start");
         Pump(a_turn);
     }
@@ -503,7 +504,7 @@ namespace DovahHub::SelfTestChecks
         if (!a_payload) return;
         GameThread::Run([payload = std::string(a_payload, strnlen(a_payload, 64 * 1024))]() {
             const auto reply = Json::parse(payload, nullptr, false);
-            if (!reply.is_object() || !g.onPage || reply.value("token", std::string()) != g.pageToken) return;
+            if (!reply.is_object() || !g.onPage || DovahHub::JsonRead::Value(reply, "token", std::string()) != g.pageToken) return;
             const auto handler = g.onPage;
             handler(reply);
         });

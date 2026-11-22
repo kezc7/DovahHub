@@ -3,7 +3,7 @@
 
     Host::View::IViewAPI* g_viewApi = nullptr;
     Host::View::ViewHandle g_view = Host::View::INVALID_VIEW_HANDLE;
-    bool g_isOpen = false;
+    std::atomic<bool> g_isOpen{ false };  // DHUB-160: read by the gamepad feed and page threads too
     // The page is on screen somewhere: the in-game menu, or a browser connected to web access.
     bool PageShowing() { return g_isOpen || DovahHub::Web::Clients() > 0; }
     // The page may only show a 3D surface between the start of an open and the start of a close;

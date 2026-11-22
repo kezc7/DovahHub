@@ -16,7 +16,7 @@ for (const call of calls) { const next = table.indexOf(call); assert(next > at, 
 assert(header.includes('inline constexpr std::uint32_t kHostWithLoadouts = 9900;') && header.includes('inline bool HasLoadouts(const DovahHubApi1* api)'), 'behind 0.99.0');
 assert(header.includes('inline constexpr std::uint32_t kMsgLoadoutChanged = 0x44484207;'), 'kMsgLoadoutChanged is DHB 7');
 for (const name of ['SaveLoadout', 'EquipLoadout', 'GetLoadoutsJson']) {
-  assert(host.includes('g_api.' + name + ' = &Api' + name + ';') && host.includes('GameThreadOnly("' + name + '")'), name + ' is in the table, game thread only');
+  assert(host.includes('g_api.' + name + ' = &Guarded<&Api' + name + '>::Call;') && host.includes('GameThreadOnly("' + name + '")'), name + ' is in the table, game thread only');
 }
 
 // Equipping: a step a frame on the pump; busy is refused with why; the outfit's message before the loadout's.

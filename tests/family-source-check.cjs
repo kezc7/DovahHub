@@ -5,7 +5,7 @@ const native = fs.readFileSync('src/Family.cpp', 'utf8');
 const refresh = main.slice(main.indexOf('void RefreshFamily(Host::View::ViewHandle view)\n'), main.indexOf('void OnWebFamilyGet('));
 assert(refresh.includes('if (!actor) return;'));
 assert(refresh.indexOf('if (!actor) return;') < refresh.indexOf('FormKey(actor)'));
-assert(refresh.includes('member.value("otherParent",0u),"otherParentPortrait","otherParentPortraitKey"'));
+assert(refresh.includes('DovahHub::JsonRead::Value(member, "otherParent",0u),"otherParentPortrait","otherParentPortraitKey"'));
 assert(native.includes('row["otherParentInfo"]=parent ? ActorInfo(parent) : Json(nullptr)'));
 assert(native.includes('static_cast<std::uint32_t>(index)<refs->size()'));
 assert(native.includes('(*refs)[static_cast<std::uint32_t>(index)]'));

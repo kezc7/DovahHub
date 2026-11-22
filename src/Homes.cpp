@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "JsonRead.h"
 #include "GameThread.h"
 #include "Homes.h"
 #include "Biography.h"
@@ -354,7 +355,7 @@ namespace DovahHub::Homes
             const auto* house = HouseOf(actor->GetCurrentLocation());
             if (!house || !owned.contains(house)) continue;
             const auto role = family.find(actor->GetFormID());
-            const bool following = actor->IsPlayerTeammate();
+            const bool following = helpers.following ? helpers.following(actor) : actor->IsPlayerTeammate();  // DHUB-162
             if (role == family.end() && !following && !(helpers.known && helpers.known(actor))) continue;
             auto& list = residents[house];
             if (!list.is_array()) list = Json::array();
@@ -387,9 +388,9 @@ namespace DovahHub::Homes
         if (payload.size() > 4096) return "Homes request is too large.";
         try {
             const auto data = Json::parse(payload);
-            if (!data.is_object() || data.value("epoch", 0ull) != epoch.load()) return "The loaded save changed. Refresh Homes before editing.";
-            const auto action = data.value("action", std::string{});
-            const auto key = data.value("key", std::string{});
+            if (!data.is_object() || DovahHub::JsonRead::Value(data, "epoch", 0ull) != epoch.load()) return "The loaded save changed. Refresh Homes before editing.";
+            const auto action = DovahHub::JsonRead::Value(data, "action", std::string{});
+            const auto key = DovahHub::JsonRead::Value(data, "key", std::string{});
             if (key.empty() || key.size() > 160 || (action != "hide" && action != "restore" && action != "confirm")) return "That home action is not available.";
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* handler = RE::TESDataHandler::GetSingleton();

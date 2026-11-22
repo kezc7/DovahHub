@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const web = fs.readFileSync('src/WebAccess.cpp', 'utf8').replace(/\r\n/g, '\n');
 
 assert(/bool remote = false;\s*std::uint64_t generation = 0;/.test(web), 'each stream knows whether it is remote and what it was let in under');
-assert(/return a_client\.remote && a_client\.generation != securityGeneration\.load\(\);/.test(web), 'only other devices\' streams go stale; this PC\'s stay');
+assert(/return \(a_client\.stopping && a_client\.stopping->load\(\)\) \|\| \(a_client\.remote && a_client\.generation != securityGeneration\.load\(\)\);/.test(web), 'only other devices\' streams go stale on a security change (this PC\'s stay); every stream ends when its server stops (DHUB-156)');
 // The stream: the generation is read before the pairing is checked again, so a change after either leaves it stale.
 assert(/const auto generation = securityGeneration\.load\(\);\s*const bool remote = !IsLocal\(a_req\);\s*if \(remote && !Paired\(a_req\)\) \{\s*a_res\.status = 401;/.test(web));
 assert(/\[client, first = true, sendNow = true\]\(std::size_t, httplib::DataSink& a_sink\) mutable \{\s*if \(Stale\(\*client\)\) \{\s*Close\(\*client\);\s*return false;/.test(web), 'checked before anything is written');
@@ -16,8 +16,9 @@ assert(/if \(client->closed \|\| Stale\(\*client\)\) \{\s*client->closed = true;
 assert(/done = Devices::Revoke\(devices, a_id\);\s*\}\s*if \(done\) \{\s*SecurityChanged\("a device was signed out"\);/.test(web), 'revoke, after the access lock is released');
 assert(/security = devicesLoaded && \(a_settings\.code != accessCode \|\| key != accessKey \|\| \(networkAllowed && !a_settings\.network\)\);\s*if \(security\) securityGeneration\.fetch_add\(1\);/.test(web), 'a new code or key, or the home network off');
 assert(/accessKey = key;\s*\}\s*if \(security\) CloseRemote\(/.test(web), 'closed once the access lock is released');
-assert.equal((web.match(/evicted = [^;]*devices\.size\(\) <= before;/g) || []).length, 2, 'eviction is noticed on both ways a device is added');
-assert(/std::thread\(\[evicted\] \{  \/\/ outside the access lock\s*if \(evicted\) CloseRemote\(/.test(web) && /if \(evicted\) CloseRemote\("a device was pushed out by a new one"\);\s*if \(save\) DevicesChanged\(\);/.test(web));
+// DHUB-173: pairing is the only way a device is added now (the 0.98.8 cookie isn't moved to a device any more).
+assert.equal((web.match(/evicted = [^;]*devices\.size\(\) <= before;/g) || []).length, 1, 'eviction is noticed where a device is added');
+assert(/std::thread\(\[evicted\] \{  \/\/ outside the access lock\s*if \(evicted\) CloseRemote\(/.test(web), 'a pushed-out device is closed outside the access lock');
 // CloseRemote takes the clients' lock: never inside a scope holding the access lock.
 const closeRemote = web.slice(web.indexOf('void CloseRemote('), web.indexOf('void SecurityChanged('));
 assert(closeRemote.includes('const std::lock_guard lock{ clientsMutex };') && !closeRemote.includes('accessMutex'));

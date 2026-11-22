@@ -4,6 +4,7 @@
 #include "ModuleRegistry.h"
 
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 
 #include <algorithm>
 #include <cctype>
@@ -177,12 +178,12 @@ namespace DovahHub::Modules
                 if (!row.is_object() || !row.contains("request") || !IsRequestName(row["request"])) return std::nullopt;
                 RemoteAction action;
                 action.request = row["request"].get<std::string>();
-                action.title = row.value("title", std::string());
+                action.title = DovahHub::JsonRead::Value(row, "title", std::string());
                 if (action.title.find_first_not_of(' ') == std::string::npos || action.title.size() > 40) return std::nullopt;
-                action.confirmText = row.value("confirmText", std::string());
+                action.confirmText = DovahHub::JsonRead::Value(row, "confirmText", std::string());
                 if (action.confirmText.size() > 160) return std::nullopt;
-                action.confirm = row.value("confirm", false);
-                action.quick = row.value("quick", true);
+                action.confirm = DovahHub::JsonRead::Value(row, "confirm", false);
+                action.quick = DovahHub::JsonRead::Value(row, "quick", true);
                 if (row.contains("payload")) {
                     if (!row["payload"].is_object()) return std::nullopt;
                     action.payload = row["payload"].dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -288,16 +289,47 @@ namespace DovahHub::Modules
         return Result::Ok;
     }
 
-    Result Registry::Unregister(ModuleId a_module)
+    Result Registry::Unregister(ModuleId a_module, std::chrono::milliseconds a_wait, bool* a_timedOut)
     {
-        const std::lock_guard lock{ mutex_ };
+        std::unique_lock lock{ mutex_ };
+        if (a_timedOut) *a_timedOut = false;
         const auto it = std::find_if(modules_.begin(), modules_.end(), [a_module](const Module& m) { return m.handle == a_module; });
         if (a_module == 0 || it == modules_.end()) {
             return Result::InvalidModule;
         }
         modules_.erase(it);
         ++generation_;
+        // No new call can start now (Enter finds it gone); one already running is waited for.
+        if (a_wait.count() > 0) {
+            const bool done = left_.wait_for(lock, a_wait, [this, a_module]() { return !running_.contains(a_module); });
+            if (a_timedOut) *a_timedOut = !done;
+        }
         return Result::Ok;
+    }
+
+    bool Registry::Enter(ModuleId a_module) const
+    {
+        const std::lock_guard lock{ mutex_ };
+        const bool registered = a_module != 0 && std::any_of(modules_.begin(), modules_.end(), [a_module](const Module& m) { return m.handle == a_module; });
+        if (registered) ++running_[a_module];
+        return registered;
+    }
+
+    void Registry::Leave(ModuleId a_module) const
+    {
+        {
+            const std::lock_guard lock{ mutex_ };
+            const auto it = running_.find(a_module);
+            if (it != running_.end() && --it->second == 0) running_.erase(it);
+        }
+        left_.notify_all();
+    }
+
+    std::size_t Registry::Running(ModuleId a_module) const
+    {
+        const std::lock_guard lock{ mutex_ };
+        const auto it = running_.find(a_module);
+        return it == running_.end() ? 0 : it->second;
     }
 
     Result Registry::SetSettings(ModuleId a_module, std::string_view a_schema)
@@ -318,7 +350,7 @@ namespace DovahHub::Modules
         // A status whose setting is gone goes with it.
         for (auto status = it->statuses.begin(); status != it->statuses.end();) {
             const bool kept = std::any_of(schema["settings"].begin(), schema["settings"].end(), [&](const nlohmann::json& a_setting) {
-                return a_setting.is_object() && a_setting.value("type", std::string()) == "status" && a_setting.value("key", std::string()) == status->first;
+                return a_setting.is_object() && DovahHub::JsonRead::Value(a_setting, "type", std::string()) == "status" && DovahHub::JsonRead::Value(a_setting, "key", std::string()) == status->first;
             });
             status = kept ? std::next(status) : it->statuses.erase(status);
         }
@@ -356,7 +388,7 @@ namespace DovahHub::Modules
         const auto schema = nlohmann::json::parse(it->settings.empty() ? std::string_view("{}") : std::string_view(it->settings), nullptr, false);
         const auto& settings = schema.is_object() && schema.contains("settings") && schema["settings"].is_array() ? schema["settings"] : nlohmann::json::array();
         const bool found = std::any_of(settings.begin(), settings.end(), [&](const nlohmann::json& a_setting) {
-            return a_setting.is_object() && a_setting.value("type", std::string()) == "status" && a_setting.value("key", std::string()) == a_key;
+            return a_setting.is_object() && DovahHub::JsonRead::Value(a_setting, "type", std::string()) == "status" && DovahHub::JsonRead::Value(a_setting, "key", std::string()) == a_key;
         });
         if (!found) {
             return Result::NotFound;

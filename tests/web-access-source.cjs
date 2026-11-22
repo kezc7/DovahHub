@@ -35,7 +35,8 @@ console.log('PASS web access: the pad is ignored while the browser is not the ac
   const bridge = fs.readFileSync('web/web-bridge.js', 'utf8');
   const page = fs.readFileSync('web/index.html', 'utf8');
   const main = require('./lib/source.cjs').readSource('src/main.cpp');
-  assert(!server.includes('std::thread serverThread') && server.includes('}).detach();') && server.includes('delete server;'));
+  // DHUB-156: the old server is deleted once its thread is done, on a thread of its own unless a new one needs the port.
+assert(!server.includes('std::thread serverThread') && server.includes('}).detach();') && server.includes('delete old;') && server.includes('std::thread(finish).detach();'));
   assert(server.includes('GetAdaptersAddresses') && !server.includes('getaddrinfo'));
   assert(server.includes('using Frame = std::shared_ptr<const std::string>;') && server.includes('kMaxClients'));
   assert(server.includes('thread_local bool browsersOnly') && main.includes('DovahHub::Web::BrowsersOnly(!g_isOpen);'));

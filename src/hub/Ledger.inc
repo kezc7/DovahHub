@@ -233,10 +233,10 @@
         {
             const auto json = Json::parse(a_entry.json, nullptr, false);
             if (!json.is_object()) return;
-            const auto amount = json.value("amount", static_cast<std::int64_t>(0));
-            const auto category = json.value("category", std::string("other"));
-            const auto note = json.value("note", std::string());
-            const auto key = json.value("key", std::string());
+            const auto amount = DovahHub::JsonRead::Value(json, "amount", static_cast<std::int64_t>(0));
+            const auto category = DovahHub::JsonRead::Value(json, "category", std::string("other"));
+            const auto note = DovahHub::JsonRead::Value(json, "note", std::string());
+            const auto key = DovahHub::JsonRead::Value(json, "key", std::string());
             auto* calendar = RE::Calendar::GetSingleton();
             const double now = calendar ? calendar->GetDaysPassed() : 0;
             Drain();  // the gold change it names may still be in the ring
@@ -257,7 +257,7 @@
             if (text.size() > 4096) return DOVAHHUB_API::Result::InvalidArgument;
             const auto json = Json::parse(text, nullptr, false);
             if (!json.is_object()) return DOVAHHUB_API::Result::InvalidArgument;
-            const auto category = json.value("category", std::string());
+            const auto category = DovahHub::JsonRead::Value(json, "category", std::string());
             if (category.empty() || category.size() > 32 || category.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_") != std::string::npos) return DOVAHHUB_API::Result::InvalidArgument;
             if (json.contains("amount") && !json["amount"].is_number_integer()) return DOVAHHUB_API::Result::InvalidArgument;
             if (json.contains("note") && (!json["note"].is_string() || json["note"].get<std::string>().size() > 120)) return DOVAHHUB_API::Result::InvalidArgument;
@@ -349,7 +349,7 @@
             Json out = { { "gold", GoldCarried(a_player) }, { "homes", Json::array() }, { "modules", Json::array() } };
             std::int64_t worth = out["gold"].get<std::int64_t>();
             for (const auto& home : DovahHub::Homes::OwnedDetails()) {
-                const auto name = home.value("name", std::string());
+                const auto name = DovahHub::JsonRead::Value(home, "name", std::string());
                 const auto price = HomePrice(name);
                 out["homes"].push_back({ { "name", name }, { "value", price ? Json(*price) : Json(nullptr) } });
                 if (price) worth += *price;
@@ -359,13 +359,14 @@
                 if (section == module.sections.end() || !module.onRequest) continue;
                 const Json ask{ { "tab", "ledger" }, { "language", DovahHub::Core::LanguageCode() } };
                 const auto payload = ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-                const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), module.handle };  // DHUB-159
+                const char* raw = !call ? nullptr : module.onRequest("section", payload.c_str(), module.user);
                 const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxSettingsBytes)), nullptr, false) : Json();
                 if (!reply.is_array()) continue;
                 Json rows = Json::array();
                 for (const auto& row : reply) {
                     if (rows.size() >= 16 || !row.is_object()) continue;
-                    const auto label = row.value("label", std::string()).substr(0, 40);
+                    const auto label = DovahHub::JsonRead::Value(row, "label", std::string()).substr(0, 40);
                     if (label.empty() || !row.contains("value") || !row["value"].is_number_integer()) continue;
                     const auto value = row["value"].get<std::int64_t>();
                     if (value < 0 || value > 100000000) continue;
@@ -396,7 +397,7 @@
             if (auto* player = RE::PlayerCharacter::GetSingleton(); player && player->Is3DLoaded() && g_saveReady.load()) view["assets"] = Assets(player);
             view["available"] = g_saveReady.load();
             // Dates in the game's calendar, for the rows and the days the chart spans.
-            for (auto& row : view["rows"]) row["date"] = DovahHub::Core::GameDate(row.value("days", 0.0));
+            for (auto& row : view["rows"]) row["date"] = DovahHub::Core::GameDate(DovahHub::JsonRead::Value(row, "days", 0.0));
             if (!view["balance"].empty()) {
                 view["firstDate"] = DovahHub::Core::GameDate(view["balance"].front()[0].get<double>());
             }
@@ -407,11 +408,11 @@
         {
             const auto request = Json::parse(a_payload, nullptr, false);
             if (!request.is_object()) return;
-            const auto action = request.value("action", std::string());
+            const auto action = DovahHub::JsonRead::Value(request, "action", std::string());
             if (action == "view") {
-                const auto range = request.value("range", std::string("week"));
+                const auto range = DovahHub::JsonRead::Value(request, "range", std::string("week"));
                 if (range == "session" || range == "week" || range == "all") pageRange = range;
-                const auto category = request.value("category", std::string("all"));
+                const auto category = DovahHub::JsonRead::Value(request, "category", std::string("all"));
                 if (category.size() <= 32) pageCategory = category;
             } else if (action == "settings") {
                 const std::lock_guard lock{ mutex };

@@ -105,8 +105,8 @@
         const auto family = DovahHub::Family::Snapshot(true);
         if (const auto it = family.find("members"); it != family.end() && it->is_array()) {
             for (const auto& member : *it) {
-                if (member.is_object() && member.value("role", std::string()) == "spouse" && member.value("actor", 0u) != 0) {
-                    out.insert(member.value("actor", 0u));
+                if (member.is_object() && DovahHub::JsonRead::Value(member, "role", std::string()) == "spouse" && DovahHub::JsonRead::Value(member, "actor", 0u) != 0) {
+                    out.insert(DovahHub::JsonRead::Value(member, "actor", 0u));
                 }
             }
         }
@@ -128,8 +128,8 @@
         const auto party = nlohmann::json::parse(text ? text : "", nullptr, false);
         if (party.is_object() && party.contains("members") && party["members"].is_array()) {
             for (const auto& member : party["members"]) {
-                if (!member.is_object() || member.value("imported", true)) continue;
-                const auto id = member.value("id", std::string());
+                if (!member.is_object() || DovahHub::JsonRead::Value(member, "imported", true)) continue;
+                const auto id = DovahHub::JsonRead::Value(member, "id", std::string());
                 if (id.size() == 8 && id.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos) ids.insert(static_cast<RE::FormID>(std::stoul(id, nullptr, 16)));
             }
         }
@@ -181,7 +181,7 @@
         const auto party = nlohmann::json::parse(text ? text : "", nullptr, false);
         if (party.is_object() && party.contains("members") && party["members"].is_array()) {
             for (const auto& member : party["members"]) {
-                const auto id = member.is_object() ? member.value("id", std::string()) : std::string();
+                const auto id = member.is_object() ? DovahHub::JsonRead::Value(member, "id", std::string()) : std::string();
                 if (id.size() == 8 && id.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos) ids.insert(static_cast<RE::FormID>(std::stoul(id, nullptr, 16)));
             }
         }
@@ -505,7 +505,9 @@
         RE::FormID tracked = 0;
         std::vector<RE::FormID> hidden;
     };
-    TrackState g_track;  // game thread only
+    // DHUB-153: the game thread and the co-save callbacks (which SKSE may run on another thread) both use it.
+    std::mutex g_trackMutex;
+    TrackState g_track;  // under g_trackMutex
 
     // A Papyrus Quest function on any quest, through the script engine's own object for it (as a script handed the
     // quest would call it): the game's own SetObjectiveDisplayed and SetActive, which update the compass and map.
@@ -538,6 +540,7 @@
 
     nlohmann::json TrackStateJson(const char* a_outcome = nullptr)
     {
+        const std::lock_guard lock{ g_trackMutex };
         nlohmann::json state{ { "plugin", TrackQuest() != nullptr }, { "tracking", g_track.tracked }, { "hidden", g_track.hidden.size() } };
         if (auto* actor = g_track.tracked ? RE::TESForm::LookupByID<RE::Actor>(g_track.tracked) : nullptr) {
             state["id"] = FormKey(actor);
@@ -551,6 +554,7 @@
     std::string TrackPerson(RE::Actor* a_actor, const std::string& a_objectiveText)
     {
         using namespace DovahHub::PeopleRoles;
+        const std::lock_guard lock{ g_trackMutex };
         auto* quest = TrackQuest();
         if (!quest) return "plugin";
         if (!a_actor || a_actor->IsDead()) return "gone";
@@ -574,6 +578,7 @@
     void StopTracking()
     {
         using namespace DovahHub::PeopleRoles;
+        const std::lock_guard lock{ g_trackMutex };
         const auto shown = ToShow(g_track.hidden, QuestFlagsNow());
         for (const auto id : shown) {
             if (auto* other = RE::TESForm::LookupByID<RE::TESQuest>(id)) CallQuestFunction(other, "SetActive", true);
@@ -612,6 +617,7 @@
 
     void SaveTrack(SKSE::SerializationInterface* a_intfc)
     {
+        const std::lock_guard lock{ g_trackMutex };
         if (!g_track.tracked && g_track.hidden.empty()) return;
         if (!a_intfc->OpenRecord(kTrackRecord, kTrackVersion)) return;
         const auto count = static_cast<std::uint32_t>(g_track.hidden.size());
@@ -622,21 +628,27 @@
 
     void LoadTrack(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version)
     {
+        const std::lock_guard lock{ g_trackMutex };
         g_track = {};
         if (a_version != kTrackVersion) return;
-        RE::FormID tracked = 0;
-        std::uint32_t count = 0;
-        if (!a_intfc->ReadRecordData(tracked) || !a_intfc->ReadRecordData(count) || count > 100000) return;
+        // DHUB-169: each value only when it was read whole (TrackRecord.h).
+        const auto raw = DovahHub::TrackRecord::Decode([a_intfc](void* a_into, std::uint32_t a_bytes) { return a_intfc->ReadRecordData(a_into, a_bytes); });
+        if (!raw) {
+            logger::warn("DovahHub: track: the tracking record was cut short; nothing tracked");
+            return;
+        }
         RE::FormID resolved = 0;
-        if (tracked && a_intfc->ResolveFormID(tracked, resolved)) g_track.tracked = resolved;
-        for (std::uint32_t i = 0; i < count; ++i) {
-            RE::FormID id = 0;
-            if (!a_intfc->ReadRecordData(id)) break;
+        if (raw->tracked && a_intfc->ResolveFormID(raw->tracked, resolved)) g_track.tracked = resolved;
+        for (const auto id : raw->hidden) {
             if (a_intfc->ResolveFormID(id, resolved)) g_track.hidden.push_back(resolved);
         }
     }
 
-    void RevertTrack() { g_track = {}; }
+    void RevertTrack()
+    {
+        const std::lock_guard lock{ g_trackMutex };
+        g_track = {};
+    }
 
     // ---- The self-test (DHUB-125): role detection, quest people, Find Item, and tracking that hides and restores other
     // quests' markers. Each stage reports; the next runs 1.5 s later so the script engine has run the quest calls. ----
@@ -690,7 +702,7 @@
                 add("people.track", "skip", "no one alive on People to track; open People once and run it again");
                 return reply(false);
             }
-            t.wasTracking = g_track.tracked != 0;
+            t.wasTracking = [] { const std::lock_guard lock{ g_trackMutex }; return g_track.tracked != 0; }();
             if (t.wasTracking) StopTracking();
             for (const auto& flag : QuestFlagsNow()) {
                 if (flag.running && flag.active && flag.id != quest->GetFormID()) t.active.push_back(flag.id);

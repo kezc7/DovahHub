@@ -88,7 +88,7 @@
             std::ifstream in(path, std::ios::binary);
             const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             const auto root = nlohmann::json::parse(text, nullptr, false, true);
-            if (root.is_discarded() || !root.is_object() || root.value("version", 0) != 1 || !root.contains("skills") ||
+            if (root.is_discarded() || !root.is_object() || DovahHub::JsonRead::Value(root, "version", 0) != 1 || !root.contains("skills") ||
                 !root["skills"].is_array()) {
                 logger::warn("DovahHub: custom skills file {} skipped (not Custom Skills Framework version 1 JSON)", fileName);
                 continue;
@@ -100,7 +100,7 @@
                 }
                 CustomSkillDef def;
                 def.file = fileName;
-                def.id = skill.value("id", std::string());
+                def.id = DovahHub::JsonRead::Value(skill, "id", std::string());
                 def.name = skill.contains("name") && skill["name"].is_string() ? skill["name"].get<std::string>() : def.id;
                 def.description = skill.contains("description") && skill["description"].is_string() ? skill["description"].get<std::string>() : "";
                 def.level = skill.contains("level") ? ResolveFormRef(skill["level"]) : 0;
@@ -113,7 +113,7 @@
                             continue;
                         }
                         CustomSkillNode entry;
-                        entry.id = node.value("id", std::string());
+                        entry.id = DovahHub::JsonRead::Value(node, "id", std::string());
                         entry.perk = node.contains("perk") ? ResolveFormRef(node["perk"]) : 0;
                         entry.x = node.contains("x") && node["x"].is_number() ? node["x"].get<float>() : 0.0f;
                         entry.y = node.contains("y") && node["y"].is_number() ? node["y"].get<float>() : 0.0f;

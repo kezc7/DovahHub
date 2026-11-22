@@ -286,7 +286,14 @@
             const auto numbers = ReadBarterNumbers(menu.get());
             const std::int32_t value = item->data.objDesc->GetValue();
             const std::int32_t unit = BarterUnitPrice(value, wantVendor, numbers);
-            const int amount = (std::min)(count, static_cast<int>((std::max)(item->data.GetCount(), 1u)));
+            // DHUB-163: the game keeps the count signed (countDelta); GetCount hands it back unsigned, so -1 read as
+            // 4294967295 and came back as -1 through the int cast, a negative amount the gold check let through.
+            const auto available = static_cast<std::int32_t>(item->data.GetCount());
+            if (available <= 0) {
+                SendContainerResult(false, "That item isn't there any more.");
+                return;
+            }
+            const int amount = std::clamp(count, 1, static_cast<int>(available));
             auto* player = RE::PlayerCharacter::GetSingleton();
             const auto goldBefore = PlayerGoldCount();
             if (wantVendor && static_cast<std::int64_t>(unit) * amount > goldBefore) {

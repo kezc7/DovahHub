@@ -928,9 +928,9 @@
     {
         const auto request = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
         if (!request.is_object()) return;
-        const auto id = request.value("id", std::string()).substr(0, 16);
-        const auto action = request.value("action", std::string());
-        const bool on = request.value("on", false);
+        const auto id = DovahHub::JsonRead::Value(request, "id", std::string()).substr(0, 16);
+        const auto action = DovahHub::JsonRead::Value(request, "action", std::string());
+        const bool on = DovahHub::JsonRead::Value(request, "on", false);
         DovahHub::GameThread::Defer([id, action, on]() {
             const bool done = action == "revoke" ? DovahHub::Web::RevokeDevice(id) : action == "actions" ? DovahHub::Web::SetDeviceActions(id, on) : false;
             logger::info("DovahHub: web access device {} {}{}", id, action == "revoke" ? "revoked" : on ? "may act" : "can only look", done ? "" : " (no such device)");
@@ -973,7 +973,7 @@
                     g_settings.webPort = static_cast<std::uint16_t>(port);
                 }
             }
-            if ((g_settings.webNetwork && g_settings.webCode.size() != 6) || request.value("newCode", false)) {
+            if ((g_settings.webNetwork && g_settings.webCode.size() != 6) || DovahHub::JsonRead::Value(request, "newCode", false)) {
                 g_settings.webCode = DovahHub::Web::NewCode();
             }
             const bool saved = SaveSettings();

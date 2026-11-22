@@ -7,9 +7,12 @@
 #include "ModuleRegistry.h"
 #include "third_party/nlohmann/json.hpp"
 
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <iostream>
 #include <string>
+#include <thread>
 
 using DovahHub::Modules::Registry;
 using DOVAHHUB_API::ModuleDesc;
@@ -302,6 +305,51 @@ int main()
         CHECK(cut[0]["name"].get<std::string>().size() == 79);
     }
     std::cout << "PASS family gallery: \"familyGallery\" taken and near misses refused; shields cleaned (key forms, names, actions with labels, 40 at most, cut on a character)\n";
+
+    // DHUB-159: a call into a module holds it; Unregister off the game thread waits for that call to end.
+    {
+        Registry calls;
+        auto desc = Stable();
+        DovahHub::Modules::ModuleId id = 0;
+        CHECK(calls.Register(&desc, &id) == Result::Ok);
+        CHECK(!Registry::Call(calls, 0) && !Registry::Call(calls, id + 99));  // nothing registered there
+        std::atomic<bool> inside{ false };
+        std::thread worker([&]() {
+            const Registry::Call call{ calls, id };
+            CHECK(call && calls.Running(id) == 1);
+            inside = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        });
+        while (!inside) std::this_thread::yield();
+        const auto start = std::chrono::steady_clock::now();
+        bool timedOut = true;
+        CHECK(calls.Unregister(id, std::chrono::milliseconds(2000), &timedOut) == Result::Ok);
+        const auto waited = std::chrono::steady_clock::now() - start;
+        worker.join();
+        CHECK(!timedOut && waited >= std::chrono::milliseconds(100) && calls.Running(id) == 0);
+        CHECK(!Registry::Call(calls, id));  // gone: no new call starts
+        // On the game thread (no wait) it returns at once, even with a call running on this same stack.
+        CHECK(calls.Register(&desc, &id) == Result::Ok);
+        {
+            const Registry::Call call{ calls, id };
+            CHECK(call && calls.Unregister(id) == Result::Ok);
+        }
+        CHECK(calls.Running(id) == 0);
+        // A call still running when the wait is up: Unregister returns and says so.
+        CHECK(calls.Register(&desc, &id) == Result::Ok);
+        std::atomic<bool> held{ false }, release{ false };
+        std::thread slow([&]() {
+            const Registry::Call call{ calls, id };
+            held = true;
+            while (!release) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        });
+        while (!held) std::this_thread::yield();
+        CHECK(calls.Unregister(id, std::chrono::milliseconds(50), &timedOut) == Result::Ok && timedOut);
+        release = true;
+        slow.join();
+        CHECK(calls.Running(id) == 0);
+    }
+    std::cout << "PASS module calls: a call holds its module; Unregister waits for it off the game thread, not on it, and says when it gave up\n";
 
     // Callbacks are only ever called by the caller, with copies.
     CHECK(g_requests == 0);

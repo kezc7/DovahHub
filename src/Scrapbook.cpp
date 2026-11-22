@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "JsonRead.h"
 #include "GameThread.h"
 #include "Scrapbook.h"
 #include "ScrapbookImage.h"
@@ -319,10 +320,10 @@ namespace DovahHub::Scrapbook
         const std::lock_guard lock{ mutex };
         if (loadedRecord || !data.is_object()) return;
         try {
-            token = data.value("token", std::string{});
+            token = DovahHub::JsonRead::Value(data, "token", std::string{});
             if (token.size() != 16 || token.find_first_not_of("0123456789abcdef") != std::string::npos) token.clear();
-            enabled = data.value("enabled", true);
-            const Json list = data.value("photos", Json::object());
+            enabled = DovahHub::JsonRead::Value(data, "enabled", true);
+            const Json list = DovahHub::JsonRead::Value(data, "photos", Json::object());
             for (const auto& [id, file] : list.items()) {
                 const auto name = file.get<std::string>();
                 // Only names this code makes: <token>-<id>.jpg.

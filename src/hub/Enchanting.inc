@@ -171,7 +171,8 @@
                              enchant->currentCategory.underlying(), enchant->highlightIndex);
             }
             PressMenuControl(menu.get(), "ChooseItem", static_cast<double>(index));
-            auto* entry = enchant->listEntries[index].get();
+            // DHUB-165: the game's answer can change the list (a disenchant destroys its entry): look again.
+            auto* entry = static_cast<std::size_t>(index) < enchant->listEntries.size() ? enchant->listEntries[index].get() : nullptr;
             logger::info("DovahHub: enchanting test: ChooseItem {} ({}, flags {:X}) -> selected {}", index,
                          entry && entry->GetName() ? entry->GetName() : "?", entry ? entry->filterFlag.underlying() : 0u,
                          entry && entry->selected ? "yes" : "no");
@@ -236,7 +237,8 @@
             }
             PressMenuControl(menu.get(), "ChooseItem", static_cast<double>(listIndex));
             PressMenuControl(menu.get(), "ChooseItem", static_cast<double>(listIndex));
-            auto* entry = enchant->listEntries[listIndex].get();
+            // DHUB-165: the list may have changed under the two presses.
+            auto* entry = static_cast<std::size_t>(listIndex) < enchant->listEntries.size() ? enchant->listEntries[listIndex].get() : nullptr;
             if (!entry || !entry->selected || enchant->sliderEnchantmentIndex < 0) {
                 logger::warn("DovahHub: enchanting test: re-picking '{}' did not open the game's slider (picked {}, slider entry {}); default strength kept",
                              name, entry && entry->selected ? "yes" : "no", enchant->sliderEnchantmentIndex);

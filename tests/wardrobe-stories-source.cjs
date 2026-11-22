@@ -37,7 +37,7 @@ assert(main.includes('WardrobeRegisterTradeSink();') && main.includes('QueueWard
 assert(main.includes('const auto verdict = WardrobeAccessOf(actor);') &&
        main.includes('(verdict.access == DovahHub::WardrobeRules::Access::SaveOnly && !a_saveOnly)'), 'Off and Save only refuse changes, with the reason');
 assert(main.includes('auto* actor = WardrobeTarget(refId, &why, true);'), 'Save what they wear works at Save only');
-assert(main.includes('person.child = a_actor->IsChild();') && main.includes('member.value("role", std::string()) == "spouse"'));
+assert(main.includes('person.child = a_actor->IsChild();') && main.includes('DovahHub::JsonRead::Value(member, "role", std::string()) == "spouse"'));
 
 // DHUB-120: moved pieces are booked, never outfit items; a re-dress makes only what no moved piece covers.
 assert(main.includes('const auto plan = DovahHub::WardrobeRules::PlanMoved(a_keys, books->second,'));

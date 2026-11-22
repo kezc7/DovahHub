@@ -5,6 +5,7 @@
 // A new access code signs every device out. Pure (no game, no server), so tests/web-pairing.cpp checks it.
 #include "WebPairing.h"
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -136,13 +137,13 @@ namespace DovahHub::Web::Devices
         for (const auto& row : json) {
             if (out.size() >= kMaxDevices || !row.is_object()) break;
             Device d;
-            d.id = row.value("id", std::string());
-            d.name = CleanName(row.value("name", std::string()));
-            d.tokenHash = row.value("hash", std::string());
-            d.address = row.value("address", std::string()).substr(0, 64);
-            d.paired = row.value("paired", static_cast<std::int64_t>(0));
-            d.seen = d.savedSeen = row.value("seen", static_cast<std::int64_t>(0));
-            d.actions = row.value("actions", false);
+            d.id = DovahHub::JsonRead::Value(row, "id", std::string());
+            d.name = CleanName(DovahHub::JsonRead::Value(row, "name", std::string()));
+            d.tokenHash = DovahHub::JsonRead::Value(row, "hash", std::string());
+            d.address = DovahHub::JsonRead::Value(row, "address", std::string()).substr(0, 64);
+            d.paired = DovahHub::JsonRead::Value(row, "paired", static_cast<std::int64_t>(0));
+            d.seen = d.savedSeen = DovahHub::JsonRead::Value(row, "seen", static_cast<std::int64_t>(0));
+            d.actions = DovahHub::JsonRead::Value(row, "actions", false);
             if (d.id.size() != 8 || d.tokenHash.size() != 64 || d.tokenHash.find_first_not_of("0123456789abcdef") != std::string::npos) continue;
             out.push_back(std::move(d));
         }

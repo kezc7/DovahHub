@@ -33,7 +33,7 @@ assert(/item\.value >= 0 \? nlohmann::json\(item\.value\) : nlohmann::json\(null
 const facegen = read('src/hub/FaceGen.inc');
 assert(/const bool following = InPlayerParty\(actor\);/.test(facegen) && /row\.following = InPlayerParty\(actor\);/.test(nearby), 'both use the party rule');
 assert(/DFC_API::RequestApi4\(\); v4 && v4->IsFollowingPlayer\) \{\s*out\.dfc\.api = 4;\s*out\.dfc\.verdict = v4->IsFollowingPlayer\(id\);/.test(inc), 'DFC\'s own verdict first (API 4)');
-assert(/out\.dfc\.inParty = v1->IsInParty\(id\);\s*out\.dfc\.notImported = !out\.dfc\.inParty && DfcNotImported\(v1\)\.contains\(id\);/.test(inc) && /member\.value\("imported", true\)\) continue;/.test(inc),
+assert(/out\.dfc\.inParty = v1->IsInParty\(id\);\s*out\.dfc\.notImported = !out\.dfc\.inParty && DfcNotImported\(v1\)\.contains\(id\);/.test(inc) && /DovahHub::JsonRead::Value\(member, "imported", true\)\) continue;/.test(inc),
   'an older DFC: its party and the followers it lists but doesn\'t hold');
 assert(/GetFactionRank\(set\.currentFollower, false\)/.test(inc) && !/GetFollowerKind/.test(inc), 'without DFC the follower faction; never GetFollowerKind for this');
 // DHUB-138: InPlayerParty is CheckFollowing's verdict, and each Companions snapshot logs one line per person who could

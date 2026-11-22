@@ -114,7 +114,7 @@ namespace
         api->ExecuteJavaScript(1, ("window.dovahhubSetHomes({\"m\":\"" + a_marker + "\"});").c_str());
     }
 
-    // The cookie a pairing (or a moved 0.98.8 pairing) set: its token.
+    // The cookie a pairing set: its token.
     std::string PairToken(const httplib::Result& a_res)
     {
         for (auto [at, end] = a_res->headers.equal_range("Set-Cookie"); at != end; ++at) {
@@ -162,7 +162,28 @@ int main(int argc, char** argv)
     CHECK(local.Get("/../src/WebAccess.cpp")->status == 404);
     CHECK(local.Get("/%2e%2e/src/WebAccess.cpp")->status == 404);
     CHECK(local.Get("/controller.js")->status == 200);
-    std::cout << "PASS other host names and paths outside the page folder are refused" << std::endl;
+    // DHUB-157: a NUL (or any control byte) in the path is refused, whatever type follows it.
+    CHECK(local.Get("/index.html%00.txt")->status == 404);
+    CHECK(local.Get("/controller.js%00.png")->status == 404);
+    CHECK(local.Get("/%01controller.js")->status == 404);
+    std::cout << "PASS other host names, paths outside the page folder and paths with control bytes are refused" << std::endl;
+
+    // DHUB-155: bodies over the caps are refused before they are read: the pairing form and a refresh take a few bytes,
+    // a call 4 MiB.
+    {
+        // The server answers 413 and closes without reading the body, so the client may see the answer or only the
+        // closed connection: either is a refusal. It still serves after.
+        const auto refusedOrClosed = [](const httplib::Result& a_res) { return !a_res || a_res->status == 413; };
+        const std::string big(64 * 1024, 'x');
+        httplib::Client pairing("127.0.0.1", 18710), refreshing("127.0.0.1", 18710), calling("127.0.0.1", 18710);
+        CHECK(refusedOrClosed(pairing.Post("/pair", big, "application/x-www-form-urlencoded")));
+        CHECK(refusedOrClosed(refreshing.Post("/api/refresh", big, "application/json")));
+        const std::string huge(5 * 1024 * 1024, 'x');
+        CHECK(refusedOrClosed(calling.Post("/api/call", huge, "application/json")));
+        const auto after = local.Get("/controller.js");
+        CHECK(after && after->status == 200);
+    }
+    std::cout << "PASS bodies over the caps are refused before they are read" << std::endl;
 
     // Calls need the token, reach only allowed listeners, and run in order.
     httplib::Headers auth{ { "X-DovahHub-Token", token } };
@@ -181,6 +202,19 @@ int main(int argc, char** argv)
         CHECK(seen.size() == 6 && seen[0] == "dovahhubSetNote:0" && seen[4] == "dovahhubSetNote:4" && seen[5] == "dovahhubGetHomes:{}");
     }
     std::cout << "PASS calls need the token, only reach allowed listeners, and run in order" << std::endl;
+
+    // DHUB-158: this PC's own browser isn't a phone: its module calls carry no "remote" origin, even one it sent itself.
+    CHECK(local.Post("/api/call", auth, R"({"name":"dovahhubModuleCall","payload":"{\"module\":\"m\",\"request\":\"r\",\"origin\":\"remote\",\"token\":\"t\"}"})",
+                     "application/json")->status == 204);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        const std::lock_guard lock{ seenMutex };
+        CHECK(!seen.empty() && seen.back().starts_with("dovahhubModuleCall:"));
+        const auto relayed = nlohmann::json::parse(seen.back().substr(19));
+        CHECK(!relayed.contains("origin") && relayed["module"] == "m");
+        seen.pop_back();
+    }
+    std::cout << "PASS this PC's module calls aren't marked as from a phone" << std::endl;
 
     // Updates stream to a browser; the in-game menu's own open/close calls don't.
     CHECK(local.Get("/api/events?t=wrong")->status == 401);
@@ -345,10 +379,15 @@ int main(int argc, char** argv)
         Send("after-revoke");
         CHECK(here.WaitFor("after-revoke") && !revoked.Has("after-revoke"));
         CHECK(phone.Get(events, streamAs)->status == 401);  // and it can't open another
-        // A 0.98.8 pairing (the signed cookie) becomes a device of its own, read-only, without typing the code again.
+        // DHUB-173: a 0.98.8 cookie (signed with the code) isn't taken any more: to the pairing page, and no device made.
+        // Revoking changes neither the code nor the key, so one kept after a revoke would otherwise pair again.
         const auto old = DovahHub::Web::Pairing::MakeCookie(key, "481516");
-        const auto moved = phone.Get("/", httplib::Headers{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + old } });
-        CHECK(moved->status == 200 && moved->get_header_value("Set-Cookie").starts_with("dovahhub_pair="));
+        const auto refused = phone.Get("/", httplib::Headers{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + old } });
+        CHECK(refused->status == 302 && !refused->has_header("Set-Cookie"));
+        CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).empty());
+        // It pairs again with the code, as a device of its own.
+        const auto moved = phone.Post("/pair", asPhone, "code=481516&name=Moved", form);
+        CHECK(moved && moved->status == 302 && !PairToken(moved).empty());
         CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).size() == 1);
         // DHUB-124: the moved device streams until a new access code signs every device out; then its stream ends
         // and nothing sent after the change reaches it. The server keeps running, and this PC's stream with it.

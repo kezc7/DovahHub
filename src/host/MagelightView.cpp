@@ -185,16 +185,23 @@ namespace Host::View
                 desc.layer = ML::Layer::Panel;
                 desc.uiScale = 0.0f;
                 desc.onDomReady = nullptr;  // the ViewDomReady event instead: it arrives on the game thread
+                // DHUB-149: the callback is stored before the view exists, so a ready event can never find it missing.
+                {
+                    const std::lock_guard lock{ g_mutex };
+                    g_domReady = a_info->onDOMReady;
+                }
+                g_ready = false;
                 ML::ViewId view = 0;
                 const auto result = g_api->CreateViewEx(g_mod, &desc, &view);
                 if (result != ML::Result::Ok || !view) {
                     logger::error("DovahHub: Magelight view refused ({}): {}", static_cast<int>(result), g_api->GetLastErrorMessage(g_mod));
+                    const std::lock_guard lock{ g_mutex };
+                    g_domReady = nullptr;
                     return INVALID_VIEW_HANDLE;
                 }
                 {
                     const std::lock_guard lock{ g_mutex };
                     g_view = view;
-                    g_domReady = a_info->onDOMReady;
                 }
                 // The page handles Escape itself (dropdowns, dialogs, then close), as on PrismaUI.
                 g_api->SetEscapeCapture(view, true);

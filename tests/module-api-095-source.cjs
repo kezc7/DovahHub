@@ -21,7 +21,7 @@ for (const kind of ['"joined"', '"acquired"', '"lost"', '"built"', '"achieved"',
 for (const type of ['"type":"button"', '"type":"status"', '"type":"binding"']) assert(api.includes(type), type);
 assert(api.includes('Has095(hub)'));
 
-for (const name of ['Close', 'AddStoryEvent', 'AddSection', 'SetSettingStatus']) assert(host.includes('g_api.' + name + ' = &Api' + name + ';'), name);
+for (const name of ['Close', 'AddStoryEvent', 'AddSection', 'SetSettingStatus']) assert(host.includes('g_api.' + name + ' = &Guarded<&Api' + name + '>::Call;'), name);
 const close = host.slice(host.indexOf('Result ApiClose()'), host.indexOf('Result ApiAddStoryEvent('));
 assert(close.includes('GameThreadOnly("Close")') && close.includes('Core::CloseHub()') && close.includes('Result::NotReady'));
 const story095 = host.slice(host.indexOf('Result ApiAddStoryEvent('), host.indexOf('Result ApiAddSection('));
@@ -37,7 +37,7 @@ assert(host.includes('return module && !module->tab.empty();'));
 assert(main.includes('std::string FormatGameDateOfDays(const RE::Calendar& calendar, double a_days)'));
 assert(main.includes('bool CloseHub()') && main.includes('std::string ActorKey(std::uint32_t a_refId)'));
 
-assert(bio.includes('ModuleAnswer Accept(const ModuleMoment& moment)') && bio.includes('row.value("category",CategoryOf('));
+assert(bio.includes('ModuleAnswer Accept(const ModuleMoment& moment)') && bio.includes('DovahHub::JsonRead::Value(row, "category",CategoryOf('));
 assert(bio.includes('recorded(id,photo ? std::string("module-photo") : kind)') && scrapbook.includes('kind == "module-photo"'));
 
 for (const tab of ['companions', 'character', 'bestiary']) {

@@ -325,8 +325,8 @@
     {
         const auto root = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
         if (root.is_discarded() || !root.is_object()) return;
-        const auto token = root.value("token", std::string{});
-        const auto module = root.value("module", std::string{});
+        const auto token = DovahHub::JsonRead::Value(root, "token", std::string{});
+        const auto module = DovahHub::JsonRead::Value(root, "module", std::string{});
         if (token.empty() || token.size() > 80) return;
         const auto spec = root.contains("spec") ? root["spec"].dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : std::string("{}");
         DovahHub::GameThread::Defer([token, module, spec]() {
@@ -344,7 +344,7 @@
     {
         const auto root = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
         if (root.is_discarded() || !root.is_object()) return;
-        const auto token = root.value("token", std::string{});
+        const auto token = DovahHub::JsonRead::Value(root, "token", std::string{});
         if (token.empty() || token.size() > 80) return;
         const auto number = [&](const char* a_key) {
             const auto it = root.find(a_key);

@@ -66,6 +66,9 @@ namespace DovahHub::ModuleHost
 
     // SKSE messaging to listeners of "DovahHub" (game thread).
     void Dispatch(std::uint32_t a_type, const std::string& a_json);
+
+    // DHUB-175: the UI host is chosen (kInputLoaded): the API table's host name follows, for add-ons that asked earlier.
+    void HostChosen();
 }
 
 // Implemented in main.cpp, where the view and the wardrobe live. Game thread unless noted.

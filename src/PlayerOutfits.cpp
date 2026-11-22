@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "JsonRead.h"
 #include "GameThread.h"
 #include "PlayerOutfits.h"
 #include "UiText.h"
@@ -327,7 +328,7 @@ namespace DovahHub::PlayerOutfits
             if(action!="auto" && !player){notify(false,"Load a save, or wait a moment for the inventory to finish.");return;}
             if(action=="equip" && player->IsInCombat()){notify(false,"Leave combat to change outfits.");return;}
             if(request.contains("id") && (!request["id"].is_number_unsigned() || request["id"].get<std::uint64_t>()>UINT32_MAX))throw std::runtime_error("invalid id");
-            const auto id=request.value("id",0u);
+            const auto id=DovahHub::JsonRead::Value(request, "id",0u);
             if(action=="equip") {
                 Preset preset;
                 {const std::lock_guard lock{mutex};const auto it=std::find_if(state.presets.begin(),state.presets.end(),[&](const auto& p){return p.id==id;});

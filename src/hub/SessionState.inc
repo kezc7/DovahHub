@@ -102,8 +102,14 @@
 
     void CloseView()
     {
-        if (!g_viewApi || !g_viewApi->IsValid(g_view) || !g_isOpen || g_closePending) {
+        // DHUB-150: a view that died (Magelight's RenderDead) still closes DovahHub: the HUD, the game's menus, the 3D
+        // and the open state are put back whatever state the view is in; only the calls into the view need it valid.
+        if (!g_isOpen || g_closePending) {
             return;
+        }
+        const bool viewValid = g_viewApi && g_viewApi->IsValid(g_view);
+        if (!viewValid) {
+            logger::warn("DovahHub: closing with the view gone; putting the game back without it");
         }
 
         g_closePending = true;
@@ -149,9 +155,11 @@
         }
 
         // The page's gamepad poll stops until the next open.
-        g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubClosed && window.dovahhubClosed();");
-        logger::info("DovahHub: Unfocus requested");
-        g_viewApi->Unfocus(g_view);
+        if (viewValid) {
+            g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubClosed && window.dovahhubClosed();");
+            logger::info("DovahHub: Unfocus requested");
+            g_viewApi->Unfocus(g_view);
+        }
         logger::info("DovahHub: deferred hide queued");
 
         DovahHub::GameThread::Defer([]() {

@@ -24,7 +24,8 @@ assert(!/boolBits|kPlayerTeammate|teammateCount/.test(dismiss));
 // Native listener, followers only, then a companions refresh.
 assert(main.includes('{ "dovahhubDismissCompanion", OnWebDismissCompanion }'));
 const listener = main.slice(main.indexOf('void OnWebDismissCompanion('), main.indexOf('void OnWebWardrobeCancel('));
-assert(listener.includes('!actor->IsPlayerTeammate()') && listener.includes('RefreshCompanions(g_view)'));
+// DHUB-162: who follows you is the party check (Follower Control's followers too), not the game's teammate flag.
+assert(listener.includes('!InPlayerParty(actor)') && listener.includes('RefreshCompanions(g_view)'));
 // Not from a browser.
 assert(/kInGameOnly = \{[\s\S]*"dovahhubDismissCompanion"[\s\S]*\};/.test(web));
 // The page asks first.

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "JsonRead.h"
 #include "Biography.h"
 #include "UiText.h"
 #include "NativeText.h"
@@ -348,11 +349,11 @@ namespace DovahHub::Biography
         if(available) HideUnseenQuests();
         {
         const std::lock_guard lock{mutex};
-        if(available) book.Sync(store,character.value("name",std::string("Your character")));
-        const auto view=query.value("view",std::string("overview"));
-        const auto page=(std::min)(query.value("page",0u),64u);
-        const auto category=query.value("category",0u);
-        auto search=Clip(query.value("search",std::string{}),320); // Up to 80 UTF-16 input characters, including non-ASCII names.
+        if(available) book.Sync(store,DovahHub::JsonRead::Value(character, "name",std::string("Your character")));
+        const auto view=DovahHub::JsonRead::Value(query, "view",std::string("overview"));
+        const auto page=(std::min)(DovahHub::JsonRead::Value(query, "page",0u),64u);
+        const auto category=DovahHub::JsonRead::Value(query, "category",0u);
+        auto search=Clip(DovahHub::JsonRead::Value(query, "search",std::string{}),320); // Up to 80 UTF-16 input characters, including non-ASCII names.
         const auto lower=[](std::string text){ std::ranges::transform(text,text.begin(),[](unsigned char c){ return static_cast<char>(std::tolower(c)); }); return text; };
         search=lower(search);
         Json rows=Json::array(), chapterList=Json::array(), latest=Json::array(), related=Json::array();
@@ -360,35 +361,35 @@ namespace DovahHub::Biography
         std::uint64_t selectedChapter=0;
         const auto select=[&](const Json& source) {
             for(const auto& row:source) {
-                if(row.value("hidden",false) && search.empty()) continue;
+                if(DovahHub::JsonRead::Value(row, "hidden",false) && search.empty()) continue;
                 if(!search.empty() && lower(row.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)).find(search)==std::string::npos) continue;
-                if(view=="timeline" && category && !(row.value("category",CategoryOf(row.value("kind",std::string{})))&category)) continue;
+                if(view=="timeline" && category && !(DovahHub::JsonRead::Value(row, "category",CategoryOf(DovahHub::JsonRead::Value(row, "kind",std::string{})))&category)) continue;
                 filtered.push_back(&row);
             }
         };
         if(available) {
             for(const auto& chapter:book.Chapters()) chapterList.push_back({{"id",chapter["id"]},{"title",chapter["title"]},{"date",chapter["date"]},{"count",chapter["entries"].size()}});
             const auto& entries=book.Entries();
-            for(std::size_t i=entries.size()>5?entries.size()-5:0;i<entries.size();++i) if(!entries[i].value("hidden",false) || !search.empty()) latest.push_back(entries[i]);
+            for(std::size_t i=entries.size()>5?entries.size()-5:0;i<entries.size();++i) if(!DovahHub::JsonRead::Value(entries[i], "hidden",false) || !search.empty()) latest.push_back(entries[i]);
             if(view=="people" || view=="places") {
                 const auto& source=view=="people"?book.People():book.Places(); select(source);
-                const auto entity=query.value("entity",std::string{});
+                const auto entity=DovahHub::JsonRead::Value(query, "entity",std::string{});
                 for(const auto& row:source) if(row["key"]==entity) {
                     const auto& ids=row["events"];
                     for(std::size_t i=ids.size()>32?ids.size()-32:0;i<ids.size();++i) related.push_back(entries.at(ids[i].get<std::size_t>()-1));
                 }
             } else if(view=="chapters" && !book.Chapters().empty()) {
-                const auto chosen=query.value("chapter",std::uint64_t{0});
+                const auto chosen=DovahHub::JsonRead::Value(query, "chapter",std::uint64_t{0});
                 const Json* chapter=&book.Chapters().back();
                 for(const auto& candidate:book.Chapters()) if(candidate["id"]==chosen) chapter=&candidate;
                 selectedChapter=chapter->at("id");
-                for(const auto& id:chapter->at("entries")) if(!entries.at(id.get<std::size_t>()-1).value("hidden",false) || !search.empty()) filtered.push_back(&entries.at(id.get<std::size_t>()-1));
+                for(const auto& id:chapter->at("entries")) if(!DovahHub::JsonRead::Value(entries.at(id.get<std::size_t>()-1),"hidden",false) || !search.empty()) filtered.push_back(&entries.at(id.get<std::size_t>()-1));
             } else if(view=="timeline") select(entries);
         }
         // Three or more discoveries in a row read as one travel passage (not while searching).
         std::vector<Json> display;
         const bool group=view=="chapters" || (view=="timeline" && search.empty() && !category);
-        const auto name=character.value("name",std::string("Your character"));
+        const auto name=DovahHub::JsonRead::Value(character, "name",std::string("Your character"));
         for(std::size_t i=0;i<filtered.size();) {
             std::size_t end=i;
             while(group && end<filtered.size() && filtered[end]->value("kind",std::string{})=="discovery") ++end;
@@ -429,7 +430,7 @@ namespace DovahHub::Biography
     std::string Change(const Json& data) {
         if(!installed || !ready) return "Load a save with the Your Story module installed first.";
         Options next;
-        if(!data.is_object() || !data.contains("epoch") || data["epoch"]!=epoch.load() || !ReadOptions(data.value("options",Json{}),next)) return "The story changed or the settings were invalid. Refresh and try again.";
+        if(!data.is_object() || !data.contains("epoch") || data["epoch"]!=epoch.load() || !ReadOptions(DovahHub::JsonRead::Value(data, "options",Json{}),next)) return "The story changed or the settings were invalid. Refresh and try again.";
         next.chosen=true;  // set by the player, so loading never turns it back on
         { const std::lock_guard lock{mutex};
             if(next.enabled && !store.options.enabled) store.baselined=false;  // what happened while off is not told as new
@@ -438,14 +439,14 @@ namespace DovahHub::Biography
     }
     std::string Export(const Json& data) {
         if(!installed || !ready || !data.is_object() || !data.contains("epoch") || data["epoch"]!=epoch.load()) return "Refresh this story before exporting.";
-        const auto format=data.value("format",std::string{}); if(format!="json" && format!="markdown") return "Unsupported export format.";
+        const auto format=DovahHub::JsonRead::Value(data, "format",std::string{}); if(format!="json" && format!="markdown") return "Unsupported export format.";
         const auto directory=SKSE::log::log_directory(); if(!directory) return "The SKSE output directory is unavailable.";
         const auto character=Character(); std::string contents;
         // The page writes the Markdown in its language; native's own is English, for a page that sends none.
         const bool fromPage=format=="markdown" && data.contains("text") && data["text"].is_string() && !data["text"].get_ref<const std::string&>().empty();
         if(fromPage) contents=data["text"].get<std::string>().substr(0,kMaxBytes);
-        else { const std::lock_guard lock{mutex}; book.Sync(store,character.value("name",std::string("Your character")));
-            contents=format=="json" ? store.Encode() : book.Markdown(store,character.value("name",std::string("Your character"))); }
+        else { const std::lock_guard lock{mutex}; book.Sync(store,DovahHub::JsonRead::Value(character, "name",std::string("Your character")));
+            contents=format=="json" ? store.Encode() : book.Markdown(store,DovahHub::JsonRead::Value(character, "name",std::string("Your character"))); }
         logger::info("DovahHub: story export ({}{}, {} bytes)",format,fromPage ? " in the page's language" : "",contents.size());
         const auto folder=*directory / "DovahHub" / "Stories"; std::error_code error;
         std::filesystem::create_directories(folder,error); if(error) return "Could not create the story export folder.";
@@ -466,7 +467,7 @@ namespace DovahHub::Biography
     }
     Json ExportBook(const Json& data) {
         if(!installed || !ready || !data.is_object() || !data.contains("epoch") || data["epoch"]!=epoch.load()) return {{"error","Refresh this story before exporting."}};
-        const auto character=Character(); const auto name=character.value("name",std::string("Your character"));
+        const auto character=Character(); const auto name=DovahHub::JsonRead::Value(character, "name",std::string("Your character"));
         // A book of its own, told again from the first event, so every line's making is caught.
         Book fresh; std::vector<UiText::Entry> built; bool dates=false, dropped=false;
         { const std::lock_guard lock{mutex}; const UiText::Capture capture{built}; fresh.Sync(store,name); dates=store.options.dates; dropped=store.dropped!=0; }
@@ -475,7 +476,7 @@ namespace DovahHub::Biography
             Json rows=Json::array();
             for(const auto& id:chapter["entries"]) {
                 const auto& row=fresh.Entries().at(id.get<std::size_t>()-1);
-                rows.push_back({{"date",row.value("date",std::string{})},{"text",row.value("text",std::string{})}});
+                rows.push_back({{"date",DovahHub::JsonRead::Value(row, "date",std::string{})},{"text",DovahHub::JsonRead::Value(row, "text",std::string{})}});
             }
             chapters.push_back({{"id",chapter["id"]},{"title",chapter["title"]},{"entries",std::move(rows)}});
         }

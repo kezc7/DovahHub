@@ -19,10 +19,16 @@ for (const [written, cleared] of Object.entries(pairs)) {
   assert(revert.includes(cleared), written + ' is cleared on Revert by ' + cleared);
 }
 assert.equal((save.match(/Save\w*\(a_intfc\)|::Save\(a_intfc\)/g) || []).length, Object.keys(pairs).length - 1, 'a new record needs its line here and in Revert');
-assert(revert.includes('ClearCharacterFileState();'));
+// DHUB-153: the page caches ClearCharacterFileState empties are the game thread's; the revert (which SKSE may run on
+// another thread) leaves them to kPreLoadGame, kPostLoadGame and kNewGame, which clear them on the game thread.
+assert(!revert.includes('ClearCharacterFileState();'));
+for (const message of ['kPreLoadGame', 'kPostLoadGame', 'kNewGame']) {
+  const at = main.indexOf('case SKSE::MessagingInterface::' + message + ':');
+  assert(at > 0 && main.slice(at, at + 900).includes('ClearCharacterFileState();'), message + ' clears the page caches');
+}
 // The page forgets the last save on a load and on a new game.
-const pre = main.slice(main.indexOf('case SKSE::MessagingInterface::kPreLoadGame:'), main.indexOf('case SKSE::MessagingInterface::kPreLoadGame:') + 600);
-const fresh = main.slice(main.indexOf('case SKSE::MessagingInterface::kNewGame:'), main.indexOf('case SKSE::MessagingInterface::kNewGame:') + 600);
+const pre = main.slice(main.indexOf('case SKSE::MessagingInterface::kPreLoadGame:'), main.indexOf('case SKSE::MessagingInterface::kPostPostLoad:'));
+const fresh = main.slice(main.indexOf('case SKSE::MessagingInterface::kNewGame:'), main.indexOf('case SKSE::MessagingInterface::kNewGame:') + 1200);
 assert(pre.includes('TellPageSaveChanging();') && fresh.includes('TellPageSaveChanging();'), 'both clear the page');
 assert(fresh.includes('ClearCharacterFileState();') && fresh.includes('++g_characterGeneration;'));
 assert(/window\.dovahhubSaveChanging = function \(\) \{[\s\S]{0,700}dovahhubTogetherReset[\s\S]{0,400}dovahhubStoryClosed/.test(page), 'the page drops its per-save views');

@@ -2,6 +2,7 @@
 // Per-companion history, kept in the co-save.
 // No game types here so tests/together-state.cpp can use it directly.
 #include "third_party/nlohmann/json.hpp"
+#include "JsonRead.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -286,36 +287,36 @@ namespace DovahHub::Together
         bool Decode(const std::string& text)
         {
             const Json data = Json::parse(text, nullptr, false);
-            if (!data.is_object() || data.value("v", 0u) != kVersion || !data.contains("c") || !data["c"].is_array()) return false;
+            if (!data.is_object() || DovahHub::JsonRead::Value(data, "v", 0u) != kVersion || !data.contains("c") || !data["c"].is_array()) return false;
             Store next;
             try {
-                next.lastTick = data.value("tick", -1.0);
+                next.lastTick = DovahHub::JsonRead::Value(data, "tick", -1.0);
                 for (const auto& row : data["c"]) {
                     if (next.companions.size() >= kMaxCompanions) break;
                     Companion c;
                     c.key = Clip(row.at("k").get<std::string>());
                     if (c.key.empty()) continue;
-                    c.name = Clip(row.value("n", std::string{}));
-                    c.firstDays = row.value("fd", -1.0);
-                    c.firstDate = Clip(row.value("fdt", std::string{}));
-                    c.firstPlace = Clip(row.value("fp", std::string{}));
-                    c.lastSeen = row.value("ls", -1.0);
-                    c.daysTogether = (std::max)(0.0, row.value("dt", 0.0));
-                    c.foes = row.value("fo", 0u); c.dragons = row.value("dr", 0u); c.places = row.value("pl", 0u);
-                    c.quests = row.value("qu", 0u); c.gifts = row.value("gi", 0u);
+                    c.name = Clip(DovahHub::JsonRead::Value(row, "n", std::string{}));
+                    c.firstDays = DovahHub::JsonRead::Value(row, "fd", -1.0);
+                    c.firstDate = Clip(DovahHub::JsonRead::Value(row, "fdt", std::string{}));
+                    c.firstPlace = Clip(DovahHub::JsonRead::Value(row, "fp", std::string{}));
+                    c.lastSeen = DovahHub::JsonRead::Value(row, "ls", -1.0);
+                    c.daysTogether = (std::max)(0.0, DovahHub::JsonRead::Value(row, "dt", 0.0));
+                    c.foes = DovahHub::JsonRead::Value(row, "fo", 0u); c.dragons = DovahHub::JsonRead::Value(row, "dr", 0u); c.places = DovahHub::JsonRead::Value(row, "pl", 0u);
+                    c.quests = DovahHub::JsonRead::Value(row, "qu", 0u); c.gifts = DovahHub::JsonRead::Value(row, "gi", 0u);
                     // Held in locals: items() of a temporary would outlive it.
-                    const Json visits = row.value("vi", Json::object()), foes = row.value("fr", Json::object());
+                    const Json visits = DovahHub::JsonRead::Value(row, "vi", Json::object()), foes = DovahHub::JsonRead::Value(row, "fr", Json::object());
                     for (const auto& [name, count] : visits.items()) if (c.visits.size() < kMaxTally) c.visits[Clip(name)] = count.get<unsigned>();
                     for (const auto& [name, count] : foes.items()) if (c.foesByRace.size() < kMaxTally) c.foesByRace[Clip(name)] = count.get<unsigned>();
-                    for (const auto& m : row.value("m", Json::array())) {
+                    for (const auto& m : DovahHub::JsonRead::Value(row, "m", Json::array())) {
                         if (c.moments.size() >= kMaxMoments || !m.is_array() || m.size() < 6) continue;
                         c.moments.push_back({ m[0].get<double>(), Clip(m[1].get<std::string>()), Clip(m[2].get<std::string>(), 16),
                             Clip(m[3].get<std::string>(), 240), Clip(m[4].get<std::string>()), m[5].get<bool>() });
                     }
-                    c.firstDragon = row.value("f1", false); c.firstQuest = row.value("f2", false);
+                    c.firstDragon = DovahHub::JsonRead::Value(row, "f1", false); c.firstQuest = DovahHub::JsonRead::Value(row, "f2", false);
                     next.companions.emplace(c.key, std::move(c));
                 }
-                for (const auto& key : data.value("party", Json::array())) if (next.companions.count(key.get<std::string>())) next.party.insert(key.get<std::string>());
+                for (const auto& key : DovahHub::JsonRead::Value(data, "party", Json::array())) if (next.companions.count(key.get<std::string>())) next.party.insert(key.get<std::string>());
             } catch (const Json::exception&) {
                 return false;
             }

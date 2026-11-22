@@ -12,8 +12,26 @@ namespace DovahHub
 {
     namespace
     {
+        // DHUB-146: copies that share skin arrays with the model database and that DovahHub let go of (an error path,
+        // or a caller that doesn't track sharing). Freeing one would free the database model's arrays, so they are held
+        // here for the session. Game thread only.
+        std::vector<RE::NiPointer<RE::NiNode>>& KeptCopies()
+        {
+            static std::vector<RE::NiPointer<RE::NiNode>> kept;
+            return kept;
+        }
+
+        void KeepForSession(const RE::NiPointer<RE::NiNode>& a_copy, int a_links, const char* a_why)
+        {
+            if (!a_copy || a_links <= 0) return;
+            KeptCopies().push_back(a_copy);
+            logger::info("DovahHub: creature copy sharing {} skin link(s) kept for the session ({}); {} kept", a_links, a_why,
+                         KeptCopies().size());
+        }
+
         // a_sharedLinks counts the copy's skin instances, and bones / boneWorldTransforms arrays, that are the database
         // model's own (a shallow clone). Such a copy must never be freed: its skin would free the model's arrays.
+        // DHUB-146: they are counted for every copy, so one dropped here is kept instead of freed.
         RE::NiPointer<RE::NiNode> LoadCopy(const char* a_model, int* a_sharedLinks = nullptr)
         {
             if (!a_model || !*a_model) {
@@ -36,6 +54,8 @@ namespace DovahHub
             auto* copy = loaded->Clone();
             auto* node = copy ? copy->AsNode() : nullptr;
             if (!node) {
+                // A root that isn't a node is left unowned on purpose: it may share the model's skin like any copy, and
+                // freeing it could free the database's arrays.
                 return {};
             }
             RE::NiPointer<RE::NiNode> result(node);
@@ -44,6 +64,25 @@ namespace DovahHub
                 sourceShaders.insert(a_geometry->GetGeometryRuntimeData().shaderProperty.get());
                 return RE::BSVisit::BSVisitControl::kContinue;
             });
+            std::unordered_set<const void*> sourceSkins;
+            RE::BSVisit::TraverseScenegraphGeometries(loaded.get(), [&](RE::BSGeometry* a_geometry) {
+                if (const auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
+                    sourceSkins.insert(skin);
+                    if (skin->bones) sourceSkins.insert(skin->bones);
+                    if (skin->boneWorldTransforms) sourceSkins.insert(skin->boneWorldTransforms);
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+            int links = 0;
+            RE::BSVisit::TraverseScenegraphGeometries(node, [&](RE::BSGeometry* a_geometry) {
+                if (const auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
+                    links += sourceSkins.contains(skin) ? 1 : 0;
+                    links += skin->bones && sourceSkins.contains(skin->bones) ? 1 : 0;
+                    links += skin->boneWorldTransforms && sourceSkins.contains(skin->boneWorldTransforms) ? 1 : 0;
+                }
+                return RE::BSVisit::BSVisitControl::kContinue;
+            });
+            if (links) logger::info("DovahHub: creature model {}: the copy shares {} skin link(s) with the model database", path, links);
             bool shared = false;
             RE::BSVisit::TraverseScenegraphGeometries(node, [&](RE::BSGeometry* a_geometry) {
                 if (const auto* shader = a_geometry->GetGeometryRuntimeData().shaderProperty.get(); shader && sourceShaders.contains(shader)) {
@@ -54,29 +93,14 @@ namespace DovahHub
             });
             if (shared) {
                 logger::warn("DovahHub: creature model {} shares shader properties with the model database; preview skipped", path);
+                KeepForSession(result, links, "shared shader properties");
                 return {};  // fade owners must only be changed on private properties
             }
             if (a_sharedLinks) {
-                std::unordered_set<const void*> sourceSkins;
-                RE::BSVisit::TraverseScenegraphGeometries(loaded.get(), [&](RE::BSGeometry* a_geometry) {
-                    if (const auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
-                        sourceSkins.insert(skin);
-                        if (skin->bones) sourceSkins.insert(skin->bones);
-                        if (skin->boneWorldTransforms) sourceSkins.insert(skin->boneWorldTransforms);
-                    }
-                    return RE::BSVisit::BSVisitControl::kContinue;
-                });
-                int links = 0;
-                RE::BSVisit::TraverseScenegraphGeometries(node, [&](RE::BSGeometry* a_geometry) {
-                    if (const auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
-                        links += sourceSkins.contains(skin) ? 1 : 0;
-                        links += skin->bones && sourceSkins.contains(skin->bones) ? 1 : 0;
-                        links += skin->boneWorldTransforms && sourceSkins.contains(skin->boneWorldTransforms) ? 1 : 0;
-                    }
-                    return RE::BSVisit::BSVisitControl::kContinue;
-                });
-                if (links) logger::info("DovahHub: creature model {}: the copy shares {} skin link(s) with the model database", path, links);
                 *a_sharedLinks += links;
+            } else {
+                // A caller that doesn't track sharing may free this copy: hold it too.
+                KeepForSession(result, links, "untracked caller");
             }
             return result;
         }
@@ -96,10 +120,14 @@ namespace DovahHub
         if (!skeletonPath || !*skeletonPath) {
             skeletonPath = race->skeletonModels[otherSex].GetModel();
         }
-        auto skeleton = LoadCopy(skeletonPath, a_sharedLinks);
+        // DHUB-146: this build's shared skin links, counted whoever called. A copy dropped on an error path below is kept
+        // for the session if it shares any (with every model attached to it so far).
+        int links = 0;
+        auto skeleton = LoadCopy(skeletonPath, &links);
         auto* fadeOwner = skeleton ? skeleton->AsFadeNode() : nullptr;
         if (!fadeOwner) {
             logger::info("DovahHub: creature {:08X}: no usable skeleton fade node at {}", a_logId, skeletonPath ? skeletonPath : "(none)");
+            KeepForSession(skeleton, links, "no fade node");
             return {};
         }
 
@@ -124,10 +152,12 @@ namespace DovahHub
                 if (!modelPath || !*modelPath || std::find(paths.begin(), paths.end(), modelPath) != paths.end()) {
                     continue;
                 }
-                auto model = LoadCopy(modelPath, a_sharedLinks);
+                const int linksBefore = links;
+                auto model = LoadCopy(modelPath, &links);
                 if (!model) {
                     if (skin) {
                         logger::warn("DovahHub: creature {:08X}: skin model did not load: {}", a_logId, modelPath);
+                        KeepForSession(skeleton, links, "skin model missing");
                         return {};  // do not present a partially assembled creature
                     }
                     logger::warn("DovahHub: creature {:08X}: armour {:08X} model did not load, left off: {}", a_logId,
@@ -145,6 +175,8 @@ namespace DovahHub
                     return RE::BSVisit::BSVisitControl::kContinue;
                 });
                 if (modelShapes == 0) {
+                    // No geometry, so no skin instance: it added no shared link and is safe to free.
+                    links = linksBefore;
                     continue;
                 }
                 skeleton->AttachChild(model.get(), true);
@@ -155,11 +187,17 @@ namespace DovahHub
             if (skin && shapes == 0) {
                 logger::info("DovahHub: creature {:08X}: skin {:08X} has no drawable models for race {:08X}", a_logId, a_skin->GetFormID(),
                              race->GetFormID());
+                KeepForSession(skeleton, links, "no drawable skin");
                 return {};
             }
         }
         logger::info("DovahHub: creature {:08X}: {} model(s), {} shape(s), skeleton {} (base appearance, default pose)", a_logId,
                      paths.size(), shapes, skeletonPath);
+        if (a_sharedLinks) {
+            *a_sharedLinks += links;
+        } else {
+            KeepForSession(skeleton, links, "untracked caller");
+        }
         return skeleton;
     }
 

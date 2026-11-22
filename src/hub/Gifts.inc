@@ -166,7 +166,13 @@
             auto* object = item->data.objDesc->object;
             const char* rawName = item->data.GetName();
             const std::string name = rawName && rawName[0] ? rawName : "the item";
-            const int amount = (std::min)(count, static_cast<int>((std::max)(item->data.GetCount(), 1u)));
+            // DHUB-163: signed, as the game keeps it; none left is refused, not given as 1.
+            const auto available = static_cast<std::int32_t>(item->data.GetCount());
+            if (available <= 0) {
+                SendContainerResult(false, "That item isn't there any more.");
+                return;
+            }
+            const int amount = std::clamp(count, 1, static_cast<int>(available));
             RE::GFxValue selected;
             selected.SetNumber(static_cast<double>(found));
             list->root.SetMember("selectedIndex", selected);
@@ -253,6 +259,7 @@
                     // Nothing of ours stays over the main menu or a load screen.
                     if (g_isOpen) {
                         logger::info("DovahHub: {} opened while DovahHub was open; closing it", mainMenu ? "the main menu" : "a load screen");
+                        if (!mainMenu) g_item3DYieldToLoad = true;  // DHUB-165
                         CloseView();
                     }
                 });

@@ -25,7 +25,7 @@ const BROWSER = [
   'dovahhubGetImage', 'dovahhubGetMods', 'dovahhubGetMuseum', 'dovahhubGetOBodyPreset', 'dovahhubGetStats', 'dovahhubGetStory',
   'dovahhubGetTalk', 'dovahhubGetTogether', 'dovahhubHomesAction', 'dovahhubImportLegacyChoices', 'dovahhubInventoryAction',
   'dovahhubItemDetail', 'dovahhubItemIcon', 'dovahhubKeyOwner', 'dovahhubLedgerChange', 'dovahhubLedgerGet', 'dovahhubLibraryAction', 'dovahhubLoadoutChange', 'dovahhubLoadoutsGet', 'dovahhubLog', 'dovahhubMagicAction', 'dovahhubMarkPortraitsKnown',
-  'dovahhubMenuText', 'dovahhubModuleCall', 'dovahhubModuleFiles', 'dovahhubModuleSections', 'dovahhubMuseumPage', 'dovahhubPingNative',
+  'dovahhubModuleCall', 'dovahhubModuleFiles', 'dovahhubModuleSections', 'dovahhubMuseumPage', 'dovahhubPingNative',
   'dovahhubPlayerOutfitChange', 'dovahhubPlayerOutfitsGet', 'dovahhubRemoteAction', 'dovahhubRemovePortrait', 'dovahhubSaveSettings', 'dovahhubSetAlchemyProbe',
   'dovahhubSetAlchemyScreen', 'dovahhubSetAutoPortraits', 'dovahhubSetBarterTest', 'dovahhubSetContainerTest', 'dovahhubSetCraftingTakeover',
   'dovahhubSetCustomRanks', 'dovahhubSetEnchantTest', 'dovahhubSetGiftTest', 'dovahhubSetHideEncounterCounts', 'dovahhubSetImproveTest',
@@ -39,6 +39,8 @@ const BROWSER = [
   // DHUB-125: reading someone's stock and Find Item are reads; tracking and the inventories setting are changes.
   'dovahhubGetPersonGoods', 'dovahhubFindItem', 'dovahhubTrackPerson', 'dovahhubSetPeopleInventories',
 ];
+// DHUB-174: the DovahMenu text changes DovahMenu's own list, so it's the game page's only.
+assert(inGameOnly.has('dovahhubMenuText'), 'the DovahMenu text is in-game only');
 const reachable = [...listeners.keys()].filter(name => !inGameOnly.has(name)).sort();
 assert.deepEqual(reachable, [...BROWSER].sort(), 'every listener is in-game only or on the browser list; put a new one on one of them');
 for (const name of BROWSER) assert(!inGameOnly.has(name), name + ' is on both lists');

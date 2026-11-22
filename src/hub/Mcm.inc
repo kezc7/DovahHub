@@ -38,6 +38,12 @@
     std::uint64_t g_mcmGeneration = 0;          // bumped by every open; older replies are dropped
     std::int32_t g_mcmCurrentPage = -1;  // the page last read
 
+    // DHUB-165: a slot's name for the log; a slot from an older list reads "?" instead of past the end.
+    std::string McmName(std::int32_t a_slot)
+    {
+        return a_slot >= 0 && static_cast<std::size_t>(a_slot) < g_mcmNames.size() ? g_mcmNames[a_slot] : std::string("?");
+    }
+
     class McmCallback final : public RE::BSScript::IStackCallbackFunctor
     {
     public:
@@ -186,7 +192,7 @@
         std::string script = "window.dovahhubSetModPage({\"id\":";
         script += std::to_string(slot);
         script += ",\"name\":";
-        script += EscapeJavaScriptString(TranslateUiText(slot < static_cast<std::int32_t>(g_mcmNames.size()) ? g_mcmNames[slot] : std::string()));
+        script += EscapeJavaScriptString(TranslateUiText(slot < static_cast<std::int32_t>(g_mcmNames.size()) ? McmName(slot) : std::string()));
         script += ",\"pages\":";
         std::vector<std::string> pageNames;
         for (const auto& name : page.pages) {
@@ -305,11 +311,23 @@
             DovahHub::GameThread::Defer([configs = std::move(configs), names = std::move(names)]() mutable {
                 g_mcmConfigs = std::move(configs);
                 g_mcmNames = std::move(names);
+                // DHUB-165: the open menu's slot in the new list (or none: it's closed), so a slot never points past it.
+                if (g_mcmOpen) {
+                    const auto at = std::find(g_mcmConfigs.begin(), g_mcmConfigs.end(), g_mcmOpen);
+                    if (at == g_mcmConfigs.end()) {
+                        g_mcmOpen.reset();
+                        g_mcmOpenSlot = -1;
+                        g_mcmPages.clear();
+                        ++g_mcmGeneration;
+                    } else {
+                        g_mcmOpenSlot = static_cast<std::int32_t>(at - g_mcmConfigs.begin());
+                    }
+                }
 
                 std::vector<std::pair<std::string, std::int32_t>> mods;
                 for (std::int32_t slot = 0; slot < static_cast<std::int32_t>(g_mcmConfigs.size()); ++slot) {
                     if (g_mcmConfigs[slot]) {
-                        mods.emplace_back(TranslateUiText(g_mcmNames[slot]), slot);
+                        mods.emplace_back(TranslateUiText(McmName(slot)), slot);
                     }
                 }
                 std::sort(mods.begin(), mods.end(), [](const auto& a, const auto& b) {
@@ -352,7 +370,7 @@
                 }
                 g_mcmPages = page.pages;
                 g_mcmCurrentPage = page.page;
-                logger::info("DovahHub: MCM {} page {} read ({} options)", g_mcmNames[slot],
+                logger::info("DovahHub: MCM {} page {} read ({} options)", McmName(slot),
                              page.page < 0 ? std::string("(start)") : (page.page < static_cast<std::int32_t>(page.pages.size()) ? page.pages[page.page] : std::to_string(page.page)),
                              page.options.size());
                 SendMcmPage(slot, page);
@@ -370,7 +388,7 @@
         if (!g_mcmOpen) {
             return;
         }
-        logger::info("DovahHub: MCM {} closed ({})", g_mcmNames[g_mcmOpenSlot], reason);
+        logger::info("DovahHub: MCM {} closed ({})", McmName(g_mcmOpenSlot), reason);
         CallMcm(g_mcmOpen, "CloseConfig", nullptr);
         g_mcmOpen.reset();
         g_mcmOpenSlot = -1;
@@ -393,13 +411,13 @@
         g_mcmOpen = g_mcmConfigs[slot];
         g_mcmOpenSlot = slot;
         g_mcmPages.clear();
-        logger::info("DovahHub: MCM {} opened", g_mcmNames[slot]);
+        logger::info("DovahHub: MCM {} opened", McmName(slot));
 
         ReadMcmPageAfter("OpenConfig", slot, [previous, previousSlot](ScriptObjectPtr object, std::function<void()> read) {
             if (!previous || previous == object) {
                 return CallMcm(object, "OpenConfig", std::move(read));
             }
-            logger::info("DovahHub: MCM {} closed (another mod chosen)", g_mcmNames[previousSlot]);
+            logger::info("DovahHub: MCM {} closed (another mod chosen)", McmName(previousSlot));
             // Wait for the previous menu to close before opening the next,
             // as SkyUI's OnModSelect does in one script function.
             return CallMcm(previous, "CloseConfig", [object, read = std::move(read)]() {
@@ -533,23 +551,39 @@
 
     // After an action that may ask a question: if the mod is still waiting
     // for SkyUI's dialog, answer it "cancel".
-    void WatchMcmQuestion(ScriptObjectPtr a_object, std::shared_ptr<std::atomic<bool>> a_done)
+    // DHUB-147: on the game thread after the wait, and only for the same menu in the same save (no script object is held
+    // while it waits). The mod's variable is read in a script reply, like every other read: a short call (SkyUI's
+    // GetVersion) is sent, and its reply reads _waitForMessage.
+    void WatchMcmQuestion(std::shared_ptr<std::atomic<bool>> a_done)
     {
-        std::thread([a_object, a_done]() {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-            DovahHub::GameThread::Defer([a_object, a_done]() {
-                if (a_done->load()) {
-                    return;
-                }
-                const auto* waiting = McmVariable(a_object, "_waitForMessage");
+        const auto generation = g_mcmGeneration;
+        const auto slot = g_mcmOpenSlot;
+        const auto stillOpen = [generation, slot]() { return g_saveReady.load() && g_mcmOpen && generation == g_mcmGeneration && slot == g_mcmOpenSlot; };
+        const auto cancel = [stillOpen]() {
+            if (!stillOpen()) return;
+            logger::info("DovahHub: MCM option asked a question; answered cancel");
+            CallMcm(g_mcmOpen, "OnMessageDialogClose", nullptr, RE::BSFixedString(""), RE::BSFixedString(""), 0.0f,
+                    static_cast<RE::TESForm*>(nullptr));
+            SendMcmResult(false, "This option asks a question that only the game's menu can show; it was cancelled.");
+        };
+        DovahHub::GameThread::After(std::chrono::milliseconds(1500), [a_done, stillOpen, cancel]() {
+            if (a_done->load() || !stillOpen()) {
+                return;
+            }
+            auto object = g_mcmOpen;
+            const auto asked = std::make_shared<std::atomic<bool>>(false);
+            const bool started = CallMcm(object, "GetVersion", [object, asked, cancel]() {
+                const auto* waiting = McmVariable(object, "_waitForMessage");
                 if (waiting && waiting->IsBool() && waiting->GetBool()) {
-                    logger::info("DovahHub: MCM option asked a question; answered cancel");
-                    CallMcm(a_object, "OnMessageDialogClose", nullptr, RE::BSFixedString(""), RE::BSFixedString(""), 0.0f,
-                            static_cast<RE::TESForm*>(nullptr));
-                    SendMcmResult(false, "This option asks a question that only the game's menu can show; it was cancelled.");
+                    DovahHub::GameThread::Defer(cancel);
                 }
             });
-        }).detach();
+            if (!started) {
+                // A config script with no GetVersion: read it here, as before.
+                const auto* waiting = McmVariable(object, "_waitForMessage");
+                if (waiting && waiting->IsBool() && waiting->GetBool()) cancel();
+            }
+        });
     }
 
     void SendMcmDialog(std::int32_t slot, std::int32_t index, const nlohmann::json& a_dialog)
@@ -568,12 +602,12 @@
         if (!request.is_object()) {
             return;
         }
-        const auto slot = request.value("id", -1);
-        const auto index = request.value("index", -1);
-        const std::string action = request.value("action", std::string());
-        const std::string kind = request.value("kind", std::string());
-        const double value = request.value("value", 0.0);
-        std::string text = request.value("text", std::string());
+        const auto slot = DovahHub::JsonRead::Value(request, "id", -1);
+        const auto index = DovahHub::JsonRead::Value(request, "index", -1);
+        const std::string action = DovahHub::JsonRead::Value(request, "action", std::string());
+        const std::string kind = DovahHub::JsonRead::Value(request, "kind", std::string());
+        const double value = DovahHub::JsonRead::Value(request, "value", 0.0);
+        std::string text = DovahHub::JsonRead::Value(request, "text", std::string());
         if (text.size() > 1024) {
             text.resize(1024);
         }
@@ -593,7 +627,7 @@
                     }
                 });
             };
-            logger::info("DovahHub: MCM {} option {}: {}{}", g_mcmNames[slot], index, action, kind.empty() ? "" : " " + kind);
+            logger::info("DovahHub: MCM {} option {}: {}{}", McmName(slot), index, action, kind.empty() ? "" : " " + kind);
             bool started = false;
             if (action == "select") {
                 started = CallMcm(object, "SelectOption", thenRefresh, static_cast<std::int32_t>(index));
@@ -675,7 +709,7 @@
                 SendMcmResult(false, "This mod's menu didn't respond.");
                 return;
             }
-            WatchMcmQuestion(object, done);
+            WatchMcmQuestion(done);
         });
     }
 
