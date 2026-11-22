@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const save = main.slice(main.indexOf('    void OnCosaveSave('), main.indexOf('    void OnCosaveLoad('));
 const load = main.slice(main.indexOf('    void OnCosaveLoad('), main.indexOf('    void OnCosaveRevert('));
-const revert = (() => { const at = main.indexOf('    void OnCosaveRevert('); return main.slice(at, main.indexOf('    void ', at + 10)); })();
+const revert = require('./lib/source.cjs').savePhase('Revert');  // DHUB-192
 assert(save.includes('DovahHub::CharacterChoices::RecordToWrite({ g_saveWardrobe, g_saveRanks }, g_lastGoodChoices)'));
 for (const line of ['could not be encoded and this save has no earlier choices; none written',
                     'could not be encoded; the last good choices were written again',

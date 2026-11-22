@@ -214,6 +214,7 @@ local native_tests = {
     { 'page-bridge' },
     { 'safe-number' },
     { 'boundary' },
+    { 'save-lifecycle' },
     { 'track-record' },
     { 'ledger-state', { 'src/LedgerState.cpp' }, { 'DOVAHHUB_LEDGER_TEST' } },
     { 'library-book-return' },

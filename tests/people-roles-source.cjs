@@ -63,7 +63,7 @@ assert(/variable\.Pack\(a_quest\);/.test(inc) && /CallQuestFunction\(other, "Set
 assert(/CallQuestFunction\(quest, "SetObjectiveDisplayed", static_cast<std::int32_t>\(kTrackObjective\), true, true\)/.test(inc), 'the objective shown');
 assert(/quest->ForceRefIntoAlias\(kTrackAlias, a_actor\);\s*if \(quest->GetAliasedRef\(kTrackAlias\)\.get\(\)\.get\(\) != a_actor\) return "alias";/.test(inc), 'the alias holds them, checked');
 assert(!/MoveTo|SetPosition|Teleport/.test(inc), 'no teleport');
-assert(/SaveTrack\(a_intfc\);/.test(cosave) && /type == kTrackRecord\) \{\s*LoadTrack\(a_intfc, version\);/.test(cosave) && /RevertTrack\(\);/.test(cosave), 'the hidden quests kept in the co-save');
+assert(/SaveTrack\(a_intfc\);/.test(cosave) && /type == kTrackRecord\) \{\s*LoadTrack\(a_intfc, version\);/.test(cosave) && /RevertTrack\(\);/.test(require('./lib/source.cjs').savePhase('Revert')), 'the hidden quests kept in the co-save');
 assert(/ResolveFormID\(id, resolved\)\) g_track\.hidden\.push_back\(resolved\)/.test(inc), 'and resolved again after a load order change');
 
 // Wiring: the page's calls, the setting, the package.

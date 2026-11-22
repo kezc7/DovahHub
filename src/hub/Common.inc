@@ -18,9 +18,11 @@
     std::atomic<bool> g_saveReady{ false };
     std::atomic<std::uint64_t> g_storyUiRequest{0};
     // Goes up on every save change, so work queued for the last character is dropped.
-    std::atomic<std::uint64_t> g_characterGeneration{ 1 };
+    // DHUB-192: the save epoch, kept by SaveLifecycle.h; the steps in hub/Lifecycle.inc move it on.
+    std::atomic<std::uint64_t>& g_characterGeneration = DovahHub::SaveLifecycle::Lifecycle().Epoch();
 
     void ClearCharacterFileState();
+    void RunSavePhase(DovahHub::SaveLifecycle::Phase a_phase);  // DHUB-192: hub/Lifecycle.inc
     // DHUB-91/92: loadouts (hub/Loadouts.inc), called from the co-save, the keys and the wardrobe's poll.
     namespace LoadoutsImpl
     {

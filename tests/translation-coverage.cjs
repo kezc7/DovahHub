@@ -284,10 +284,14 @@ function withoutQuietCalls(source) {
   }
   // DHUB-191: Boundary::Run and Boundary::Value name their place for the log only; just that first string is blanked, so
   // the body after it is still checked.
-  const label = /\bBoundary::(?:Run|Value)\(\s*"(?:[^"\\]|\\.)*"/g;
+  // DHUB-192: a save step's part and description (hub/Lifecycle.inc's add) are for the log too.
+  const label = /\b(?:Boundary::(?:Run|Value)|add)\(\s*"(?:[^"\\]|\\.)*"(?:\s*,\s*"(?:[^"\\]|\\.)*")?/g;
   while ((m = label.exec(source))) {
-    const open = m.index + m[0].indexOf('"');
-    for (let k = open + 1; k < m.index + m[0].length - 1; k++) chars[k] = ' ';
+    if (/^add\(/.test(m[0]) && !/Phase::/.test(source.slice(m.index, m.index + m[0].length + 40))) continue;
+    for (const s of m[0].matchAll(/"(?:[^"\\]|\\.)*"/g)) {
+      const open = m.index + s.index;
+      for (let k = open + 1; k < open + s[0].length - 1; k++) chars[k] = ' ';
+    }
   }
   return chars.join('');
 }

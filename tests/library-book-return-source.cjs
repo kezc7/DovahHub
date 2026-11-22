@@ -10,7 +10,7 @@ const sink=source.slice(sinkStart,source.indexOf('void SendCraftResult',sinkStar
 assert(sink.includes('RE::BookMenu::GetTargetForm()')&&sink.includes('GameThread::Defer([token, opening, formId]'));
 assert(sink.includes('g_libraryBookReturn.OnMenu(opening, formId)')&&sink.includes('OpenView();'));
 for(const menu of ['MainMenu','LoadingMenu','BookMenu'])assert(sink.includes('ui->IsMenuOpen(RE::'+menu+'::MENU_NAME)'));
-assert(source.slice(source.indexOf('void OnCosaveRevert('),source.indexOf('void RefreshSettings(Host')).includes('g_libraryBookReturn.Cancel()'));
+assert(require('./lib/source.cjs').savePhase('Revert').includes('g_libraryBookReturn.Cancel()'));  // DHUB-192
 assert(source.slice(source.indexOf('bool OpenView('),source.indexOf('// --- Settings, in Data/SKSE/Plugins/DovahHub.ini')).includes('g_libraryBookReturn.Cancel()'));
 assert(!/sleep|wait_for|AddEventSink/.test(library));
 console.log('PASS Library return uses existing event sink, UI/game queues, exact target, load/manual cancellation and normal OpenView; no timing workaround or gameplay writes');

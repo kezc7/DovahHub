@@ -19,11 +19,12 @@ assert(feature.includes('EscapeJavaScriptString(preset)'));
 const callback=part('class OBodyPresetReply','void OnWebGetOBodyPreset');
 assert(callback.includes('value.IsString()')&&callback.includes('DovahHub::GameThread::Defer('));
 assert(!callback.includes('RE::Actor*'));
-assert(part('void OnCosaveRevert(','void RefreshSettings(Host::View::ViewHandle view, const char* outcome);').includes('++g_obodyPresetRequest'));
+const { savePhase } = require('./lib/source.cjs');  // DHUB-192
+assert(savePhase('Revert').includes('++g_obodyPresetRequest'));
 assert(part('void CloseView()','bool OpenView()').includes('++g_obodyPresetRequest'));
-assert(/case SKSE::MessagingInterface::kPreLoadGame:\s*\+\+g_obodyPresetRequest/.test(native));
+assert(/add\("OBody", "OBody preset requests dropped", Phase::PreLoad, 10, \[\]\(\) \{ \+\+g_obodyPresetRequest; \}\);/.test(savePhase('PreLoad')));
 assert(/case SKSE::MessagingInterface::kPostLoadGame:\s*(?:\/\/[^\n]*\n\s*)*g_saveReady = message->data != nullptr && message->dataLen == sizeof\(bool\);/.test(native));
-assert(/case SKSE::MessagingInterface::kNewGame:\s*g_saveReady = true/.test(native));
+assert(/add\("save", "save ready", Phase::NewGame, 10, \[\]\(\) \{ g_saveReady = true; \}\);/.test(savePhase('NewGame')));
 assert(native.includes('{ "dovahhubGetOBodyPreset", OnWebGetOBodyPreset }'));
 assert(native.includes('obodyAvailable ? "true" : "false"'));
 assert(web.includes('DovahHubI18n.setText(personOBodyPreset, (reply.status'));

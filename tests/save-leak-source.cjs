@@ -9,7 +9,14 @@ const scrap = fs.readFileSync('src/Scrapbook.cpp', 'utf8'), page = fs.readFileSy
 const body = (src, head) => { const a = src.indexOf(head); assert(a >= 0, head); return src.slice(a, src.indexOf('\n    }\n', a)); };
 // Every record the save writes has its Revert.
 const save = body(main, 'void OnCosaveSave(SKSE::SerializationInterface* a_intfc)');
-const revert = body(main, 'void OnCosaveRevert(SKSE::SerializationInterface*)');
+// DHUB-192: the steps of each phase are in hub/Lifecycle.inc, a section per phase.
+const life = fs.readFileSync('src/hub/Lifecycle.inc', 'utf8').replace(/\r\n/g, '\n');
+const section = (from, to) => { const a = life.indexOf(from), b = life.indexOf(to, a); assert(a >= 0 && b > a, from); return life.slice(a, b); };
+const preLoad = section('// Before a load (kPreLoadGame).', '// The co-save revert');
+const revert = section('// The co-save revert', '// After a load (kPostLoadGame).');
+const postLoad = section('// After a load (kPostLoadGame).', '// A new game (kNewGame).');
+const newGame = section('// A new game (kNewGame).', 'logger::info("DovahHub: save lifecycle:');
+assert(body(main, 'void OnCosaveRevert(SKSE::SerializationInterface*)').includes('RunSavePhase(DovahHub::SaveLifecycle::Phase::Revert);'), 'the revert runs its phase');
 const pairs = { 'SaveBestiary(': 'g_bestiary.clear();', 'SaveJourney(': 'g_journey.clear();', 'SaveModuleLibrary(': 'g_moduleLibrary.clear();',
   'SaveEncounters(': 'g_encounters.clear();', 'SaveSeenPeople(': 'g_seenPeople.clear();', 'Family::Save(': 'Family::Revert();',
   'PlayerOutfits::Save(': 'PlayerOutfits::Revert();', 'Biography::Save(': 'Biography::Revert();', 'Together::Save(': 'Together::Revert();',
@@ -22,16 +29,13 @@ assert.equal((save.match(/Save\w*\(a_intfc\)|::Save\(a_intfc\)/g) || []).length,
 // DHUB-153: the page caches ClearCharacterFileState empties are the game thread's; the revert (which SKSE may run on
 // another thread) leaves them to kPreLoadGame, kPostLoadGame and kNewGame, which clear them on the game thread.
 assert(!revert.includes('ClearCharacterFileState();'));
-for (const message of ['kPreLoadGame', 'kPostLoadGame', 'kNewGame']) {
-  const at = main.indexOf('case SKSE::MessagingInterface::' + message + ':');
-  assert(at > 0 && main.slice(at, at + 900).includes('ClearCharacterFileState();'), message + ' clears the page caches');
+for (const [message, steps] of [['kPreLoadGame', preLoad], ['kPostLoadGame', postLoad], ['kNewGame', newGame]]) {
+  assert(steps.includes('ClearCharacterFileState();'), message + ' clears the page caches');
 }
 // The page forgets the last save on a load and on a new game.
-const pre = main.slice(main.indexOf('case SKSE::MessagingInterface::kPreLoadGame:'), main.indexOf('case SKSE::MessagingInterface::kPostPostLoad:'));
-const fresh = main.slice(main.indexOf('case SKSE::MessagingInterface::kNewGame:'), main.indexOf('case SKSE::MessagingInterface::kNewGame:') + 1200);
-assert(pre.includes('TellPageSaveChanging();') && fresh.includes('TellPageSaveChanging();'), 'both clear the page');
-assert(fresh.includes('ClearCharacterFileState();') && fresh.includes('++g_characterGeneration;'));
-assert(/window\.dovahhubSaveChanging = function \(\) \{[\s\S]{0,700}dovahhubTogetherReset[\s\S]{0,400}dovahhubStoryClosed/.test(page), 'the page drops its per-save views');
+assert(preLoad.includes('TellPageSaveChanging();') && newGame.includes('TellPageSaveChanging();'), 'both clear the page');
+assert(newGame.includes('ClearCharacterFileState();') && newGame.includes('++g_characterGeneration;'));
+assert(/window\.dovahhubSaveChanging = function \(epoch\) \{[\s\S]{0,700}dovahhubTogetherReset[\s\S]{0,400}dovahhubStoryClosed/.test(page), 'the page drops its per-save views');
 // The card picture is this playthrough's.
 assert(!main.includes('"card-player.png"') && !story.includes('card-player.png'), 'no shared card picture');
 assert(main.includes('return "card-" + DovahHub::Scrapbook::PlaythroughToken() + ".png";'));

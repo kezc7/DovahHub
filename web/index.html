@@ -13585,8 +13585,19 @@
       if (window.dovahhubStoryClosed) window.dovahhubStoryClosed();
       if (typeof window.dovahhubInputPaused === 'function') window.dovahhubInputPaused(true);
     };
+    // DHUB-192: the save epoch, as DovahHub counts save changes (sent with each one). DovahHubSave.forSave(fn) wraps a
+    // callback for the save that's current now: called after the save has changed, it does nothing.
+    window.dovahhubSaveEpoch = 0;
+    window.DovahHubSave = {
+      epoch: function () { return window.dovahhubSaveEpoch; },
+      forSave: function (fn) {
+        const epoch = window.dovahhubSaveEpoch;
+        return function () { if (window.dovahhubSaveEpoch === epoch) return fn.apply(this, arguments); };
+      }
+    };
     // The page stays loaded across saves: clear the last character's data before the next loads.
-    window.dovahhubSaveChanging = function () {
+    window.dovahhubSaveChanging = function (epoch) {
+      window.dovahhubSaveEpoch = typeof epoch === 'number' && isFinite(epoch) ? epoch : window.dovahhubSaveEpoch + 1;
       forgetImageData('portraits/');  // DHUB-182: the next save's portraits are its own
       // DHUB-178: the Atlas's trail, pins and sessions are the last save's; a save in the same world would show them.
       if (window.dovahhubAtlasReset) window.dovahhubAtlasReset();

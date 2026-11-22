@@ -8,11 +8,10 @@
     std::map<std::string, std::uint32_t> g_wardrobeNaturalHair;  // main thread
 
     // The page drops what it keeps of the last save (Together, Talk, Homes, Family, outfits, the story...).
+    // DHUB-192: with the save epoch, so the page's own callbacks can tell a result for the last save (DovahHubSave.forSave).
     void TellPageSaveChanging()
     {
-        if (g_viewApi && g_viewApi->IsValid(g_view)) {
-            g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubSaveChanging && window.dovahhubSaveChanging();");
-        }
+        EmitToPage("dovahhubSaveChanging", { g_characterGeneration.load() });
     }
 
     void ClearCharacterFileState()

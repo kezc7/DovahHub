@@ -63,11 +63,12 @@
   };
   const changing = window.dovahhubSaveChanging;
   window.dovahhubSaveChanging = function () {
+    const args = arguments;  // DHUB-192: the save epoch goes on to the page's own handler
     for (const request of pending.values()) clearTimeout(request.timer);
     pending.clear();
     document.querySelectorAll('img[data-heraldry-actor]').forEach(function (image) {
       image.dataset.heraldryActor = ''; image.dataset.heraldryToken = ''; clear(image);
     });
-    if (changing) changing();
+    if (changing) changing.apply(this, args);
   };
 })();

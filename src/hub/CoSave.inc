@@ -422,54 +422,10 @@
     // records starts with an empty history.
     void OnCosaveRevert(SKSE::SerializationInterface*)
     {
-        ++g_characterGeneration;
-        {
-            const std::lock_guard lock{ g_saveChoicesMutex };
-            g_saveWardrobe = "{}";
-            g_saveRanks.clear();
-            g_lastGoodChoices.clear();
-        }
-        ++g_obodyPresetRequest;
-        g_saveReady = false;
-        ++g_storyUiRequest;
-        DovahHub::Biography::Revert();
-        RevertTrack();
-        DovahHub::Together::Revert();
-        DovahHub::Scrapbook::Revert();
-        DovahHub::Talk::Revert();
-        DovahHub::Homes::Revert();
-        g_libraryBookReturn.Cancel();
-        DovahHub::Family::Revert();
-        DovahHub::PlayerOutfits::Revert();
-        LoadoutsImpl::Revert();
-        LedgerImpl::Revert();
-        AtlasImpl::Revert();
-        NowImpl::Reset();
-        {
-            const std::lock_guard lock{ g_bestiaryMutex };
-            g_bestiary.clear();
-            g_recordedDeaths.clear();
-            g_bestiaryDropped = 0;
-        }
-        {
-            const std::lock_guard lock{ g_journeyMutex };
-            g_journey.clear();
-            g_journeyDropped = 0;
-        }
-        {
-            const std::lock_guard lock{ g_moduleLibraryMutex };
-            g_moduleLibrary.clear();
-        }
-        {
-            const std::lock_guard lock{ g_seenMutex };
-            g_seenPeople.clear();
-            g_seenNew = 0;
-        }
-        const std::lock_guard lock{ g_encounterMutex };
-        g_encounters.clear();
-        // DHUB-153: the page caches ClearCharacterFileState empties are the game thread's. SKSE may call this on another
-        // thread, so they're left to kPreLoadGame, kPostLoadGame and kNewGame, which clear them on the game thread and
-        // come with every revert.
+        // DHUB-192: every part's revert step is in hub/Lifecycle.inc. DHUB-153: the page caches ClearCharacterFileState
+        // empties are the game thread's; SKSE may call this on another thread, so they're left to the steps before a load,
+        // after it and on a new game, which clear them on the game thread and come with every revert.
+        RunSavePhase(DovahHub::SaveLifecycle::Phase::Revert);
     }
 
     void RefreshSettings(Host::View::ViewHandle view, const char* outcome);

@@ -63,6 +63,7 @@ using DovahHub::Ui;
 #include "JsonRead.h"
 #include "PageBridge.h"
 #include "SafeNumber.h"
+#include "SaveLifecycle.h"
 #include "TrackRecord.h"
 #include "JsonField.h"
 
@@ -502,29 +503,13 @@ namespace
         }
     }
 
+#include "hub/Lifecycle.inc"
+
     void SKSEMessageHandler(SKSE::MessagingInterface::Message* message)
     {
         switch (message->type) {
         case SKSE::MessagingInterface::kPreLoadGame:
-            ++g_obodyPresetRequest;
-            g_saveReady = false;
-            ++g_characterGeneration;
-            WardrobeRestoreBaseOutfits();  // DHUB-145: before the next save's people are read
-            // DHUB-165: a preview still up when the load begins is let go now, leaving the 3D manager to the load screen.
-            if (g_item3DActive.load()) {
-                g_item3DYieldToLoad = true;
-                StopNativeItem3D(true);
-            }
-            RemovePerson(false);
-            ClearCharacterFileState();
-            ResetMcm();  // DHUB-165: no reply or question watch from this save's menus runs in the next
-            TellPageSaveChanging();
-            ++g_storyUiRequest;
-            DovahHub::Biography::SetReady(false);
-            DovahHub::Together::SetReady(false);
-            DovahHub::Scrapbook::SetReady(false);
-            DovahHub::Talk::SetReady(false);
-            DovahHub::Homes::SetReady(false);
+            RunSavePhase(DovahHub::SaveLifecycle::Phase::PreLoad);  // DHUB-192: the steps are in hub/Lifecycle.inc
             break;
         case SKSE::MessagingInterface::kPostPostLoad:
             logger::info("DovahHub: received kPostPostLoad");
@@ -657,52 +642,12 @@ namespace
             }
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
-            // SKSE passes (void*)result (0 or 1), not the address of a bool.
+            // SKSE passes (void*)result (0 or 1), not the address of a bool. The steps after it read it.
             g_saveReady = message->data != nullptr && message->dataLen == sizeof(bool);
-            ClearCharacterFileState();
-            DovahHub::Biography::SetReady(g_saveReady.load());
-            DovahHub::Together::SetReady(g_saveReady.load());
-            DovahHub::Scrapbook::SetReady(g_saveReady.load());
-            DovahHub::Talk::SetReady(g_saveReady.load());
-            DovahHub::Homes::SetReady(g_saveReady.load());
-            if (g_saveReady.load()) DovahHub::Family::OnLoaded();  // DHUB-79: kMsgFamilyChanged {"reason":"load"}
-            if (g_saveReady.load()) DovahHub::GameThread::Defer([]() { DovahHub::GameThread::Note("Journey's load check"); DropBackgroundJourneyQuests(); });
-            if (g_saveReady.load()) LoadoutsImpl::AfterLoad();
-            if (g_saveReady.load()) LedgerImpl::AfterLoad();
-            if (g_saveReady.load()) AtlasImpl::AfterLoad();
-            ShowServedFolderWarning();
-            ResetMcm();
-            ResetLootHistory("save loaded");
-            WardrobeOnGameLoad();
-            ResetMuseumLists();
-            ClearDescriptionCache();
-            ClearMapMarkerCache();
-            ClearPeopleActorCache();
+            RunSavePhase(DovahHub::SaveLifecycle::Phase::PostLoad);  // DHUB-192
             break;
         case SKSE::MessagingInterface::kNewGame:
-            g_saveReady = true;
-            ++g_characterGeneration;
-            WardrobeRestoreBaseOutfits();  // DHUB-145: no kPreLoadGame comes before a new game
-            ClearCharacterFileState();
-            // No kPreLoadGame comes before a new game: the page forgets the last character here.
-            TellPageSaveChanging();
-            DovahHub::Biography::SetReady(true);
-            DovahHub::Together::SetReady(true);
-            DovahHub::Scrapbook::SetReady(true);
-            DovahHub::Talk::SetReady(true);
-            DovahHub::Homes::SetReady(true);
-            DovahHub::Family::OnLoaded();  // DHUB-79: a new game's family is empty; modules hear {"reason":"load"}
-            LoadoutsImpl::AfterLoad();
-            LedgerImpl::AfterLoad();
-            AtlasImpl::AfterLoad();
-            ShowServedFolderWarning();
-            ResetMcm();
-            ResetLootHistory("new game");
-            WardrobeOnGameLoad();
-            ResetMuseumLists();
-            ClearDescriptionCache();
-            ClearMapMarkerCache();
-            ClearPeopleActorCache();
+            RunSavePhase(DovahHub::SaveLifecycle::Phase::NewGame);  // DHUB-192: no kPreLoadGame comes before a new game
             break;
         default:
             break;
@@ -746,6 +691,7 @@ extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_s
         } catch (...) {
         }
     });
+    RegisterSaveLifecycle();  // DHUB-192: before SKSE can send a save message or call the co-save
     CarryOverFromWayframe();
     logger::info("DovahHub: SKSE initialized");
     InstallLockTracer();

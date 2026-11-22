@@ -1,0 +1,67 @@
+// DHUB-192: src/SaveLifecycle.h runs each phase's steps by their own order, refuses two steps at one place, keeps going
+// past a step that throws, and drops work queued for a save once another has begun.
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+// Always on, whatever the build defines: a failed check prints its line and exits 1.
+#define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "FAILED line %d: %s\n", __LINE__, #x); std::exit(1); } } while (0)
+#include "SaveLifecycle.h"
+
+using namespace DovahHub::SaveLifecycle;
+
+int main()
+{
+    Registry r;
+    std::vector<std::string> ran;
+    const auto note = [&ran](const char* a_what) { return [&ran, a_what]() { ran.push_back(a_what); }; };
+
+    // The same two parts in opposite orders in two phases, as before a load and after it.
+    CHECK(r.Add("wardrobe", "originals back", Phase::PreLoad, 40, note("wardrobe pre")));
+    CHECK(r.Add("page", "caches cleared", Phase::PreLoad, 70, note("caches pre")));
+    CHECK(r.Add("page", "caches cleared", Phase::PostLoad, 20, note("caches post")));
+    CHECK(r.Add("wardrobe", "on load", Phase::PostLoad, 160, note("wardrobe post")));
+    CHECK(!r.Add("other", "same place", Phase::PreLoad, 40, note("x")));  // a place is taken once
+    CHECK(r.Add("other", "same order, other phase", Phase::Revert, 40, note("revert")));
+    CHECK(r.Size() == 5);
+
+    CHECK(r.Run(Phase::PreLoad) == 0);
+    CHECK((ran == std::vector<std::string>{ "wardrobe pre", "caches pre" }));
+    ran.clear();
+    CHECK(r.Run(Phase::PostLoad) == 0);
+    CHECK((ran == std::vector<std::string>{ "caches post", "wardrobe post" }));
+    ran.clear();
+    CHECK(r.Run(Phase::NewGame) == 0);
+    CHECK(ran.empty());
+
+    CHECK((r.Plan(Phase::PreLoad) == std::vector<std::string>{ "wardrobe: originals back", "page: caches cleared" }));
+    CHECK(r.Has("wardrobe", Phase::PostLoad));
+    CHECK(!r.Has("wardrobe", Phase::Revert));
+
+    // A step that throws is skipped and the rest run.
+    CHECK(r.Add("bad", "throws", Phase::Revert, 10, []() { throw std::runtime_error("broken"); }));
+    ran.clear();
+    CHECK(r.Run(Phase::Revert) == 1);
+    CHECK((ran == std::vector<std::string>{ "revert" }));
+
+    // The epoch: work queued for one save does nothing once another has begun.
+    int done = 0;
+    auto first = r.ForSave([&done]() { ++done; });
+    first();
+    CHECK(done == 1);
+    auto stale = r.ForSave([&done]() { ++done; });
+    ++r.Epoch();
+    stale();
+    CHECK(done == 1);
+    auto fresh = r.ForSave([&done]() { ++done; });
+    fresh();
+    CHECK(done == 2);
+
+    // The shared registry is one object.
+    CHECK(&Lifecycle() == &Lifecycle());
+
+    std::puts("PASS save lifecycle: each phase runs in its own order, places taken once, a throwing step skipped, stale work dropped");
+    return 0;
+}
