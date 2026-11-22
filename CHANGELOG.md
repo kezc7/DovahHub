@@ -1,3 +1,8 @@
+# 0.99.20-beta
+Release candidate. Everything in 0.99.19-beta, and what happens when a save changes now lives in one place. Nothing should look or play differently:
+- Every step DovahHub takes before a load, after it, on a new game and when the save data is reset runs from one list, in the same order as before. A step that fails is written to DovahHub.log and the rest still run, so one fault can no longer leave the last save's data behind.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.19-beta
 Release candidate. Everything in 0.99.18-beta, and the edge between DovahHub and the outside made safe in one place. Nothing should look or play differently:
 - A number the game or a mod breaks (a modded value that isn't a number) shows as 0 on Collections, Bestiary, Journey, Loot and the crafting pages, instead of stopping the whole page update.
