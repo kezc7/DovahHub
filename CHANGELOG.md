@@ -1,3 +1,8 @@
+# 0.99.23-beta
+Release candidate. Everything in 0.99.22-beta, and the first step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- What the game knows about a person (whether you've talked, their relationship and faction titles, their hold) is now its own part of the plugin, unchanged.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.22-beta
 Release candidate. Everything in 0.99.21-beta, and every dialog, list and picker on the page follows one set of rules:
 - Escape closes only what opened last. A dropdown opened inside a dialog closes first and the dialog stays; the game's own question still waits for one of its buttons.
