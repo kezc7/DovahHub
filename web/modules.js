@@ -191,17 +191,10 @@
         resolve(answer);
       };
       openConfirm = done;
-      // DHUB-181: Escape is Cancel, as B is.
-      const onKey = function (event) {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        done(false);
-      };
-      window.addEventListener('keydown', onKey, true);
-      const stopKeys = function () { window.removeEventListener('keydown', onKey, true); };
+      // DHUB-181: Escape is Cancel, as B is. DHUB-194: as the top overlay; closing DovahHub cancels it too.
+      const pop = window.DovahHubOverlays ? window.DovahHubOverlays.push({ name: 'module confirm', close: function () { done(false); }, closeOnHubClose: true }) : function () {};
       const answered = done;
-      done = function (answer) { stopKeys(); answered(answer); };
+      done = function (answer) { pop(); answered(answer); };
       openConfirm = done;
       yes.addEventListener('click', function () { done(true); });
       no.addEventListener('click', function () { done(false); });
@@ -787,6 +780,8 @@
       const gone = new MutationObserver(function () { if (!wrap.isConnected) finish(); });
       gone.observe(document.body, { childList: true, subtree: true });
       keyCaptures.add(cancelCapture);
+      // DHUB-194: an overlay that keeps its own keys (Escape ends it there); closing DovahHub ends it.
+      const popOverlay = window.DovahHubOverlays ? window.DovahHubOverlays.push({ name: 'key capture', escape: 'own', close: function () { cancelCapture(); }, closeOnHubClose: true }) : function () {};
       let padStop = null;
       if (allow !== 'keyboard' && window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
         let modifier = '';
@@ -810,6 +805,7 @@
         window.removeEventListener('keyup', onKeyUp, true);
         gone.disconnect();
         if (padStop) padStop();
+        popOverlay();
       };
     };
     const cancelCapture = function () { if (stop) finish(); };

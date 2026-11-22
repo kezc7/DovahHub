@@ -37,6 +37,7 @@
     if (!list) return;
     const current = list;
     list = null;
+    if (current.pop) current.pop();
     if (current.dispose) current.dispose({ restore: !!refocus });  // DHUB-167: no snap back when it closed by itself
     current.menu.remove();
     current.owner.classList.remove('is-open');
@@ -106,7 +107,9 @@
     owner.classList.add('is-open');
     owner.setAttribute('aria-expanded', 'true');
     place(menu, owner);
-    list = { menu: menu, owner: owner, dispose: null, onClose: settings.onClose };
+    list = { menu: menu, owner: owner, dispose: null, onClose: settings.onClose, pop: null };
+    // DHUB-194: an overlay that keeps its own keys (Escape closes it there); closing DovahHub closes it.
+    if (window.DovahHubOverlays) list.pop = window.DovahHubOverlays.push({ name: 'dropdown', escape: 'own', close: function () { close(false); }, closeOnHubClose: true });
     start = start || options()[0] || null;
     // The pad runs the list: its own navigation scope, B back to the owner.
     if (window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {

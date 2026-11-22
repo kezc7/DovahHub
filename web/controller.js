@@ -18,6 +18,80 @@
    [role=tab] on LB / RB, and scroll with the right stick. */
 (function (global) {
   'use strict';
+
+  // ---------- DHUB-194: the overlays above the page ----------
+  // Every dialog, list, picker and key capture is an overlay. The last one opened is on top, and Escape goes to it alone:
+  // it closes ('close'), is held while the overlay waits for one of its own buttons ('block'), or is left to the overlay's
+  // own key handling ('own': a dropdown's list, a key capture). Closing DovahHub closes each overlay that asks for it, top
+  // first, and a tab switch does the same for those that ask. B stays with each overlay's navigation scope below.
+  //
+  //   DovahHubOverlays.register({ name, root, escape, close, closeOnHubClose, closeOnTabSwitch })
+  //       an overlay that is an element shown and hidden with its hidden attribute: open while it's shown
+  //   const pop = DovahHubOverlays.push({ name, escape, close, closeOnHubClose, closeOnTabSwitch })
+  //       one made while it's open (a list, a confirm box): pop() when it goes
+  //   DovahHubOverlays.top(), .list(), .closeAll(reason), .closeForTab()
+  // Defined before the host check below, so it is the same whichever host provides the pad.
+  if (!global.DovahHubOverlays) {
+    var overlays = [];  // open, oldest first
+    var openSerial = 0;
+    var entry = function (spec) {
+      return {
+        name: String(spec.name || 'overlay'),
+        escape: spec.escape === 'block' || spec.escape === 'own' ? spec.escape : 'close',
+        close: typeof spec.close === 'function' ? spec.close : function () {},
+        closeOnHubClose: !!spec.closeOnHubClose,
+        closeOnTabSwitch: !!spec.closeOnTabSwitch,
+        serial: 0
+      };
+    };
+    var add = function (item) {
+      if (overlays.indexOf(item) >= 0) return;
+      item.serial = ++openSerial;
+      overlays.push(item);
+    };
+    var remove = function (item) {
+      var at = overlays.indexOf(item);
+      if (at >= 0) overlays.splice(at, 1);
+    };
+    var closeWhere = function (test, reason) {
+      overlays.slice().reverse().forEach(function (item) {
+        if (!test(item) || overlays.indexOf(item) < 0) return;
+        try { item.close(reason); } catch (error) { if (global.console) console.error('DovahHub: closing ' + item.name + ' failed', error); }
+        remove(item);
+      });
+    };
+    global.DovahHubOverlays = {
+      register: function (spec) {
+        if (!spec || !spec.root) throw new TypeError('An overlay root is required');
+        var item = entry(spec), root = spec.root;
+        var sync = function () { if (root.hidden || !root.isConnected) remove(item); else add(item); };
+        new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['hidden'] });
+        sync();
+        return item;
+      },
+      push: function (spec) {
+        var item = entry(spec || {});
+        add(item);
+        return function pop() { remove(item); };
+      },
+      top: function () { return overlays.length ? overlays[overlays.length - 1].name : ''; },
+      list: function () { return overlays.map(function (item) { return item.name; }); },
+      closeAll: function (reason) { closeWhere(function (item) { return item.closeOnHubClose; }, reason || 'hub'); },
+      closeForTab: function () { closeWhere(function (item) { return item.closeOnTabSwitch; }, 'tab'); }
+    };
+    // On window in the capture phase, ahead of every page listener: Escape is the top overlay's alone.
+    global.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !overlays.length) return;
+      var item = overlays[overlays.length - 1];
+      if (item.escape === 'own') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (item.escape === 'block') return;
+      try { item.close('escape'); } catch (error) { if (global.console) console.error('DovahHub: closing ' + item.name + ' failed', error); }
+      remove(item);
+    }, true);
+  }
+
   if (global.MeridianInput) return;  // a host that provides it (Meridian UI)
 
   // A host whose pages have no working gamepad (Magelight; its engine has the API but never a pad):

@@ -3819,12 +3819,8 @@
     function cancelCharge() { chargeFor = null; closeChargePicker(); }
     document.getElementById('charge-cancel').addEventListener('click', cancelCharge);
     chargePicker.addEventListener('click', function (event) { if (event.target === chargePicker) cancelCharge(); });
-    document.addEventListener('keydown', function (event) {
-      if (!chargeOpen() || event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      cancelCharge();
-    }, true);
+    // DHUB-194: Escape cancels it when it's the top overlay.
+    if (window.DovahHubOverlays) window.DovahHubOverlays.register({ name: 'soul gem picker', root: chargePicker, close: cancelCharge });
 
     window.dovahhubSetItemDetail = function (detail) {
       if (!detail || typeof detail.formId !== 'string') return;
@@ -9400,12 +9396,8 @@
 
     document.getElementById('wheel-close').addEventListener('click', closeWheelEditor);
     wheelEditor.addEventListener('click', function (event) { if (event.target === wheelEditor) closeWheelEditor(); });
-    document.addEventListener('keydown', function (event) {
-      if (!wheelOpen() || event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      closeWheelEditor();
-    }, true);
+    // DHUB-194: Escape closes it when it's the top overlay.
+    if (window.DovahHubOverlays) window.DovahHubOverlays.register({ name: 'wheel editor', root: wheelEditor, close: closeWheelEditor });
 
     window.dovahhubSetPeople = function (payload) {
       // DHUB-182: a fresh list may carry a new picture under an old name (a portrait set from a file): ask again.
@@ -10040,12 +10032,8 @@
       renderRankOrder('rank-order-reset');
       moveHighlight(document.getElementById('rank-order-reset'));
     });
-    document.addEventListener('keydown', function (event) {
-      if (!rankOrderOpen() || event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      closeRankOrder();
-    }, true);
+    // DHUB-194: Escape closes it when it's the top overlay.
+    if (window.DovahHubOverlays) window.DovahHubOverlays.register({ name: 'rank order', root: rankOrderDialog, close: closeRankOrder });
 
     function renderRelationshipList() {
       renderCustomRankChips();
@@ -11966,12 +11954,9 @@
     const gameQuestion = document.getElementById('game-question');
     const gameQuestionText = document.getElementById('game-question-text');
     const gameQuestionButtons = document.getElementById('game-question-buttons');
-    // DHUB-181: Escape doesn't act behind the game's question (it waits for one of its buttons).
-    document.addEventListener('keydown', function (event) {
-      if (gameQuestion.hidden || event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }, true);
+    // DHUB-181: Escape doesn't act behind the game's question (it waits for one of its buttons). DHUB-194: an overlay that
+    // holds Escape while it's on top.
+    if (window.DovahHubOverlays) window.DovahHubOverlays.register({ name: 'game question', root: gameQuestion, escape: 'block' });
     window.dovahhubGameQuestion = function (question) {
       if (!question) {
         gameQuestion.hidden = true;
@@ -12601,23 +12586,19 @@
 
     document.getElementById('mod-dialog-cancel').addEventListener('click', closeModDialog);
     modDialog.addEventListener('click', function (event) { if (event.target === modDialog) closeModDialog(); });
+    // DHUB-194: Escape closes it when it's the top overlay; a key option takes every other key.
+    if (window.DovahHubOverlays) window.DovahHubOverlays.register({ name: 'mod dialog', root: modDialog, close: closeModDialog });
     document.addEventListener('keydown', function (event) {
       if (!modDialogOpen()) return;
       if (modDialogState && modDialogState.kind === 'key') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (event.key === 'Escape') { closeModDialog(); return; }
         const code = DX_KEYS[event.code];
         if (code) {
           sendModAction({ index: modDialogState.index, action: 'key', value: code });
           closeModDialog();
         }
         return;
-      }
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        closeModDialog();
       }
     }, true);
 
@@ -13571,9 +13552,9 @@
     window.dovahhubSetModules = applyModules;
 
     window.dovahhubClosed = function () {
-      if (window.dovahhubCloseDropdown) window.dovahhubCloseDropdown();  // DHUB-167: none left open behind a close
-      if (window.dovahhubCancelKeyCaptures) window.dovahhubCancelKeyCaptures();  // nor a key capture
-      if (window.dovahhubCancelModuleConfirm) window.dovahhubCancelModuleConfirm();  // DHUB-181: nor a module's question
+      // DHUB-167 and DHUB-181: no dropdown, key capture or module question left open behind a close. DHUB-194: each is
+      // an overlay that asks to close with DovahHub, closed here top first.
+      if (window.DovahHubOverlays) window.DovahHubOverlays.closeAll('hub');
       stopModuleActorPreview();
       if (window.dovahhubTogetherReset) window.dovahhubTogetherReset();
       if (window.dovahhubTalkReset) window.dovahhubTalkReset();

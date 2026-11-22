@@ -182,17 +182,12 @@
     ctx.textAlign = 'left';
   }
 
-  // DHUB-181: while open, the card has the controller (B closes it) and Escape closes it.
+  // DHUB-181: while open, the card has the controller (B closes it). DHUB-194: an overlay, so Escape closes it when it's on
+  // top (DovahHubOverlays); the page closes it with DovahHub (dovahhubCardClosed).
   let disposeScope = null;
-  const onKey = function (event) {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    close();
-  };
+  if (window.DovahHubOverlays) window.DovahHubOverlays.register({ name: 'card', root: modal, close: function () { close(); } });
   function open() {
     modal.hidden = false;
-    window.addEventListener('keydown', onKey, true);
     if (!disposeScope && window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
       disposeScope = window.MeridianInput.attachNavigation({ root: modal, initialFocus: $('card-save'), onBack: function () { close(); return true; } });
     }
@@ -212,7 +207,6 @@
   function close() {
     modal.hidden = true;
     clearTimeout(pictureTimer);
-    window.removeEventListener('keydown', onKey, true);
     if (disposeScope) { const dispose = disposeScope; disposeScope = null; dispose(); }
   }
 
