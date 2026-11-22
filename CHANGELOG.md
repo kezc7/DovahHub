@@ -1,3 +1,16 @@
+# 0.99.18-beta
+Release candidate for the public beta. Everything in 0.99.17-beta, and a full pass over crashes, save data, web access and the controller:
+- Wardrobe outfits no longer carry over onto people in the next save or a new game; each load puts the game's own outfits back first. A wardrobe change asked for while a save is loading is refused (the page says to wait) instead of landing in the wrong save or emptying the saved wardrobe.
+- Fewer ways to crash: creature previews that fail part-way are kept instead of freed while the game still uses their parts; the MCM page waits for a message box on the game's own thread; a mod's setting of the wrong type, a bad number, or text in an older Windows encoding no longer takes the game down; enchanting, MCM lists, wheels, long Atlas trails and big Story records are all checked; item previews leave the game's 3D alone under a loading screen.
+- Add-ons: one that unregisters is never called again mid-call; DovahMenu learns DovahHub's host and hotkey once they're known; a remote add-on call always gets an answer, and carries the language.
+- Loadouts keep a shield's or torch's enchantment and temper, and offer them only for the left hand. Trading and gifts refuse a negative count. Dismiss, Wardrobe, People and Homes use the same party check as Companions.
+- Web access: large or malformed requests are refused before they are read; turning it off no longer pauses the game; served files stay inside the page folder; a browser on this PC is no longer treated as a phone for add-on calls; settings for phones can't bring back a revoked device. A device paired before 0.99 pairs again with the code. Pictures and add-on pages are read a few at a time, however many a page asks for.
+- Controller: focus comes back to the right place after a dropdown, dropdowns close with DovahHub, the triggers have a small dead zone, key capture can't be stolen by another control, and dialogs, the card and confirm boxes hold the controller while open.
+- A remade portrait shows at once. Dropdowns keep their style. The browser's connection banner shows before the page has loaded, and stops retrying when refused.
+- DovahHub.ini is written in one step, so a crash mid-save leaves the last good settings.
+- Settings > Integrations > OStim says what the switch does: it counts encounters on Relationships and never changes anyone's rank (all ten languages).
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.17-beta
 Release candidate for the public beta. Everything in 0.99.16-beta, and:
 - The debug file (DovahHub.pdb) still ships, so a crash log can name the functions it went through, but neither it nor DovahHub.dll names a folder on the machine that built them any more. The log lines that give a source file now show it as \src\DovahHub\..., and the DLL finds its debug file beside it by name. Nothing changes in the game.
