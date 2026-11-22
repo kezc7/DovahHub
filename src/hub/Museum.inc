@@ -323,8 +323,9 @@
     void OnWebMuseumPage(const char* a_payload)
     {
         logger::info("DovahHub: museum page request received: {}", a_payload ? a_payload : "");
-        const auto send = static_cast<std::uint32_t>(ExtractJsonNumberField(a_payload, "send").value_or(0.0));
-        const auto page = static_cast<std::size_t>((std::max)(0.0, ExtractJsonNumberField(a_payload, "page").value_or(0.0)));
+        // DHUB-191: clamped, as a negative or huge number cast to an unsigned type is undefined.
+        const auto send = DovahHub::SafeNumber::ToInt<std::uint32_t>(ExtractJsonNumberField(a_payload, "send").value_or(0.0));
+        const auto page = DovahHub::SafeNumber::ToInt<std::size_t>(ExtractJsonNumberField(a_payload, "page").value_or(0.0));
         DovahHub::GameThread::Defer([send, page]() {
             if (send != g_museumSend || page >= g_museumPages.size() || !g_viewApi || !g_viewApi->IsValid(g_museumView)) {
                 logger::info("DovahHub: museum page {} of send {} not sent (current send {}, {} page(s))", page + 1, send, g_museumSend, g_museumPages.size());
@@ -416,11 +417,10 @@
         return plugin + "|" + HexFormId(form->GetLocalFormID());
     }
 
+    // DHUB-191: "0" for a value that isn't finite; std::to_chars wrote nan or inf, which broke the whole script.
     std::string FormatRecordValue(float value)
     {
-        char buffer[32]{};
-        const auto [end, error] = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::general, 6);
-        return error == std::errc{} ? std::string(buffer, end) : std::string("0");
+        return DovahHub::SafeNumber::Text(value);
     }
 
     // Equipment slot a weapon or armour piece competes for, using Loot's "best held" classes

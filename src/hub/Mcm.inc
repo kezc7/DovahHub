@@ -51,10 +51,11 @@
             done(std::move(a_done))
         {}
 
+        // DHUB-191: the script engine calls this; a throw is logged instead of reaching it.
         void operator()(RE::BSScript::Variable) override
         {
             if (done) {
-                done();
+                DovahHub::Boundary::Run("an MCM page's reply", [this]() { done(); });
             }
         }
 
@@ -636,13 +637,13 @@
             } else if (action == "slider") {
                 started = CallMcm(object, "SetSliderValue", thenRefresh, static_cast<float>(value));
             } else if (action == "menu") {
-                started = CallMcm(object, "SetMenuIndex", thenRefresh, static_cast<std::int32_t>(value));
+                started = CallMcm(object, "SetMenuIndex", thenRefresh, DovahHub::SafeNumber::ToInt<std::int32_t>(value));
             } else if (action == "color") {
-                started = CallMcm(object, "SetColorValue", thenRefresh, static_cast<std::int32_t>(value));
+                started = CallMcm(object, "SetColorValue", thenRefresh, DovahHub::SafeNumber::ToInt<std::int32_t>(value));
             } else if (action == "input") {
                 started = CallMcm(object, "SetInputText", thenRefresh, RE::BSFixedString(text));
             } else if (action == "key") {
-                started = CallMcm(object, "RemapKey", thenRefresh, static_cast<std::int32_t>(index), static_cast<std::int32_t>(value),
+                started = CallMcm(object, "RemapKey", thenRefresh, static_cast<std::int32_t>(index), DovahHub::SafeNumber::ToInt<std::int32_t>(value),
                                   RE::BSFixedString(""), RE::BSFixedString(""));
             } else if (action == "open") {
                 const char* function = kind == "slider" ? "RequestSliderDialogData" : kind == "menu" ? "RequestMenuDialogData" :

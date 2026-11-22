@@ -36,7 +36,7 @@
     std::int32_t BarterUnitPrice(std::int32_t a_value, bool a_vendor, const BarterNumbers& a_numbers)
     {
         const double price = a_vendor ? (std::max)(1.0, a_value * a_numbers.buyMult) : a_value * a_numbers.sellMult;
-        return static_cast<std::int32_t>(std::floor(price + 0.5));
+        return DovahHub::SafeNumber::ToInt<std::int32_t>(std::floor(price + 0.5));  // DHUB-191: a modded multiplier can be NaN
     }
 
     bool IsVendorEntry(RE::ItemList::Item* a_item)

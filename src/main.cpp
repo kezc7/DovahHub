@@ -61,6 +61,8 @@ using DovahHub::Ui;
 #include "third_party/miniz/miniz.h"
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
+#include "PageBridge.h"
+#include "SafeNumber.h"
 #include "TrackRecord.h"
 #include "JsonField.h"
 
@@ -531,7 +533,9 @@ namespace
                 const bool connected = SKSE::GetMessagingInterface()->RegisterListener("DovahHeraldry", [](SKSE::MessagingInterface::Message* message) {
                     if (message && message->type == DOVAHHERALDRY_API::kMsgArmsChanged) {
                         // The pictures, and the Family page's gallery (DHUB-110): someone just given arms appears.
-                        DovahHub::Core::RunScript("window.dovahhubRefreshArms && window.dovahhubRefreshArms(); window.dovahhubFamilyGalleryRefresh && window.dovahhubFamilyGalleryRefresh();");
+                        DovahHub::Boundary::Run("a DovahHeraldry message", []() {  // DHUB-191
+                            DovahHub::Core::RunScript("window.dovahhubRefreshArms && window.dovahhubRefreshArms(); window.dovahhubFamilyGalleryRefresh && window.dovahhubFamilyGalleryRefresh();");
+                        });
                     }
                 });
                 logger::info("DovahHub: coat of arms updates from DovahHeraldry {}", connected ? "connected" : "unavailable");
@@ -735,6 +739,13 @@ extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_s
     logger::info("DovahHub: plugin load");
     // The game-thread pump, before anything queues game work. The suite's other mods use it too.
     DovahGameThread::Install("DovahHub", true);
+    // DHUB-191: what a callback from outside threw, and where, instead of the game ending.
+    DovahHub::Boundary::SetLog([](const char* a_where, const char* a_what) noexcept {
+        try {
+            logger::error("DovahHub: {} failed and was skipped{}{}", a_where ? a_where : "a callback", a_what ? ": " : "", a_what ? a_what : "");
+        } catch (...) {
+        }
+    });
     CarryOverFromWayframe();
     logger::info("DovahHub: SKSE initialized");
     InstallLockTracer();
@@ -745,7 +756,9 @@ extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_s
         return false;
     }
 
-    const bool listenerRegistered = messaging->RegisterListener("SKSE", SKSEMessageHandler);
+    const bool listenerRegistered = messaging->RegisterListener("SKSE", [](SKSE::MessagingInterface::Message* a_message) {
+        DovahHub::Boundary::Run("an SKSE message", [a_message]() { SKSEMessageHandler(a_message); });  // DHUB-191
+    });
     logger::info("DovahHub: SKSE message listener registration ({})",
                  listenerRegistered ? "true" : "false");
     if (!listenerRegistered) {
@@ -756,9 +769,16 @@ extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_s
     // Per-character history lives in the SKSE co-save.
     if (const auto* serialization = SKSE::GetSerializationInterface()) {
         serialization->SetUniqueID(kCosaveId);
-        serialization->SetSaveCallback(OnCosaveSave);
-        serialization->SetLoadCallback(OnCosaveLoad);
-        serialization->SetRevertCallback(OnCosaveRevert);
+        // DHUB-191: each through Boundary, so a throw while saving or loading is logged instead of ending the game.
+        serialization->SetSaveCallback([](SKSE::SerializationInterface* a_intfc) {
+            DovahHub::Boundary::Run("the co-save save", [a_intfc]() { OnCosaveSave(a_intfc); });
+        });
+        serialization->SetLoadCallback([](SKSE::SerializationInterface* a_intfc) {
+            DovahHub::Boundary::Run("the co-save load", [a_intfc]() { OnCosaveLoad(a_intfc); });
+        });
+        serialization->SetRevertCallback([](SKSE::SerializationInterface* a_intfc) {
+            DovahHub::Boundary::Run("the co-save revert", [a_intfc]() { OnCosaveRevert(a_intfc); });
+        });
         logger::info("DovahHub: co-save callbacks registered");
     } else {
         logger::error("DovahHub: SKSE serialization unavailable; the Bestiary will not be saved");

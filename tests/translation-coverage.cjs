@@ -282,6 +282,13 @@ function withoutQuietCalls(source) {
     }
     for (let k = m.index; k < j; k++) if (chars[k] !== '\n') chars[k] = ' ';
   }
+  // DHUB-191: Boundary::Run and Boundary::Value name their place for the log only; just that first string is blanked, so
+  // the body after it is still checked.
+  const label = /\bBoundary::(?:Run|Value)\(\s*"(?:[^"\\]|\\.)*"/g;
+  while ((m = label.exec(source))) {
+    const open = m.index + m[0].indexOf('"');
+    for (let k = open + 1; k < m.index + m[0].length - 1; k++) chars[k] = ' ';
+  }
   return chars.join('');
 }
 function cppStrings(source) {

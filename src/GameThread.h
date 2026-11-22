@@ -8,6 +8,7 @@
 // for the next frame, so nothing chains within one. Work that waits for the game tries again through After,
 // whose wait is on a thread of its own.
 #include "api/DovahGameThread.h"
+#include "Boundary.h"
 
 #include <atomic>
 #include <chrono>
@@ -66,7 +67,8 @@ namespace DovahHub::GameThread
     inline void Run(std::function<void()> a_work, std::uint32_t a_fallback = 0, std::source_location a_where = std::source_location::current())
     {
         if (Here(a_fallback)) {
-            a_work();
+            // DHUB-191: caught here as the pump catches queued work, so a throw doesn't reach whoever called in.
+            Boundary::Run(Place(a_where), a_work);
             return;
         }
         Defer(std::move(a_work), a_fallback, a_where);

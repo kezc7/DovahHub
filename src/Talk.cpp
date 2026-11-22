@@ -242,7 +242,10 @@ namespace DovahHub::Talk
             CHRONICLE_API::SubscribeDesc desc{};
             desc.size = sizeof(desc);
             desc.channels = "npc";
-            desc.onMessage = &OnChronicleLine;
+            // DHUB-191: through Boundary, so a throw while reading a line is logged and Chronicle carries on.
+            desc.onMessage = [](const CHRONICLE_API::Message* a_message, void* a_user) {
+                DovahHub::Boundary::Run("a Chronicle line", [=]() { OnChronicleLine(a_message, a_user); });
+            };
             const auto result = chat->Subscribe(&desc, &chronicle);
             if (result == CHRONICLE_API::Result::Ok) {
                 logger::info("DovahHub: What they told you takes its lines from Chronicle {}", chat->hostVersion ? chat->hostVersion : "");

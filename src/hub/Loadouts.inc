@@ -573,7 +573,14 @@
             return "dovahicons:" + DovahHub::IconKey::VariantId(model->GetModel(), alts);
         }
 
+        // DHUB-191: DovahWheel calls these two; a throw is logged and never reaches DovahWheel.
+        void WheelUseBody(void* a_user);
         void WheelUse(const char*, void* a_user)
+        {
+            DovahHub::Boundary::Run("a loadout from DovahWheel", [a_user]() { WheelUseBody(a_user); });
+        }
+
+        void WheelUseBody(void* a_user)
         {
             const auto id = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(a_user));
             Loadout loadout;
@@ -592,9 +599,11 @@
 
         bool WheelAvailable(void* a_user)
         {
-            const auto id = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(a_user));
-            const std::lock_guard lock{ mutex };
-            return !working && Find(state, id) != nullptr;
+            return DovahHub::Boundary::Value("DovahWheel's loadout check", false, [a_user]() {
+                const auto id = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(a_user));
+                const std::lock_guard lock{ mutex };
+                return !working && Find(state, id) != nullptr;
+            });
         }
 
         void SyncWheel()

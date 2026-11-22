@@ -748,12 +748,14 @@
                      a_formId, object->GetName(), extra ? "yes" : "no",
                      manager->itemPos.x, manager->itemPos.y, manager->itemPos.z, manager->itemScale,
                      manager->GetRuntimeData().loadedModels.size());
-        if (g_viewApi && g_viewApi->IsValid(g_view)) {
-            const std::string script = std::format(
-                "window.dovahhubItem3DPose && window.dovahhubItem3DPose({{\"x\":{:.2f},\"y\":{:.2f},\"z\":{:.2f},\"scale\":{:.3f}}});",
-                manager->itemPos.x, manager->itemPos.y, manager->itemPos.z, manager->itemScale);
-            g_viewApi->ExecuteJavaScript(g_view, script.c_str());
-        }
+        // DHUB-191: through EmitToPage, so a broken pose arrives as null instead of nan breaking the script.
+        using DovahHub::SafeNumber::Rounded;
+        const double nan = std::numeric_limits<double>::quiet_NaN();
+        const auto pose = [&](float a_value, int a_places) {
+            return std::isfinite(a_value) ? nlohmann::json(Rounded(a_value, a_places)) : nlohmann::json(nan);
+        };
+        EmitToPage("dovahhubItem3DPose", { nlohmann::json{ { "x", pose(manager->itemPos.x, 2) }, { "y", pose(manager->itemPos.y, 2) },
+                                                           { "z", pose(manager->itemPos.z, 2) }, { "scale", pose(manager->itemScale, 3) } } });
     }
 
     // The page's panel colour for the backdrop, as r, g, b out of 255.

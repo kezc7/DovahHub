@@ -9,7 +9,7 @@ assert(links.includes('Core::CoreRouteAvailable(route) && !Modules::Modules().Fi
 assert(links.includes('const std::string entryId = "DovahHub." + route;') && links.includes('desc.onOpen = &OpenModuleFromMenu;'), 'DovahHub.<route>, opened as module children are');
 assert(links.includes('g_menu.api->SetText(found->second.entry, name.c_str(), description.c_str(), nullptr);'), 'an existing child is renamed, not added twice');
 assert(links.includes('g_menu.api->Unregister(it->second.entry);'), 'a tab that went away loses its child');
-assert(/OpenModuleFromMenu[\s\S]{0,200}ApiOpenTab\(id->c_str\(\)\)/.test(host) && /Core::CoreRouteAvailable\(core\)\)\s*\{\s*route = core;/.test(host), 'OpenTab opens a core tab by its route');
+assert(/OpenModuleFromMenu[\s\S]{0,300}ApiOpenTab\(id->c_str\(\)\)/.test(host) && /Core::CoreRouteAvailable\(core\)\)\s*\{\s*route = core;/.test(host), 'OpenTab opens a core tab by its route');
 assert(host.includes('logger::info("DovahHub: DovahMenu lists {} DovahHub tabs under DovahHub ({} new)"'));
 assert(/void ConnectDovahMenu\(\)[\s\S]{0,1600}SyncMenu\(\);\s*SyncLinks\(\);/.test(host), 'also once DovahMenu answers after the page sent its tabs');
 assert(host.includes('desc.description = g_menu.hubDescription.c_str();') && host.includes('UiText::Fill(g_menu.tabDescription, { module.tab })'), 'texts from the page, English until then');

@@ -147,18 +147,21 @@ namespace DovahHub::ModuleHost
                                          DOVAHMENU_API::Framework::Other;
         }
 
+        // DHUB-191: DovahMenu calls these two; a throw is logged instead of leaving into DovahMenu.
         void OpenHubFromMenu(void*)
         {
-            Core::OpenHub();
+            DovahHub::Boundary::Run("opening DovahHub from DovahMenu", []() { Core::OpenHub(); });
         }
 
         Result ApiOpenTab(const char* a_id);
 
         void OpenModuleFromMenu(void* a_user)
         {
-            const auto* id = static_cast<const std::string*>(a_user);
-            const auto result = ApiOpenTab(id->c_str());
-            logger::info("DovahHub: DovahMenu opened DovahHub on {} ({})", *id, ResultName(result));
+            DovahHub::Boundary::Run("opening a DovahHub tab from DovahMenu", [a_user]() {
+                const auto* id = static_cast<const std::string*>(a_user);
+                const auto result = ApiOpenTab(id->c_str());
+                logger::info("DovahHub: DovahMenu opened DovahHub on {} ({})", *id, ResultName(result));
+            });
         }
 
         // Game thread: one DovahMenu entry per module tab, added and removed with the modules.
@@ -826,9 +829,11 @@ namespace DovahHub::ModuleHost
                 }
                 std::thread([handle, id]() {
                     std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-                    const auto json = Dump(Json{ { "pushed", true }, { "module", id }, { "from", "a worker thread, through PushJson" } });
-                    const auto result = ApiPushJson(handle, json.c_str());
-                    logger::info("DovahHub: page-only module {} pushed a test message ({})", id, ResultName(result));
+                    DovahHub::Boundary::Run("a page-only module's test push", [&]() {  // DHUB-191: its own thread, so nothing may leave it
+                        const auto json = Dump(Json{ { "pushed", true }, { "module", id }, { "from", "a worker thread, through PushJson" } });
+                        const auto result = ApiPushJson(handle, json.c_str());
+                        logger::info("DovahHub: page-only module {} pushed a test message ({})", id, ResultName(result));
+                    });
                 }).detach();
                 reply = R"({"queued":true})";
             } else if (request == "settings") {

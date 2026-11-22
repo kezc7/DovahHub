@@ -135,6 +135,21 @@
         return std::isfinite(a_value) ? std::to_string(a_value) : std::string("0");
     }
 
+    // DHUB-191: call a page function with JSON arguments (PageBridge.h): the page runs it only if it has the function,
+    // numbers that aren't finite arrive as null, and text that isn't valid UTF-8 can't throw. False when there is no
+    // view or the name isn't a plain dotted identifier (logged).
+    bool EmitToPage(std::string_view a_function, std::initializer_list<nlohmann::json> a_args)
+    {
+        if (!g_viewApi || !g_viewApi->IsValid(g_view)) return false;
+        const auto script = DovahHub::PageBridge::Call(a_function, a_args);
+        if (script.empty()) {
+            logger::warn("DovahHub: page call {} not sent: not a function name", std::string(a_function.substr(0, 64)));
+            return false;
+        }
+        g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+        return true;
+    }
+
 
     // Where a field's value starts in a small, flat inbound JSON payload: just past the colon after the key, or npos.
     // DHUB-171: JsonField.h, which never takes text inside a string value for a key.
@@ -238,7 +253,8 @@
         const auto* begin = text.data() + pos;
         const auto* end = text.data() + text.size();
         const auto result = std::from_chars(begin, end, value);
-        if (result.ec != std::errc{}) {
+        // DHUB-191: from_chars also reads "nan" and "inf", which aren't JSON; those are "not provided" too.
+        if (result.ec != std::errc{} || !std::isfinite(value)) {
             return std::nullopt;
         }
         return value;

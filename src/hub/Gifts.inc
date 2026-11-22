@@ -524,9 +524,16 @@
         }
 
     public:
+        // DHUB-191: the game's input feed calls this; a throw is logged and the input carries on to the game.
         RE::BSEventNotifyControl ProcessEvent(
             RE::InputEvent* const* a_eventList,
             RE::BSTEventSource<RE::InputEvent*>*) override
+        {
+            return DovahHub::Boundary::Value("the hub's input handler", RE::BSEventNotifyControl::kContinue,
+                                             [&]() { return HandleInput(a_eventList); });
+        }
+
+        RE::BSEventNotifyControl HandleInput(RE::InputEvent* const* a_eventList)
         {
             if (!a_eventList) {
                 return RE::BSEventNotifyControl::kContinue;
