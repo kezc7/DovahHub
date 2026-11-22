@@ -108,6 +108,27 @@ int main()
     cycle.Drain(1000000, holders);
     CHECK(cycle.Count().held == kKeptPerModule && cycle.Count().queued == 0 && cycle.Count().released == 192);
 
-    std::cout << "PASS preview lifetimes: 8 looks kept per module, older ones let go only when unused, after the delay and as the last holder; shared copies kept" << std::endl;
+    // DHUB-177: a copy put under a key already in use isn't let go there. A private one waits in the queue for the delay;
+    // a shared one is kept for the session.
+    {
+        Cache<Copy> again;
+        auto first = std::make_shared<int>(1);
+        const std::weak_ptr<int> firstGone = first;
+        again.Put("k", "m", std::move(first), true, 1000);
+        again.Put("k", "m", std::make_shared<int>(2), true, 1000);
+        CHECK(!firstGone.expired() && again.Count().queued == 1 && again.Count().held == 1);
+        again.Drain(1000 + kReleaseDelayMs - 1, holders);
+        CHECK(!firstGone.expired());
+        again.Drain(1000 + kReleaseDelayMs, holders);
+        CHECK(firstGone.expired());
+        auto shared = std::make_shared<int>(3);
+        const std::weak_ptr<int> sharedGone = shared;
+        again.Put("s", "m", std::move(shared), false, 0);
+        again.Put("s", "m", std::make_shared<int>(4), true, 0);
+        again.Drain(1000000, holders);
+        CHECK(!sharedGone.expired() && again.Count().queued == 0);
+    }
+
+    std::cout << "PASS preview lifetimes: 8 looks kept per module, older ones let go only when unused, after the delay and as the last holder; shared copies kept; a replaced copy is never let go on the spot" << std::endl;
     return 0;
 }

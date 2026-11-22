@@ -135,7 +135,9 @@
         const node = marks.appendChild(pin(p.x, p.y, p.icon, 'wf-atlas-pin--module', p.title));
         if (p.open) node.addEventListener('click', function () {
           // "open": a tab id, DovahHub's own or a module's.
-          const tab = document.querySelector('.hearth-route-tab[data-route="' + p.open + '"]') || document.querySelector('.hearth-route-tab[data-route="module-' + p.open + '"]');
+          // DHUB-186: the id is a module's, so it's escaped into the selector.
+          const id = CSS.escape(String(p.open));
+          const tab = document.querySelector('.hearth-route-tab[data-route="' + id + '"]') || document.querySelector('.hearth-route-tab[data-route="module-' + id + '"]');
           if (tab) tab.click();
         });
       });

@@ -44,9 +44,12 @@
 
         // Read and encode off the CEF thread; hand the script to the game
         // thread, where every other ExecuteJavaScript call runs.
+        // DHUB-184: on two shared workers, not a thread per picture; a page (or phone) asking for hundreds at once waits
+        // its turn, and past 64 waiting the rest are answered "not found" straight away so the page never hangs on them.
         const auto generation = g_characterGeneration.load();
         const auto directory = folder == "portraits" ? GetPortraitDirectory() : GetWritableWebDirectory() / folder;
-        std::thread([path, folder, name, mime = std::string(mime), directory, generation]() {
+        struct PictureReads {};
+        const bool queued = DovahHub::WorkQueue::Shared<2, 64, PictureReads>().Post([path, folder, name, mime = std::string(mime), directory, generation]() {
             constexpr std::uintmax_t kMaxBytes = 16u << 20;
             std::string dataUrl;
             std::error_code error;
@@ -72,6 +75,16 @@
                     }
                 });
             }
-        }).detach();
+        });
+        if (!queued) {
+            logger::warn("DovahHub: picture {} not read: too many pictures are waiting", path);
+            std::string script = "window.dovahhubImageData({\"path\":" + EscapeJavaScriptString(path) + ",\"dataUrl\":null});";
+            DovahHub::GameThread::Defer([script = std::move(script), generation]() {
+                if (generation != g_characterGeneration.load()) return;
+                if (g_viewApi && g_viewApi->IsValid(g_view)) {
+                    g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+                }
+            });
+        }
     }
 

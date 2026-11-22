@@ -37,7 +37,7 @@
     if (!list) return;
     const current = list;
     list = null;
-    if (current.dispose) current.dispose();
+    if (current.dispose) current.dispose({ restore: !!refocus });  // DHUB-167: no snap back when it closed by itself
     current.menu.remove();
     current.owner.classList.remove('is-open');
     current.owner.setAttribute('aria-expanded', 'false');
@@ -184,7 +184,10 @@
   window.addEventListener('resize', function () { close(false); });
   document.addEventListener('scroll', function (event) { if (list && !list.menu.contains(event.target)) close(false); }, true);
   document.addEventListener('wheel', function (event) { if (list && !list.menu.contains(event.target)) close(false); }, { capture: true, passive: true });
-  new MutationObserver(function () { if (list && (!document.contains(list.owner) || list.owner.disabled)) close(false); })
+  // DHUB-167: and when its owner is hidden (another tab, a panel closed), so its scope doesn't keep the controller.
+  new MutationObserver(function () {
+    if (list && (!document.contains(list.owner) || list.owner.disabled || list.owner.closest('[hidden]') || !list.owner.getClientRects().length)) close(false);
+  })
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
 
   // For add-on pages inside DovahHub (and DovahHub's own buttons): the same list, without a native <select>.

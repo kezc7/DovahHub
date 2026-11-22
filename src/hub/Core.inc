@@ -677,7 +677,10 @@ namespace DovahHub::Core
     // DHUB-106: a sibling's Ledger entry.
     Result LedgerEntry(const std::string& a_module, const char* a_json) { return LedgerImpl::Accept(a_module, a_json); }
 
-    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run) { return RemoteImpl::Enqueue(std::move(a_title), std::move(a_device), std::move(a_run)); }
+    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run, std::function<void(const std::string&)> a_drop)
+    {
+        return RemoteImpl::Enqueue(std::move(a_title), std::move(a_device), std::move(a_run), std::move(a_drop));
+    }
     Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId) { return LoadoutsImpl::ApiSave(a_actor, a_name, a_outId); }
     Result EquipLoadout(const char* a_actor, std::uint32_t a_id) { return LoadoutsImpl::ApiEquip(a_actor, a_id); }
     std::string LoadoutsJson(const char* a_actor) { return LoadoutsImpl::ApiJson(a_actor); }

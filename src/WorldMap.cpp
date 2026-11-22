@@ -386,8 +386,14 @@ namespace WorldMap
             }
         }
 
-        void ReadReference(const std::vector<std::uint8_t>& data, Identity identity, WorldData& world, PluginContext& context)
+        // a_deleted: the record deletes the reference (DHUB-179): a water plane an earlier plugin placed goes, as it does
+        // for an override that isn't water. A deleted record often carries no fields, so it never got that far.
+        void ReadReference(const std::vector<std::uint8_t>& data, Identity identity, WorldData& world, PluginContext& context, bool a_deleted)
         {
+            if (a_deleted) {
+                context.gathered->waterPlanes.erase(identity);
+                return;
+            }
             std::optional<Identity> base;
             std::optional<std::array<float, 6>> placement;
             float scale = 1.0f;
@@ -645,7 +651,7 @@ namespace WorldMap
                     } else if (header.tag == Tag("LAND")) {
                         ReadLand(data, (header.flags & kDeleted) != 0, cellId, context);
                     } else {
-                        ReadReference(data, context.Resolve(header.id), world, context);
+                        ReadReference(data, context.Resolve(header.id), world, context, (header.flags & kDeleted) != 0);
                     }
                 }
                 reader.Seek(recordEnd);
@@ -899,12 +905,15 @@ namespace WorldMap
                 log("DovahHub: map terrain found no landscape for " + world.world->key);
                 return std::nullopt;
             }
-            const int cellsWide = maxX - minX + 1;
-            const int cellsHigh = maxY - minY + 1;
-            if ((std::max)(cellsWide, cellsHigh) > kMaxImageSide) {
+            // DHUB-179: in 64 bits: a malformed cell grid (XCLC) far out overflowed an int here.
+            const auto wide64 = static_cast<std::int64_t>(maxX) - minX + 1;
+            const auto high64 = static_cast<std::int64_t>(maxY) - minY + 1;
+            if ((std::max)(wide64, high64) > kMaxImageSide) {
                 log("DovahHub: map terrain skipped " + world.world->key + " (too large to draw)");
                 return std::nullopt;
             }
+            const int cellsWide = static_cast<int>(wide64);
+            const int cellsHigh = static_cast<int>(high64);
             const int perCell = std::clamp(kMaxImageSide / (std::max)(cellsWide, cellsHigh), 1, 32);
             const int width = cellsWide * perCell;
             const int height = cellsHigh * perCell;

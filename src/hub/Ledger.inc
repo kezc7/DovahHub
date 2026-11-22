@@ -268,12 +268,16 @@
                 if (pending.size() >= 64) return DOVAHHUB_API::Result::Busy;
                 pending.push_back({ a_module, text });
             }
-            DovahHub::GameThread::After(std::chrono::milliseconds(150), []() {
+            // DHUB-178: for the save it was sent in: a load or a new game since (Revert moves the epoch on and empties
+            // the queue) drops it.
+            const auto sentIn = epoch.load();
+            DovahHub::GameThread::After(std::chrono::milliseconds(150), [sentIn]() {
                 std::deque<Pending> taken;
                 {
                     const std::lock_guard lock{ pendingMutex };
                     taken.swap(pending);
                 }
+                if (!g_saveReady.load() || sentIn != epoch.load()) return;
                 for (const auto& entry : taken) Match(entry);
             });
             return DOVAHHUB_API::Result::Ok;
@@ -454,6 +458,10 @@
             {
                 const std::lock_guard lock{ ringMutex };
                 ring.clear();
+            }
+            {
+                const std::lock_guard lock{ pendingMutex };  // DHUB-178: nothing sent before the load lands after it
+                pending.clear();
             }
             const std::lock_guard lock{ mutex };
             state = {};

@@ -11,6 +11,7 @@ using DovahHub::Ui;
 #include "host/HostView.h"
 #include "BodyArmor.h"
 #include "JsEscape.h"
+#include "WorkQueue.h"
 #include "BodySkin.h"
 #include "PreviewAppearance.h"
 #include "CreaturePreview.h"
@@ -61,6 +62,7 @@ using DovahHub::Ui;
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
 #include "TrackRecord.h"
+#include "JsonField.h"
 
 #include <d3d11_1.h>
 

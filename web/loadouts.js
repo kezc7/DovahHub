@@ -217,7 +217,7 @@
     outfitLabel.className = 'wf-loadout-part__label';
     DovahHubI18n.setText(outfitLabel, P('Outfit'));
     const select = window.DovahHubChoices.create();
-    select.className = 'hearth-select';
+    select.classList.add('hearth-select');  // DHUB-180: keeps wf-choice-button
     DovahHubI18n.setAttribute(select, 'aria-label', P('Outfit'));
     const none = document.createElement('option');
     none.value = '0';

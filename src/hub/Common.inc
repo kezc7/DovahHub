@@ -126,28 +126,22 @@
 
     using DovahHub::JsEscape::EscapeJavaScriptString;
 
+    // DHUB-185: a number for a script built by hand. std::to_string writes nan or inf for a broken value (a modded actor
+    // value), which made the whole update a syntax error; those are 0 here, and finite numbers read as before.
+    template <class T>
+        requires std::is_floating_point_v<T>
+    std::string JsNumber(T a_value)
+    {
+        return std::isfinite(a_value) ? std::to_string(a_value) : std::string("0");
+    }
 
-    // Where a field's value starts in a small, flat inbound JSON payload: just past the colon
-    // after the key, or npos. Only a quoted name followed by a colon counts as a key, since a
-    // string value can match a field name (the view state sends "route":"magic" before its own
-    // "magic" field).
+
+    // Where a field's value starts in a small, flat inbound JSON payload: just past the colon after the key, or npos.
+    // DHUB-171: JsonField.h, which never takes text inside a string value for a key.
     std::size_t FindJsonFieldValue(const std::string& text, std::string_view field)
     {
-        const std::string needle = "\"" + std::string(field) + "\"";
-        for (auto pos = text.find(needle); pos != std::string::npos; pos = text.find(needle, pos + 1)) {
-            auto after = pos + needle.size();
-            while (after < text.size() && std::isspace(static_cast<unsigned char>(text[after]))) {
-                ++after;
-            }
-            if (after < text.size() && text[after] == ':') {
-                ++after;
-                while (after < text.size() && std::isspace(static_cast<unsigned char>(text[after]))) {
-                    ++after;
-                }
-                return after;
-            }
-        }
-        return std::string::npos;
+        const auto at = DovahHub::JsonField::FindValue(text, field);
+        return at == std::string_view::npos ? std::string::npos : at;
     }
 
     // One string field from a small, flat inbound JSON payload (e.g. {"id":"Inigo.esp|000B6D09"}).

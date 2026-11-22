@@ -236,15 +236,19 @@
         return true;
     }
 
-    void NotifyWhenDressed(RE::ActorHandle a_handle, int a_tries = 34)
+    // DHUB-190: it stops once DovahHub closes or another save is loaded, instead of polling on for the whole five seconds.
+    void NotifyWhenDressed(RE::ActorHandle a_handle, int a_tries = 34, std::uint64_t a_generation = g_characterGeneration.load())
     {
-        DovahHub::GameThread::After(std::chrono::milliseconds(150), [a_handle, a_tries]() {
+        DovahHub::GameThread::After(std::chrono::milliseconds(150), [a_handle, a_tries, a_generation]() {
+            if (!g_isOpen || a_generation != g_characterGeneration.load()) {
+                return;
+            }
             auto actor = a_handle.get();
             if (!actor) {
                 return;
             }
             if (!WardrobeDressSettled(actor.get()) && a_tries > 0) {
-                NotifyWhenDressed(a_handle, a_tries - 1);
+                NotifyWhenDressed(a_handle, a_tries - 1, a_generation);
                 return;
             }
             if (g_isOpen && g_viewApi && g_viewApi->IsValid(g_view)) {

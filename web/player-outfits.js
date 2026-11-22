@@ -96,7 +96,7 @@
       DovahHubI18n.setText(name, row.label);
       if (now || nowEveryday) { const mark = document.createElement('small'); DovahHubI18n.setText(mark, DovahHubI18n.message("s_c9bc849a968f")); name.appendChild(mark); }
       const select = window.DovahHubChoices.create();
-      select.className = 'hearth-select'; select.dataset.slot = String(index);
+      select.classList.add('hearth-select'); select.dataset.slot = String(index);  // DHUB-180: keeps wf-choice-button
       DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_c62a7dc8c743", [row.label]));
       [[0, row.none]].concat(presets.map(function (p) { return [p.id, p.name]; })).forEach(function (option) {
         const el = document.createElement('option'); el.value = String(option[0]); DovahHubI18n.setText(el, option[1]); select.appendChild(el);

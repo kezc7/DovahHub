@@ -33,6 +33,22 @@ int main(int argc, char** argv)
     Frame little; little.width = 640; little.height = 360; little.pitch = 640 * 4; little.pixels.assign(640 * 4 * 360, 128);
     Shrink(little, 1280, w, h);
     CHECK(w == 640 && h == 360);  // "small" is a macro in the Windows headers
+    // DHUB-179: a frame that doesn't hold its rows gives nothing, never a read past its pixels.
+    {
+        Frame bad;
+        bad.width = 100;
+        bad.height = 10;
+        bad.pitch = 100 * 4 - 1;  // narrower than a row
+        bad.pixels.resize(static_cast<std::size_t>(bad.pitch) * bad.height);
+        CHECK(Shrink(bad, 1280, w, h).empty() && w == 0 && h == 0);
+        bad.pitch = 100 * 4;
+        bad.pixels.resize(static_cast<std::size_t>(bad.pitch) * bad.height - 1);  // one byte short
+        CHECK(Shrink(bad, 1280, w, h).empty() && w == 0 && h == 0);
+        bad.pixels.resize(static_cast<std::size_t>(bad.pitch) * bad.height);
+        CHECK(!Shrink(bad, 1280, w, h).empty() && w == 100 && h == 10);
+        // A size WIC can't count in 32 bits is refused before anything is written.
+        CHECK(!WriteJpeg("build/never-written.jpg", {}, 40000, 40000));
+    }
 
     const std::filesystem::path path = argc > 1 ? argv[1] : "scrapbook-test.jpg";
     std::uint32_t sw = 0, sh = 0;

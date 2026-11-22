@@ -22,6 +22,14 @@ namespace DovahHub::Scrapbook
     // 24-bit BGR rows, as WIC's 24bppBGR wants them.
     inline std::vector<std::uint8_t> Shrink(const Frame& a_frame, std::uint32_t a_maxWidth, std::uint32_t& a_width, std::uint32_t& a_height)
     {
+        // DHUB-179: a frame whose rows don't fit its pitch, or whose pixels don't hold its rows, gives nothing.
+        const auto rowBytes = static_cast<std::uint64_t>(a_frame.width) * 4;
+        const bool fits = a_frame.width && a_frame.height && a_frame.pitch >= rowBytes &&
+                          a_frame.pixels.size() >= static_cast<std::uint64_t>(a_frame.pitch) * (a_frame.height - 1) + rowBytes;
+        if (!fits) {
+            a_width = a_height = 0;
+            return {};
+        }
         a_width = (std::min)(a_frame.width, a_maxWidth);
         a_height = a_frame.width ? static_cast<std::uint32_t>(static_cast<std::uint64_t>(a_frame.height) * a_width / a_frame.width) : 0;
         std::vector<std::uint8_t> out(static_cast<std::size_t>(a_width) * a_height * 3);
@@ -58,7 +66,9 @@ namespace DovahHub::Scrapbook
     // Writes 24-bit BGR rows as a JPEG. Call off the game's threads.
     inline bool WriteJpeg(const std::filesystem::path& a_path, const std::vector<std::uint8_t>& a_bgr, std::uint32_t a_width, std::uint32_t a_height, float a_quality = 0.88f)
     {
-        if (!a_width || !a_height || a_bgr.size() < static_cast<std::size_t>(a_width) * a_height * 3) return false;
+        // DHUB-179: the size in 64 bits; WIC takes it as one 32-bit count.
+        const auto bytes = static_cast<std::uint64_t>(a_width) * a_height * 3;
+        if (!a_width || !a_height || bytes > 0xFFFFFFFFull || a_bgr.size() < bytes) return false;
         const HRESULT init = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         bool ok = false;
         IWICImagingFactory* factory = nullptr;
@@ -70,7 +80,7 @@ namespace DovahHub::Scrapbook
             if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory)))) break;
             if (FAILED(factory->CreateStream(&stream)) || FAILED(stream->InitializeFromFilename(a_path.c_str(), GENERIC_WRITE))) break;
             if (FAILED(factory->CreateEncoder(GUID_ContainerFormatJpeg, nullptr, &encoder)) || FAILED(encoder->Initialize(stream, WICBitmapEncoderNoCache))) break;
-            if (FAILED(encoder->CreateNewFrame(&frame, &options))) break;
+            if (FAILED(encoder->CreateNewFrame(&frame, &options)) || !frame || !options) break;  // DHUB-179
             PROPBAG2 quality{};
             quality.pstrName = const_cast<LPOLESTR>(L"ImageQuality");
             VARIANT value;
@@ -81,7 +91,7 @@ namespace DovahHub::Scrapbook
             if (FAILED(frame->Initialize(options)) || FAILED(frame->SetSize(a_width, a_height))) break;
             WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
             if (FAILED(frame->SetPixelFormat(&format)) || format != GUID_WICPixelFormat24bppBGR) break;
-            if (FAILED(frame->WritePixels(a_height, a_width * 3, static_cast<UINT>(a_width * a_height * 3), const_cast<BYTE*>(a_bgr.data())))) break;
+            if (FAILED(frame->WritePixels(a_height, a_width * 3, static_cast<UINT>(bytes), const_cast<BYTE*>(a_bgr.data())))) break;
             ok = SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit());
         } while (false);
         if (options) options->Release();

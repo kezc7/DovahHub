@@ -463,13 +463,19 @@ namespace DovahGameThread
             Look();
         }
 
+        // DHUB-168: the switch and the queue taken under the lock; the jobs handed on after it is released, so nothing
+        // that posts work runs while Frame may be waiting on the lock.
         inline void ToFallback(const char* a_why)
         {
             auto& s = S();
-            const std::lock_guard lock{ s.modeMutex };
-            if (s.mode.load() != kHook) return;
-            s.mode = kFallback;
-            HoldAll(s.queue.Take(), a_why);
+            std::vector<Job> jobs;
+            {
+                const std::lock_guard lock{ s.modeMutex };
+                if (s.mode.load() != kHook) return;
+                s.mode = kFallback;
+                jobs = s.queue.Take();
+            }
+            HoldAll(std::move(jobs), a_why);
         }
 
         inline void Frame(void* a_main)
@@ -718,9 +724,17 @@ namespace DovahGameThread
             case kHub:
                 if (s.hub->RunOnGameThread(a_job.fn, a_job.ctx) == DOVAHHUB_API::Result::Ok) return true;
                 return Hold(a_job, "DovahHub's pump refused the work");
-            case kHook:
-                s.queue.Push(a_job);
-                return true;
+            case kHook: {
+                // DHUB-168: pushed under the lock, with the mode read again: ToFallback can switch and take the queue
+                // between the read above and the push, which left the job in a queue nothing drains.
+                std::unique_lock lock{ s.modeMutex };
+                if (s.mode.load() == kHook) {
+                    s.queue.Push(a_job);
+                    return true;
+                }
+                lock.unlock();
+                return Hold(a_job, "the frame hook stopped");
+            }
             default:
                 return Hold(a_job, "no frame hook runs the work");
             }

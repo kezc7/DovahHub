@@ -15,17 +15,24 @@
   }
 
   // A line at the top: while the game can't be reached, or for a moment when it refuses a call.
+  // DHUB-183: this script runs at the top of <head>, so an early call can fail before the page's body and its
+  // translations exist: the line waits for the body, and shows its English until the translations are there.
   let banner = null;
   let readOnlyShown = 0;
   let bannerTimer = 0;
   function status(text, forMs) {
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', function () { status(text, forMs); }, { once: true });
+      return;
+    }
     if (!banner) {
       banner = document.createElement('div');
       banner.className = 'wf-web-status';
       document.body.appendChild(banner);
     }
     clearTimeout(bannerTimer);
-    DovahHubI18n.setText(banner, DovahHubI18n.ui(text));
+    if (window.DovahHubI18n) window.DovahHubI18n.setText(banner, window.DovahHubI18n.ui(text));
+    else banner.textContent = text;
     banner.hidden = !text;
     if (text && forMs) bannerTimer = setTimeout(function () { banner.hidden = true; }, forMs);
   }
@@ -48,9 +55,11 @@
 
   let source = null;
   let retry = 0;
+  let wait = 3000;  // DHUB-183: longer each time the game stays away, up to a minute
   function connect() {
+    if (source) source.close();  // never two streams open
     source = new EventSource('/api/events?t=' + encodeURIComponent(config.token));
-    source.onopen = function () { status(''); };
+    source.onopen = function () { status(''); wait = 3000; };
     source.onmessage = function (event) {
       try { (0, eval)(event.data); } catch (error) { console.error('DovahHub update failed', error); }
     };
@@ -61,10 +70,13 @@
       if (source.readyState !== EventSource.CLOSED) return;
       source.close();
       clearTimeout(retry);
+      const again = function () { retry = setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
       post('/api/refresh', '{}').then(function (response) {
         if (response.status === 401) location.reload();
-        else retry = setTimeout(connect, 3000);
-      }).catch(function () { retry = setTimeout(connect, 3000); });
+        // DHUB-183: 403 is the game turning this device away (its home network is off): no more tries until reloaded.
+        else if (response.status === 403) status(DovahHubI18n.phrase('Can’t reach Skyrim.'));
+        else again();
+      }).catch(again);
     };
   }
 

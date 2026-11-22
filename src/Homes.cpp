@@ -27,6 +27,7 @@ namespace DovahHub::Homes
         bool loadedRecord = false;
         std::map<std::string, std::string> verdicts;  // home location key -> the last reason logged for it
         std::vector<RE::FormID> actorIds;     // every actor reference, found once per game start
+        std::mutex actorIdsMutex;             // DHUB-190: Revert (perhaps on the co-save's thread) empties it
 
         std::string Name(const RE::TESForm* form)
         {
@@ -90,8 +91,9 @@ namespace DovahHub::Homes
             }
         } sink;
 
-        const std::vector<RE::FormID>& ActorIds()
+        std::vector<RE::FormID> ActorIds()
         {
+            const std::lock_guard lock{ actorIdsMutex };
             if (actorIds.empty()) {
                 const auto& [map, mapLock] = RE::TESForm::GetAllForms();
                 const RE::BSReadLockGuard guard{ mapLock };
@@ -459,7 +461,10 @@ namespace DovahHub::Homes
     {
         ready = false;
         ++epoch;
-        actorIds.clear();  // runtime-created actors differ per save
+        {
+            const std::lock_guard ids{ actorIdsMutex };  // DHUB-190
+            actorIds.clear();  // runtime-created actors differ per save
+        }
         const std::lock_guard lock{ mutex };
         visits.clear();
         hidden.clear();

@@ -276,7 +276,7 @@
             }
             if (copy) {
                 // DHUB-77: a copy sharing any skin link with the model database is kept for the session, as before.
-                g_moduleRecordCopies->Put(key, a_entry.module, copy, sharedLinks == 0);
+                g_moduleRecordCopies->Put(key, a_entry.module, copy, sharedLinks == 0, SteadyMs());
                 logger::info("DovahHub: module {}: preview {}: {}", a_entry.module, a_entry.handle,
                              sharedLinks == 0 ? std::string("the copy is its own, so it can be let go once it's unused")
                                               : std::format("the copy shares {} skin link(s) with the model database, so it's kept for the session", sharedLinks));

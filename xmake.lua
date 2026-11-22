@@ -208,6 +208,8 @@ local native_tests = {
     { 'icon-key' },
     { 'journey-text' },
     { 'js-escape' },
+    { 'json-field' },
+    { 'work-queue' },
     { 'json-read' },
     { 'track-record' },
     { 'ledger-state', { 'src/LedgerState.cpp' }, { 'DOVAHHUB_LEDGER_TEST' } },

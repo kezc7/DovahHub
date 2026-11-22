@@ -101,7 +101,7 @@
         std::string script = "window.";
         script += callback;
         script += "({\"generation\":";
-        script += std::to_string(generation);
+        script += JsNumber(generation);  // DHUB-185
         script += ",\"status\":";
         script += EscapeJavaScriptString(statusName);
         script += "});";
@@ -334,11 +334,14 @@
             "float4 ps_main() : SV_Target { return float4(0, 0, 0, 1); }\n";
         ID3DBlob* vsBlob = nullptr;
         ID3DBlob* psBlob = nullptr;
-        ID3DBlob* errors = nullptr;
+        // DHUB-177: a blob of messages each: one compile's warnings were lost (and leaked) under the next one's.
+        ID3DBlob* vsErrors = nullptr;
+        ID3DBlob* psErrors = nullptr;
         const bool compiled =
-            SUCCEEDED(compile(kSource, sizeof(kSource) - 1, "dovahhub-shade", nullptr, nullptr, "vs_main", "vs_4_0", 0, 0, &vsBlob, &errors)) &&
-            SUCCEEDED(compile(kSource, sizeof(kSource) - 1, "dovahhub-shade", nullptr, nullptr, "ps_main", "ps_4_0", 0, 0, &psBlob, &errors));
+            SUCCEEDED(compile(kSource, sizeof(kSource) - 1, "dovahhub-shade", nullptr, nullptr, "vs_main", "vs_4_0", 0, 0, &vsBlob, &vsErrors)) &&
+            SUCCEEDED(compile(kSource, sizeof(kSource) - 1, "dovahhub-shade", nullptr, nullptr, "ps_main", "ps_4_0", 0, 0, &psBlob, &psErrors));
         if (!compiled) {
+            auto* errors = psErrors ? psErrors : vsErrors;
             logger::warn("DovahHub: 3D frame shading shaders did not compile ({})",
                 errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()) : std::string("no message"));
         } else {
@@ -370,7 +373,8 @@
         }
         if (vsBlob) vsBlob->Release();
         if (psBlob) psBlob->Release();
-        if (errors) errors->Release();
+        if (vsErrors) vsErrors->Release();
+        if (psErrors) psErrors->Release();
         logger::info("DovahHub: 3D frame shading {}", g_shadePass.Ready() ? "ready" : "unavailable");
         return g_shadePass.Ready();
     }
@@ -782,8 +786,10 @@
         box.h = ExtractJsonNumberField(a_payload, "h").value_or(0.0);
         box.viewW = ExtractJsonNumberField(a_payload, "viewW").value_or(0.0);
         box.viewH = ExtractJsonNumberField(a_payload, "viewH").value_or(0.0);
+        // DHUB-177: the sizes too: an infinite one passed > 4 and was then cast to LONG.
         box.valid = box.w > 4 && box.h > 4 && box.viewW > 0 && box.viewH > 0 &&
-                    IsSaneScreenValue(box.x) && IsSaneScreenValue(box.y);
+                    IsSaneScreenValue(box.x) && IsSaneScreenValue(box.y) && IsSaneScreenValue(box.w) && IsSaneScreenValue(box.h) &&
+                    IsSaneScreenValue(box.viewW) && IsSaneScreenValue(box.viewH);
         box.paintBackdrop = ExtractJsonBoolField(a_payload, "backdrop", true);
         if (const auto shade = ExtractJsonNumberField(a_payload, "shade"); shade && std::isfinite(*shade)) {
             box.shade = static_cast<float>(std::clamp(*shade, 0.0, 0.95));

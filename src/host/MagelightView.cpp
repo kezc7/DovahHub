@@ -36,6 +36,9 @@ namespace Host::View
         FocusLostCallback g_focusLost = nullptr;
         std::atomic<bool> g_ready{ false };
         std::atomic<bool> g_focused{ false };
+        // DHUB-170: UI mode releases whose UIModeExited hasn't come yet. One that comes after DovahHub asked for UI mode
+        // again belongs to the earlier close, not to the open that followed it.
+        std::atomic<int> g_releasesPending{ 0 };
         std::atomic<bool> g_dead{ false };
 
         struct Listener
@@ -106,6 +109,15 @@ namespace Host::View
                 break;
             case ML::Event::UIModeRefused:
             case ML::Event::UIModeExited: {
+                if (a_event->type == ML::Event::UIModeExited) {
+                    int pending = g_releasesPending.load();
+                    while (pending > 0 && !g_releasesPending.compare_exchange_weak(pending, pending - 1)) {
+                    }
+                    if (pending > 0 && g_focused.load()) {
+                        logger::info("DovahHub: Magelight's exit from an earlier close arrived after DovahHub opened again; kept open");
+                        break;
+                    }
+                }
                 const bool was = g_focused.exchange(false);
                 if (a_event->type == ML::Event::UIModeRefused) {
                     logger::warn("DovahHub: Magelight refused UI mode: {}", a_event->detail ? a_event->detail : "");
@@ -157,12 +169,20 @@ namespace Host::View
 
         // The page path: PrismaUI gets "DovahHub/index.html" under PrismaUI/views; Magelight wants
         // the absolute path, which it resolves from the game's folder.
+        // DHUB-170: UTF-8, as Magelight reads every path (from 1.6.1), and the game's folder whatever its length.
         std::string PagePath(const char* a_page)
         {
-            wchar_t exe[MAX_PATH]{};
-            GetModuleFileNameW(nullptr, exe, MAX_PATH);
+            std::wstring exe(MAX_PATH, L'\0');
+            for (;;) {
+                const auto length = GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size()));
+                if (length == 0) { exe.clear(); break; }
+                if (length < exe.size()) { exe.resize(length); break; }
+                if (exe.size() >= 32768) { exe.resize(length); break; }
+                exe.resize(exe.size() * 2);
+            }
             const auto path = std::filesystem::path(exe).parent_path() / L"Data" / L"PrismaUI" / L"views" / std::filesystem::path(a_page);
-            return path.string();
+            const auto utf8 = path.u8string();
+            return std::string(utf8.begin(), utf8.end());
         }
 
         class MagelightViewAPI final : public IViewAPI
@@ -322,7 +342,7 @@ namespace Host::View
                 if (g_api->hostVersionNumber >= ML::PackVersion(1, 1, 0) && g_api->CancelUIModeRequest(g_mod) == ML::Result::Ok) {
                     return;
                 }
-                g_api->ReleaseUIMode(g_mod);
+                if (g_api->ReleaseUIMode(g_mod) == ML::Result::Ok) ++g_releasesPending;  // DHUB-170: its UIModeExited is on the way
             }
 
             bool HasFocus(ViewHandle a_view) const override

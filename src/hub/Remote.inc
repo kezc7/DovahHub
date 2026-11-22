@@ -14,6 +14,7 @@
             std::function<void()> run;
             std::chrono::steady_clock::time_point queued;
             std::string lastWhy;
+            std::function<void(const std::string&)> drop;  // DHUB-187: told why, when it never runs
         };
         std::mutex mutex;  // devices queue from the web server's threads
         std::deque<Job> jobs;
@@ -75,7 +76,9 @@
             }
             for (auto& job : expired) {
                 logger::info("DovahHub: remote action {} from {} dropped: {}", job.title, job.device, job.lastWhy);
-                Tell(false, DovahHub::Ui("{0} didn't run: {1} for 5 seconds.", job.title, job.lastWhy));
+                const auto message = DovahHub::Ui("{0} didn't run: {1} for 5 seconds.", job.title, job.lastWhy);
+                Tell(false, message);
+                if (job.drop) job.drop(message);
             }
             bool more = false;
             {
@@ -86,12 +89,12 @@
         }
 
         // Any thread.
-        bool Enqueue(std::string a_title, std::string a_device, std::function<void()> a_run)
+        bool Enqueue(std::string a_title, std::string a_device, std::function<void()> a_run, std::function<void(const std::string&)> a_drop = {})
         {
             {
                 const std::lock_guard lock{ mutex };
                 if (jobs.size() >= kMaxJobs) return false;
-                jobs.push_back({ std::move(a_title), std::move(a_device), std::move(a_run), std::chrono::steady_clock::now(), {} });
+                jobs.push_back({ std::move(a_title), std::move(a_device), std::move(a_run), std::chrono::steady_clock::now(), {}, std::move(a_drop) });
             }
             DovahHub::GameThread::Defer([]() { Drain(); });
             return true;

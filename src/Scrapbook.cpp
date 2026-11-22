@@ -33,7 +33,18 @@ namespace DovahHub::Scrapbook
         // One picture at a time. Game thread arms it; the menu's PostDisplay
         // (render thread) copies the frame, then maps it on the next frame.
         enum Phase : int { Idle, Armed, Copied };
-        std::atomic<int> phase{ Idle };
+        // DHUB-179: the phase and the arming it belongs to in one word ((arming << 2) | phase). A shot given up and a new
+        // one armed between the render thread's read and its swap left the phase Armed again, and the swap took the
+        // older frame for the new shot; with the arming in the word, the swap fails instead.
+        std::atomic<std::uint64_t> phaseWord{ Idle };
+        int PhaseOf(std::uint64_t a_word) { return static_cast<int>(a_word & 3); }
+        int PhaseNow() { return PhaseOf(phaseWord.load()); }
+        void SetPhase(int a_phase)
+        {
+            auto word = phaseWord.load();
+            while (!phaseWord.compare_exchange_weak(word, (word & ~std::uint64_t{ 3 }) | static_cast<std::uint64_t>(a_phase))) {
+            }
+        }
         std::atomic<std::int64_t> armedAt{ 0 };
         struct Shot { std::uint64_t eventId = 0, epoch = 0; std::string file; };
         Shot shot;  // set before arming, read on the render thread after
@@ -56,7 +67,7 @@ namespace DovahHub::Scrapbook
         void Fail(const char* why)
         {
             if (staging) { staging->Release(); staging = nullptr; }
-            phase = Idle;
+            SetPhase(Idle);
             HideMenu();
             logger::warn("DovahHub: scrapbook picture skipped ({})", why);
         }
@@ -83,7 +94,8 @@ namespace DovahHub::Scrapbook
         // Render thread.
         void RenderStep()
         {
-            const int now = phase.load();
+            const auto word = phaseWord.load();
+            const int now = PhaseOf(word);
             if (now == Idle) return;
             auto* renderer = RE::BSGraphics::Renderer::GetSingleton();
             auto* context = renderer ? reinterpret_cast<ID3D11DeviceContext*>(renderer->GetRuntimeData().context) : nullptr;
@@ -121,8 +133,8 @@ namespace DovahHub::Scrapbook
                 resource->Release();
                 // Read it on the next frame, when the copy is done -- unless the game
                 // thread gave this shot up meanwhile (only this thread owns staging).
-                int armed = Armed;
-                if (!phase.compare_exchange_strong(armed, Copied)) { staging->Release(); staging = nullptr; }
+                auto armed = word;  // the same arming that was read, or nothing
+                if (!phaseWord.compare_exchange_strong(armed, (word & ~std::uint64_t{ 3 }) | Copied)) { staging->Release(); staging = nullptr; }
                 return;
             }
             // Copied: read the pixels out and let a worker shrink and save them.
@@ -141,7 +153,7 @@ namespace DovahHub::Scrapbook
             staging->Release();
             staging = nullptr;
             const auto taken = shot;
-            phase = Idle;
+            SetPhase(Idle);
             HideMenu();
             Finish(std::move(frame), taken);
         }
@@ -194,17 +206,17 @@ namespace DovahHub::Scrapbook
             // Give up on a shot that hasn't reached the render thread after 5 s. Only the render
             // thread touches the staging texture, so here we just move Armed back to Idle, or show
             // the menu again so a copied frame can finish.
-            if (phase.load() != Idle && NowMs() - armedAt.load() > 5000) {
-                int armed = Armed;
+            if (PhaseNow() != Idle && NowMs() - armedAt.load() > 5000) {
+                auto armed = phaseWord.load();
                 auto* queue = RE::UIMessageQueue::GetSingleton();
-                if (phase.compare_exchange_strong(armed, Idle)) {
+                if (PhaseOf(armed) == Armed && phaseWord.compare_exchange_strong(armed, (armed & ~std::uint64_t{ 3 }) | Idle)) {
                     if (queue) queue->AddMessage(kMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
                 } else if (queue) {
                     queue->AddMessage(kMenuName, RE::UI_MESSAGE_TYPE::kShow, nullptr);
                     armedAt = NowMs();
                 }
             }
-            if (phase.load() != Idle || !Quiet()) {
+            if (PhaseNow() != Idle || !Quiet()) {
                 if (tries > 0) Later(eventId, boundary, tries - 1, 2000);
                 return;
             }
@@ -220,7 +232,7 @@ namespace DovahHub::Scrapbook
             shot = { eventId, boundary, file };
             lastShot = std::chrono::steady_clock::now();
             armedAt = NowMs();
-            phase = Armed;
+            phaseWord = (((phaseWord.load() >> 2) + 1) << 2) | Armed;  // a new arming
             if (auto* queue = RE::UIMessageQueue::GetSingleton()) queue->AddMessage(kMenuName, RE::UI_MESSAGE_TYPE::kShow, nullptr);
         }
 

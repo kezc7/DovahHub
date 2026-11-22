@@ -182,7 +182,7 @@
       overlay.appendChild(box);
       document.body.appendChild(overlay);
       let dispose = null;
-      const done = function (answer) {
+      let done = function (answer) {  // DHUB-181: let: wrapped below to stop its key listener
         if (openConfirm !== done) return;
         openConfirm = null;
         if (dispose) dispose();
@@ -190,6 +190,18 @@
         if (before && typeof before.focus === 'function' && document.contains(before)) before.focus();
         resolve(answer);
       };
+      openConfirm = done;
+      // DHUB-181: Escape is Cancel, as B is.
+      const onKey = function (event) {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        done(false);
+      };
+      window.addEventListener('keydown', onKey, true);
+      const stopKeys = function () { window.removeEventListener('keydown', onKey, true); };
+      const answered = done;
+      done = function (answer) { stopKeys(); answered(answer); };
       openConfirm = done;
       yes.addEventListener('click', function () { done(true); });
       no.addEventListener('click', function () { done(false); });
@@ -200,6 +212,9 @@
       no.focus();
     });
   }
+
+  // DHUB-181: a close answers an open confirm box with Cancel.
+  window.dovahhubCancelModuleConfirm = function () { if (openConfirm) openConfirm(false); };
 
   window.dovahhubModule = function (id) {
     const entry = modules.get(String(id || '').toLowerCase());
@@ -417,9 +432,29 @@
   window.dovahhubModuleFilesLoaded = function (id, files) {
     const entry = modules.get(String(id));
     if (!entry || entry.loaded || !entry.body) return;
+    // DHUB-184: native reads module pages one at a time and says "busy" when too many wait; ask again shortly.
+    if (files && files.error === 'busy' && (entry.filesRetries || 0) < 5 && typeof window.dovahhubModuleFiles === 'function') {
+      entry.filesRetries = (entry.filesRetries || 0) + 1;
+      setTimeout(function () {
+        if (!entry.loaded && entry.body && entry.body.isConnected) window.dovahhubModuleFiles(JSON.stringify({ module: entry.id }));
+      }, 500 * entry.filesRetries);
+      return;
+    }
     entry.loaded = true;
     if (!files || files.error) warn(entry.id + ': ' + (files && files.error ? files.error : 'no files'));
-    DovahHubI18n.setHTML(entry.body, (files && files.html ? pageBody(files.html) : (("<p class=\"hearth-detail-note\"><span data-i18n=\"s_f2f69b332f9b\">This tab’s page wasn’t found (</span>" + entry.info.pageDir || '') + "index.html).</p>")));
+    if (files && files.html) {
+      DovahHubI18n.setHTML(entry.body, pageBody(files.html));
+    } else {
+      // DHUB-166: the folder as text, never markup, and "" when there is none (the + bound before the || did, so it
+      // showed "undefinedindex.html").
+      const note = document.createElement('p');
+      note.className = 'hearth-detail-note';
+      const lead = document.createElement('span');
+      lead.dataset.i18n = 's_f2f69b332f9b';
+      DovahHubI18n.setText(lead, DovahHubI18n.message('s_f2f69b332f9b'));
+      note.append(lead, document.createTextNode(String((entry.info && entry.info.pageDir) || '') + 'index.html).'));
+      entry.body.replaceChildren(note);
+    }
     (files && Array.isArray(files.css) ? files.css : []).forEach(function (file) {
       const style = document.createElement('style');
       style.dataset.moduleFiles = entry.id;
@@ -527,7 +562,7 @@
       // A range is a drop-down of its steps. A (or a click, Enter) opens its list, as on DovahHub's own settings
       // (DHUB-134): one choice, one setting sent.
       const select = window.DovahHubChoices.create();
-      select.className = 'hearth-select';
+      select.classList.add('hearth-select');  // DHUB-180: keeps wf-choice-button
       DovahHubI18n.setAttribute(select, 'aria-label', name.textContent);
       const options = [];
       if (setting.type === 'choice') {
@@ -674,6 +709,9 @@
     return DovahHubI18n.phrase('Key {0}', [value.code]);
   }
 
+  // DHUB-167: every key capture running, so a close (or the control leaving the page) can end it.
+  const keyCaptures = new Set();
+  window.dovahhubCancelKeyCaptures = function () { Array.from(keyCaptures).forEach(function (cancel) { cancel(); }); };
   function bindingControl(label, setting, send) {
     const allow = setting.allow === 'keyboard' || setting.allow === 'gamepad' ? setting.allow : 'both';
     const wrap = document.createElement('div');
@@ -696,6 +734,7 @@
     const finish = function (value) {
       if (stop) stop();
       stop = null;
+      keyCaptures.delete(cancelCapture);
       wrap.classList.remove('is-capturing');
       if (value !== undefined) {
         current = value;
@@ -720,8 +759,9 @@
       DovahHubI18n.setText(button, (allow === 'gamepad' ? DovahHubI18n.message("s_ade59116d219") : (allow === 'keyboard' ? DovahHubI18n.message("s_9026d7b5829f") : DovahHubI18n.message("s_e35fe4eb6815"))));
       let lone = '';
       const onKey = function (event) {
+        if (!wrap.isConnected) { finish(); return; }  // DHUB-167: redrawn away; the key is the page's again
         event.preventDefault();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
         if (event.key === 'Escape') { finish(); return; }
         if (allow === 'gamepad') return;
         const modifier = MODIFIER_KEYS[event.code];
@@ -733,13 +773,20 @@
         finish({ device: 'keyboard', code: code, codeName: event.code, name: parts.concat([keyName(event)]).join(' + '), shift: !!event.shiftKey, ctrl: !!event.ctrlKey, alt: !!event.altKey });
       };
       const onKeyUp = function (event) {
+        if (!wrap.isConnected) { finish(); return; }
         event.preventDefault();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
         // A modifier pressed and let go on its own is the binding.
         if (lone && event.code === lone && allow !== 'gamepad') finish({ device: 'keyboard', code: DIK[lone], name: keyName(event), shift: false, ctrl: false, alt: false });
       };
-      document.addEventListener('keydown', onKey, true);
-      document.addEventListener('keyup', onKeyUp, true);
+      // DHUB-167: on window, in the capture phase, so it hears a key before any of the page's own document listeners
+      // (Escape cancels the capture; it doesn't close DovahHub).
+      window.addEventListener('keydown', onKey, true);
+      window.addEventListener('keyup', onKeyUp, true);
+      // The control redrawn away (settings rebuilt) ends the capture, so nothing is left swallowing input.
+      const gone = new MutationObserver(function () { if (!wrap.isConnected) finish(); });
+      gone.observe(document.body, { childList: true, subtree: true });
+      keyCaptures.add(cancelCapture);
       let padStop = null;
       if (allow !== 'keyboard' && window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
         let modifier = '';
@@ -759,11 +806,13 @@
         } });
       }
       stop = function () {
-        document.removeEventListener('keydown', onKey, true);
-        document.removeEventListener('keyup', onKeyUp, true);
+        window.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('keyup', onKeyUp, true);
+        gone.disconnect();
         if (padStop) padStop();
       };
     };
+    const cancelCapture = function () { if (stop) finish(); };
     button.addEventListener('click', capture);
     clear.addEventListener('click', function () { finish(null); });
     show();

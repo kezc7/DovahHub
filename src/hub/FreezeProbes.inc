@@ -46,6 +46,8 @@
         std::uint32_t before = 0;
         std::uint16_t frames = 0;
         void* stack[14]{};
+        // DHUB-171: the slot number + 1, written last: the dump takes an entry only once its writer finished it.
+        std::atomic<std::uint64_t> done{ 0 };
     };
     constexpr std::size_t kLockTraceSize = 8192;
     LockTraceEntry* g_lockTrace = nullptr;
@@ -63,6 +65,7 @@
             entry.thread = GetCurrentThreadId();
             entry.before = reinterpret_cast<const volatile std::uint32_t*>(a_lock)[1];
             entry.frames = RtlCaptureStackBackTrace(1, 14, entry.stack, nullptr);
+            entry.done.store(slot + 1, std::memory_order_release);
         }
         g_lockForReadGateway(a_lock);
     }
@@ -150,6 +153,7 @@
         std::optional<std::uint64_t> start;
         for (auto i = end; i > floor; --i) {
             const auto& entry = g_lockTrace[(i - 1) % kLockTraceSize];
+            if (entry.done.load(std::memory_order_acquire) != i) continue;  // DHUB-171: still being written (or overwritten)
             if ((entry.before & RE::BSReadWriteLock::kLockCountMask) == 0 && (entry.before & RE::BSReadWriteLock::kLockWrite) == 0) {
                 start = i - 1;
                 break;

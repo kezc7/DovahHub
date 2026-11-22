@@ -11,6 +11,7 @@
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
+#include "WorkQueue.h"
 
 #include <algorithm>
 #include <atomic>
@@ -298,7 +299,11 @@ namespace DovahHub::ModuleHost
         {
             const bool gameThread = OnGameThread();
             const auto result = Modules::Modules().Register(a_desc, a_out);
-            const std::string id = a_desc && a_desc->id ? std::string(a_desc->id).substr(0, 40) : std::string("<none>");
+            // DHUB-175: the id only when the desc's size covers it (a short desc was refused for that), and at most 40
+            // characters of it.
+            using Desc = DOVAHHUB_API::ModuleDesc;
+            const bool idCovered = a_desc && a_desc->size >= offsetof(Desc, id) + sizeof(Desc::id) && a_desc->id;
+            const std::string id = idCovered ? std::string(a_desc->id, strnlen(a_desc->id, 40)) : std::string("<none>");
             if (result == Result::Ok) {
                 const auto module = Modules::Modules().Find(id);
                 logger::info("DovahHub: module {} registered (tab {}, version {}){}", id,
@@ -1228,6 +1233,7 @@ namespace DovahHub::ModuleHost
             auto values = Json::parse(sent, nullptr, false);
             if (!values.is_object()) values = Json::object();
             values["origin"] = "remote";
+            values["language"] = Core::LanguageCode();  // DHUB-187: as the page's own settings requests have it
             sent = Dump(values);
             if (verdict == Modules::RemoteVerdict::Action) {
                 if (!mayAct) return refuse(UiText::Ui("This device can only look. Turn on its Actions in DovahHub's Settings in the game."));
@@ -1235,15 +1241,22 @@ namespace DovahHub::ModuleHost
                 if (listed->confirm && !DovahHub::JsonRead::Value(values, "confirmed", false)) return refuse(UiText::Ui("{0} needs a confirm tap.", listed->title));
                 const auto title = listed->title;
                 const auto device = text("device").substr(0, 40);
-                const bool queued = Core::RemoteEnqueue(title, device, [token, module, request, sent]() {
+                // DHUB-187: the page waits on its token, so every way this ends answers it: run, module gone, dropped.
+                const auto answer = [token](const Json& a_reply) {
+                    Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(a_reply) + ");");
+                };
+                const bool queued = Core::RemoteEnqueue(title, device, [token, module, request, sent, answer]() {
                     const auto again = Modules::Modules().Find(module);
-                    if (!again || !again->onRequest) return;
+                    if (!again || !again->onRequest) {
+                        answer(Json{ { "error", "no such module" } });
+                        return;
+                    }
                     const Modules::Registry::Call call{ Modules::Modules(), again->handle };  // DHUB-159
                     const char* raw = !call ? nullptr : again->onRequest(request.c_str(), sent.c_str(), again->user);
                     auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxPushBytes + 1)), nullptr, false) : Json{ { "error", "unknown request" } };
                     if (reply.is_discarded()) reply = { { "error", "bad reply" } };
-                    Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(reply) + ");");
-                });
+                    answer(reply);
+                }, [answer](const std::string& a_why) { answer(Json{ { "error", a_why }, { "refused", true } }); });
                 if (!queued) refuse(UiText::Ui("{0} didn't run: too many actions are waiting.", title));
                 return;
             }
@@ -1427,8 +1440,10 @@ namespace DovahHub::ModuleHost
             return;
         }
         const auto id = request["module"].get<std::string>().substr(0, 40);
-        // Read off the game thread; the script goes back through the task queue.
-        std::thread([id]() {
+        // Read off the game thread; the script goes back through the task queue. DHUB-184: on one shared worker, not a
+        // thread per call; past 16 waiting the page is told at once instead.
+        struct ModuleFileReads {};
+        const bool queued = DovahHub::WorkQueue::Shared<1, 16, ModuleFileReads>().Post([id]() {
             namespace fs = std::filesystem;
             Json files{ { "html", "" }, { "css", Json::array() }, { "js", Json::array() } };
             const auto module = Modules::Modules().Find(id);
@@ -1486,7 +1501,13 @@ namespace DovahHub::ModuleHost
             }
             auto script = "window.dovahhubModuleFilesLoaded && window.dovahhubModuleFilesLoaded(" + Dump(id) + "," + Dump(files) + ");";
             Later([script = std::move(script)]() { Core::RunScript(script); });
-        }).detach();
+        });
+        if (!queued) {
+            logger::warn("DovahHub: module {} page not read: too many page reads are waiting", id);
+            const Json files{ { "html", "" }, { "css", Json::array() }, { "js", Json::array() }, { "error", "busy" } };
+            auto script = "window.dovahhubModuleFilesLoaded && window.dovahhubModuleFilesLoaded(" + Dump(id) + "," + Dump(files) + ");";
+            Later([script = std::move(script)]() { Core::RunScript(script); });
+        }
     }
 
     // Listeners are told on the game thread, as DovahHub_API.h promises: from here when this is it, otherwise

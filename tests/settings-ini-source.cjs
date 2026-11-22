@@ -6,7 +6,9 @@ const fs = require('node:fs');
 
 const source = fs.readFileSync('src/hub/Settings.inc', 'utf8').replace(/\r\n/g, '\n');
 const body = name => {
-  const start = source.indexOf('\n    ' + name + '()\n    {');
+  // The definition (a declaration ends in ';', not a brace on the next line); its parameters may be anything.
+  const found = new RegExp('\\n    ' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\([^)]*\\)\\r?\\n    \\{').exec(source);
+  const start = found ? found.index : -1;
   assert(start > 0, name + ' is in Settings.inc');
   let depth = 0, i = source.indexOf('{', start);
   for (; i < source.length; i++) {
@@ -15,7 +17,13 @@ const body = name => {
   }
   return source.slice(start, i + 1);
 };
-const save = body('bool SaveSettings');
+// DHUB-190: the keys are written by WriteSettingsFile, into DovahHub.ini.tmp, which SaveSettings moves over the old file.
+const save = body('bool WriteSettingsFile');
+const replace = body('bool SaveSettings');
+assert(replace.includes('temp += L".tmp";') && replace.includes('WriteSettingsFile(temp)') && replace.includes('MOVEFILE_REPLACE_EXISTING'), 'settings are written aside, then moved over');
+assert(/if \(!WriteSettingsFile\(temp\)\) \{\s*std::error_code ignored;\s*std::filesystem::remove\(temp, ignored\);\s*return false;/.test(replace), 'a failed write keeps the old file');
+assert(save.includes('file.close();') && save.includes('if (file.fail())'), 'the file is closed and checked before the move');
+assert(source.includes('end == value.data() + value.size() && port >= 1024'), 'WebPort is the whole value');
 const load = body('void LoadSettings');
 const written = [...save.matchAll(/<< "([A-Za-z]+)=/g)].map(m => m[1]);
 assert(written.length >= 25, 'SaveSettings writes its keys (' + written.length + ')');

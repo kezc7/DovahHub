@@ -365,7 +365,7 @@
         }
 
         std::error_code ec;
-        std::filesystem::remove(GetPortraitDirectory() / it->second, ec);
+        if (SafePortraitName(it->second)) std::filesystem::remove(GetPortraitDirectory() / it->second, ec);  // DHUB-179
 
         g_portraitMap.erase(it);
         SavePortraitMetadata();

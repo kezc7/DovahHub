@@ -281,8 +281,12 @@
                     if (copy.outfitItem || !DovahHub::WardrobeRules::CanOffer(copy.quest, copy.favourite, copy.worn, g_wardrobe.keepFavourites)) continue;
                     auto piece = WardrobeMovedOf(copy, want.key);
                     if (!piece.Same(want)) continue;
+                    // DHUB-176: the books keep one of each piece; a second copy moved to them was taken and never
+                    // written down, so Restore couldn't give it back. One already moved isn't moved again.
+                    auto& books = g_wardrobe.moved[person];
+                    if (std::any_of(books.begin(), books.end(), [&](const DovahHub::WardrobeRules::Moved& a_had) { return a_had.Same(piece); })) break;
                     player->RemoveItem(copy.object, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, copy.extra, actor);
-                    DovahHub::WardrobeRules::AddMoved(g_wardrobe.moved[person], piece);
+                    DovahHub::WardrobeRules::AddMoved(books, piece);
                     logger::info("DovahHub: wardrobe: the player's {} moved to {} ({})", piece.name, person, piece.enchant.empty() ? "not enchanted" : piece.enchant);
                     ++moved;
                     break;

@@ -2266,7 +2266,7 @@
                 </div>
                 <div class="wf-integration">
                   <button type="button" class="wf-check" role="checkbox" aria-checked="true" id="setting-ostim-encounters" aria-describedby="setting-ostim-note">OStim</button>
-                  <small id="setting-ostim-note"><span data-i18n="s_0a8d27c4b5c9">Counts encounters on Relationships, and they make someone a Lover.</span></small>
+                  <small id="setting-ostim-note"><span data-i18n="s_4d5e69701a41">Counts encounters on Relationships. It never changes anyone's rank.</span></small>
                   <small class="hearth-setting-warning" id="setting-ostim-status" hidden><span data-i18n="s_7b2f3e1b1036">OStim Standalone wasn’t found.</span></small>
                 </div>
                 <div class="wf-integration">
@@ -4863,6 +4863,18 @@
       if (waiting.length === 1) window.dovahhubGetImage(JSON.stringify({ path: path }));
     }
 
+    // DHUB-182: a portrait's picture is asked for again after it changes; its blob URL goes. a_prefix: every one under it.
+    function forgetImageData(a_path) {
+      Object.keys(imageDataCache).forEach(function (path) {
+        if (path !== a_path && !(a_path.endsWith('/') && path.indexOf(a_path) === 0)) return;
+        const url = imageDataCache[path];
+        if (typeof url === 'string' && url.indexOf('blob:') === 0) {
+          try { URL.revokeObjectURL(url); } catch (error) { /* already gone */ }
+        }
+        delete imageDataCache[path];
+      });
+    }
+
     window.dovahhubImageData = function (payload) {
       if (!payload || typeof payload.path !== 'string') return;
       let url = typeof payload.dataUrl === 'string' && payload.dataUrl.indexOf('data:image/') === 0 ? payload.dataUrl : null;
@@ -7327,6 +7339,7 @@
 
     window.dovahhubPortraitSaved = function (payload) {
       if (!payload) return;
+      if (typeof payload.portrait === 'string') forgetImageData(payload.portrait.split('?')[0]);  // DHUB-182
       if (typeof payload.portrait === 'string') {
         latestPeople.forEach(function (person) {
           if (person.refId === payload.refId && !person.portrait) {
@@ -8569,7 +8582,7 @@
       const name = document.createElement('span');
       DovahHubI18n.setText(name, label);
       const select = window.DovahHubChoices.create();
-      select.className = 'hearth-select';
+      select.classList.add('hearth-select');  // DHUB-180: keeps wf-choice-button
       select.dataset.setting = key;
       DovahHubI18n.setAttribute(select, 'aria-label', label);
       choices.forEach(function (choice) {
@@ -8798,7 +8811,7 @@
             chooser.appendChild(chip);
           });
           const add = window.DovahHubChoices.create();
-          add.className = 'hearth-select wf-wardrobe-chip__add';
+          add.classList.add('wf-wardrobe-chip__add');  // DHUB-180
           add.dataset.slot = slot.key;
           DovahHubI18n.setAttribute(add, 'aria-label', P('Add an outfit to Random for {0}', [slot.label]));
           [[0, P('Add\u2026')]].concat(outfits.filter(function (o) { return pool.indexOf(o.id) < 0; }).map(function (o) { return [o.id, o.name]; }))
@@ -8813,7 +8826,7 @@
           chooser.appendChild(add);
         } else {
           const select = window.DovahHubChoices.create();
-          select.className = 'hearth-select';
+          select.classList.add('hearth-select');  // DHUB-180: keeps wf-choice-button
           select.dataset.slot = slot.key;
           DovahHubI18n.setAttribute(select, 'aria-label', DovahHubI18n.message("s_c62a7dc8c743", [slot.label]));
           options.concat(outfits.map(function (o) { return [o.id, o.name]; })).concat([[WARDROBE_CREATE, P('Create outfit\u2026')]])
@@ -9395,6 +9408,8 @@
     }, true);
 
     window.dovahhubSetPeople = function (payload) {
+      // DHUB-182: a fresh list may carry a new picture under an old name (a portrait set from a file): ask again.
+      forgetImageData('portraits/');
       obodyAvailable = !!payload && payload.obodyAvailable === true;
       const people = payload && Array.isArray(payload.people) ? payload.people : [];
       const text = function (value) { return typeof value === 'string' ? value : ''; };
@@ -9814,7 +9829,7 @@
         ? person.related.map(function (r) { return escapeHtml(r.name) + (r.label ? ' <small>(' + escapeHtml(r.label) + ')</small>' : ''); }).join('<br>')
         : "<span class=\"wf-rel-none\"><span data-i18n=\"s_54e5c8d017cc\">None recorded</span></span>";
       const text = document.createElement('div');
-      DovahHubI18n.setHTML(text, (((((((((((((((((((((((((("<div class=\"wf-rel-kicker\">" + escapeHtml(String(DovahHubI18n.ui(person.relationship || 'Acquaintance')))) + (person.relationshipAuto ? "" : (person.encounterLover ? " <small><span data-i18n=\"s_460cabb1e3c3\">(after an encounter)</span></small>" : ""))) + "</div>") + "<h2 class=\"wf-rel-name\">") + escapeHtml(person.name)) + "</h2>") + "<div class=\"wf-rel-sub\">") + escapeHtml([person.race, person.level ? 'level ' + person.level : ''].filter(Boolean).join(', '))) + "</div>") + "<div class=\"hearth-ornament\" aria-hidden=\"true\"><span></span><i></i><span></span></div>") + "<div class=\"wf-rel-chips\">") + relationshipChips(person)) + "</div>") + relationshipTrack(person)) + "<dl class=\"hearth-facts wf-rel-facts\">") + "<div><dt><span data-i18n=\"s_525f61b67292\">Where</span></dt><dd>") + escapeHtml(where) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_3bd32832287a\">Hold</span></dt><dd>") + escapeHtml(person.hold) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_4efb6cb7c018\">Family</span></dt><dd>") + family) + "</dd></div>") + (person.note ? (("<div><dt><span data-i18n=\"s_dcd3b715ebd6\">Your note</span></dt><dd>" + escapeHtml(person.note)) + "</dd></div>") : "")) + "</dl>"));
+      DovahHubI18n.setHTML(text, (((((((((((((((((((((((((("<div class=\"wf-rel-kicker\">" + escapeHtml(String(DovahHubI18n.ui(person.relationship || 'Acquaintance')))) + (person.relationshipAuto ? "" : (person.encounterLover ? " <small><span data-i18n=\"s_460cabb1e3c3\">(after an encounter)</span></small>" : ""))) + "</div>") + "<h2 class=\"wf-rel-name\">") + escapeHtml(person.name)) + "</h2>") + "<div class=\"wf-rel-sub\">") + escapeHtml([person.race, person.level ? 'level ' + person.level : ''].filter(Boolean).join(', '))) + "</div>") + "<div class=\"hearth-ornament\" aria-hidden=\"true\"><span></span><i></i><span></span></div>") + "<div class=\"wf-rel-chips\">") + relationshipChips(person)) + "</div>") + relationshipTrack(person)) + "<dl class=\"hearth-facts wf-rel-facts\">") + "<div><dt><span data-i18n=\"s_525f61b67292\">Where</span></dt><dd>") + (escapeHtml(where) || '—')) + "</dd></div>") + "<div><dt><span data-i18n=\"s_3bd32832287a\">Hold</span></dt><dd>") + (escapeHtml(person.hold) || '—')) + "</dd></div>") + "<div><dt><span data-i18n=\"s_4efb6cb7c018\">Family</span></dt><dd>") + family) + "</dd></div>") + (person.note ? (("<div><dt><span data-i18n=\"s_dcd3b715ebd6\">Your note</span></dt><dd>" + escapeHtml(person.note)) + "</dd></div>") : "")) + "</dl>"));
       const actions = document.createElement('div');
       actions.className = 'hearth-companion-portrait-actions';
       const openPeople = document.createElement('button');
@@ -11951,15 +11966,21 @@
     const gameQuestion = document.getElementById('game-question');
     const gameQuestionText = document.getElementById('game-question-text');
     const gameQuestionButtons = document.getElementById('game-question-buttons');
+    // DHUB-181: Escape doesn't act behind the game's question (it waits for one of its buttons).
+    document.addEventListener('keydown', function (event) {
+      if (gameQuestion.hidden || event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
     window.dovahhubGameQuestion = function (question) {
       if (!question) {
         gameQuestion.hidden = true;
         return;
       }
-      // Message boxes may use simple HTML; show its text only.
-      const holder = document.createElement('div');
-      DovahHubI18n.setHTML(holder, String(question.text || ''));
-      DovahHubI18n.setText(gameQuestionText, ((holder.textContent || DovahHubI18n.message("s_084f33af9513"))));
+      // Message boxes may use simple HTML; show its text only. DHUB-166: parsed into a document of its own (as mcmPlain
+      // does), where nothing in the text runs or loads; an element of this page would run an onerror at once.
+      const parsed = new DOMParser().parseFromString(String(question.text || '').replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+      DovahHubI18n.setText(gameQuestionText, (((parsed.body.textContent || '').trim() || DovahHubI18n.message("s_084f33af9513"))));
       const labels = Array.isArray(question.buttons) && question.buttons.length ? question.buttons : [P('Yes'), P('No')];
       gameQuestionButtons.replaceChildren.apply(gameQuestionButtons, labels.map(function (label, index) {
         const button = document.createElement('button');
@@ -13550,6 +13571,9 @@
     window.dovahhubSetModules = applyModules;
 
     window.dovahhubClosed = function () {
+      if (window.dovahhubCloseDropdown) window.dovahhubCloseDropdown();  // DHUB-167: none left open behind a close
+      if (window.dovahhubCancelKeyCaptures) window.dovahhubCancelKeyCaptures();  // nor a key capture
+      if (window.dovahhubCancelModuleConfirm) window.dovahhubCancelModuleConfirm();  // DHUB-181: nor a module's question
       stopModuleActorPreview();
       if (window.dovahhubTogetherReset) window.dovahhubTogetherReset();
       if (window.dovahhubTalkReset) window.dovahhubTalkReset();
@@ -13563,6 +13587,9 @@
     };
     // The page stays loaded across saves: clear the last character's data before the next loads.
     window.dovahhubSaveChanging = function () {
+      forgetImageData('portraits/');  // DHUB-182: the next save's portraits are its own
+      // DHUB-178: the Atlas's trail, pins and sessions are the last save's; a save in the same world would show them.
+      if (window.dovahhubAtlasReset) window.dovahhubAtlasReset();
       stopModuleActorPreview();
       if (window.dovahhubTogetherReset) window.dovahhubTogetherReset();
       if (window.dovahhubTalkReset) window.dovahhubTalkReset();
@@ -14903,7 +14930,27 @@
           navigateWithinPage(event.action);
           return true;
         }
-        return event.action !== 'accept' && event.action !== 'left' && event.action !== 'right';
+        // DHUB-181: Left / Right stay in the dialog too (a slider being edited in it still takes them).
+        if (event.action === 'left' || event.action === 'right') {
+          if (pageEditing && modDialog.contains(pageEditing)) return false;
+          if (event.phase === 'press' || event.phase === 'repeat') navigateWithinPage(event.action);
+          return true;
+        }
+        return event.action !== 'accept';
+      }
+      // DHUB-181: the game's question waits for an answer: the D-pad moves between its buttons, A answers, and nothing
+      // else acts behind it (B, the shoulders, X, Y).
+      if (!gameQuestion.hidden) {
+        if ((event.phase === 'press' || event.phase === 'repeat') && ['up', 'down', 'left', 'right'].includes(event.action)) {
+          navigateWithinPage(event.action);
+          return true;
+        }
+        return event.action !== 'accept';
+      }
+      // DHUB-181: the share card and a module's confirm box have scopes of their own (B closes them); nothing behind
+      // them acts meanwhile.
+      if (!document.getElementById('card-modal').hidden || document.querySelector('.wf-module-confirm')) {
+        return !['accept', 'cancel', 'up', 'down', 'left', 'right'].includes(event.action);
       }
       // The soul gem picker owns the buttons while open; B cancels.
       if (chargeOpen()) {

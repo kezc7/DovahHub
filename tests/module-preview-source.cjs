@@ -33,7 +33,7 @@ assert(block.length > 2000, 'the module previews section');
 // Nothing here frees a copy by hand: copies built from records go only through PreviewLifetime.h's cache (DHUB-77,
 // tests/preview-lifetime-source.cjs), and copies of live 3D stay in LoadPersonBody's retained copies.
 assert(!/\berase\(|\.reset\(\)|delete\s/.test(block), 'no preview copy is freed by hand');
-assert(block.includes('g_moduleRecordCopies->Put(key, a_entry.module, copy, sharedLinks == 0);'), 'record copies are kept per module and look');
+assert(block.includes('g_moduleRecordCopies->Put(key, a_entry.module, copy, sharedLinks == 0, SteadyMs());'), 'record copies are kept per module and look');
 assert(block.includes('BeginPerson(std::move(copy), true, logId);') && block.includes('g_person.creature = true;'), 'record copies go on the person surface as creatures');
 assert(block.includes('if (!(g_liveBodyPreviews.load() && LoadPersonBody(formId))) LoadPersonHead(formId);'), 'an actor goes through the same live/record path as previewActor');
 assert(block.includes('kFaceGenHead') && block.includes('copies built from records "\n                             "are for creatures'), 'records only for creatures');

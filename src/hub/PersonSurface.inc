@@ -170,6 +170,11 @@
         if (g_person.attached && g_person.parent && g_person.node) {
             g_person.parent->DetachChild(g_person.node.get());
         }
+        // DHUB-177: the wigs come off the head too. A loaded actor's head is a cached copy used again on the next open,
+        // so wigs left on it stacked another set each time; they're built from model files and go with the person.
+        for (auto& wig : g_person.wigs) {
+            if (wig && wig->parent) wig->parent->DetachChild(wig.get());
+        }
         const bool wasShown = g_person.wanted;
         // Shown again only if the game still shows it; a carrier it swapped out is just let go.
         if (g_person.carrier && PersonCarrierCurrent()) {

@@ -133,7 +133,10 @@
                 return RE::BSEventNotifyControl::kContinue;
             }
             const auto formId = a_event->formID;
-            DovahHub::GameThread::Defer([formId]() {
+            // DHUB-178: for the save the stage changed in.
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([formId, generation]() {
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
                 auto* quest = RE::TESForm::LookupByID<RE::TESQuest>(formId);
                 // Only quests the journal shows, as Your Story counts them: not scripted scenes.
                 if (!quest || !quest->IsCompleted() || quest->GetType() == RE::QUEST_DATA::Type::kNone ||

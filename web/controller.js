@@ -47,7 +47,7 @@
     'back', 'start', 'leftThumb', 'rightThumb', 'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight'];
   var BINDINGS = Object.freeze({ up: 'dpadUp', down: 'dpadDown', left: 'dpadLeft', right: 'dpadRight', accept: 'south', cancel: 'east',
     previousTab: 'leftShoulder', nextTab: 'rightShoulder', secondary: 'west', tertiary: 'north', toggleCursor: 'rightThumb' });
-  var REPEAT_DELAY = 380, REPEAT_RATE = 90, STICK_ON = 0.5, STICK_OFF = 0.35, SCROLL_DEAD = 0.15;
+  var REPEAT_DELAY = 380, REPEAT_RATE = 90, STICK_ON = 0.5, STICK_OFF = 0.35, SCROLL_DEAD = 0.15, TRIGGER_DEAD = 0.08;
   var TEXT_SKIP = ['button', 'checkbox', 'radio', 'submit', 'reset', 'file', 'image', 'hidden', 'range', 'color'];
 
   var state = Object.freeze({ enabled: true, active: false, connected: false, mode: 'navigation', device: 'keyboardMouse',
@@ -112,6 +112,12 @@
   }
 
   function initialOf(scope, items) {
+    // DHUB-167: once, where the highlight was before a scope above this one opened (a dropdown, a dialog).
+    if (scope.returnTo) {
+      var back = scope.returnTo;
+      scope.returnTo = null;
+      if (items.indexOf(back) >= 0) return back;
+    }
     var initial = scope.initialFocus;
     if (typeof initial === 'function') { try { initial = initial(); } catch (e) { initial = null; } }
     else if (typeof initial === 'string') { var id = initial; initial = items.filter(function (e) { return identity(e) === id; })[0]; }
@@ -404,6 +410,16 @@
       }
     }
 
+    // DHUB-167: the triggers are analogue too. Beyond their press and release, every frame one is pulled past a light
+    // touch sends 'change' with how far (value) and the frame time (dt), which the map and the 3D views zoom by.
+    ['leftTrigger', 'rightTrigger'].forEach(function (name) {
+      var b = buttons[BUTTONS.indexOf(name)], v = b ? b.value : 0;
+      if (v > TRIGGER_DEAD) {
+        setState({ device: 'gamepad', active: true });
+        dispatch(makeEvent(name, 'none', 'change', { value: v, dt: dt }));
+      }
+    });
+
     // Right stick: continuous (scrolls, or turns a 3D preview).
     var rx = axes[2] || 0, ry = -(axes[3] || 0);
     var rightActive = Math.abs(rx) > SCROLL_DEAD || Math.abs(ry) > SCROLL_DEAD;
@@ -456,7 +472,8 @@
     observer.observe(scope.root, { childList: true, subtree: true, attributes: true,
       attributeFilter: ['disabled', 'hidden', 'inert', 'aria-disabled', 'class', 'style', 'tabindex'] });
     var disposed = false;
-    return function dispose() {
+    // options.restore false: the highlight isn't put back (a list closed by a scroll or a click elsewhere).
+    return function dispose(options) {
       if (disposed) return;
       disposed = true;
       observer.disconnect();
@@ -467,7 +484,12 @@
       if (editing && scope.root.contains(editing)) editing = null;
       if (wasTop) {
         var parent = top();
-        if (parent) { var selected = parent.selected; parent.selected = null; parent.initialFocus = selected; recover(parent); }
+        // DHUB-167: back to where it was, once (returnTo); the scope's own initialFocus (a function on the page's
+        // root) is left as it is. Replacing it with one element broke the fallback for the rest of the session.
+        if (parent) {
+          if (!options || options.restore !== false) { parent.returnTo = parent.selected; parent.selected = null; }
+          recover(parent);
+        }
       }
     };
   }

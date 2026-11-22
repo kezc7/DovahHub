@@ -729,6 +729,15 @@
         return collapsed;
     }
 
+    // DHUB-179: a portrait's file is a plain name inside portraits/ (as the page asks for them): letters, digits, '.',
+    // '_' and '-', never a folder, a drive or "..". A line naming anything else is skipped, so a removal can't reach
+    // outside the folder.
+    bool SafePortraitName(std::string_view a_name)
+    {
+        if (a_name.empty() || a_name.size() > 200 || a_name.front() == '.' || a_name.find("..") != std::string_view::npos) return false;
+        return std::all_of(a_name.begin(), a_name.end(), [](unsigned char c) { return std::isalnum(c) || c == '.' || c == '_' || c == '-'; });
+    }
+
     void LoadPortraitMetadata()
     {
         g_portraitMap.clear();
@@ -746,8 +755,11 @@
             }
             std::string id = line.substr(0, tab);
             std::string filename = line.substr(tab + 1);
-            if (!id.empty() && !filename.empty()) {
+            if (!filename.empty() && filename.back() == '\r') filename.pop_back();
+            if (!id.empty() && SafePortraitName(filename)) {
                 g_portraitMap[id] = filename;
+            } else if (!id.empty() && !filename.empty()) {
+                logger::warn("DovahHub: portraits.txt names a file that isn't a plain name in portraits/; skipped");
             }
         }
 

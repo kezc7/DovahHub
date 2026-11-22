@@ -228,7 +228,7 @@
         if (playerPosition) {
             script += "{\"x\":" + FormatWorldCoordinate(playerPosition->first.x) +
                       ",\"y\":" + FormatWorldCoordinate(playerPosition->first.y) +
-                      ",\"heading\":" + std::to_string(playerPosition->second) +
+                      ",\"heading\":" + JsNumber(playerPosition->second) +  // DHUB-185
                       ",\"world\":" + EscapeJavaScriptString(playerWorld) + "}";
         } else {
             script += "null";

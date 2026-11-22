@@ -286,13 +286,16 @@ try {
 
     # TEAM-RULES: no .pex may carry the compiling PC's user or machine name (DovahFollowerControl's tools, tools/SOURCE).
     # DovahHub ships no Papyrus scripts, so its zip must hold none.
-    python tools/test-pex-header.py
+    # DHUB-189: -I like the other checks, and a failed check deletes the zip so no unchecked one is left behind.
+    python -I tools/test-pex-header.py
     if ($LASTEXITCODE -ne 0) {
-        throw "the .pex header tool's own tests failed ($LASTEXITCODE)"
+        Remove-Item -LiteralPath $zip -Force
+        throw "the .pex header tool's own tests failed ($LASTEXITCODE); the zip was deleted"
     }
-    python tools/pex-header.py check --allow-none $zip
+    python -I tools/pex-header.py check --allow-none $zip
     if ($LASTEXITCODE -ne 0) {
-        throw "the .pex header check failed on $zip ($LASTEXITCODE)"
+        Remove-Item -LiteralPath $zip -Force
+        throw "the .pex header check failed on $zip ($LASTEXITCODE); the zip was deleted"
     }
     # TEAM-RULES: no entry, binaries included, may hold a user-folder path or the name of whoever ran this build.
     # The tool (DovahCamp's, tools/SOURCE) reads the name from the environment and never writes it down.
@@ -314,11 +317,13 @@ try {
     $product = '{0}.{1}.{2}.{3}' -f $info.ProductMajorPart, $info.ProductMinorPart, $info.ProductBuildPart, $info.ProductPrivatePart
     "DovahHub.dll FileVersion $file ('$($info.FileVersion)'), ProductVersion $product ('$($info.ProductVersion)')"
     if ($file -ne $expected -or $product -ne $expected) {
-        throw "DovahHub.dll version is not $expected"
+        Remove-Item -LiteralPath $zip -Force
+        throw "DovahHub.dll version is not $expected; the zip was deleted"
     }
     # DHUB-132: the FileVersion text too, numbers only.
     if ($info.FileVersion -ne $expected) {
-        throw "DovahHub.dll's FileVersion text is '$($info.FileVersion)', not $expected"
+        Remove-Item -LiteralPath $zip -Force
+        throw "DovahHub.dll's FileVersion text is '$($info.FileVersion)', not $expected; the zip was deleted"
     }
     "Release: $zip"
 }

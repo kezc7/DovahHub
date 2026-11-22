@@ -22,6 +22,8 @@ assert.equal(numeric('0.99.10-beta'), '0.99.10.0');
 assert.equal(numeric('1.0.0'), '1.0.0.0');
 
 // release.ps1 stops on any other text.
-assert(/if \(\$info\.FileVersion -ne \$expected\) \{\s*throw/.test(release), 'the release checks the FileVersion text');
+// DHUB-189: and deletes the zip first, so no zip with the wrong version is left behind.
+assert(/if \(\$info\.FileVersion -ne \$expected\) \{\s*Remove-Item -LiteralPath \$zip -Force\s*throw/.test(release), 'the release checks the FileVersion text');
+assert(/if \(\$file -ne \$expected -or \$product -ne \$expected\) \{\s*Remove-Item -LiteralPath \$zip -Force\s*throw/.test(release), 'the release checks the version numbers');
 assert(release.indexOf('$info.FileVersion -ne $expected') > release.indexOf("$expected = '{0}.{1}.{2}.0'"), 'against major.minor.patch.0');
 console.log('PASS file version: the DLL\'s FileVersion text is major.minor.patch.0, set after CommonLibSSE-NG\'s rule, and the release checks it');

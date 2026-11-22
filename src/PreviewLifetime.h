@@ -60,9 +60,18 @@ namespace DovahHub::PreviewLifetime
             return &it->second.copy;
         }
 
-        // a_private: the build found nothing shared, so it may be freed later.
-        void Put(const std::string& a_key, const std::string& a_module, Copy a_copy, bool a_private)
+        // a_private: the build found nothing shared, so it may be freed later. DHUB-177: a copy already under a_key is
+        // never let go here: a private one goes to the release queue (freed on its rules, from a_now), one that shares
+        // something is kept for the session, as every shared copy is.
+        void Put(const std::string& a_key, const std::string& a_module, Copy a_copy, bool a_private, std::int64_t a_now = 0)
         {
+            if (const auto it = _items.find(a_key); it != _items.end()) {
+                if (it->second.privateCopy) {
+                    _queue.push_back(Queued{ std::move(it->second.copy), a_key, a_now });
+                } else {
+                    _kept.push_back(std::move(it->second.copy));
+                }
+            }
             _items[a_key] = Item{ std::move(a_copy), a_module, ++_clock, a_private };
         }
 
@@ -147,6 +156,7 @@ namespace DovahHub::PreviewLifetime
         };
         std::map<std::string, Item> _items;
         std::vector<Queued> _queue;
+        std::vector<Copy> _kept;  // DHUB-177: shared copies replaced under their key: never freed
         std::uint64_t _clock = 0;
         std::size_t _released = 0;
     };

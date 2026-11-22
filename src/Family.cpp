@@ -23,6 +23,7 @@ namespace DovahHub::Family
         std::string sentSignature;  // what modules last heard the family was (DHUB-79); under mutex
         bool storageSearched=false;
         RE::FormID storageQuest=0;
+        std::chrono::steady_clock::time_point lastScan{};  // DHUB-190: the unbound rescan throttle, reset on Revert
         constexpr std::uint32_t kVersion=1;
         constexpr std::uint32_t kMaxBytes=512*1024;
 
@@ -106,8 +107,8 @@ namespace DovahHub::Family
                 return handle!=policy->EmptyHandle() && vm->FindBoundObject(handle,"_JSW_BB_Storage",object) && object;
             };
             if (storageSearched) { (void)bind(RE::TESForm::LookupByID<RE::TESQuest>(storageQuest)); return object; }
-            // Your Story reads Family often; don't rescan every quest each time while it's unbound.
-            static std::chrono::steady_clock::time_point lastScan{};
+            // Your Story reads Family often; don't rescan every quest each time while it's unbound. DHUB-190: lastScan
+            // is reset with the rest on Revert, so another save gets its scan at once.
             const auto now=std::chrono::steady_clock::now();
             if (lastScan.time_since_epoch().count() && now-lastScan<std::chrono::seconds(30)) return object;
             lastScan=now;
@@ -319,7 +320,7 @@ namespace DovahHub::Family
     }
     void Revert()
     {
-        const std::lock_guard lock{mutex}; state={}; ++epoch; candidates.reset(); storageSearched=false; storageQuest=0;
+        const std::lock_guard lock{mutex}; state={}; ++epoch; candidates.reset(); storageSearched=false; storageQuest=0; lastScan={};
     }
 
     std::string ApiJson()

@@ -17,7 +17,8 @@ assert(!/g_bodyCopies->erase|g_bodyCopies->clear|g_liveHeadCopies->erase|g_liveH
 // Record copies: one cache, private only, released from a timer while the cache is the last holder.
 assert(main.includes('DovahHub::PreviewLifetime::Cache<RE::NiPointer<RE::NiNode>>* g_moduleRecordCopies'));
 assert(main.includes('copy = DovahHub::LoadCreatureFromRecords(records.race, a_entry.spec.sex == 1, records.skin, records.armor, logId, &sharedLinks);'));
-assert(main.includes('g_moduleRecordCopies->Put(key, a_entry.module, copy, sharedLinks == 0);'), 'only a copy that shares nothing may be freed');
+// DHUB-177: with the time, so a replaced copy is queued (or kept) rather than dropped while it may still be drawn.
+assert(main.includes('g_moduleRecordCopies->Put(key, a_entry.module, copy, sharedLinks == 0, SteadyMs());'), 'only a copy that shares nothing may be freed');
 assert(/links \+= sourceSkins\.contains\(skin\) \? 1 : 0;\s*links \+= skin->bones && sourceSkins\.contains\(skin->bones\) \? 1 : 0;\s*links \+= skin->boneWorldTransforms && sourceSkins\.contains\(skin->boneWorldTransforms\) \? 1 : 0;/.test(creature),
   'the build counts shared skin instances and both skin arrays');
 assert(main.includes('g_moduleRecordCopies->Drain(SteadyMs(), [](const RE::NiPointer<RE::NiNode>& a_copy) { return a_copy ? a_copy->GetRefCount() : 1u; });'),

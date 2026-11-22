@@ -4,6 +4,7 @@
 #include "host/PrismaUI_API.h"
 
 #include <array>
+#include <atomic>
 #include <exception>
 #include <mutex>
 #include <string>
@@ -61,11 +62,11 @@ namespace Host::View
         }
         constexpr auto kSafeListeners = MakeSafeListeners(std::make_index_sequence<kListenerSlots>{});
 
-        ConsoleCallback g_consoleCallback = nullptr;
+        std::atomic<ConsoleCallback> g_consoleCallback{ nullptr };  // DHUB-190: set on one thread, read on the view's
 
         void OnPrismaConsole(PrismaView, PRISMA_UI_API::ConsoleMessageLevel a_level, const char* a_message)
         {
-            if (auto callback = g_consoleCallback) {
+            if (auto callback = g_consoleCallback.load()) {
                 callback(static_cast<int>(a_level), a_message ? a_message : "");
             }
         }
@@ -202,7 +203,7 @@ namespace Host::View
                 if (!_prisma2 || !IsValid(a_view)) {
                     return false;
                 }
-                g_consoleCallback = a_callback;
+                g_consoleCallback.store(a_callback);
                 _prisma2->RegisterConsoleCallback(a_view, a_callback ? &OnPrismaConsole : nullptr);
                 return true;
             }

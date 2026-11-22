@@ -21,7 +21,7 @@
   more.appendChild(sheet);
   more.addEventListener('click', function (event) { if (event.target === more) more.hidden = true; });
 
-  function tab(route) { return document.querySelector('.hearth-route-tab[data-route="' + route + '"]'); }
+  function tab(route) { return document.querySelector('.hearth-route-tab[data-route="' + CSS.escape(String(route)) + '"]'); }  // DHUB-186
   function available(button) { return button && !button.hidden && !button.classList.contains('wf-module-off'); }
   function open(route) {
     const button = tab(route);

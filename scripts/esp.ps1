@@ -80,6 +80,14 @@ function Install-Dotnet {
     if (-not (Test-Path $installer)) {
         Invoke-WebRequest 'https://dot.net/v1/dotnet-install.ps1' -OutFile $installer
     }
+    # DHUB-189: Microsoft changes this script often, so a fixed hash would break every few weeks; it is signed instead.
+    # It runs only with a valid Microsoft signature, checked each time (the kept copy too); otherwise it is deleted.
+    $signature = Get-AuthenticodeSignature -LiteralPath $installer
+    if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
+        $signature.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') {
+        Remove-Item -LiteralPath $installer -Force
+        throw "dotnet-install.ps1 is not signed by Microsoft ($($signature.Status)). Deleted it; try again."
+    }
     & $installer -Version $DotnetVersion -InstallDir $DotnetDir -NoPath | Out-Null
 }
 

@@ -316,7 +316,8 @@
                 } else if (key == "WebPort") {
                     int port = 0;
                     const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), port);
-                    if (error == std::errc{} && port >= 1024 && port <= 65535) {
+                    // DHUB-190: the whole value is the number; "8710abc" is refused, not read as 8710.
+                    if (error == std::errc{} && end == value.data() + value.size() && port >= 1024 && port <= 65535) {
                         loaded.webPort = static_cast<std::uint16_t>(port);
                     } else {
                         logger::warn("DovahHub: DovahHub.ini WebPort is not 1024-65535; using 8710");
@@ -460,9 +461,32 @@
                      ControlToName(g_settings.openButton), g_settings.openScanCode);
     }
 
+    bool WriteSettingsFile(const std::filesystem::path& a_path);
+
+    // DHUB-190: written to DovahHub.ini.tmp and moved over the old file, so a crash or a full disk mid-write leaves the
+    // last good settings instead of half a file (which read back as defaults: web access off, a new pairing code).
     bool SaveSettings()
     {
-        std::ofstream file(GetSettingsPath(), std::ios::trunc);
+        const auto path = GetSettingsPath();
+        auto temp = path;
+        temp += L".tmp";
+        if (!WriteSettingsFile(temp)) {
+            std::error_code ignored;
+            std::filesystem::remove(temp, ignored);
+            return false;
+        }
+        if (!::MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            logger::error("DovahHub: DovahHub.ini could not be replaced (error {})", ::GetLastError());
+            std::error_code ignored;
+            std::filesystem::remove(temp, ignored);
+            return false;
+        }
+        return true;
+    }
+
+    bool WriteSettingsFile(const std::filesystem::path& a_path)
+    {
+        std::ofstream file(a_path, std::ios::trunc);
         if (!file.is_open()) {
             logger::error("DovahHub: DovahHub.ini could not be written");
             return false;
@@ -545,8 +569,8 @@
                 file << key.ini << '=' << it->second << '\n';
             }
         }
-        file.flush();
-        if (!file.good()) {
+        file.close();  // closed here, so the move sees every byte
+        if (file.fail()) {
             logger::error("DovahHub: DovahHub.ini write failed");
             return false;
         }

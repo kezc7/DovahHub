@@ -102,7 +102,8 @@ namespace DovahHub::Core
     // DHUB-106: AddLedgerEntry. Any thread.
     DOVAHHUB_API::Result LedgerEntry(const std::string& a_module, const char* a_json);
     // DHUB-102: a phone's action waits for the game to allow it (hub/Remote.inc). Any thread; false when too many wait.
-    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run);
+    // a_drop (DHUB-187): told why when the action is dropped without running.
+    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run, std::function<void(const std::string&)> a_drop = {});
     // DHUB-91: the player's loadouts (DovahHub_API.h, from 0.99.0).
     DOVAHHUB_API::Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId);
     DOVAHHUB_API::Result EquipLoadout(const char* a_actor, std::uint32_t a_id);

@@ -182,8 +182,20 @@
     ctx.textAlign = 'left';
   }
 
+  // DHUB-181: while open, the card has the controller (B closes it) and Escape closes it.
+  let disposeScope = null;
+  const onKey = function (event) {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close();
+  };
   function open() {
     modal.hidden = false;
+    window.addEventListener('keydown', onKey, true);
+    if (!disposeScope && window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
+      disposeScope = window.MeridianInput.attachNavigation({ root: modal, initialFocus: $('card-save'), onBack: function () { close(); return true; } });
+    }
     picture = null;
     say(DovahHubI18n.message("s_907753320b3a"));
     if (typeof window.dovahhubGetStats === 'function') window.dovahhubGetStats('');
@@ -197,7 +209,12 @@
     }
     $('card-save').focus();
   }
-  function close() { modal.hidden = true; clearTimeout(pictureTimer); }
+  function close() {
+    modal.hidden = true;
+    clearTimeout(pictureTimer);
+    window.removeEventListener('keydown', onKey, true);
+    if (disposeScope) { const dispose = disposeScope; disposeScope = null; dispose(); }
+  }
 
   function toBase64(bytes) {
     let binary = '';
