@@ -1,3 +1,9 @@
+# 0.99.21-beta
+Release candidate. Everything in 0.99.20-beta, and DovahHub's waiting and file writing tidied. Nothing should look or play differently:
+- Everything DovahHub waits for (a refresh a moment later, a retry, its regular checks) runs on one timer, not a thread each, so a busy session no longer piles up sleeping threads.
+- Portraits, cards and Scrapbook pictures are written a few at a time on shared workers, and the map is built one at a time.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.20-beta
 Release candidate. Everything in 0.99.19-beta, and what happens when a save changes now lives in one place. Nothing should look or play differently:
 - Every step DovahHub takes before a load, after it, on a new game and when the save data is reset runs from one list, in the same order as before. A step that fails is written to DovahHub.log and the rest still run, so one fault can no longer leave the last save's data behind.
