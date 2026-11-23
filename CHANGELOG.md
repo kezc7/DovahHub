@@ -1,3 +1,9 @@
+# 0.99.26-beta
+Release candidate. Everything in 0.99.25-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- The game clock and dates, item categories, form keys, the Now snapshot for phones and add-on item icons are now their own parts of the plugin, unchanged.
+- The Bestiary tab is now its own page script, unchanged; the page still remembers which creature was selected.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.25-beta
 Release candidate. Everything in 0.99.24-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - The page's shared state, the optional tabs and the portrait store, and how pictures reach the page are now their own parts of the plugin, unchanged.
