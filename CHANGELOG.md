@@ -1,3 +1,9 @@
+# 0.99.24-beta
+Release candidate. Everything in 0.99.23-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- Where DovahHub's page and portraits live on disk, and which actions an inventory item allows, are now their own parts of the plugin, unchanged.
+- The Journey log, Stats and Skills tabs are now their own page scripts, unchanged.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.23-beta
 Release candidate. Everything in 0.99.22-beta, and the first step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - What the game knows about a person (whether you've talked, their relationship and faction titles, their hold) is now its own part of the plugin, unchanged.
