@@ -37,7 +37,7 @@
     // back past them; a 5-byte jmp at the start goes through a stub to HookedLockForRead.
     // UnlockForRead is an inlined `lock dec`, so releases can't be traced. Off unless [Debug] LockTracer=true
     // in DovahHub.ini turns it off.
-    std::filesystem::path GetSettingsPath();  // below
+    // GetSettingsPath: src/PageFolders.cpp (DHUB-195), named in hub/Portraits.inc.
 
     struct LockTraceEntry
     {

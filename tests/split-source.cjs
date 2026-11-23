@@ -54,4 +54,35 @@ for (const [file, factory, needs, gives] of [
   assert(read('scripts/package.ps1').includes("'..\\web\\" + file + "'"), file + ' is packaged');
 }
 
+// Slice 3: the shared pieces the next sections need, then two whole sections and one more tab.
+{
+  const folders = read('src/PageFolders.cpp'), settings = read('src/hub/Settings.inc');
+  assert(/std::filesystem::path GetSettingsPath\(\)\s*\{\s*return GetDovahHubModuleDirectory\(\) \/ "DovahHub\.ini";/.test(folders), 'the settings path is with the other folders');
+  assert(!/std::filesystem::path GetSettingsPath\(\)\s*\{/.test(settings) && read('src/hub/Portraits.inc').includes('using DovahHub::PageFolders::GetSettingsPath;'), 'and keeps its name');
+  const common = read('src/hub/Common.inc'), view = read('src/HubView.cpp'), viewH = read('src/HubView.h');
+  for (const name of ['g_viewApi', 'g_view', 'g_isOpen', 'g_saveReady']) {
+    assert(common.includes('using DovahHub::HubView::' + name + ';') && new RegExp('extern [^;]* ' + name + ';').test(viewH), name + ' is in HubView, its name kept');
+  }
+  assert(view.includes('Host::View::IViewAPI* g_viewApi = nullptr;') && view.includes('std::atomic<bool> g_saveReady{ false };'), 'the view state moved as it was');
+  const json = read('src/JsonText.cpp');
+  for (const name of ['FindJsonFieldValue', 'ExtractJsonStringField', 'ExtractJsonNumberField', 'ExtractJsonBoolField']) {
+    assert(common.includes('using DovahHub::JsonText::' + name + ';') && json.includes(' ' + name + '('), name + ' is in JsonText, its name kept');
+  }
+  assert(json.includes('if (result.ec != std::errc{} || !std::isfinite(value)) {'), 'the JSON helpers moved as they were');
+  for (const [inc, unit, names] of [
+    ['TabSwitches.inc', 'TabSwitches', ['Module', 'kModuleNames', 'ModuleOn', 'DetectModules', 'ModuleListJson', 'GetPortraitStore', 'GetCharacterCardDirectory', 'FoldPerSaveFolders', 'BackUpPortraitFile', 'CarryOverFromWayframe', 'MigratePortraitFolder']],
+    ['Pictures.inc', 'Pictures', ['OnWebGetImage']],
+  ]) {
+    const code = read('src/' + unit + '.cpp'), left = read('src/hub/' + inc);
+    assert(main.includes('#include "' + unit + '.h"') && code.includes('namespace DovahHub::' + unit + '\n{'), unit + ' is a unit of its own');
+    for (const name of names) assert(left.includes('using DovahHub::' + unit + '::' + name + ';'), name + ' keeps its name in main.cpp');
+    assert(!/\{/.test(left), 'hub/' + inc + ' has no code of its own left');
+  }
+  assert(read('src/Pictures.cpp').includes('DovahHub::WorkQueue::Shared<2, 64, PictureReads>().Post('), 'pictures still read on their shared workers');
+  const loot = read('web/loot.js');
+  assert(page.includes('    const { lootCell, lootCountCell, renderLootList, renderLootSummary } = window.DovahHubPageLoot({ P, N, icon, ITEM_ICONS, museumMark, emptyState, formatCompareValue, museumState });'), 'index.html calls the Loot tab where it was');
+  assert(loot.includes('window.DovahHubPageLoot = function (page) {') && page.indexOf('<script src="loot.js"></script>') < page.indexOf('const P = DovahHubI18n.phrase'), 'loot.js loads first');
+  assert(read('scripts/package.ps1').includes("'..\\web\\loot.js'"), 'loot.js is packaged');
+}
+
 console.log('PASS split: each moved slice is a unit or page script of its own, its names unchanged');

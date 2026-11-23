@@ -10,7 +10,8 @@ assert(museum.includes('SafeNumber::ToInt<std::uint32_t>(ExtractJsonNumberField(
        museum.includes('SafeNumber::ToInt<std::size_t>(ExtractJsonNumberField(a_payload, "page")'), 'the museum page numbers are clamped');
 
 const common = read('src/hub/Common.inc');
-assert(/result\.ec != std::errc\{\} \|\| !std::isfinite\(value\)/.test(common), 'a number field of nan or inf is "not provided"');
+// DHUB-195: the JSON text helpers moved to JsonText.cpp.
+assert(/result\.ec != std::errc\{\} \|\| !std::isfinite\(value\)/.test(read('src/JsonText.cpp')), 'a number field of nan or inf is "not provided"');
 assert(/bool EmitToPage\(std::string_view a_function, std::initializer_list<nlohmann::json> a_args\)[\s\S]{0,300}PageBridge::Call\(/.test(common), 'EmitToPage builds its script with PageBridge');
 
 assert(/EmitToPage\("dovahhubItem3DPose"/.test(read('src/hub/ItemPreview.inc')), 'the item pose goes through EmitToPage');

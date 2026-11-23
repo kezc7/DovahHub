@@ -8,8 +8,9 @@ const path = require('node:path');
 // DHUB-195: sections that moved out of main.cpp into units of their own, and out of index.html's page script into
 // scripts of their own. readSource('src/main.cpp') ends with the moved units and readPage() with the moved scripts,
 // so a pin still finds its code after a move (split-source.cjs pins the moves themselves).
-const MOVED_UNITS = ['src/PeopleFacts.cpp', 'src/PageFolders.cpp', 'src/InventoryRules.cpp'];
-const MOVED_PAGE = ['web/journey.js', 'web/stats.js', 'web/skills.js'];
+const MOVED_UNITS = ['src/PeopleFacts.cpp', 'src/PageFolders.cpp', 'src/InventoryRules.cpp', 'src/HubView.cpp', 'src/JsonText.cpp',
+  'src/TabSwitches.cpp', 'src/Pictures.cpp'];
+const MOVED_PAGE = ['web/journey.js', 'web/stats.js', 'web/skills.js', 'web/loot.js'];
 
 function readSource(file) {
   const text = fs.readFileSync(file, 'utf8');

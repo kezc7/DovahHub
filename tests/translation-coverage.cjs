@@ -353,7 +353,9 @@ for (const f of nativeFiles) {
     if (/\/\s*$/.test(before.trimEnd()) || /^\s*\//.test(after)) continue;
     if (/\.(?:esm|esp|esl|dll|ini|json|log|png|jpe?g|nif|dds|txt|md)$/i.test(s.value.trim()) || /^(?:window\.|; )|&& window\./.test(s.value.trim())) continue;
     if (/^\s*<</.test(s.context) || /"error"\s*[,\]]\s*(?:=\s*)?$/.test(before.trimEnd()) || /\["error"\]\s*=\s*$/.test(before)) continue;
-    if ((allow.native[f] || []).includes(s.value)) continue;
+    // DHUB-195: a section moved out of main.cpp keeps the allowances it had there.
+    const asMain = require('./lib/source.cjs').MOVED_UNITS.includes('src/' + f) ? 'main.cpp' : f;
+    if ((allow.native[f] || []).includes(s.value) || (allow.native[asMain] || []).includes(s.value)) continue;
     add('native', 'src/' + f + ':' + s.line, s.value);
   }
 }

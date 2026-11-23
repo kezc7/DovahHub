@@ -16,4 +16,6 @@ namespace DovahHub::PageFolders
     std::filesystem::path GetWritableWebDirectory();
     // Portraits, saved heads, notes, ranks and the wardrobe: one folder for every save.
     std::filesystem::path GetPortraitDirectory();
+    // DovahHub.ini, beside the plugin.
+    std::filesystem::path GetSettingsPath();
 }

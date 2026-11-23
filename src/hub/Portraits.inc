@@ -5,3 +5,4 @@
     using DovahHub::PageFolders::ShowServedFolderWarning;
     using DovahHub::PageFolders::GetWritableWebDirectory;
     using DovahHub::PageFolders::GetPortraitDirectory;
+    using DovahHub::PageFolders::GetSettingsPath;

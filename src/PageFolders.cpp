@@ -119,4 +119,10 @@ namespace DovahHub::PageFolders
     {
         return GetWritableWebDirectory() / "portraits";
     }
+
+    // DovahHub.ini, beside the plugin (moved here from hub/Settings.inc).
+    std::filesystem::path GetSettingsPath()
+    {
+        return GetDovahHubModuleDirectory() / "DovahHub.ini";
+    }
 }

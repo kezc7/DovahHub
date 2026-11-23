@@ -194,11 +194,7 @@
                code == 0x57 || code == 0x58;     // F11, F12
     }
 
-    std::filesystem::path GetSettingsPath()
-    {
-        return GetDovahHubModuleDirectory() / "DovahHub.ini";
-    }
-
+    // DHUB-195: GetSettingsPath is in src/PageFolders.cpp.
     std::string_view TrimSetting(std::string_view value)
     {
         while (!value.empty() && std::isspace(static_cast<unsigned char>(value.front()))) {
