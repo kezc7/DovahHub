@@ -4,7 +4,7 @@
 // map's root worldspace. The page draws only while the map is settled. tests/atlas-state.cpp covers the rules.
 const assert = require('node:assert/strict');
 const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
-const main = read('src/main.cpp'), inc = read('src/hub/Atlas.inc'), js = read('web/atlas.js'), page = read('web/index.html');
+const main = read('src/main.cpp'), inc = read('src/hub/Atlas.inc'), js = read('web/atlas.js'), page = require('./lib/source.cjs').readPage().replace(/\r\n/g, '\n');  // DHUB-195
 
 assert(/if \(\+\+ticks < kSampleTicks\) return;/.test(inc) && /constexpr int kSampleTicks = 10;/.test(inc) && main.includes('AtlasImpl::Tick();'), 'a sample every tenth wardrobe poll (3 seconds)');
 assert(/GameIsPaused\(\) \|\| ui->IsMenuOpen\(RE::LoadingMenu::MENU_NAME\)/.test(inc), 'not while paused or loading');

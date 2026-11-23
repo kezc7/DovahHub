@@ -62,6 +62,8 @@ using DovahHub::Ui;
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
 #include "PeopleFacts.h"
+#include "PageFolders.h"
+#include "InventoryRules.h"
 #include "PageBridge.h"
 #include "SafeNumber.h"
 #include "SaveLifecycle.h"

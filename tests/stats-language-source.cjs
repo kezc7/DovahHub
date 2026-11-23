@@ -1,7 +1,7 @@
 // DHUB-61: every vanilla stat the engine table holds has a catalogue name, the page names a counter by
 // it, and the category rail uses the game's menu words (Combat, not "fight"; Quests).
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const page = fs.readFileSync('web/index.html', 'utf8');
+const page = require('./lib/source.cjs').readPage();  // DHUB-195
 const en = new Set(Object.values(JSON.parse(fs.readFileSync('web/locales/en.json', 'utf8'))));
 const fr = JSON.parse(fs.readFileSync('web/locales/fr.json', 'utf8'));
 const key = e => 's_' + require('node:crypto').createHash('sha1').update(e).digest('hex').slice(0, 12);

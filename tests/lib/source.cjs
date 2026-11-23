@@ -5,9 +5,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// DHUB-195: sections that moved out of main.cpp into units of their own, and out of index.html's page script into
+// scripts of their own. readSource('src/main.cpp') ends with the moved units and readPage() with the moved scripts,
+// so a pin still finds its code after a move (split-source.cjs pins the moves themselves).
+const MOVED_UNITS = ['src/PeopleFacts.cpp', 'src/PageFolders.cpp', 'src/InventoryRules.cpp'];
+const MOVED_PAGE = ['web/journey.js', 'web/stats.js', 'web/skills.js'];
+
 function readSource(file) {
   const text = fs.readFileSync(file, 'utf8');
-  return text.replace(/^#include "(hub\/[A-Za-z0-9_-]+\.inc)"\r?\n/gm, (line, inc) => readSource(path.join(path.dirname(file), inc)));
+  const joined = text.replace(/^#include "(hub\/[A-Za-z0-9_-]+\.inc)"\r?\n/gm, (line, inc) => readSource(path.join(path.dirname(file), inc)));
+  if (path.normalize(file) !== path.normalize('src/main.cpp')) return joined;
+  return [joined].concat(MOVED_UNITS.map(unit => fs.readFileSync(unit, 'utf8'))).join('\n');
+}
+
+// index.html with the page sections that moved into scripts of their own after it.
+function readPage() {
+  return [fs.readFileSync('web/index.html', 'utf8')].concat(MOVED_PAGE.map(file => fs.readFileSync(file, 'utf8'))).join('\n');
 }
 
 // DHUB-192: one phase's steps from the save lifecycle table (src/hub/Lifecycle.inc): 'PreLoad', 'Revert', 'PostLoad' or
@@ -26,4 +39,4 @@ function savePhase(phase) {
   return text.slice(a, b);
 }
 
-module.exports = { readSource, savePhase };
+module.exports = { readSource, readPage, savePhase, MOVED_UNITS, MOVED_PAGE };

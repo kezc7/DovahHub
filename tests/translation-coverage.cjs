@@ -218,7 +218,10 @@ function scanScript(source, file, lineOffset) {
     const inLiteral = inner === '[' || inner === '{';
     if (shownCall || shownAssign || inLiteral) {
       const where = file + ':' + (t.line + lineOffset);
-      if (!(allow.source[file] || []).includes(t.value) && !(allow.shownByLookup[file] || []).includes(t.value)) add('page', where, t.value);
+      // DHUB-195: a section moved out of index.html keeps the allowances it had there.
+      const asPage = require('./lib/source.cjs').MOVED_PAGE.includes(file) ? 'web/index.html' : file;
+      const allowed = list => (list[file] || []).includes(t.value) || (list[asPage] || []).includes(t.value);
+      if (!allowed(allow.source) && !allowed(allow.shownByLookup)) add('page', where, t.value);
     }
   }
 }
