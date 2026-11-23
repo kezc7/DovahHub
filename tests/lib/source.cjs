@@ -9,8 +9,9 @@ const path = require('node:path');
 // scripts of their own. readSource('src/main.cpp') ends with the moved units and readPage() with the moved scripts,
 // so a pin still finds its code after a move (split-source.cjs pins the moves themselves).
 const MOVED_UNITS = ['src/PeopleFacts.cpp', 'src/PageFolders.cpp', 'src/InventoryRules.cpp', 'src/HubView.cpp', 'src/JsonText.cpp',
-  'src/TabSwitches.cpp', 'src/Pictures.cpp'];
-const MOVED_PAGE = ['web/journey.js', 'web/stats.js', 'web/skills.js', 'web/loot.js'];
+  'src/TabSwitches.cpp', 'src/Pictures.cpp', 'src/GameClock.cpp', 'src/ItemCategories.cpp', 'src/FormKeys.cpp', 'src/NowImpl.cpp',
+  'src/ItemIcons.cpp'];
+const MOVED_PAGE = ['web/journey.js', 'web/stats.js', 'web/skills.js', 'web/loot.js', 'web/bestiary.js'];
 
 function readSource(file) {
   const text = fs.readFileSync(file, 'utf8');

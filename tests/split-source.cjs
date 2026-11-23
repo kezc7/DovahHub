@@ -85,4 +85,35 @@ for (const [file, factory, needs, gives] of [
   assert(read('scripts/package.ps1').includes("'..\\web\\loot.js'"), 'loot.js is packaged');
 }
 
+// Slice 4: the helpers Now and ItemIcons need, then both sections, and the Bestiary tab.
+{
+  const common = read('src/hub/Common.inc'), museum = read('src/hub/Museum.inc'), skills = read('src/hub/Skills.inc');
+  for (const [names, unit, from] of [
+    [['FormatGameClock', 'GameSettingString', 'FormatGameDate', 'FormatGameDateOfDays', 'FormatGameDateFields'], 'GameClock', common],
+    [['InventoryCategoryRank', 'InventoryCategoryLabel'], 'ItemCategories', common],
+    [['ItemSubtype'], 'ItemCategories', museum],
+    [['HexFormId', 'FormKey'], 'FormKeys', museum],
+    [['LookupPluginForm', 'ResolveFormRef'], 'FormKeys', skills],
+    [['ResolvePlayerName'], 'PeopleFacts', common],
+  ]) {
+    const code = read('src/' + unit + '.cpp');
+    for (const name of names) {
+      assert(from.includes('using DovahHub::' + unit + '::' + name + ';'), name + ' keeps its name in main.cpp');
+      assert(new RegExp('^    [^\\n]*\\b' + name + '\\(', 'm').test(code), name + ' is defined in ' + unit + '.cpp');
+      assert(main.includes('#include "' + unit + '.h"'), 'main.cpp includes ' + unit + '.h');
+    }
+  }
+  assert(read('src/GameClock.cpp').includes('std::snprintf(buffer, sizeof(buffer), "%d:%02d %s", hours12, minutes, hours24 < 12 ? "AM" : "PM");'), 'the clock moved as it was');
+  assert(read('src/FormKeys.cpp').includes('return plugin + "|" + HexFormId(form->GetLocalFormID());'), 'form keys moved as they were');
+  // Now keeps its namespace's name; main.cpp names it through an alias.
+  assert(common.includes('    namespace NowImpl = DovahHub::NowImpl;') && read('src/NowImpl.cpp').includes('    namespace NowImpl\n    {'), 'Now is its own unit');
+  assert(!/\{/.test(read('src/hub/Now.inc')), 'hub/Now.inc has no code of its own left');
+  assert(read('src/ItemIcons.cpp').includes('void OnWebItemIcon(const char* a_payload)') && read('src/hub/ItemIcons.inc').includes('using DovahHub::ItemIcons::OnWebItemIcon;'), 'ItemIcons is its own unit');
+  const bestiary = read('web/bestiary.js');
+  assert(page.includes('= window.DovahHubPageBestiary({ P, N, icon, emptyState, lootCell, lootCountCell });'), 'index.html calls the Bestiary tab where it was');
+  assert(page.includes('bestiary: text(bestiarySelection.get()),') && page.includes("if (value('bestiary')) bestiarySelection.set(value('bestiary'));"), 'the page reads and restores the Bestiary selection through its accessor');
+  assert(!/selectedBestiaryKey/.test(page) && /set: function \(key\) \{ selectedBestiaryKey = key; \}/.test(bestiary), 'the selection lives in bestiary.js');
+  assert(read('scripts/package.ps1').includes("'..\\web\\bestiary.js'"), 'bestiary.js is packaged');
+}
+
 console.log('PASS split: each moved slice is a unit or page script of its own, its names unchanged');

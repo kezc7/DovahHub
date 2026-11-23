@@ -42,12 +42,8 @@
         void Tick();
         void Register();
     }
-    // DHUB-100: the Now snapshot for browsers (hub/Now.inc).
-    namespace NowImpl
-    {
-        void Tick();
-        void Reset();
-    }
+    // DHUB-100: the Now snapshot for browsers. DHUB-195: in src/NowImpl.cpp, under the same name.
+    namespace NowImpl = DovahHub::NowImpl;
     // DHUB-95..98: the Map's layers and the trail (hub/Atlas.inc).
     namespace AtlasImpl
     {
@@ -159,112 +155,14 @@
     using DovahHub::JsonText::ExtractJsonNumberField;
     using DovahHub::JsonText::ExtractJsonBoolField;
 
-    std::string ResolvePlayerName()
-    {
-        const auto* player = RE::PlayerCharacter::GetSingleton();
-        if (!player) {
-            return "Unknown";
-        }
+    using DovahHub::PeopleFacts::ResolvePlayerName;  // DHUB-195: src/PeopleFacts.cpp
 
-        const auto* name = player->GetName();
-        if (!name || *name == '\0') {
-            return "Unknown";
-        }
-
-        return name;
-    }
-
-    // In-game clock and date from RE::Calendar, shared by the bottom-bar
-    // player summary and the Loot history so both word them the same way.
-    std::string FormatGameClock(float hour)
-    {
-        if (!std::isfinite(hour) || hour < 0.0f) {
-            return {};
-        }
-        const auto totalMinutes = static_cast<int>(hour * 60.0f) % (24 * 60);
-        const int hours24 = totalMinutes / 60;
-        const int minutes = totalMinutes % 60;
-        const int hours12 = hours24 % 12 == 0 ? 12 : hours24 % 12;
-        char buffer[16]{};
-        std::snprintf(buffer, sizeof(buffer), "%d:%02d %s", hours12, minutes, hours24 < 12 ? "AM" : "PM");
-        return buffer;
-    }
-
-    // The game's localised GMST string, or the fallback. Checked on purpose: CommonLib's
-    // Calendar::GetMonthName and GetOrdinalSuffix dereference the same lookups unchecked.
-    std::string GameSettingString(const char* name, const char* fallback)
-    {
-        auto* gmst = RE::GameSettingCollection::GetSingleton();
-        auto* setting = gmst ? gmst->GetSetting(name) : nullptr;
-        if (setting && setting->GetType() == RE::Setting::Type::kString) {
-            if (const char* value = setting->GetString(); value && value[0] != '\0') {
-                return value;
-            }
-        }
-        return fallback;
-    }
-
-    std::string FormatGameDateFields(std::uint32_t a_dayOfWeek, std::uint32_t a_month, int a_day);
-
-    // e.g. "Morndas, 17th of Last Seed". Day of week follows RE::Calendar's
-    // own rule (whole days passed, mod 7, Sundas first).
-    std::string FormatGameDate(const RE::Calendar& calendar)
-    {
-        return FormatGameDateFields(calendar.GetDayOfWeek() % 7, calendar.GetMonth() % 12, static_cast<int>(calendar.GetDay()));
-    }
-
-    // The date a_days (days passed, as the calendar counts them) fell on: counted back from today,
-    // with the game's month lengths.
-    std::string FormatGameDateOfDays(const RE::Calendar& calendar, double a_days)
-    {
-        static constexpr int kMonthDays[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-        const auto back = static_cast<int>(std::floor(calendar.GetDaysPassed()) - std::floor(a_days));
-        int month = static_cast<int>(calendar.GetMonth() % 12);
-        int day = static_cast<int>(calendar.GetDay());
-        for (int i = 0; i < back && i < 400 * 365; ++i) {
-            if (--day < 1) {
-                month = (month + 11) % 12;
-                day = kMonthDays[month];
-            }
-        }
-        const int dayOfWeek = ((static_cast<int>(calendar.GetDayOfWeek() % 7) - back) % 7 + 7) % 7;
-        return FormatGameDateFields(static_cast<std::uint32_t>(dayOfWeek), static_cast<std::uint32_t>(month), day);
-    }
-
-    std::string FormatGameDateFields(std::uint32_t a_dayOfWeek, std::uint32_t a_month, int a_day)
-    {
-        static constexpr const char* kDays[7][2] = {
-            { "sDaySunday", "Sundas" }, { "sDayMonday", "Morndas" }, { "sDayTuesday", "Tirdas" },
-            { "sDayWednesday", "Middas" }, { "sDayThursday", "Turdas" }, { "sDayFriday", "Fredas" },
-            { "sDaySaturday", "Loredas" }
-        };
-        static constexpr const char* kMonths[12][2] = {
-            { "sMonthJanuary", "Morning Star" }, { "sMonthFebruary", "Sun's Dawn" }, { "sMonthMarch", "First Seed" },
-            { "sMonthApril", "Rain's Hand" }, { "sMonthMay", "Second Seed" }, { "sMonthJune", "Midyear" },
-            { "sMonthJuly", "Sun's Height" }, { "sMonthAugust", "Last Seed" }, { "sMonthSeptember", "Hearthfire" },
-            { "sMonthOctober", "Frostfall" }, { "sMonthNovember", "Sun's Dusk" }, { "sMonthDecember", "Evening Star" }
-        };
-
-        const auto dayOfWeek = a_dayOfWeek % 7;
-        const auto month = a_month % 12;
-        const int day = a_day;
-        const char* suffixSetting = "sDefaultOrdSuffix";
-        const char* suffixFallback = "th";
-        if (day == 1 || day == 21 || day == 31) {
-            suffixSetting = "sFirstOrdSuffix";
-            suffixFallback = "st";
-        } else if (day == 2 || day == 22) {
-            suffixSetting = "sSecondOrdSuffix";
-            suffixFallback = "nd";
-        } else if (day == 3 || day == 23) {
-            suffixSetting = "sThirdOrdSuffix";
-            suffixFallback = "rd";
-        }
-
-        return GameSettingString(kDays[dayOfWeek][0], kDays[dayOfWeek][1]) + ", " + std::to_string(day) +
-               GameSettingString(suffixSetting, suffixFallback) + " of " +
-               GameSettingString(kMonths[month][0], kMonths[month][1]);
-    }
+    // DHUB-195: the game clock and dates are in src/GameClock.cpp.
+    using DovahHub::GameClock::FormatGameClock;
+    using DovahHub::GameClock::GameSettingString;
+    using DovahHub::GameClock::FormatGameDate;
+    using DovahHub::GameClock::FormatGameDateOfDays;
+    using DovahHub::GameClock::FormatGameDateFields;
 
     // One inventory read shared by refreshes that run together (on open and after an action).
     // A refresh given none reads its own.
@@ -330,63 +228,7 @@
         }
     }
 
-    // Hard-coded match to vanilla's inventory categories: Weapons, Apparel, Potions (poisons
-    // included), Scrolls, Food, Ingredients, Books, Keys, then Misc. Only used to order the
-    // snapshot sent to the page.
-    int InventoryCategoryRank(RE::TESBoundObject* object)
-    {
-        if (!object) {
-            return 8;
-        }
-
-        switch (object->GetFormType()) {
-        case RE::FormType::Weapon:
-        case RE::FormType::Ammo:  // arrows and bolts sit under Weapons in the game's menu
-            return 0;
-        case RE::FormType::Armor:
-            return 1;
-        case RE::FormType::AlchemyItem:
-            if (const auto* alchemy = object->As<RE::AlchemyItem>(); alchemy && alchemy->IsFood()) {
-                return 4;
-            }
-            return 2;
-        case RE::FormType::Scroll:
-            return 3;
-        case RE::FormType::Ingredient:
-            return 5;
-        case RE::FormType::Book:
-        case RE::FormType::Note:
-            return 6;
-        case RE::FormType::KeyMaster:
-            return 7;
-        default:
-            return 8;
-        }
-    }
-
-    // Labels matching the ranks returned by InventoryCategoryRank above.
-    // Kept as a fixed lookup, not a generic category registry.
-    const char* InventoryCategoryLabel(int categoryRank)
-    {
-        switch (categoryRank) {
-        case 0:
-            return "Weapons";
-        case 1:
-            return "Apparel";
-        case 2:
-            return "Potions";
-        case 3:
-            return "Scrolls";
-        case 4:
-            return "Food";
-        case 5:
-            return "Ingredients";
-        case 6:
-            return "Books";
-        case 7:
-            return "Keys";
-        default:
-            return "Misc";
-        }
-    }
+    // DHUB-195: the inventory categories are in src/ItemCategories.cpp.
+    using DovahHub::ItemCategories::InventoryCategoryRank;
+    using DovahHub::ItemCategories::InventoryCategoryLabel;
 

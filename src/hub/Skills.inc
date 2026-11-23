@@ -27,40 +27,9 @@
 
     std::vector<CustomSkillDef> g_customSkills;
 
-    // A plugin's form by its local ID -> the runtime FormID, or 0.
-    RE::FormID LookupPluginForm(const std::string& plugin, std::uint32_t local)
-    {
-        if (plugin.empty() || local == 0) {
-            return 0;
-        }
-        auto* handler = RE::TESDataHandler::GetSingleton();
-        auto* form = handler ? handler->LookupForm(local & 0xFFFFFF, plugin) : nullptr;
-        return form ? form->GetFormID() : 0;
-    }
-
-    // "Plugin.esp|4949B" -> the form's runtime FormID, or 0.
-    RE::FormID ResolveFormRef(const nlohmann::json& value)
-    {
-        if (!value.is_string()) {
-            return 0;
-        }
-        const auto text = value.get<std::string>();
-        const auto bar = text.find('|');
-        if (bar == std::string::npos || bar == 0 || bar + 1 >= text.size()) {
-            return 0;
-        }
-        std::uint32_t local = 0;
-        const char* begin = text.data() + bar + 1;
-        const char* end = text.data() + text.size();
-        if (begin + 2 <= end && begin[0] == '0' && (begin[1] == 'x' || begin[1] == 'X')) {
-            begin += 2;
-        }
-        const auto [stop, error] = std::from_chars(begin, end, local, 16);
-        if (error != std::errc{} || stop != end) {
-            return 0;
-        }
-        return LookupPluginForm(text.substr(0, bar), local);
-    }
+    // DHUB-195: reading form keys is in src/FormKeys.cpp.
+    using DovahHub::FormKeys::LookupPluginForm;
+    using DovahHub::FormKeys::ResolveFormRef;
 
     // CSF's JSON skills. Files that don't parse or aren't CSF format
     // version 1 are logged and skipped.

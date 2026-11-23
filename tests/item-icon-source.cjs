@@ -4,7 +4,7 @@
 const fs = require('node:fs'), assert = require('node:assert/strict');
 const { readSource } = require('./lib/source.cjs');
 const main = readSource('src/main.cpp').replace(/\r\n/g, '\n');
-const icons = fs.readFileSync('src/hub/ItemIcons.inc', 'utf8').replace(/\r\n/g, '\n');
+const icons = fs.readFileSync('src/ItemIcons.cpp', 'utf8')  /* DHUB-195 */.replace(/\r\n/g, '\n');
 const style = fs.readFileSync('src/api/MODULE-STYLE.md', 'utf8'), css = fs.readFileSync('web/hearth-shell.css', 'utf8');
 const modules = fs.readFileSync('web/modules.js', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8');
 

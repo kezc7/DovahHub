@@ -8,7 +8,7 @@
 const assert = require('node:assert/strict');
 const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
 const header = read('src/api/DovahHub_API.h'), host = read('src/ModuleHost.cpp'), main = read('src/main.cpp');
-const atlas = read('src/hub/Atlas.inc'), now = read('src/hub/Now.inc'), ledger = read('src/hub/Ledger.inc'), modules = read('web/modules.js');
+const atlas = read('src/hub/Atlas.inc'), now = read('src/NowImpl.cpp')  /* DHUB-195 */, ledger = read('src/hub/Ledger.inc'), modules = read('web/modules.js');
 
 const table = header.slice(header.indexOf('struct DovahHubApi1'), header.indexOf('    };', header.indexOf('struct DovahHubApi1')));
 let at = table.indexOf('Result (*SetRemote)(ModuleId module, const char* remoteJson);');

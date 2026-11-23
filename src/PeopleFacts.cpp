@@ -78,4 +78,20 @@ namespace DovahHub::PeopleFacts
         }
         return {};
     }
+
+    // The player's name, or "Unknown" (moved here from hub/Common.inc).
+    std::string ResolvePlayerName()
+    {
+        const auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) {
+            return "Unknown";
+        }
+
+        const auto* name = player->GetName();
+        if (!name || *name == '\0') {
+            return "Unknown";
+        }
+
+        return name;
+    }
 }

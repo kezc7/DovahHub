@@ -8,7 +8,7 @@ const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8');
 const main = require('./lib/source.cjs').readSource('src/main.cpp');
 const bio = fs.readFileSync('src/Biography.cpp', 'utf8');
 const scrapbook = fs.readFileSync('src/Scrapbook.cpp', 'utf8');
-const page = fs.readFileSync('web/index.html', 'utf8');
+const page = require('./lib/source.cjs').readPage();  // DHUB-195
 const modules = fs.readFileSync('web/modules.js', 'utf8');
 const story = fs.readFileSync('web/story.js', 'utf8');
 

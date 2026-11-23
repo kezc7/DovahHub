@@ -14,4 +14,6 @@ namespace DovahHub::PeopleFacts
     std::string FactionRankTitle(RE::TESFaction* faction, std::int32_t rank, bool female);
     // The enclosing hold (holds carry LocTypeHold), or "".
     std::string HoldOf(RE::BGSLocation* location);
+    // The player's name, or "Unknown".
+    std::string ResolvePlayerName();
 }

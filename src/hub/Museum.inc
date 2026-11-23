@@ -363,59 +363,11 @@
         std::string museum = "null"; // as JSON
     };
 
-    // Finer item kind for the list icon and tooltip: weapon animation type, main armour slot or
-    // a few misc kinds. Empty means use the category icon.
-    const char* ItemSubtype(RE::TESBoundObject* object)
-    {
-        if (auto* weapon = object->As<RE::TESObjectWEAP>()) {
-            switch (weapon->GetWeaponType()) {
-            case RE::WEAPON_TYPE::kOneHandSword: return "sword";
-            case RE::WEAPON_TYPE::kOneHandDagger: return "dagger";
-            case RE::WEAPON_TYPE::kOneHandAxe: return "waraxe";
-            case RE::WEAPON_TYPE::kOneHandMace: return "mace";
-            case RE::WEAPON_TYPE::kTwoHandSword: return "greatsword";
-            case RE::WEAPON_TYPE::kTwoHandAxe: return weapon->HasKeywordString("WeapTypeWarhammer") ? "warhammer" : "battleaxe";
-            case RE::WEAPON_TYPE::kBow: return "bow";
-            case RE::WEAPON_TYPE::kCrossbow: return "crossbow";
-            case RE::WEAPON_TYPE::kStaff: return "staff";
-            default: return "";
-            }
-        }
-        if (auto* armor = object->As<RE::TESObjectARMO>()) {
-            using Slot = RE::BGSBipedObjectForm::BipedObjectSlot;
-            if (armor->IsShield()) return "shield";
-            if (armor->HasPartOf(Slot::kBody)) return "body";
-            if (armor->HasPartOf(Slot::kHead) || armor->HasPartOf(Slot::kHair) || armor->HasPartOf(Slot::kCirclet)) return "head";
-            if (armor->HasPartOf(Slot::kHands)) return "hands";
-            if (armor->HasPartOf(Slot::kFeet)) return "feet";
-            if (armor->HasPartOf(Slot::kRing)) return "ring";
-            if (armor->HasPartOf(Slot::kAmulet)) return "amulet";
-            return "";
-        }
-        if (object->IsAmmo()) return "ammo";
-        if (object->IsSoulGem()) return "soulgem";
-        if (object->IsLockpick()) return "lockpick";
-        if (const auto* alchemy = object->As<RE::AlchemyItem>(); alchemy && alchemy->IsPoison()) return "poison";
-        return "";
-    }
+    using DovahHub::ItemCategories::ItemSubtype;  // DHUB-195: src/ItemCategories.cpp
 
-    std::string HexFormId(RE::FormID id)
-    {
-        char buffer[9]{};
-        std::snprintf(buffer, sizeof(buffer), "%08X", id);
-        return buffer;
-    }
-
-    // Load-order-independent key for a form: plugin and local FormID ("Skyrim.esm|0001A2B3").
-    // Location and quest notes are stored under it with a prefix.
-    std::string FormKey(const RE::TESForm* form)
-    {
-        std::string plugin = "Unknown";
-        if (auto* file = form->GetFile(0)) {
-            plugin = std::string(file->GetFilename());
-        }
-        return plugin + "|" + HexFormId(form->GetLocalFormID());
-    }
+    // DHUB-195: form keys are in src/FormKeys.cpp.
+    using DovahHub::FormKeys::HexFormId;
+    using DovahHub::FormKeys::FormKey;
 
     // DHUB-191: "0" for a value that isn't finite; std::to_chars wrote nan or inf, which broke the whole script.
     std::string FormatRecordValue(float value)

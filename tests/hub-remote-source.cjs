@@ -7,7 +7,7 @@
 //    waiting one. tests/web-access.cpp runs it over HTTP; tests/now-browser-check.js the page.
 const assert = require('node:assert/strict');
 const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
-const web = read('src/WebAccess.cpp'), now = read('src/hub/Now.inc'), main = read('src/main.cpp');
+const web = read('src/WebAccess.cpp'), now = read('src/NowImpl.cpp')  /* DHUB-195 */, main = read('src/main.cpp');
 const phone = read('web/phone.js'), modules = read('web/modules.js'), page = read('web/index.html');
 
 assert(phone.includes("const phone = root.classList.contains('is-web') && narrow.matches;") && phone.includes("const QUERY = '(max-width: 760px)';"), 'phone layout: a browser narrower than 760 px only');

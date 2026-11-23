@@ -51,6 +51,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\journey.js') -Destinatio
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\stats.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\stats.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\skills.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\skills.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\loot.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\loot.js') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\bestiary.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\bestiary.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\heraldry.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\heraldry.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\family.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\family.js') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\player-outfits.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\player-outfits.js') -Force
