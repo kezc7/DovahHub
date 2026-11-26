@@ -2179,6 +2179,13 @@
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-people-inventories" role="checkbox" aria-checked="false" aria-label="People's inventories" data-i18n-aria-label="s_d1bb91089ddf"></button>
               </div>
+              <div class="hearth-setting-row dv-setting-row" id="setting-companion-hud-row" hidden>
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_82c7aa549f13">Show Companion HUD</span></b>
+                  <small><span data-i18n="s_979264b9385f">Show nearby followers’ portraits and vitals while playing.</span></small>
+                </div>
+                <button type="button" class="wf-check wf-check--solo" id="setting-companion-hud" role="checkbox" aria-checked="false" aria-label="Show Companion HUD" data-i18n-aria-label="s_82c7aa549f13"></button>
+              </div>
 
               <div class="hearth-rule"></div>
 
@@ -12494,6 +12501,7 @@
       museumMarkersSaved: [P('Museum setting saved.'), 'is-ok'],
       ostimEncountersSaved: [P('OStim setting saved.'), 'is-ok'],
       autoPortraitsSaved: [P('Portrait setting saved.'), 'is-ok'],
+      companionHudSaveFailed: [P('Could not save the Companion HUD setting.'), 'is-warning'],
       peopleInventoriesSaved: [P('People inventories setting saved.'), 'is-ok'],
       webSaved: [P('Web access saved.'), 'is-ok'],
       museumTabSaved: [P('Museum tab setting saved.'), 'is-ok'],
@@ -13264,6 +13272,15 @@
     });
     settingWebNewCode.addEventListener('click', function () { sendWebAccess({ newCode: true }); });
 
+    const settingCompanionHud = document.getElementById('setting-companion-hud');
+    const settingCompanionHudRow = document.getElementById('setting-companion-hud-row');
+    settingCompanionHud.addEventListener('click', function () {
+      if (settingCompanionHudRow.hidden || typeof window.dovahhubSetCompanionHud !== 'function') return;
+      const on = settingCompanionHud.getAttribute('aria-checked') !== 'true';
+      setTick(settingCompanionHud, on);
+      window.dovahhubSetCompanionHud(JSON.stringify({ on: on }));
+    });
+
     const settingAutoPortraits = document.getElementById('setting-auto-portraits');
     function applyAutoPortraits(on) {
       autoPortraitsOn = on;
@@ -13498,6 +13515,8 @@
       applyHideEncounterCounts(payload.hideEncounterCounts === true);
       // The DLL's own version in the corner, so the mark is right even if the page files are older.
       if (typeof payload.version === 'string' && payload.version) DovahHubI18n.setText(document.getElementById('topbar-version'), 'DovahHub v' + payload.version);
+      settingCompanionHudRow.hidden = payload.companionHudAvailable !== true || typeof window.dovahhubSetCompanionHud !== 'function';
+      setTick(settingCompanionHud, payload.companionHud === true);
       applyAutoPortraits(payload.autoPortraits !== false);
       applyPeopleInventories(payload.peopleInventories === true);
       DovahHubI18n.setText(controllerFactHost, (typeof payload.host === 'string' && payload.host ? payload.host : '—'));

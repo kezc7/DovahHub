@@ -2860,5 +2860,8 @@
   "s_3beb6e5a25d5": "et dans les inventaires de {0} personnes",
   "s_20729d5f5b00": "porté",
   "s_026a1b0ed7c4": "{0} objets",
-  "s_e0721ce02302": "Suivi : {0}"
+  "s_e0721ce02302": "Suivi : {0}",
+  "s_82c7aa549f13": "Afficher l’ATH des compagnons",
+  "s_979264b9385f": "Affiche les portraits et les jauges des compagnons à proximité pendant le jeu.",
+  "s_817625d5606b": "Impossible d’enregistrer le réglage de l’ATH des compagnons."
 }

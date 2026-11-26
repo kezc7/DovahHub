@@ -16,6 +16,11 @@
         add("OBody", "OBody preset requests dropped", Phase::PreLoad, 10, []() { ++g_obodyPresetRequest; });
         add("save", "save not ready", Phase::PreLoad, 20, []() { g_saveReady = false; });
         add("save", "save epoch moved on", Phase::PreLoad, 30, []() { ++g_characterGeneration; });
+        add("Companion HUD", "hidden before the load", Phase::PreLoad, 34, []() {
+            CompanionHud::HideNow();  // off the screen now; the pump may not run again until the load is over
+            DovahHub::GameThread::Defer(CompanionHud::Hide);
+        });
+        add("Now", "snapshot cleared", Phase::PreLoad, 35, []() { NowImpl::Reset(); });
         add("wardrobe", "game outfits back on NPC records", Phase::PreLoad, 40, []() { WardrobeRestoreBaseOutfits(); });  // DHUB-145
         add("item preview", "item 3D let go to the load screen", Phase::PreLoad, 50, []() {  // DHUB-165
             if (g_item3DActive.load()) {

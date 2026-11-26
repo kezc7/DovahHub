@@ -32,6 +32,7 @@
         bool hideEncounterCounts = false;
         // Make portraits of people met since last time when People opens. On by default.
         bool autoPortraits = true;
+        bool companionHud = false;
         bool peopleInventories = false;  // DHUB-125: [People] ShowInventories
         bool nativeItem3D = false;  // experimental
         // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
@@ -365,6 +366,12 @@
                     } else {
                         logger::warn("DovahHub: DovahHub.ini ShowInventories is not true or false; using false");
                     }
+                } else if (key == "CompanionHUD") {
+                    if (value == "true" || value == "1" || value == "false" || value == "0") {
+                        loaded.companionHud = value == "true" || value == "1";
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini CompanionHUD is not true or false; using false");
+                    }
                 } else if (key == "AutoPortraits") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.autoPortraits = value == "true" || value == "1";
@@ -537,6 +544,8 @@
              << "; a Museum tab: on display, carried, found and still needed\n"
              << "ShowTab=" << (g_settings.museumTab ? "true" : "false") << '\n'
              << "[People]\n"
+             << "; show nearby followers' portraits and vitals while playing (Magelight)\n"
+             << "CompanionHUD=" << (g_settings.companionHud ? "true" : "false") << '\n'
              << "; make portraits of people met since last time when People opens\n"
              << "AutoPortraits=" << (g_settings.autoPortraits ? "true" : "false") << '\n'
              << "; show people's own inventories on People and in Find Item (look only)\n"
@@ -676,6 +685,10 @@
         script += g_settings.hideEncounterCounts ? "true" : "false";
         script += ",\"version\":";
         script += EscapeJavaScriptString(std::string(Plugin::VERSION_TEXT));
+        script += ",\"companionHudAvailable\":";
+        script += CompanionHud::Available() ? "true" : "false";
+        script += ",\"companionHud\":";
+        script += g_settings.companionHud ? "true" : "false";
         script += ",\"autoPortraits\":";
         script += g_settings.autoPortraits ? "true" : "false";
         script += ",\"peopleInventories\":";
@@ -1014,6 +1027,24 @@
                 logger::info("DovahHub: setting Web access code: a new code was made{}", saved ? "" : " (save failed)");  // never the code itself
             }
             RefreshSettings(g_view, saved ? "webSaved" : "saveFailed");
+        });
+    }
+
+    void OnWebSetCompanionHud(const char* a_payload)
+    {
+        const bool on = ExtractJsonBoolField(a_payload, "on", false);
+        DovahHub::GameThread::Defer([on]() {
+            if (!CompanionHud::Available()) {  // the host went away: untick the box again rather than leave it showing on
+                RefreshSettings(g_view, "companionHudSaveFailed");
+                return;
+            }
+            const bool before = g_settings.companionHud;
+            g_settings.companionHud = on;
+            const bool saved = SaveSettings();
+            if (!saved) g_settings.companionHud = before;
+            if (!g_settings.companionHud) CompanionHud::Hide();
+            logger::info("{}", DovahHub::SettingsLog::Line("Companion HUD", before, on, saved));
+            RefreshSettings(g_view, saved ? "saved" : "companionHudSaveFailed");
         });
     }
 

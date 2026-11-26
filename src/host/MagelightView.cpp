@@ -33,6 +33,9 @@ namespace Host::View
         std::mutex g_mutex;
         ML::ViewId g_view = 0;
         DOMReadyCallback g_domReady = nullptr;
+        std::atomic<ML::ViewId> g_hudView{ 0 };
+        std::atomic<bool> g_hudReady{ false };
+        DOMReadyCallback g_hudDomReady = nullptr;  // created and delivered on the game thread
         ConsoleCallback g_console = nullptr;
         FocusLostCallback g_focusLost = nullptr;
         std::atomic<bool> g_ready{ false };
@@ -81,6 +84,25 @@ namespace Host::View
         void OnEvent(const ML::EventData* a_event, void*)
         {
             if (!a_event) {
+                return;
+            }
+            if (a_event->view && a_event->view == g_hudView.load() && a_event->type != ML::Event::RenderDead) {
+                switch (a_event->type) {
+                case ML::Event::ViewDomReady:
+                    g_hudReady = true;
+                    if (g_hudDomReady) g_hudDomReady(a_event->view);
+                    break;
+                case ML::Event::ViewLoadFailed:
+                    g_hudReady = false;
+                    logger::error("DovahHub: Magelight could not load the Companion HUD: {}", a_event->detail ? a_event->detail : "");
+                    break;
+                case ML::Event::ViewDestroyed:
+                    g_hudReady = false;
+                    g_hudView = 0;
+                    break;
+                default:
+                    break;
+                }
                 return;
             }
             switch (a_event->type) {
@@ -239,9 +261,41 @@ namespace Host::View
                 return view;
             }
 
+            bool SupportsHudView() const override { return !g_dead.load(); }
+
+            ViewHandle CreateHudView(const ViewCreateInfo* a_info) override
+            {
+                if (!a_info || !a_info->page || g_hudView.load() || !SupportsHudView()) {
+                    return INVALID_VIEW_HANDLE;
+                }
+                const auto page = PagePath(a_info->page);
+                ML::ViewDesc desc{};
+                desc.size = sizeof(desc);
+                desc.name = "companion-hud";
+                desc.htmlPath = page.c_str();
+                desc.anchor = ML::Anchor::TopLeft;
+                desc.fullscreen = true;
+                desc.clickThrough = true;
+                desc.startVisible = a_info->initiallyVisible;
+                desc.layer = ML::Layer::Hud;
+                g_hudDomReady = a_info->onDOMReady;
+                g_hudReady = false;
+                ML::ViewId view = 0;
+                const auto result = g_api->CreateViewEx(g_mod, &desc, &view);
+                if (result != ML::Result::Ok || !view) {
+                    logger::error("DovahHub: Magelight refused the Companion HUD ({}): {}", static_cast<int>(result), g_api->GetLastErrorMessage(g_mod));
+                    return INVALID_VIEW_HANDLE;
+                }
+                g_hudView = view;
+                g_api->SetViewHibernate(view, 0);
+                return view;
+            }
+
             void DestroyView(ViewHandle a_view) override
             {
-                if (a_view && a_view == g_view) {
+                if (a_view && a_view == g_hudView.load()) {
+                    g_api->DestroyView(a_view);
+                } else if (a_view && a_view == g_view) {
                     g_api->DestroyView(a_view);
                     const std::lock_guard lock{ g_mutex };
                     g_view = 0;
@@ -256,7 +310,7 @@ namespace Host::View
 
             bool IsReady(ViewHandle a_view) const override
             {
-                return IsValid(a_view) && g_ready.load();
+                return IsValid(a_view) && (a_view == g_hudView.load() ? g_hudReady.load() : g_ready.load());
             }
 
             bool RegisterListener(ViewHandle a_view, const char* a_name, ListenerCallback a_callback) override

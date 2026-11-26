@@ -132,6 +132,7 @@ namespace
 #include "hub/FaceGen.inc"
 #include "hub/People.inc"
 #include "hub/PeopleRoles.inc"
+#include "hub/CompanionHud.inc"
 #include "hub/Map.inc"
 #include "hub/PeopleNearby.inc"
 #include "hub/PersonSurface.inc"
@@ -325,6 +326,7 @@ namespace
             { "dovahhubSetOStimEncounters", OnWebSetOStimEncounters },
             { "dovahhubSetHideEncounterCounts", OnWebSetHideEncounterCounts },
             { "dovahhubSetAutoPortraits", OnWebSetAutoPortraits },
+            { "dovahhubSetCompanionHud", OnWebSetCompanionHud },
             { "dovahhubSetWebAccess", OnWebSetWebAccess },
             { "dovahhubMarkPortraitsKnown", OnWebMarkPortraitsKnown },
             { "dovahhubClearAutoPortraits", OnWebClearAutoPortraits },
@@ -650,6 +652,7 @@ namespace
             WardrobeOnDataLoaded();
             StartWorldMapBuild();
             if (auto* ui = RE::UI::GetSingleton()) {
+                CompanionHud::RegisterMenuSink(ui);
                 ui->Register(kItem3DMenuName, Item3DMenu::Create);
                 logger::info("DovahHub: item 3D test menu registered");
             }

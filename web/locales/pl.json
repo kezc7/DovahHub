@@ -2860,5 +2860,8 @@
   "s_3beb6e5a25d5": "oraz w ekwipunku {0} osób",
   "s_20729d5f5b00": "noszone",
   "s_026a1b0ed7c4": "Przedmioty: {0}",
-  "s_e0721ce02302": "Śledzony: {0}"
+  "s_e0721ce02302": "Śledzony: {0}",
+  "s_82c7aa549f13": "Pokaż HUD towarzyszy",
+  "s_979264b9385f": "Podczas gry pokazuje portrety i paski pobliskich towarzyszy.",
+  "s_817625d5606b": "Nie udało się zapisać ustawienia HUD-u towarzyszy."
 }

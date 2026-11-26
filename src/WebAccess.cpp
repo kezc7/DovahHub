@@ -41,7 +41,7 @@ namespace DovahHub::Web
         using Clock = std::chrono::steady_clock;
 
         // Calls a browser can't make: they draw in the game's 3D view, open in-game menus or file
-        // pickers, drive the crafting / container / trade screens, or change web access itself.
+        // pickers, drive the crafting / container / trade screens, or change the game-only HUD and web access.
         const std::set<std::string, std::less<>> kInGameOnly = {
             "dovahhubClose", "dovahhubGetPreviewStatus", "dovahhubLoadPreviewModel", "dovahhubSetPreviewCamera",
             "dovahhubSetPreviewRect", "dovahhubGetPeopleStatus", "dovahhubLoadPersonPortrait", "dovahhubSavePersonPortrait",
@@ -52,7 +52,7 @@ namespace DovahHub::Web
             "dovahhubEnchantRename", "dovahhubEnchantStrength", "dovahhubGiftAction", "dovahhubImproveItem",
             "dovahhubAnswerGameQuestion", "dovahhubSaveViewState", "dovahhubWardrobePreview", "dovahhubWardrobeCancel",
             "dovahhubSetPortrait", "dovahhubCardPicture", "dovahhubSaveCard", "dovahhubSetWebAccess",
-            "dovahhubClearAutoPortraits", "dovahhubDismissCompanion", "dovahhubSetCutout",
+            "dovahhubClearAutoPortraits", "dovahhubDismissCompanion", "dovahhubSetCutout", "dovahhubSetCompanionHud",
             // DHUB-74: the self-test changes the save and draws in the game's 3D view.
             "dovahhubSelfTestRun", "dovahhubSelfTestPage",
             // DHUB-75: a module's preview is built, drawn and captured in the game's 3D view, and counts against the

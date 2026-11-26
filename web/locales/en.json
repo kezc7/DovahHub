@@ -2860,5 +2860,8 @@
   "s_3beb6e5a25d5": "and {0} people’s inventories",
   "s_20729d5f5b00": "carried",
   "s_026a1b0ed7c4": "{0} items",
-  "s_e0721ce02302": "Tracking: {0}"
+  "s_e0721ce02302": "Tracking: {0}",
+  "s_82c7aa549f13": "Show Companion HUD",
+  "s_979264b9385f": "Show nearby followers’ portraits and vitals while playing.",
+  "s_817625d5606b": "Could not save the Companion HUD setting."
 }

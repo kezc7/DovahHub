@@ -77,6 +77,7 @@
     void SetHudHiddenForDovahHub(bool a_hide)
     {
         DovahHub::GameThread::Defer([a_hide]() {
+            if (a_hide) CompanionHud::Hide();
             auto* ui = RE::UI::GetSingleton();
             const auto menu = ui ? ui->GetMenu(RE::HUDMenu::MENU_NAME) : RE::GPtr<RE::IMenu>{};
             if (!menu || !menu->uiMovie) {

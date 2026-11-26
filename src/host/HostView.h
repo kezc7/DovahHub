@@ -48,6 +48,9 @@ namespace Host::View
         virtual ~IViewAPI() = default;
 
         virtual ViewHandle CreateView(const ViewCreateInfo* a_info) = 0;
+        // A passive in-game view that never receives focus or input.
+        virtual bool SupportsHudView() const { return false; }
+        virtual ViewHandle CreateHudView(const ViewCreateInfo*) { return INVALID_VIEW_HANDLE; }
         virtual void DestroyView(ViewHandle a_view) = 0;
         virtual bool IsValid(ViewHandle a_view) const = 0;
         virtual bool IsReady(ViewHandle a_view) const = 0;

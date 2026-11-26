@@ -48,7 +48,7 @@ namespace DovahHub::Pictures
         return out;
     }
 
-    void OnWebGetImage(const char* a_payload)
+    void RequestImage(const char* a_payload, std::function<void(const char*)> a_reply)
     {
         const std::string path = ExtractJsonStringField(a_payload, "path");
         const auto slash = path.find('/');
@@ -71,7 +71,7 @@ namespace DovahHub::Pictures
         const auto generation = g_characterGeneration.load();
         const auto directory = folder == "portraits" ? GetPortraitDirectory() : GetWritableWebDirectory() / folder;
         struct PictureReads {};
-        const bool queued = DovahHub::WorkQueue::Shared<2, 64, PictureReads>().Post([path, folder, name, mime = std::string(mime), directory, generation]() {
+        const bool queued = DovahHub::WorkQueue::Shared<2, 64, PictureReads>().Post([path, folder, name, mime = std::string(mime), directory, generation, reply = a_reply]() {
             constexpr std::uintmax_t kMaxBytes = 16u << 20;
             std::string dataUrl;
             std::error_code error;
@@ -90,23 +90,26 @@ namespace DovahHub::Pictures
             script += dataUrl.empty() ? std::string("null") : "\"" + dataUrl + "\"";
             script += "});";
             if (SKSE::GetTaskInterface()) {
-                DovahHub::GameThread::Defer([script = std::move(script), generation]() {
-                    if (generation != g_characterGeneration.load()) return;
-                    if (g_viewApi && g_viewApi->IsValid(g_view)) {
-                        g_viewApi->ExecuteJavaScript(g_view, script.c_str());
-                    }
+                DovahHub::GameThread::Defer([script = std::move(script), generation, reply]() {
+                    if (generation == g_characterGeneration.load()) reply(script.c_str());
                 });
             }
         });
         if (!queued) {
             logger::warn("DovahHub: picture {} not read: too many pictures are waiting", path);
             std::string script = "window.dovahhubImageData({\"path\":" + EscapeJavaScriptString(path) + ",\"dataUrl\":null});";
-            DovahHub::GameThread::Defer([script = std::move(script), generation]() {
-                if (generation != g_characterGeneration.load()) return;
-                if (g_viewApi && g_viewApi->IsValid(g_view)) {
-                    g_viewApi->ExecuteJavaScript(g_view, script.c_str());
-                }
+            DovahHub::GameThread::Defer([script = std::move(script), generation, reply = std::move(a_reply)]() {
+                if (generation == g_characterGeneration.load()) reply(script.c_str());
             });
         }
+    }
+
+    void OnWebGetImage(const char* a_payload)
+    {
+        RequestImage(a_payload, [](const char* script) {
+            if (g_viewApi && g_viewApi->IsValid(g_view)) {
+                g_viewApi->ExecuteJavaScript(g_view, script);
+            }
+        });
     }
 }

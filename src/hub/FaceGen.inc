@@ -352,20 +352,22 @@
         return false;
     }
 
-    // "portraits/fg_....png" when this person's head has been saved under the current rules. One
-    // saved under older rules that touch this person is dropped and offered again, so the automatic
-    // run makes it once more.
-    std::string AutoPortraitFor(RE::Actor* a_actor)
+    std::string CachedAutoPortraitNameFor(RE::Actor* a_actor)
     {
         ListAutoPortraits();
         const auto key = FaceGenKeyFor(a_actor);
-        if (!key) {
-            return {};
-        }
-        const auto name = AutoPortraitName(*key);
-        if (!g_autoPortraits.contains(name)) {
-            return {};
-        }
+        if (!key) return {};
+        auto name = AutoPortraitName(*key);
+        if (!g_autoPortraits.contains(name)) return {};
+        return name;
+    }
+
+    // A saved head drawn under older rules that touch this person is dropped and offered again,
+    // so the automatic run makes it once more. The passive HUD uses the saved image as it stands.
+    std::string AutoPortraitFor(RE::Actor* a_actor)
+    {
+        const auto name = CachedAutoPortraitNameFor(a_actor);
+        if (name.empty()) return {};
         if (const int rules = HeadRulesOf(name); rules < kHeadRules) {
             if (HeadRulesTouch(a_actor)) {
                 ListPortraitKnown();

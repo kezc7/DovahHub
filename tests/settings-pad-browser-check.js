@@ -28,7 +28,9 @@ module.exports = async function () {
 
   await DovahHubI18n.setLanguage('en', false);
   // As the game sends it with a pad in use, so the controller rows are live.
-  window.dovahhubSetSettings({ language: 'en', controllerAvailable: true, controllerEnabled: true, openModifier: 'leftShoulder', openButton: 'south', theme: 'skyrim' });
+  const hudRequests = [];
+  window.dovahhubSetCompanionHud = raw => hudRequests.push(JSON.parse(raw).on);
+  window.dovahhubSetSettings({ companionHudAvailable: true, companionHud: false, language: 'en', controllerAvailable: true, controllerEnabled: true, openModifier: 'leftShoulder', openButton: 'south', theme: 'skyrim' });
   feed(0);
   await frames(6);
   document.querySelector('.hearth-route-tab[data-route="settings"]').click();
@@ -104,6 +106,17 @@ module.exports = async function () {
   }
 
   await walk('as it opens');
+
+  const hud = document.getElementById('setting-companion-hud');
+  hud.focus();
+  await frames(2);
+  await press('a');
+  check(hud.getAttribute('aria-checked') === 'true' && hudRequests.length === 1 && hudRequests[0] === true,
+    'A turns on the Companion HUD once');
+  await press('a');
+  check(hud.getAttribute('aria-checked') === 'false' && hudRequests.length === 2 && hudRequests[1] === false,
+    'A turns off the Companion HUD once');
+
 
   // Everything shown: the access code, two paired devices, the self-test.
   document.getElementById('setting-web-network').setAttribute('aria-checked', 'true');

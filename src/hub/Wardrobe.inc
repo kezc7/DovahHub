@@ -1286,6 +1286,7 @@
                 LoadoutsImpl::Tick();
                 LedgerImpl::Tick();
                 AtlasImpl::Tick();
+                CompanionHud::Tick(g_settings.companionHud);
                 NowImpl::Tick();
                 SeenPeopleTick();
             });

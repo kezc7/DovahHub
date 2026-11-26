@@ -598,7 +598,9 @@
             return;
         }
 
-        g_viewApi = DovahHub::Web::Wrap(Host::View::Query());
+        auto* nativeHost = Host::View::Query();
+        CompanionHud::host = nativeHost;
+        g_viewApi = DovahHub::Web::Wrap(nativeHost);
         if (g_viewApi) {
             logger::info("DovahHub: UI host {} acquired during kInputLoaded", g_viewApi->Name());
         } else {

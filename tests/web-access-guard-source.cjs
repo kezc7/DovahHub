@@ -50,7 +50,7 @@ for (const name of listeners.keys()) {
   if (/Preview|Capture|SelfTest|Portrait3D|PeopleRect|PeopleCamera|Cutout|Item3DBox|Item3DPose|RotateItem3D/.test(name)) assert(inGameOnly.has(name), name + ' must be in-game only');
 }
 for (const name of ['dovahhubRequestModulePreview', 'dovahhubLoadModulePreview', 'dovahhubCaptureModulePreview', 'dovahhubSelfTestRun', 'dovahhubSelfTestPage',
-                    'dovahhubLoadPersonPortrait', 'dovahhubLoadPreviewModel', 'dovahhubSavePersonPortrait']) {
+                    'dovahhubLoadPersonPortrait', 'dovahhubLoadPreviewModel', 'dovahhubSavePersonPortrait', 'dovahhubSetCompanionHud']) {
   assert(inGameOnly.has(name), name + ' is in-game only');
 }
 // ... and by what the handler calls (a call renamed later is still caught).

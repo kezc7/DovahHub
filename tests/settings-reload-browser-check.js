@@ -14,7 +14,7 @@ async page => {
     theme: 'skyrim', language: 'en', relationshipsLayout: 'cards', craftingTakeover: false, takeoverStations: '', alchemyProbe: false,
     containerTest: false, barterTest: false, improveTest: false, alchemyScreen: false, enchantTest: false, giftTest: false,
     museumMarkers: false, museumTab: true, museumAvailable: true, museumListsFound: true, ostimEncounters: true, hideEncounterCounts: false,
-    autoPortraits: true, peopleInventories: false, web: { enabled: false, port: 8710, network: false, code: '' }, nativeItem3D: true,
+    autoPortraits: true, peopleInventories: false, companionHudAvailable: true, companionHud: false, web: { enabled: false, port: 8710, network: false, code: '' }, nativeItem3D: true,
     modules: [], selfTest: false, ostimFound: true
   };
   // The stand-in native: which call saves which setting, as the plugin's handlers do (src/hub/Settings.inc).
@@ -30,7 +30,7 @@ async page => {
       dovahhubSetCraftingTakeover: (p, i) => { i.craftingTakeover = p.on === true; if ('stations' in p) i.takeoverStations = p.stations; },
       dovahhubSetAlchemyProbe: on('alchemyProbe'), dovahhubSetMuseumMarkers: on('museumMarkers'), dovahhubSetMuseumTab: on('museumTab'),
       dovahhubSetNativeItem3D: on('nativeItem3D'), dovahhubSetAutoPortraits: on('autoPortraits'), dovahhubSetPeopleInventories: on('peopleInventories'),
-      dovahhubSetHideEncounterCounts: on('hideEncounterCounts'), dovahhubSetOStimEncounters: on('ostimEncounters'),
+      dovahhubSetCompanionHud: on('companionHud'), dovahhubSetHideEncounterCounts: on('hideEncounterCounts'), dovahhubSetOStimEncounters: on('ostimEncounters'),
       dovahhubSetImproveTest: on('improveTest'), dovahhubSetAlchemyScreen: on('alchemyScreen'), dovahhubSetEnchantTest: on('enchantTest'),
       dovahhubSetContainerTest: on('containerTest'), dovahhubSetBarterTest: on('barterTest'), dovahhubSetGiftTest: on('giftTest'),
       dovahhubSetWebAccess: (p, i) => {
@@ -72,7 +72,9 @@ async page => {
   const ids = await controlIds();
   check(ids.length >= 12, 'Settings has its controls (' + ids.length + ')');
   check(await page.evaluate(() => document.querySelectorAll('[data-route-panel="settings"] select').length) === 0, 'no native <select> on Settings');
+  check(ids.includes('setting-companion-hud'), 'the Companion HUD checkbox is shown on Magelight');
   const before = await stateOf(ids);
+  check(before['setting-companion-hud'] === 'false', 'the Companion HUD defaults to off');
   for (const id of ids) {
     const el = page.locator('#' + id);
     if (await el.isDisabled()) continue;

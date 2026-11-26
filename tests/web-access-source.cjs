@@ -7,7 +7,8 @@ const server = fs.readFileSync('src/WebAccess.cpp', 'utf8');
 const page = fs.readFileSync('web/index.html', 'utf8');
 const pack = fs.readFileSync('scripts/package.ps1', 'utf8');
 const build = fs.readFileSync('xmake.lua', 'utf8');
-assert(main.includes('g_viewApi = DovahHub::Web::Wrap(Host::View::Query());'));
+assert.match(main, /auto\* nativeHost = Host::View::Query\(\);\s*CompanionHud::host = nativeHost;\s*g_viewApi = DovahHub::Web::Wrap\(nativeHost\);/,
+  'the game and browser relay use the same selected host');
 assert(main.includes('bool PageShowing() { return g_isOpen || DovahHub::Web::Clients() > 0; }'));
 assert(!main.includes('if (!g_isOpen || !g_viewApi || !g_viewApi->IsValid(g_view)) return;'));
 assert(main.includes('void RefreshEverything(Host::View::ViewHandle view)') && main.includes('RefreshEverything(g_view);'));
