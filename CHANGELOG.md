@@ -1,6 +1,6 @@
 # 0.99.31-beta
 Release candidate. Everything in 0.99.30-beta, and one fix:
-- The Library no longer opens each book's text as the controller highlight moves over the list. Since 0.99.29 it read every book the highlight passed; now only picking a book reads it, as before.
+- With a controller, moving the highlight onto a book in the Library no longer closes DovahHub and opens that book in the game (or, for another mod's keepsake, jumps to that mod's tab). This came in with 0.99.29; now only picking a book opens it, as before.
 - Checked with the build and all of the native, source and browser tests. Not yet run in the game.
 
 # 0.99.30-beta
