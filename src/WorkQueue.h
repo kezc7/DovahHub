@@ -5,6 +5,8 @@
 // answers the page at once. Queues are made once and never destroyed (see Shared), so a worker that is still running
 // while the game quits never touches a destroyed object.
 
+#include "Boundary.h"
+
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
@@ -88,11 +90,8 @@ namespace DovahHub
                     job = std::move(_jobs.front());
                     _jobs.pop_front();
                 }
-                try {
-                    job();
-                } catch (...) {
-                    // One bad job doesn't end the worker; the caller logs its own failures.
-                }
+                // One bad job doesn't end the worker, and what it threw is logged (API review L5: it used to vanish).
+                Boundary::Run("a worker job", job);
             }
         }
 

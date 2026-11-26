@@ -954,6 +954,30 @@ namespace DovahHub::ModuleHost
         return GameThread::Here(g_gameThread.load());
     }
 
+    // API review L4/L5: a path as UTF-8, and back. path::string() throws for a name outside the ANSI code page (a CJK
+    // folder on a Western Windows), and a std::string path is read as ANSI; these never throw and keep every name.
+    static std::string PathUtf8(const std::filesystem::path& a_path)
+    {
+        const auto text = a_path.u8string();
+        return std::string(text.begin(), text.end());
+    }
+    static std::filesystem::path Utf8Path(std::string_view a_text)
+    {
+        return std::filesystem::path(std::u8string(a_text.begin(), a_text.end()));
+    }
+    // The entries of a folder, without throwing: a failed step ends the list (and is logged) instead of the caller.
+    template <class F>
+    static void EachEntry(const std::filesystem::path& a_dir, F&& a_each)
+    {
+        namespace fs = std::filesystem;
+        std::error_code error;
+        fs::directory_iterator it(a_dir, fs::directory_options::skip_permission_denied, error);
+        for (; !error && it != fs::directory_iterator(); it.increment(error)) {
+            a_each(*it);
+        }
+        if (error) logger::warn("DovahHub: couldn't read the whole of {}: {}", PathUtf8(a_dir), error.message());
+    }
+
     void LoadManifests()
     {
         namespace fs = std::filesystem;
@@ -963,26 +987,28 @@ namespace DovahHub::ModuleHost
             return;
         }
         std::vector<fs::path> folders;
-        for (const auto& entry : fs::directory_iterator(root, error)) {
+        EachEntry(root, [&](const fs::directory_entry& entry) {
             std::error_code entryError;
             if (entry.is_directory(entryError) && fs::exists(entry.path() / "module.json", entryError)) {
                 folders.push_back(entry.path());
             }
-        }
+        });
         std::sort(folders.begin(), folders.end());
         for (const auto& folder : folders) {
+            // One add-on's folder that can't be read is logged and skipped; the rest still load.
+            DovahHub::Boundary::Run("an add-on's module.json", [&]() {
             const auto file = folder / "module.json";
             if (fs::file_size(file, error) > Modules::kMaxSettingsBytes) {
-                logger::warn("DovahHub: {} is too big; skipped", file.string());
-                continue;
+                logger::warn("DovahHub: {} is too big; skipped", PathUtf8(file));
+                return;
             }
             std::ifstream in(file, std::ios::binary);
             const std::string text{ std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>() };
             const auto manifest = Json::parse(text, nullptr, false, true);
-            const auto folderName = folder.filename().string();
+            const auto folderName = PathUtf8(folder.filename());
             if (!manifest.is_object()) {
                 logger::warn("DovahHub: modules/{}/module.json isn't JSON; skipped", folderName);
-                continue;
+                return;
             }
             const auto field = [&](const char* a_key) { return manifest.contains(a_key) && manifest[a_key].is_string() ? manifest[a_key].get<std::string>() : std::string(); };
             const auto id = field("id").empty() ? folderName : field("id");
@@ -1003,7 +1029,7 @@ namespace DovahHub::ModuleHost
             if (result != Result::Ok) {
                 delete user;
                 logger::warn("DovahHub: page-only module {} not registered ({})", id, ResultName(result));
-                continue;
+                return;
             }
             ManifestModule state;
             state.handle = handle;
@@ -1025,6 +1051,7 @@ namespace DovahHub::ModuleHost
                 g_manifests[*user] = std::move(state);
             }
             logger::info("DovahHub: page-only module {} registered from modules/{}/module.json (tab {})", *user, folderName, tab.empty() ? "none" : tab);
+            });
         }
         SyncMenu();
     }
@@ -1450,18 +1477,21 @@ namespace DovahHub::ModuleHost
         const bool queued = DovahHub::WorkQueue::Shared<1, 16, ModuleFileReads>().Post([id]() {
             namespace fs = std::filesystem;
             Json files{ { "html", "" }, { "css", Json::array() }, { "js", Json::array() } };
+            // API review L5: whatever goes wrong reading the files, the page still gets an answer (with an error) and
+            // the log says why, rather than the tab waiting on "Loading..." forever.
+            const bool answered = DovahHub::Boundary::Run("reading an add-on's page files", [&]() {
             const auto module = Modules::Modules().Find(id);
             if (!module || module->tab.empty()) {
                 files["error"] = "no such module";
             } else {
-                const auto dir = Core::ViewDirectory() / fs::path(module->pageDir).make_preferred();
+                const auto dir = Core::ViewDirectory() / Utf8Path(module->pageDir).make_preferred();
                 std::size_t total = 0;
                 const auto read = [&](const fs::path& a_file, std::string& a_out) {
                     std::error_code error;
                     const auto size = fs::file_size(a_file, error);
                     if (error || size > kMaxFileBytes || total + size > kMaxPageBytes) {
                         if (!error) {
-                            logger::warn("DovahHub: module {}: {} is too big; left out", id, a_file.filename().string());
+                            logger::warn("DovahHub: module {}: {} is too big; left out", id, PathUtf8(a_file.filename()));
                         }
                         return false;
                     }
@@ -1476,32 +1506,35 @@ namespace DovahHub::ModuleHost
                 }
                 files["html"] = html;
                 std::vector<fs::path> styles, scripts;
-                std::error_code error;
-                for (const auto& entry : fs::directory_iterator(dir, error)) {
+                EachEntry(dir, [&](const fs::directory_entry& entry) {
                     std::error_code entryError;
                     if (!entry.is_regular_file(entryError)) {
-                        continue;
+                        return;
                     }
-                    const auto extension = Lower(entry.path().extension().string());
+                    const auto extension = Lower(PathUtf8(entry.path().extension()));
                     if (extension == ".css") {
                         styles.push_back(entry.path());
                     } else if (extension == ".js") {
                         scripts.push_back(entry.path());
                     }
-                }
+                });
                 std::sort(styles.begin(), styles.end());
                 std::sort(scripts.begin(), scripts.end());
                 for (const auto& file : styles) {
                     if (std::string text; read(file, text)) {
-                        files["css"].push_back({ { "name", file.filename().string() }, { "text", text } });
+                        files["css"].push_back({ { "name", PathUtf8(file.filename()) }, { "text", text } });
                     }
                 }
                 for (const auto& file : scripts) {
                     if (std::string text; read(file, text)) {
-                        files["js"].push_back({ { "name", file.filename().string() }, { "text", text } });
+                        files["js"].push_back({ { "name", PathUtf8(file.filename()) }, { "text", text } });
                     }
                 }
                 logger::info("DovahHub: module {} page: {} bytes of html, {} css, {} js from {}", id, html.size(), files["css"].size(), files["js"].size(), module->pageDir);
+            }
+            });
+            if (!answered) {
+                files = Json{ { "html", "" }, { "css", Json::array() }, { "js", Json::array() }, { "error", "its page files couldn't be read (see DovahHub.log)" } };
             }
             auto script = "window.dovahhubModuleFilesLoaded && window.dovahhubModuleFilesLoaded(" + Dump(id) + "," + Dump(files) + ");";
             Later([script = std::move(script)]() { Core::RunScript(script); });

@@ -64,11 +64,16 @@
   const changing = window.dovahhubSaveChanging;
   window.dovahhubSaveChanging = function () {
     const args = arguments;  // DHUB-192: the save epoch goes on to the page's own handler
-    for (const request of pending.values()) clearTimeout(request.timer);
-    pending.clear();
-    document.querySelectorAll('img[data-heraldry-actor]').forEach(function (image) {
-      image.dataset.heraldryActor = ''; image.dataset.heraldryToken = ''; clear(image);
-    });
+    try {
+      for (const request of pending.values()) clearTimeout(request.timer);
+      pending.clear();
+      document.querySelectorAll('img[data-heraldry-actor]').forEach(function (image) {
+        image.dataset.heraldryActor = ''; image.dataset.heraldryToken = ''; clear(image);
+      });
+    } catch (error) {
+      if (window.wfTrace) window.wfTrace('step "heraldry" failed: ' + (error && error.message ? error.message : error));
+    }
+    // API review L12: the page's own handler runs whatever happened above.
     if (changing) changing.apply(this, args);
   };
 })();

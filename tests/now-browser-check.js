@@ -49,12 +49,46 @@ module.exports = async function () {
   // Other mods' "now" sections (DHUB-103).
   const cards = document.querySelectorAll('#now-sections .wf-now__card');
   verify(cards.length === 2 && /Frost/.test(cards[0].textContent) && cards[1].classList.contains('is-stale') && /not updated · 12 s/.test(cards[1].textContent), 'other mods\' sections, a stale one marked');
+  // API review M3: a patch that changes only health keeps the same buttons, so a tap during it still clicks and the
+  // pad's highlight stays on the action.
+  window.dovahhubNow({ canAct: true }, false);
+  await wait(20);
+  const kept = Array.from(document.querySelectorAll('#now-actions button'));
+  kept[0].focus();
+  const sectionCard = document.querySelector('#now-sections .wf-now__card');
+  window.dovahhubNow({ health: [90, 240] }, false);
+  await wait(20);
+  window.dovahhubNow({ health: [80, 240], effects: [] }, false);
+  await wait(20);
+  const still = Array.from(document.querySelectorAll('#now-actions button'));
+  verify(still.length === 3 && still.every((b, i) => b === kept[i]) && document.activeElement === kept[0], 'health patches keep the quick-action buttons and the focus on them');
+  verify(still[0].getAttribute('data-meridian-id') === 'now-action-loadout.1' && still[1].getAttribute('data-meridian-id') === 'now-action-works.dumpAll', 'each quick action has a stable pad id');
+  verify(document.querySelector('#now-sections .wf-now__card') === sectionCard, 'sections that didn\'t change aren\'t rebuilt');
+  const originalActions = [{ id: 'loadout.1', title: 'Battlemage' }, { id: 'works.dumpAll', title: 'Dump all', confirm: true, confirmText: 'Everything not worn goes into the sorter.' },
+    { id: 'loadout.2', title: 'Archer', available: false }];
+  window.dovahhubNow({ actions: [{ id: 'loadout.1', title: 'Spellsword' }, originalActions[1]] }, false);
+  await wait(20);
+  const renamed = Array.from(document.querySelectorAll('#now-actions button'));
+  verify(renamed.length === 2 && renamed[0] === kept[0] && /Spellsword/.test(renamed[0].textContent) && !kept[2].isConnected, 'a renamed action keeps its button; a removed one goes');
+  const sentBefore = sent.length;
+  renamed[0].click();
+  verify(sent.length === sentBefore + 1 && sent[sent.length - 1].id === 'loadout.1', 'a kept button runs its current action');
+  sent.pop();
+  // API review L13: a null row or section from an add-on is left out; the rest still show, and later patches still render.
+  const originalSections = [{ module: 'stable', title: 'Horses', moduleTitle: 'DovahStable', rows: [{ label: 'Frost', value: 'Waiting by Riverwood' }] },
+    { module: 'works', title: 'Sorter network', stale: true, age: 12, rows: [{ label: 'Waiting to sort', value: '14 items' }] }];
+  window.dovahhubNow({ sections: [null, 7, { module: 'stable', title: 'Horses', rows: [null, 'x', { label: 'Frost', value: 'Waiting' }] }] }, false);
+  await wait(20);
+  verify(document.querySelectorAll('#now-sections .wf-now__card').length === 1 && /FrostWaiting/.test(document.getElementById('now-sections').textContent.replace(/\s/g, '')), 'a malformed section or row is left out; the rest show');
+  window.dovahhubNow({ place: 'Rorikstead', actions: originalActions, sections: originalSections }, false);
+  await wait(20);
+  verify(document.getElementById('now-place').textContent === 'Rorikstead' && document.querySelectorAll('#now-sections .wf-now__card').length === 2, 'and the page still renders after it');
+  window.dovahhubNow({ canAct: true }, false);
+  document.querySelectorAll('#now-actions button')[1].click();
+  verify(!document.getElementById('now-confirm').hidden, 'a confirmation was open before the save changed');
   window.dovahhubNow({ available: false }, true);
   await wait(20);
   verify(/Waiting for the game/.test(document.getElementById('now-place').textContent), 'no save loaded: it waits');
-  tab.hidden = true;
-  return checks;
-};
   verify(getComputedStyle(document.getElementById('now-grid')).display === 'none', 'the old character’s cards and actions are hidden during the load');
   verify(document.getElementById('now-confirm').hidden, 'the old confirmation is dismissed');
   document.getElementById('now-confirm-yes').click();
@@ -62,3 +96,6 @@ module.exports = async function () {
   window.dovahhubNow({ available: true, place: 'Solitude' }, false);
   verify(!document.getElementById('now-grid').hidden && document.getElementById('now-place').textContent === 'Solitude', 'the next save can display its data');
   verify(!document.getElementById('now-followers').textContent.includes('Lydia') && !document.querySelector('#now-actions button'), 'the next save starts without the previous followers and actions');
+  tab.hidden = true;
+  return checks;
+};

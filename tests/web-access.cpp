@@ -392,6 +392,16 @@ int main(int argc, char** argv)
         CHECK(WaitClients(2));
         Send("before-revoke");
         CHECK(here.WaitFor("before-revoke") && revoked.WaitFor("before-revoke"));
+        // API review L1: another device gets neither the device list nor the access code; this PC's browser gets both.
+        api->ExecuteJavaScript(1, R"(window.dovahhubSetWebDevices && window.dovahhubSetWebDevices([{"id":"x","name":"Kitchen tablet","address":"192.168.1.20"}]);)");
+        api->ExecuteJavaScript(1, R"(window.dovahhubSetSettings({"controllerAvailable":true,"web":{"addresses":["http://192.168.1.2:18713"],"browsers":2,"code":"481516","enabled":true,"network":true},"marker":"settings-sent"});)");
+        CHECK(here.WaitFor("settings-sent") && revoked.WaitFor("settings-sent"));
+        CHECK(here.Has("dovahhubSetWebDevices") && here.Has("\"code\":\"481516\""));
+        CHECK(!revoked.Has("dovahhubSetWebDevices") && !revoked.Has("481516") && revoked.Has("\"code\":\"\"") && revoked.Has("\"browsers\":2"));
+        // API review L8: a change to this device's Actions reaches its open page at once; this PC's page isn't told.
+        CHECK(DovahHub::Web::SetDeviceActions(id, false));
+        CHECK(revoked.WaitFor("canAct=false") && revoked.Has("dovahhubCanActChanged(false)") && !here.Has("canAct=false"));
+        std::cout << "PASS another device's stream gets no device list and a blank access code; a change to its Actions reaches it at once" << std::endl;
         // Revoke signs that one device out.
         CHECK(DovahHub::Web::RevokeDevice(id) && !DovahHub::Web::RevokeDevice(id));
         CHECK(phone.Get("/", asPaired)->status == 302);

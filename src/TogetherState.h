@@ -284,6 +284,56 @@ namespace DovahHub::Together
             return Json{ { "v", kVersion }, { "tick", lastTick }, { "party", party }, { "c", std::move(list) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         }
 
+        // Lets go of the oldest moments (never a first, nor the meeting) until Encode() is within a_limit bytes; then, only
+        // if that isn't enough, the smallest place and foe tallies. A record over the cap isn't written at all, and the
+        // next load would have nothing. Returns how many entries went.
+        std::size_t TrimToFit(std::size_t a_limit)
+        {
+            std::size_t gone = 0;
+            const auto dumpSize = [](const Json& j) { return j.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace).size() + 1; };
+            for (int pass = 0; pass < 64; ++pass) {
+                const auto size = Encode().size();
+                if (size <= a_limit) break;
+                // What has to go this pass, with some slack so a pass or two is enough.
+                const auto excess = size - a_limit + 4096;
+                std::size_t freed = 0;
+                while (freed < excess) {
+                    Companion* who = nullptr;
+                    std::size_t at = 0;
+                    for (auto& [key, c] : companions) {
+                        for (std::size_t i = 0; i < c.moments.size(); ++i) {
+                            if (c.moments[i].first || c.moments[i].kind == "met") continue;
+                            if (!who || c.moments[i].days < who->moments[at].days) { who = &c; at = i; }
+                            break;  // oldest first: a companion's earliest such moment is its candidate
+                        }
+                    }
+                    if (!who) break;
+                    const auto& m = who->moments[at];
+                    freed += dumpSize(Json{ m.days, m.date, m.kind, m.text, m.place, m.first });
+                    who->moments.erase(who->moments.begin() + static_cast<std::ptrdiff_t>(at));
+                    ++gone;
+                }
+                while (freed < excess) {
+                    std::map<std::string, unsigned>* tally = nullptr;
+                    std::map<std::string, unsigned>::iterator smallest;
+                    for (auto& [key, c] : companions) {
+                        for (auto* t : { &c.visits, &c.foesByRace }) {
+                            if (t->empty()) continue;
+                            const auto it = std::min_element(t->begin(), t->end(), [](const auto& a, const auto& b) { return a.second < b.second; });
+                            if (!tally || it->second < smallest->second) { tally = t; smallest = it; }
+                        }
+                    }
+                    if (!tally) break;
+                    freed += smallest->first.size() + 16;
+                    tally->erase(smallest);
+                    ++gone;
+                }
+                if (!freed) break;  // nothing left that may go
+            }
+            if (gone) ++revision;
+            return gone;
+        }
+
         bool Decode(const std::string& text)
         {
             const Json data = Json::parse(text, nullptr, false);

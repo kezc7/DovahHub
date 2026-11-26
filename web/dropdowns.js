@@ -341,7 +341,11 @@
     create: create,
     upgrade: upgrade,
     open: function (owner, choices, current, onChoose, settings) {
-      if (!owner || !Array.isArray(choices) || typeof onChoose !== 'function') return null;
+      // API review L11: an owner that isn't an element, or a choice that isn't an object, is refused (null) rather
+      // than thrown on halfway through building the list.
+      if (!(owner instanceof Element) || !Array.isArray(choices) || typeof onChoose !== 'function') return null;
+      if (!choices.every(function (choice) { return choice && typeof choice === 'object'; })) return null;
+      if (settings !== undefined && settings !== null && typeof settings !== 'object') return null;
       return open(owner, choices, current, onChoose, settings);
     },
     close: function () { close(true); },

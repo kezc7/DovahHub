@@ -19,6 +19,9 @@ namespace DovahHub::Talk
     inline constexpr std::size_t kMaxLines = 150;
     inline constexpr std::size_t kMaxChatter = 30;  // idle chatter is plentiful: fewer of those kept
     inline constexpr std::size_t kMaxText = 600;
+    // The running byte budget (as Your Story keeps one): the record must stay under kMaxBytes or it isn't written at all,
+    // and the next save would write the store Revert emptied. Headroom covers the envelope and counts growing a digit.
+    inline constexpr std::size_t kBudget = kMaxBytes - 64 * 1024;
 
     // Kinds, from the game's own dialogue topic types. "overheard" is a
     // conversation line said while you weren't the one they were talking to.
@@ -49,12 +52,70 @@ namespace DovahHub::Talk
         return value.substr(0, cut);
     }
 
+    inline Json LineRow(const Line& l)
+    {
+        Json row{ l.days, l.lastDays, l.date, l.place, l.text, l.kind, l.count };
+        if (!l.quest.empty()) row.push_back(l.quest);
+        return row;
+    }
+    // What a line adds to Encode(): its row and a comma. An upper bound within a byte or two.
+    inline std::size_t LineBytes(const Line& l)
+    {
+        return LineRow(l).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace).size() + 1;
+    }
+    // A person's own part: {"k":..,"l":[],"n":..} and a comma.
+    inline std::size_t PersonBytes(const Person& p)
+    {
+        return Json{ { "k", p.key }, { "n", p.name }, { "l", Json::array() } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace).size() + 1;
+    }
+
     struct Store
     {
         std::map<std::string, Person> people;
         std::uint64_t revision = 0;
+        std::size_t encodedBytes = 0;  // Encode()'s size, give or take a few bytes
+        std::size_t trimmed = 0;       // lines let go to stay within the budget, this session
 
-        void Clear() { people.clear(); ++revision; }
+        void Clear() { people.clear(); encodedBytes = 0; ++revision; }
+
+        std::size_t Measure() const
+        {
+            std::size_t bytes = 16;
+            for (const auto& [key, person] : people) {
+                bytes += PersonBytes(person);
+                for (const auto& line : person.lines) bytes += LineBytes(line);
+            }
+            return bytes;
+        }
+
+        // The line said longest ago that isn't someone's first words (those stay, as kMaxLines keeps them). False when
+        // there's none left to let go.
+        bool DropOldest()
+        {
+            Person* who = nullptr;
+            std::size_t at = 0;
+            for (auto& [key, person] : people) {
+                for (std::size_t i = 1; i < person.lines.size(); ++i) {
+                    if (!who || person.lines[i].days < who->lines[at].days) { who = &person; at = i; }
+                }
+            }
+            if (!who) return false;
+            encodedBytes -= (std::min)(encodedBytes, LineBytes(who->lines[at]));
+            who->lines.erase(who->lines.begin() + static_cast<std::ptrdiff_t>(at));
+            ++trimmed;
+            ++revision;
+            return true;
+        }
+
+        // Within a_limit bytes of Encode(), the oldest lines going first. False only when even everyone's first words
+        // don't fit (256 people x one line can't reach the cap, so not in practice).
+        bool FitWithin(std::size_t a_limit)
+        {
+            while (encodedBytes > a_limit) {
+                if (!DropOldest()) return false;
+            }
+            return true;
+        }
 
         // A line said to you. The same words again only count again.
         bool Add(const std::string& key, const std::string& name, double days, const std::string& date, const std::string& place,
@@ -67,14 +128,22 @@ namespace DovahHub::Talk
             if (it == people.end()) {
                 if (people.size() >= kMaxPeople) return false;
                 it = people.emplace(key, Person{ key, Clip(name, 160), {} }).first;
+                encodedBytes += PersonBytes(it->second);
             }
             auto& person = it->second;
-            if (!name.empty()) person.name = Clip(name, 160);
+            if (!name.empty() && person.name != Clip(name, 160)) {
+                encodedBytes -= (std::min)(encodedBytes, PersonBytes(person));
+                person.name = Clip(name, 160);
+                encodedBytes += PersonBytes(person);
+            }
             for (auto& line : person.lines) {
                 if (line.text == text) {
+                    const auto before = LineBytes(line);
                     ++line.count;
                     if (line.quest.empty()) line.quest = Clip(quest, 160);
                     line.lastDays = days;
+                    encodedBytes = encodedBytes - (std::min)(encodedBytes, before) + LineBytes(line);
+                    FitWithin(kBudget);
                     ++revision;
                     return true;
                 }
@@ -84,10 +153,14 @@ namespace DovahHub::Talk
                 if (static_cast<std::size_t>(chatter) >= kMaxChatter) return false;
             }
             person.lines.push_back({ days, days, Clip(date, 128), Clip(place, 160), std::move(text), kind, 1, Clip(quest, 160) });
+            encodedBytes += LineBytes(person.lines.back());
             if (person.lines.size() > kMaxLines) {
                 // The first words stay; the oldest of the rest go.
+                encodedBytes -= (std::min)(encodedBytes, LineBytes(person.lines[1]));
                 person.lines.erase(person.lines.begin() + 1);
             }
+            // Past the budget the oldest line anyone said goes, so the record always fits and is written.
+            FitWithin(kBudget);
             ++revision;
             return true;
         }
@@ -137,11 +210,7 @@ namespace DovahHub::Talk
             Json list = Json::array();
             for (const auto& [key, person] : people) {
                 Json lines = Json::array();
-                for (const auto& l : person.lines) {
-                    Json row{ l.days, l.lastDays, l.date, l.place, l.text, l.kind, l.count };
-                    if (!l.quest.empty()) row.push_back(l.quest);
-                    lines.push_back(std::move(row));
-                }
+                for (const auto& l : person.lines) lines.push_back(LineRow(l));
                 list.push_back({ { "k", key }, { "n", person.name }, { "l", std::move(lines) } });
             }
             return Json{ { "v", kVersion }, { "p", std::move(list) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -170,6 +239,11 @@ namespace DovahHub::Talk
             } catch (const Json::exception&) {
                 return false;
             }
+            // A record from before the budget (any size up to kMaxBytes) loads whole; past the budget, the oldest lines
+            // go now rather than the whole record at the next save.
+            next.encodedBytes = next.Measure();
+            next.FitWithin(kBudget);
+            next.trimmed += trimmed;
             next.revision = revision + 1;
             *this = std::move(next);
             return true;

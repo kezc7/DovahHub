@@ -89,10 +89,16 @@ int main()
     {
         WorkQueue queue{ 1, 10 };
         std::atomic<int> ran{ 0 };
+        // API review L5: and what it threw is logged, where it used to vanish.
+        static std::atomic<int> logged{ 0 };
+        DovahHub::Boundary::SetLog([](const char* a_where, const char* a_what) noexcept {
+            if (a_where && std::string(a_where) == "a worker job" && a_what && std::string(a_what) == "bad file") ++logged;
+        });
         CHECK(queue.Post([]() { throw std::runtime_error("bad file"); }));
         CHECK(queue.Post([&ran]() { ++ran; }));
         queue.WaitIdle();
-        CHECK(ran.load() == 1);
+        CHECK(ran.load() == 1 && logged.load() == 1);
+        DovahHub::Boundary::SetLog(nullptr);
     }
     // An empty job is refused, and a queue of zero workers still has one.
     {

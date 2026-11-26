@@ -291,8 +291,12 @@
   window.dovahhubClosed = function () {
     const was = onScreen;
     onScreen = false;
-    if (typeof closed === 'function') closed();
-    if (was && activeModuleRoute) fire(activeModuleRoute, 'tabHidden');
+    // API review L12: the add-on still hears tabHidden if a step of the page's own close throws.
+    try {
+      if (typeof closed === 'function') closed();
+    } finally {
+      if (was && activeModuleRoute) fire(activeModuleRoute, 'tabHidden');
+    }
   };
 
   // ---- tabs and panels ----
@@ -413,8 +417,9 @@
     modules.delete(entry.id);
   }
 
-  // A module's index.html is the panel's content: a whole document gives its body. Scripts in it
-  // don't run; the module's .js files do.
+  // A module's index.html is the panel's content: a whole document gives its body. Its <script> elements
+  // are taken out and the module's .js files run instead. Inline on*= handlers stay as written: add-ons are
+  // trusted code running in the game's process, so this is not a sandbox (API review I7).
   function pageBody(html) {
     const text = String(html || '');
     const doc = new DOMParser().parseFromString(/<body[\s>]/i.test(text) ? text : '<body>' + text + '</body>', 'text/html');
@@ -437,6 +442,13 @@
     if (!files || files.error) warn(entry.id + ': ' + (files && files.error ? files.error : 'no files'));
     if (files && files.html) {
       DovahHubI18n.setHTML(entry.body, pageBody(files.html));
+      // API review L11: DovahHub's own dropdown markup (button[data-choice]) in an add-on's page works as it does in
+      // DovahHub's: dropdowns.js upgrades those only once, when it loads, before any add-on page is in.
+      if (window.DovahHubChoices && typeof window.DovahHubChoices.upgrade === 'function') {
+        entry.body.querySelectorAll('button[data-choice]').forEach(function (button) {
+          try { window.DovahHubChoices.upgrade(button); } catch (error) { warn(entry.id + ': ' + String(error)); }
+        });
+      }
     } else {
       // DHUB-166: the folder as text, never markup, and "" when there is none (the + bound before the || did, so it
       // showed "undefinedindex.html").
@@ -1013,7 +1025,7 @@
         if (block.shields.length) host.appendChild(galleryBlock(tab, token, who, block));
         return;
       }
-      if (!block || !Array.isArray(block.rows) || !block.rows.length) return;
+      if (!block || typeof block !== 'object' || !Array.isArray(block.rows) || !block.rows.some(function (row) { return row && typeof row === 'object'; })) return;
       const entry = modules.get(String(block.module || ''));
       const rule = document.createElement('div');
       rule.className = 'hearth-rule';
@@ -1024,6 +1036,9 @@
       facts.className = 'hearth-facts';
       facts.dataset.module = String(block.module || '');
       block.rows.forEach(function (row) {
+        // API review L13: a row that isn't an object (one add-on's slip) is left out; it used to throw here and leave
+        // every add-on's section on the tab empty.
+        if (!row || typeof row !== 'object') return;
         const item = document.createElement('div');
         const term = document.createElement('dt');
         DovahHubI18n.setText(term, String(row.label || ''));

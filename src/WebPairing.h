@@ -20,12 +20,105 @@
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "ws2_32.lib")
 #include <array>
+#include <chrono>
 #include <cstdint>
+#include <deque>
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 
 namespace DovahHub::Web::Pairing
 {
+    // API review L1: what another device (a paired phone, not this PC) may be sent of a page script. The device list goes
+    // to nobody but this PC, and the access code is blanked in the settings: anyone paired, even to look only, could
+    // otherwise read the code and pair more devices. send false: not sent at all; changed: the copy to send instead.
+    struct ForDevices
+    {
+        bool send = true;
+        std::optional<std::string> changed;
+    };
+    inline ForDevices ForOtherDevices(std::string_view a_script)
+    {
+        const auto head = a_script.substr(0, 96);
+        if (head.find("dovahhubSetWebDevices") != std::string_view::npos) return { false, std::nullopt };
+        if (head.find("dovahhubSetSettings") == std::string_view::npos) return {};
+        const auto web = a_script.find("\"web\":{");
+        if (web == std::string_view::npos) return {};
+        constexpr std::string_view kCode = "\"code\":\"";
+        const auto code = a_script.find(kCode, web);
+        if (code == std::string_view::npos) return {};
+        const auto start = code + kCode.size();
+        const auto end = a_script.find('"', start);
+        if (end == std::string_view::npos) return { false, std::nullopt };  // not as built: send nothing rather than risk it
+        if (end == start) return {};                                         // already blank
+        std::string copy(a_script);
+        copy.erase(start, end - start);
+        return { true, std::move(copy) };
+    }
+
+    // API review L2: wrong pairing codes, limited per address (8, then a minute's wait) and overall (30 in 10 minutes
+    // pauses pairing for everyone until the oldest of them is 10 minutes old), so many addresses can't share the work of
+    // guessing. At most 256 addresses are remembered; those whose wait is over go first.
+    class Failures
+    {
+    public:
+        using Clock = std::chrono::steady_clock;
+        static constexpr int kPerAddress = 8;
+        static constexpr std::chrono::seconds kAddressWait{ 60 };
+        static constexpr std::size_t kOverall = 30;
+        static constexpr std::chrono::minutes kWindow{ 10 };
+        static constexpr std::size_t kMaxAddresses = 256;
+
+        bool Paused(Clock::time_point a_now)
+        {
+            Forget(a_now);
+            return recent_.size() >= kOverall;
+        }
+        bool Blocked(const std::string& a_address, Clock::time_point a_now)
+        {
+            if (Paused(a_now)) return true;
+            const auto it = byAddress_.find(a_address);
+            return it != byAddress_.end() && it->second.first >= kPerAddress && a_now - it->second.second < kAddressWait;
+        }
+        // True when this failure is the one that paused pairing (to be logged once).
+        bool Fail(const std::string& a_address, Clock::time_point a_now)
+        {
+            const bool wasPaused = Paused(a_now);
+            if (byAddress_.size() >= kMaxAddresses && !byAddress_.contains(a_address)) Prune(a_now);
+            auto& [count, when] = byAddress_[a_address];
+            count = count >= kPerAddress ? 1 : count + 1;
+            when = a_now;
+            recent_.push_back(a_now);
+            return !wasPaused && recent_.size() >= kOverall;
+        }
+        void Succeed(const std::string& a_address) { byAddress_.erase(a_address); }
+        // When pairing opens again (a time already past when it isn't paused).
+        Clock::time_point PausedUntil(Clock::time_point a_now)
+        {
+            if (!Paused(a_now)) return {};
+            return recent_[recent_.size() - kOverall] + kWindow;
+        }
+        std::size_t Addresses() const { return byAddress_.size(); }
+
+    private:
+        void Forget(Clock::time_point a_now)
+        {
+            while (!recent_.empty() && a_now - recent_.front() >= kWindow) recent_.pop_front();
+        }
+        void Prune(Clock::time_point a_now)
+        {
+            std::erase_if(byAddress_, [&](const auto& entry) { return a_now - entry.second.second >= kAddressWait; });
+            while (byAddress_.size() >= kMaxAddresses) {  // all still waiting: the oldest goes
+                auto oldest = byAddress_.begin();
+                for (auto it = byAddress_.begin(); it != byAddress_.end(); ++it) if (it->second.second < oldest->second.second) oldest = it;
+                byAddress_.erase(oldest);
+            }
+        }
+        std::map<std::string, std::pair<int, Clock::time_point>> byAddress_;
+        std::deque<Clock::time_point> recent_;
+    };
+
     inline constexpr std::string_view kCookie = "dovahhub_pair";
     inline constexpr std::string_view kOldCookie = "dovahhub_code";  // 0.98.7 and older: the code itself
     inline constexpr std::size_t kKeyHexLength = 64;                 // 32 random bytes

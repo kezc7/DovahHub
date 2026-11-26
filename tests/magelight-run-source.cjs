@@ -14,7 +14,8 @@ const family = fs.readFileSync('src/Family.cpp', 'utf8');
 // one), shows the counts so far, and the list waits for every page.
 const museum = main.slice(main.indexOf('    void SendMuseum('), main.indexOf('    void OnWebGetMuseum('));
 assert(main.includes('constexpr std::size_t kMuseumPageBytes = 24 * 1024;') && main.includes('bytes + items[i].size() + 1 > kMuseumPageBytes - 160'));
-assert(fs.readFileSync('src/host/MagelightView.cpp', 'utf8').includes('length >= kBigScript'));
+// API review M2: a big script isn't only logged any more; it goes in parts (src/ScriptChunks.h).
+assert(fs.readFileSync('src/host/MagelightView.cpp', 'utf8').includes('script.size() >= kBigScript') && fs.readFileSync('src/host/MagelightView.cpp', 'utf8').includes('DovahHub::ScriptChunks::Split('));
 assert(page.includes("museumGaveUp = true;") && page.includes('s_f1f4f60ac4ac'));
 assert(museum.includes('g_museumPages.push_back(std::move(script));'));
 assert((museum.match(/ExecuteJavaScript\(/g) || []).length === 2, 'the unavailable answer and the first page only');

@@ -100,6 +100,7 @@ namespace DovahHub::Web
             std::size_t bytes = 0;
             bool closed = false;
             bool remote = false;
+            std::string device;  // the paired device's id; empty for this PC
             std::uint64_t generation = 0;
             // DHUB-156: set when its server stops; a stream that started as it stopped ends too.
             std::shared_ptr<const std::atomic<bool>> stopping;
@@ -175,6 +176,31 @@ namespace DovahHub::Web
         std::mutex nowMutex;
         Frame nowFull;
 
+        // Queues a frame per client (none where a_frame gives none). Under the clients' lock, then each client's.
+        template <class F>
+        void Push(F&& a_frame)
+        {
+            const std::lock_guard lock{ clientsMutex };
+            for (const auto& client : clients) {
+                const std::lock_guard clientLock{ client->mutex };
+                if (client->closed) {
+                    continue;
+                }
+                const Frame frame = a_frame(*client);
+                if (!frame) {
+                    continue;
+                }
+                if (client->bytes + frame->size() > kMaxBacklog) {
+                    client->closed = true;
+                    client->queue.clear();
+                } else {
+                    client->bytes += frame->size();
+                    client->queue.push_back({ frame, false });
+                }
+                client->wake.notify_all();
+            }
+        }
+
         void Broadcast(const char* a_script)
         {
             if (!a_script || !clientCount.load()) {
@@ -186,22 +212,12 @@ namespace DovahHub::Web
                     return;
                 }
             }
+            // API review L1: other devices get neither the device list nor the access code; a paired phone (even one
+            // that may only look) could otherwise read the code and pair more devices. This PC's browsers get both.
+            const auto forRemote = Pairing::ForOtherDevices(script);
             const Frame shared = MakeFrame(script);
-            const std::lock_guard lock{ clientsMutex };
-            for (const auto& client : clients) {
-                const std::lock_guard clientLock{ client->mutex };
-                if (client->closed) {
-                    continue;
-                }
-                if (client->bytes + shared->size() > kMaxBacklog) {
-                    client->closed = true;
-                    client->queue.clear();
-                } else {
-                    client->bytes += shared->size();
-                    client->queue.push_back({ shared, false });
-                }
-                client->wake.notify_all();
-            }
+            const Frame remoteFrame = !forRemote.send ? Frame{} : forRemote.changed ? MakeFrame(*forRemote.changed) : shared;
+            Push([&](const Client& a_client) { return a_client.remote ? remoteFrame : shared; });
         }
 
         // --- Calls from browsers, made one at a time like the in-game page makes them.
@@ -228,6 +244,8 @@ namespace DovahHub::Web
                     call.first(call.second.c_str());
                 } catch (const std::exception& e) {
                     logger::warn("DovahHub: web call failed: {}", e.what());
+                } catch (...) {
+                    logger::warn("DovahHub: web call failed");  // API review I2: nothing may end this thread
                 }
             }
         }
@@ -290,7 +308,9 @@ namespace DovahHub::Web
                 const auto learned = UiText::TakeScript();
                 if (!learned.empty()) {
                     const auto script = learned + (a_script ? a_script : "");
-                    Broadcast(script.c_str());
+                    // Two frames, in order: the texts, then the script, which Broadcast then knows by its name.
+                    Broadcast(learned.c_str());
+                    Broadcast(a_script);
                     if (browsersOnly) {
                         // DHUB-174: the script is for browsers only, but the texts are the in-game page's too: taken
                         // here, they'd otherwise never reach it.
@@ -342,8 +362,9 @@ namespace DovahHub::Web
         std::set<std::string> refused;   // addresses already logged as refused, at most 16
         std::vector<Devices::Device> devices;  // DHUB-101
         bool devicesLoaded = false;
-        std::map<std::string, std::pair<int, Clock::time_point>> failures;
-        constexpr int kMaxFailures = 8;
+        Pairing::Failures failures;  // API review L2: per address and overall
+        // Steady-clock ticks until pairing opens again after too many wrong codes; read by Problem() without the access lock.
+        std::atomic<std::int64_t> pairingPausedUntil{ 0 };
 
         std::mutex refreshMutex;
         Clock::time_point lastRefresh{};
@@ -434,6 +455,7 @@ namespace DovahHub::Web
         {
             bool paired = false, local = false, actions = false;
             std::string name;
+            std::string id;  // the device's id; empty for this PC
         };
 
         // DHUB-173: a cookie from DovahHub 0.98.8 and older (made from the access code) isn't taken any more. Every visit
@@ -452,7 +474,7 @@ namespace DovahHub::Web
                 if (!networkAllowed) return {};
                 if (auto* device = Devices::Find(devices, accessKey, cookie)) {
                     save = Devices::Seen(*device, a_req.remote_addr, Now());
-                    caller = { true, false, device->actions, device->name };
+                    caller = { true, false, device->actions, device->name, device->id };
                 }
             }
             if (save) DevicesChanged();
@@ -626,14 +648,20 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             a_server.Post("/pair", [](const httplib::Request& a_req, httplib::Response& a_res) {
                 const auto code = a_req.get_param_value("code");
                 const std::lock_guard lock{ accessMutex };
-                auto& [count, when] = failures[a_req.remote_addr];
-                if (count >= kMaxFailures && Clock::now() - when < std::chrono::minutes(1)) {
+                const auto now = Pairing::Failures::Clock::now();
+                if (failures.Blocked(a_req.remote_addr, now)) {
                     a_res.set_content(PairPage("Too many tries. Wait a minute.", a_req.get_param_value("name")), "text/html; charset=utf-8");
                     return;
                 }
                 if (!networkAllowed || accessCode.empty() || !Pairing::SameSecret(code, accessCode)) {  // DHUB-188
-                    count = count >= kMaxFailures ? 1 : count + 1;
-                    when = Clock::now();
+                    const bool paused = failures.Fail(a_req.remote_addr, now);
+                    logger::info("DovahHub: web access: a wrong pairing code from {}", a_req.remote_addr);
+                    if (paused) {
+                        pairingPausedUntil = failures.PausedUntil(now).time_since_epoch().count();
+                        logger::warn("DovahHub: web access: {} wrong pairing codes in {} minutes; pairing is paused until they're older",
+                            Pairing::Failures::kOverall, Pairing::Failures::kWindow.count());
+                        // Settings shows why (Problem()) the next time it's drawn.
+                    }
                     a_res.set_content(PairPage("That code isn't right.", a_req.get_param_value("name")), "text/html; charset=utf-8");
                     return;
                 }
@@ -648,7 +676,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 // DHUB-124: the 17th device pushes the one seen longest ago out; its streams close.
                 const bool evicted = devices.size() <= before;
                 if (evicted) securityGeneration.fetch_add(1);
-                failures.erase(a_req.remote_addr);
+                failures.Succeed(a_req.remote_addr);
                 a_res.set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
                 a_res.set_header("Set-Cookie", std::string(Pairing::kOldCookie) + "=" + "; Path=/; Max-Age=0; SameSite=Strict");
                 a_res.set_redirect("/");
@@ -672,12 +700,14 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 // either one leaves this stream stale.
                 const auto generation = securityGeneration.load();
                 const bool remote = !IsLocal(a_req);
-                if (remote && !Paired(a_req)) {
+                const auto caller = remote ? Identify(a_req) : Caller{};
+                if (remote && !caller.paired) {
                     a_res.status = 401;
                     return;
                 }
                 auto client = std::make_shared<Client>();
                 client->remote = remote;
+                client->device = caller.id;
                 client->generation = generation;
                 client->stopping = a_stopping;
                 {
@@ -791,6 +821,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                     }
                     call["actions"] = caller.actions;
                     call["device"] = caller.name;
+                    if (hooks.saveGeneration) call["saveGeneration"] = hooks.saveGeneration();
                     payload = call.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 }
                 // DHUB-102: a device's call that changes something waits for the game to allow it.
@@ -821,7 +852,6 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 a_res.status = 204;
             });
 
-                    if (hooks.saveGeneration) call["saveGeneration"] = hooks.saveGeneration();
             a_server.Get(".*", ServeFile);
 
             a_server.set_exception_handler([](const httplib::Request&, httplib::Response& a_res, std::exception_ptr) {
@@ -957,6 +987,10 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
         // DHUB-155: no body over 4 MiB is read; DHUB-156: idle connections close after 1 s, so a stop is quick.
         next->set_payload_max_length(kMaxBody);
         next->set_keep_alive_timeout(1);
+        // API review I4: a stalled phone holds a stop (which waits on the game thread) for at most this, not the
+        // library's 5 s. Each write has its own limit, so a big file to a slow phone still goes.
+        next->set_read_timeout(3, 0);
+        next->set_write_timeout(3, 0);
         auto stopping = std::make_shared<std::atomic<bool>>(false);
         Routes(*next, stopping);
         const char* host = a_settings.network ? "0.0.0.0" : "127.0.0.1";
@@ -993,8 +1027,15 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
 
     std::string Problem()
     {
-        const std::lock_guard lock{ serverMutex };
-        return problem;
+        {
+            const std::lock_guard lock{ serverMutex };
+            if (!problem.empty()) return problem;
+        }
+        if (Pairing::Failures::Clock::now().time_since_epoch().count() < pairingPausedUntil.load()) {
+            // The page's own words for it, translated already; DovahHub.log says how many and for how long.
+            return UiText::Ui("Too many tries. Wait a minute.");
+        }
+        return {};
     }
 
     std::vector<std::string> Addresses()
@@ -1036,7 +1077,14 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             const std::lock_guard lock{ accessMutex };
             done = Devices::SetActions(devices, a_id, a_on);
         }
-        if (done) DevicesChanged();
+        if (done) {
+            // API review L8: that device's open pages learn it now (the buttons enable or grey at once), not at a reload.
+            // Turning it off is enforced by the server either way.
+            const auto frame = MakeFrame(a_on ? "window.__dovahhubWeb&&(window.__dovahhubWeb.canAct=true);window.dovahhubCanActChanged&&window.dovahhubCanActChanged(true);"
+                                              : "window.__dovahhubWeb&&(window.__dovahhubWeb.canAct=false);window.dovahhubCanActChanged&&window.dovahhubCanActChanged(false);");
+            Push([&](const Client& a_client) { return a_client.remote && a_client.device == a_id ? frame : Frame{}; });
+            DevicesChanged();
+        }
         return done;
     }
 
@@ -1074,6 +1122,19 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
         }
     }
 
+    void PublishNow(const std::string& a_full, const std::string& a_diff)
+    {
+        const Frame full = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},true);", a_full));
+        const Frame diff = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},false);", a_diff));
+        QueueNow(full, diff);
+    }
+
+    void ClearNow()
+    {
+        static const Frame reset = MakeFrame(R"(window.dovahhubNow && window.dovahhubNow({"available":false},true);)");
+        QueueNow(reset, {});
+    }
+
     std::size_t Clients()
     {
         return clientCount.load();
@@ -1109,16 +1170,3 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
         return &tee;
     }
 }
-    void PublishNow(const std::string& a_full, const std::string& a_diff)
-    {
-        const Frame full = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},true);", a_full));
-        const Frame diff = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},false);", a_diff));
-        QueueNow(full, diff);
-    }
-
-    void ClearNow()
-    {
-        static const Frame reset = MakeFrame(R"(window.dovahhubNow && window.dovahhubNow({"available":false},true);)");
-        QueueNow(reset, {});
-    }
-

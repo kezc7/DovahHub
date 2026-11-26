@@ -17,7 +17,8 @@ for (const open of ['chargeOpen()', 'wheelOpen()', 'rankOrderOpen()', 'gameQuest
   assert(!page.includes(`if (!${open} || event.key !== 'Escape') return;`) && !page.includes(`if (${open} || event.key !== 'Escape') return;`), open + ' has no Escape listener of its own');
 }
 assert(!/modDialogOpen\(\)\) return;[\s\S]{0,700}if \(event\.key === 'Escape'\)/.test(page), 'the mod dialog has no Escape listener of its own');
-assert(/window\.dovahhubClosed = function \(\) \{\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*if \(window\.DovahHubOverlays\) window\.DovahHubOverlays\.closeAll\('hub'\);/.test(page), 'a DovahHub close closes the overlays first');
+// API review L12: the pad is paused first, then the overlays close before any other reset, each step on its own.
+assert(/window\.dovahhubClosed = function \(\) \{\s*const step = window\.dovahhubStep;(\s*\/\/[^\n]*\n)*\s*step\('pause input'[^\n]*\n(\s*\/\/[^\n]*\n)*\s*step\('overlays', function \(\) \{ if \(window\.DovahHubOverlays\) window\.DovahHubOverlays\.closeAll\('hub'\); \}\);/.test(page), 'a DovahHub close closes the overlays first');
 
 const card = read('web/card.js');
 assert(card.includes("window.DovahHubOverlays.register({ name: 'card', root: modal"), 'the card is an overlay');

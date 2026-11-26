@@ -3,6 +3,7 @@
 #include "host/HostView.h"
 #include "host/magelight/MagelightUI_API.h"
 #include "api/DovahGameThread.h"
+#include "ScriptChunks.h"
 
 #include <atomic>
 #include <cstring>
@@ -278,11 +279,22 @@ namespace Host::View
                 if (!IsValid(a_view) || !a_script) {
                     return false;
                 }
-                // Magelight 1.7 dropped scripts of about 64 KB without a word; say so when one is that big.
-                if (const auto length = std::strlen(a_script); length >= kBigScript) {
-                    logger::warn("DovahHub: a {} KB script went to the page; Magelight may drop one this big ({:.60})", length / 1024, a_script);
+                // Magelight 1.7 dropped a script of about 64 KB without a word, and no version documents a size it
+                // delivers. A big script (a late-game People list, a module's page) goes as small parts the page puts
+                // back together and runs once all of them are in (DovahHub::ScriptChunks, window.dovahhubChunk).
+                const std::string_view script(a_script);
+                if (script.size() <= DovahHub::ScriptChunks::kWhole) {
+                    g_api->InvokeJS(a_view, a_script);
+                    return true;
                 }
-                g_api->InvokeJS(a_view, a_script);
+                static std::atomic<std::uint64_t> sets{ 0 };
+                const auto parts = DovahHub::ScriptChunks::Split(script, ++sets);
+                if (script.size() >= kBigScript) {
+                    logger::info("DovahHub: a {} KB script went to the page in {} parts ({:.60})", script.size() / 1024, parts.size(), a_script);
+                }
+                for (const auto& part : parts) {
+                    g_api->InvokeJS(a_view, part.c_str());
+                }
                 return true;
             }
 

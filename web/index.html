@@ -47,6 +47,46 @@
     window.addEventListener('error', function (event) {
       window.wfTrace('error: ' + (event.message || 'unknown') + ' at line ' + (event.lineno || '?') + ':' + (event.colno || '?'));
     });
+
+    // API review L12: one step of a reset that must not stop the steps after it (closing, a save change). What it throws
+    // is logged, as native's save-change steps are (DHUB-192). True when the step finished.
+    window.dovahhubStep = function (name, fn) {
+      try {
+        if (typeof fn === 'function') fn();
+        return true;
+      } catch (error) {
+        window.wfTrace('step "' + name + '" failed: ' + (error && error.message ? error.message : error));
+        return false;
+      }
+    };
+
+    // A big script from native in parts (src/ScriptChunks.h; Magelight can drop one big script without a word). The
+    // parts of one set come in order; the script runs once all of them are in. A set that never finishes is dropped
+    // when a later one starts or finishes, so nothing half-arrived ever runs.
+    (function () {
+      const sets = new Map();
+      window.dovahhubChunk = function (id, index, count, part) {
+        if (typeof part !== 'string' || !(count > 0) || !(index >= 0) || index >= count) return;
+        let set = sets.get(id);
+        if (!set) {
+          set = { parts: new Array(count), got: 0, count: count };
+          sets.set(id, set);
+          sets.forEach(function (unused, older) { if (older < id - 8) sets.delete(older); });
+        }
+        if (set.count !== count || set.parts[index] !== undefined) return;
+        set.parts[index] = part;
+        set.got += 1;
+        if (set.got < set.count) return;
+        sets.delete(id);
+        sets.forEach(function (unused, older) { if (older < id) sets.delete(older); });
+        const script = set.parts.join('');
+        try {
+          (0, eval)(script);
+        } catch (error) {
+          window.wfTrace('a script in ' + count + ' parts failed: ' + (error && error.message ? error.message : error) + ' (' + script.slice(0, 60) + ')');
+        }
+      };
+    }());
     window.addEventListener('unhandledrejection', function (event) {
       window.wfTrace('unhandled rejection: ' + String(event.reason));
     });
@@ -12565,19 +12605,22 @@
     window.dovahhubSetModules = applyModules;
 
     window.dovahhubClosed = function () {
+      const step = window.dovahhubStep;
+      // API review L12: the pad stops being polled first, and each reset runs on its own, so one that throws doesn't
+      // leave the rest (or the pad) running behind a closed Hub.
+      step('pause input', function () { if (typeof window.dovahhubInputPaused === 'function') window.dovahhubInputPaused(true); });
       // DHUB-167 and DHUB-181: no dropdown, key capture or module question left open behind a close. DHUB-194: each is
       // an overlay that asks to close with DovahHub, closed here top first.
-      if (window.DovahHubOverlays) window.DovahHubOverlays.closeAll('hub');
-      stopModuleActorPreview();
-      if (window.dovahhubTogetherReset) window.dovahhubTogetherReset();
-      if (window.dovahhubTalkReset) window.dovahhubTalkReset();
-      if (window.dovahhubCardClosed) window.dovahhubCardClosed();
-      if (window.dovahhubHomesReset) window.dovahhubHomesReset();
-      if (window.dovahhubLedgerReset) window.dovahhubLedgerReset();
-      if (window.dovahhubMilestonesReset) window.dovahhubMilestonesReset();
-      clearPersonOBody();
-      if (window.dovahhubStoryClosed) window.dovahhubStoryClosed();
-      if (typeof window.dovahhubInputPaused === 'function') window.dovahhubInputPaused(true);
+      step('overlays', function () { if (window.DovahHubOverlays) window.DovahHubOverlays.closeAll('hub'); });
+      step('actor preview', stopModuleActorPreview);
+      step('together', window.dovahhubTogetherReset);
+      step('talk', window.dovahhubTalkReset);
+      step('card', window.dovahhubCardClosed);
+      step('homes', window.dovahhubHomesReset);
+      step('ledger', window.dovahhubLedgerReset);
+      step('milestones', window.dovahhubMilestonesReset);
+      step('person body', clearPersonOBody);
+      step('story', window.dovahhubStoryClosed);
     };
     // DHUB-192: the save epoch, as DovahHub counts save changes (sent with each one). DovahHubSave.forSave(fn) wraps a
     // callback for the save that's current now: called after the save has changed, it does nothing.
@@ -12592,23 +12635,27 @@
     // The page stays loaded across saves: clear the last character's data before the next loads.
     window.dovahhubSaveChanging = function (epoch) {
       window.dovahhubSaveEpoch = typeof epoch === 'number' && isFinite(epoch) ? epoch : window.dovahhubSaveEpoch + 1;
-      forgetImageData('portraits/');  // DHUB-182: the next save's portraits are its own
+      // API review L12: each reset on its own, so one that throws can't leave the last save's data on screen.
+      const step = window.dovahhubStep;
+      step('portraits', function () { forgetImageData('portraits/'); });  // DHUB-182: the next save's portraits are its own
       // DHUB-178: the Atlas's trail, pins and sessions are the last save's; a save in the same world would show them.
-      if (window.dovahhubAtlasReset) window.dovahhubAtlasReset();
-      stopModuleActorPreview();
-      if (window.dovahhubTogetherReset) window.dovahhubTogetherReset();
-      if (window.dovahhubTalkReset) window.dovahhubTalkReset();
-      if (window.dovahhubHomesReset) window.dovahhubHomesReset();
-      if (window.dovahhubMilestonesReset) window.dovahhubMilestonesReset();
-      if (window.dovahhubFamilyReset) window.dovahhubFamilyReset();
-      if (window.dovahhubPlayerOutfitsReset) window.dovahhubPlayerOutfitsReset();
-      if (window.dovahhubStoryClosed) window.dovahhubStoryClosed();
-      if (window.dovahhubLedgerReset) window.dovahhubLedgerReset();
-      if (window.dovahhubCardClosed) window.dovahhubCardClosed();
-      clearPersonOBody();
-      containerLoading = true;
-      containerItems = [];
-      DovahHubI18n.setText(containerStatus, '');
+      step('atlas', window.dovahhubAtlasReset);
+      step('actor preview', stopModuleActorPreview);
+      step('together', window.dovahhubTogetherReset);
+      step('talk', window.dovahhubTalkReset);
+      step('homes', window.dovahhubHomesReset);
+      step('milestones', window.dovahhubMilestonesReset);
+      step('family', window.dovahhubFamilyReset);
+      step('player outfits', window.dovahhubPlayerOutfitsReset);
+      step('story', window.dovahhubStoryClosed);
+      step('ledger', window.dovahhubLedgerReset);
+      step('card', window.dovahhubCardClosed);
+      step('person body', clearPersonOBody);
+      step('container', function () {
+        containerLoading = true;
+        containerItems = [];
+        DovahHubI18n.setText(containerStatus, '');
+      });
     };
     window.dovahhubOpening = function (screen) {
       if (typeof window.dovahhubInputPaused === 'function') window.dovahhubInputPaused(false);

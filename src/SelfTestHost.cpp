@@ -224,6 +224,22 @@ namespace DovahHub::SelfTestHost
                 if (next->id == SelfTest::kHostModule) g_hostTurn.store(g_runs.load());
                 logger::info("DovahHub: self-test: {}'s turn ({})", next->name, runJson);
                 PushState();
+                // API review L3: a module's start runs inside the registry's call guard, as every other callback does,
+                // so UnregisterModule waits for it, and a module unregistered since its turn came is never called.
+                std::optional<Modules::Registry::Call> call;
+                if (next->id != SelfTest::kHostModule) {
+                    call.emplace(Modules::Modules(), next->id);
+                    if (!*call) {
+                        logger::info("DovahHub: self-test: {} was unregistered before its turn; skipped", next->name);
+                        std::vector<SelfTest::Record> records;
+                        std::string why;
+                        g_runner.Report(next->id, R"({"step":"start","result":"skip","detail":"unregistered before its turn"})", why, records);
+                        g_runner.Finish(next->id, Now(), records);
+                        Emit(records);
+                        if (!g_runner.Running() && g_ticking.exchange(false)) EndRun();
+                        return;
+                    }
+                }
                 try {
                     next->start(runJson.c_str(), next->user);
                 } catch (...) {

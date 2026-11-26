@@ -98,7 +98,7 @@
                     continue;
                 }
                 logger::info("DovahHub: remote action {} from {}", job.title, job.device);
-                job.run();
+                DovahHub::Boundary::Run("a phone action", job.run);
             }
             for (auto& job : expired) {
                 logger::info("DovahHub: remote action {} from {} dropped: {}", job.title, job.device, job.lastWhy);
@@ -243,8 +243,9 @@
                     const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), found->handle };  // DHUB-159
                     const char* raw = !call ? nullptr : found->onRequest(requestName.c_str(), body.c_str(), found->user);
                     const auto reply = Json::parse(raw ? std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)) : std::string_view("{}"), nullptr, false);
-                    const bool failed = reply.is_object() && reply.contains("error");
-                    const auto said = reply.is_object() ? reply.value(failed ? "error" : "message", std::string()) : std::string();
+                    const bool failed = reply.is_object() && reply.contains("error") && !reply["error"].is_null() &&
+                        (!reply["error"].is_boolean() || reply["error"].get<bool>());
+                    const auto said = reply.is_object() ? DovahHub::JsonRead::Value(reply, failed ? "error" : "message", std::string()) : std::string();
                     if (!said.empty()) Tell(!failed, said);
                     else if (failed) Tell(false, DovahHub::Ui("{0} didn't work.", title));
                     else Tell(true, DovahHub::Ui("{0}: done.", title));

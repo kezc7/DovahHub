@@ -52,8 +52,15 @@
     ctx.restore();
   }
 
-  async function draw() {
+  // API review L10: draws overlap (opening, the picture arriving, a language change, the arms loading). Each has a number;
+  // after every wait one that a newer draw has overtaken stops, so faces and arms are never painted twice, and only the
+  // newest decides armsDrawn. True when this draw finished. options.withArms false: the card without the arms.
+  let drawSerial = 0;
+  async function draw(options) {
+    const serial = ++drawSerial;
+    const arms = !(options && options.withArms === false) && withArms;
     try { await document.fonts.load('500 64px ' + getComputedStyle(document.documentElement).getPropertyValue('--font-body').trim()); } catch (error) { /* the fallback face will do */ }
+    if (serial !== drawSerial) return false;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     ctx.fillStyle = '#08080a';
@@ -139,6 +146,7 @@
       ctx.font = font(600, 15);
       const labelWidth = spaced(String(DovahHubI18n.ui('TRAVELS WITH')), left, 418, 4);
       const faces = await Promise.all(party.map(function (c) { return c.portrait ? loadImage(c.portrait) : Promise.resolve(null); }));
+      if (serial !== drawSerial) return false;
       faces.forEach(function (face, i) {
         const cx = left + labelWidth + 44 + i * 62, cy = 412, r = 25;
         ctx.save();
@@ -166,12 +174,14 @@
 
     // DHR-16: the player's coat of arms from DovahHeraldry in the bottom corner, the one the Character page shows
     // (refreshed when the arms change). Without DovahHeraldry, or with no arms, the corner stays empty.
-    armsDrawn = false;
+    let drewArms = false;
     const armsSource = $('character-arms');
-    if (withArms && armsSource && !armsSource.hidden && armsSource.getAttribute('src')) {
-      const arms = await loadImage(armsSource.getAttribute('src'));
-      if (arms) { ctx.drawImage(arms, WIDTH - 156, HEIGHT - 202, 100, 120); armsDrawn = true; }
+    if (arms && armsSource && !armsSource.hidden && armsSource.getAttribute('src')) {
+      const armsImage = await loadImage(armsSource.getAttribute('src'));
+      if (serial !== drawSerial) return false;
+      if (armsImage) { ctx.drawImage(armsImage, WIDTH - 156, HEIGHT - 202, 100, 120); drewArms = true; }
     }
+    armsDrawn = drewArms;
 
     ctx.fillStyle = 'rgba(244,241,234,.45)';
     ctx.font = font(600, 14);
@@ -180,6 +190,7 @@
     ctx.textAlign = 'right';
     ctx.fillText(today.toUpperCase(), WIDTH - 56, HEIGHT - 44);
     ctx.textAlign = 'left';
+    return true;
   }
 
   // DHUB-181: while open, the card has the controller (B closes it). DHUB-194: an overlay, so Escape closes it when it's on
@@ -238,10 +249,11 @@
     let made = cardData();
     if (!made && armsDrawn) {
       // An engine that won't read back a canvas with a drawn SVG: the card is saved without the arms.
-      withArms = false;
-      await draw();
-      withArms = true;
-      made = cardData();
+      // Drawn again until a draw without them finishes (another draw, with them, may overtake one).
+      made = null;
+      for (let tries = 0; tries < 3 && !made; ++tries) {
+        if (await draw({ withArms: false })) made = cardData();
+      }
     }
     if (!made) { say(DovahHubI18n.message("s_990335a90c3c")); return; }
     const format = made.format, data = made.data;

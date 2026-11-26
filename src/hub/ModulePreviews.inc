@@ -400,7 +400,10 @@
         box.viewW = ExtractJsonNumberField(a_payload, "viewW").value_or(0.0);
         box.viewH = ExtractJsonNumberField(a_payload, "viewH").value_or(0.0);
         const bool visible = ExtractJsonBoolField(a_payload, "visible", false);
-        box.valid = box.w > 4 && box.h > 4 && box.viewW > 0 && box.viewH > 0 && IsSaneScreenValue(box.x) && IsSaneScreenValue(box.y);
+        // API review I6: the sizes too, as the item box checks them (DHUB-177): an infinite one passed > 4.
+        box.valid = box.w > 4 && box.h > 4 && box.viewW > 0 && box.viewH > 0 &&
+                    IsSaneScreenValue(box.x) && IsSaneScreenValue(box.y) && IsSaneScreenValue(box.w) && IsSaneScreenValue(box.h) &&
+                    IsSaneScreenValue(box.viewW) && IsSaneScreenValue(box.viewH);
         // The page asks for no backdrop so the person stands over the (blurred) world like the item
         // does; older pages still get one. The colour is for saving a portrait.
         box.paintBackdrop = ExtractJsonBoolField(a_payload, "backdrop", true);

@@ -85,5 +85,29 @@ int main()
         scenes.Quest(at(105), "The Pursuit");
         CHECK(scenes.companions.at("Sally.esp|000801").moments.back().first);
     }
+    // API review M1 (Together): a record over the cap is trimmed to fit, oldest moments first, firsts and the meeting kept.
+    {
+        Store big;
+        const std::string words(230, 't'), place(150, 'p');
+        for (int who = 0; who < kMaxCompanions; ++who) {
+            const auto key = "Big.esp|" + std::to_string(who);
+            big.Tick(at(1), { { key, "Companion " + std::to_string(who) } });
+            auto& c = big.companions.at(key);
+            for (int i = 0; i < 199; ++i) Store::Add(c, { 2.0 + i, "Day " + std::to_string(i), "place", words + std::to_string(i), place, i == 50 });
+        }
+        const auto before = big.Encode().size();
+        CHECK(before > kMaxBytes);
+        CHECK(big.TrimToFit(kMaxBytes) > 0 && big.Encode().size() <= kMaxBytes);
+        for (const auto& [key, c] : big.companions) {
+            CHECK(c.moments.front().kind == "met");
+            CHECK(std::any_of(c.moments.begin(), c.moments.end(), [](const Moment& m) { return m.first && m.days == 52.0; }));
+            CHECK(c.moments.back().days == 200.0);  // the newest stay
+        }
+        Store reread;
+        CHECK(reread.Decode(big.Encode()) && reread.companions.size() == kMaxCompanions);
+        // Under the cap, nothing goes.
+        CHECK(reread.TrimToFit(kMaxBytes) == 0);
+    }
+    std::cout << "PASS together: a record over the co-save cap is trimmed to fit (oldest moments first; firsts, the meeting and the newest kept)\n";
     std::cout << "PASS together: scene quests dropped, meeting, time with you, long-jump guard, party-only kills/quests/places, firsts, gifts merged, rejoin, caps, co-save round trip, bad records refused\n";
 }

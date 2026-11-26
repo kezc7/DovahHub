@@ -552,11 +552,13 @@ namespace
                              DovahHub::GameThread::MainId(), DovahGameThread::Id(), ::GetCurrentThreadId());
             });
             StartPlayerLockWatch();
-            CheckServedWebDirectory();
-            DovahHub::ModuleHost::LoadManifests();
-            DetectModules();
-            DovahHub::ModuleHost::LogSuite();
-            DovahHub::ModuleHost::ConnectDovahMenu();
+            // API review L4: each startup step on its own, so one that throws (an add-on folder that can't be read) is
+            // logged and the rest still run: DovahMenu's row, the suite list and Your Story's setup below.
+            DovahHub::Boundary::Run("checking the page folder", []() { CheckServedWebDirectory(); });
+            DovahHub::Boundary::Run("loading page-only add-ons", []() { DovahHub::ModuleHost::LoadManifests(); });
+            DovahHub::Boundary::Run("finding the suite's mods", []() { DetectModules(); });
+            DovahHub::Boundary::Run("listing the suite", []() { DovahHub::ModuleHost::LogSuite(); });
+            DovahHub::Boundary::Run("connecting to DovahMenu", []() { DovahHub::ModuleHost::ConnectDovahMenu(); });
             DovahHub::Biography::Configure({FormKey,[](){
                 const auto* calendar=RE::Calendar::GetSingleton();
                 return calendar?FormatGameDate(*calendar)+", "+FormatGameClock(calendar->GetHour()):std::string{};

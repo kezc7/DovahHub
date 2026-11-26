@@ -137,9 +137,13 @@
         new std::map<DovahHub::PreviewAppearance, BodyCopy>();
     std::vector<RE::NiPointer<RE::NiNode>>* g_setAsideCopies = new std::vector<RE::NiPointer<RE::NiNode>>();
     DovahHub::PreviewCopyBudget g_previewCopies;  // game thread
-    // Keep file-built skeleton copies for the session too.
-    std::map<std::uint32_t, RE::NiPointer<RE::NiNode>>* g_creatureCopies =
-        new std::map<std::uint32_t, RE::NiPointer<RE::NiNode>>();
+    // Keep file-built skeleton copies for the session too. API review L6: keyed by who, their race and their skin, so a
+    // player who was a werewolf earlier (or in another save this session) and is a Vampire Lord now sees the Vampire
+    // Lord. Copies stay for the session as before (never freed while a skin link may share them); one per race and skin
+    // an actor has had.
+    using CreatureKey = std::tuple<std::uint32_t, std::uint32_t, std::uint32_t>;  // FormID, race, skin
+    std::map<CreatureKey, RE::NiPointer<RE::NiNode>>* g_creatureCopies =
+        new std::map<CreatureKey, RE::NiPointer<RE::NiNode>>();
     struct LiveHeadCopy
     {
         RE::NiPointer<RE::NiNode> node;
@@ -1125,12 +1129,14 @@
         }
         if (auto* race = actor ? actor->GetRace() : nullptr; race && !race->data.flags.any(RE::RACE_DATA::Flag::kFaceGenHead)) {
             RE::NiPointer<RE::NiNode> creature;
-            if (const auto it = g_creatureCopies->find(a_formId); it != g_creatureCopies->end()) {
+            const auto* skin = actor->GetSkin();
+            const CreatureKey creatureKey{ a_formId, race->GetFormID(), skin ? skin->GetFormID() : 0u };
+            if (const auto it = g_creatureCopies->find(creatureKey); it != g_creatureCopies->end()) {
                 creature = it->second;
             } else {
                 creature = DovahHub::LoadCreaturePreview(actor);
                 if (creature) {
-                    g_creatureCopies->emplace(a_formId, creature);
+                    g_creatureCopies->emplace(creatureKey, creature);
                 }
             }
             if (creature) {

@@ -56,7 +56,7 @@ These are a supported part of the module API. Their names stay as they are; if o
 | `hearth-item-badge` | A small outlined tag after a name ("EQUIPPED", "NEW") |
 | `hearth-proof-button` | A normal button; add `hearth-proof-button--danger` for destructive ones |
 | `hearth-filter-chip` | A small chip button for sub-pages and filters; add `is-selected` to the current one |
-| `hearth-select` | A drop-down (`<select>`) styled like DovahHub's own |
+| `hearth-select` | A drop-down styled like DovahHub's own. Prefer `DovahHubChoices` (see "Drop-downs"); a native `<select>` still works |
 | `wf-check` | A tick box: `<button class="wf-check" role="checkbox" aria-checked="true">Label</button>` |
 | `hearth-level-progress` | One labelled bar (see "Bars") |
 | `hearth-stats`, `hearth-stat`, `hearth-stat-bar` | Rows of stats with a bar under each, as on Character |
@@ -79,6 +79,16 @@ These are a supported part of the module API. Their names stay as they are; if o
 **The game thread** (from 0.97.4, after `DOVAHHUB_API::HasPump(hub)`): neither of SKSE's task queues reaches the game's main thread in every load order (in the playtest's, both have run tasks on worker threads). DovahHub hooks the game's frame update and runs queued work there: `RunOnGameThread(fn, ctx)` runs `fn(ctx)` at the start of the next frame, `IsGameThread()` and `GameThreadId()` say where that is. Easier: copy `DovahGameThread.h` (beside `DovahHub_API.h`), call `DovahGameThread::Install("YourMod")` at kPostLoad, then `Post`, `Run` and `Note`. It uses DovahHub's pump when DovahHub is there and hooks the frame itself when it isn't. Don't queue game work with `AddTask` or `AddUITask`.
 
 **Reads for your DLL** (from 0.97.0, after `DOVAHHUB_API::HasKeepsakes(hub)`; game thread; JSON with keys like `Skyrim.esm|0x13BAB`): `GetBestiaryJson`, `GetPeopleJson`, `GetPersonJson`, `GetHomesJson` and `GetPortraitJson` (a picture DovahHub already saved; it never makes one). `AddLibraryEntry` and `RemoveLibraryEntry` put your keepsakes on the Library's Keepsakes shelf; opening one opens your tab and sends you `libraryOpen`. `AddSection` also takes `"people"`. See `DovahHub_API.h` for every field.
+
+## Drop-downs
+
+Players use a controller, so a drop-down is DovahHub's shared list, `window.DovahHubChoices`, never the engine's own `<select>` list. From DovahHub 0.99 it is version 3:
+
+- **Check the version, not only that it's there:** `if (window.DovahHubChoices && window.DovahHubChoices.version >= 3)`. Older DovahHubs have `open` but not `create` or `upgrade`. Keep your own fallback for when it's missing (DovahHub not installed, or older).
+- **A button made for you:** `const pick = DovahHubChoices.create();` gives a `button.hearth-select`; put `<option>`s in it as you would in a `<select>`, and read `pick.value`. It sends `change` like a `<select>`.
+- **Your own markup:** `<button type="button" class="hearth-select" data-choice><option value="a">A</option>...</button>`. DovahHub upgrades every `button[data-choice]` in your page when it puts your page in (from 0.99.27); call `DovahHubChoices.upgrade(button)` for one you add later.
+- **A list of your own:** `DovahHubChoices.open(owner, [{ value, label, disabled }], current, onChoose, { label })`. `owner` must be an element and every choice an object; anything else returns `null` and opens nothing.
+- A native `<select>` left in your page still opens as the shared list, but `DovahHubChoices` is the supported way.
 
 ## Language
 

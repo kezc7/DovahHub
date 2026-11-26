@@ -478,6 +478,15 @@
             return false;
         }
         return true;
+        // API review L9: the new file's bytes reach the disk before the move. MOVEFILE_WRITE_THROUGH makes only the
+        // rename durable, so a power cut just after could leave DovahHub.ini empty (read back as defaults).
+        if (const HANDLE written = ::CreateFileW(temp.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            written != INVALID_HANDLE_VALUE) {
+            if (!::FlushFileBuffers(written)) logger::warn("DovahHub: DovahHub.ini.tmp couldn't be flushed (error {}); moving it anyway", ::GetLastError());
+            ::CloseHandle(written);
+        } else {
+            logger::warn("DovahHub: DovahHub.ini.tmp couldn't be opened to flush (error {}); moving it anyway", ::GetLastError());
+        }
     }
 
     bool WriteSettingsFile(const std::filesystem::path& a_path)

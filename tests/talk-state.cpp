@@ -44,5 +44,46 @@ int main()
     CHECK(quotes.Quote("Skyrim.esm|0xNone", 2.0).is_null() && quotes.Quote("", 2.0).is_null());
     Store quoted;
     CHECK(quoted.Decode(quotes.Encode()) && quoted.Quote("Skyrim.esm|0xQ", 3.0)["text"] == "You have it? Splendid.");
+    // API review M1: a long playthrough never makes a record over the co-save cap (which wasn't written at all, so the
+    // next load had no history). 256 people x 150 lines x 600 characters would be about 9.6 MB.
+    {
+        Store full;
+        const std::string words(560, 'w');
+        for (int line = 0; line < 150; ++line) {
+            for (int who = 0; who < 256; ++who) {
+                const auto key = "Skyrim.esm|" + std::to_string(who);
+                full.Add(key, "Person " + std::to_string(who), line * 1.0 + who * 0.001, "Day " + std::to_string(line), "Whiterun",
+                    words + " " + std::to_string(line) + "/" + std::to_string(who), "conversation");
+            }
+            // Repeats grow a line's count; the estimate follows.
+            full.Add("Skyrim.esm|0", "", line + 0.5, "", "", words + " 0/0", "conversation");
+        }
+        const auto encoded = full.Encode();
+        CHECK(encoded.size() <= kBudget && encoded.size() <= kMaxBytes);
+        CHECK(full.encodedBytes >= encoded.size() && full.encodedBytes - encoded.size() < 1024);  // an upper bound: a comma too many per person
+        CHECK(full.people.size() == 256 && full.trimmed > 0);
+        for (const auto& [key, person] : full.people) CHECK(!person.lines.empty() && person.lines.front().days < 1.0);  // first words stay
+        // The newest lines are the ones kept.
+        CHECK(full.people.at("Skyrim.esm|255").lines.back().text.ends_with(" 149/255"));
+        Store again;
+        CHECK(again.Decode(encoded) && again.Encode() == encoded && again.trimmed == 0);
+    }
+    // A record saved before the budget, larger than it but under the cap, still loads; the oldest lines go, first words stay.
+    {
+        Json people = Json::array();
+        const std::string words(568, 'o');  // about 615 bytes a line: 28 x 120 lines is between the budget and the cap
+        for (int who = 0; who < 28; ++who) {
+            Json lines = Json::array();
+            for (int line = 0; line < 120; ++line) lines.push_back(Json{ line * 1.0, line * 1.0, "Day", "Riften", words + std::to_string(line), "conversation", 1 });
+            people.push_back({ { "k", "Old.esp|" + std::to_string(who) }, { "n", "Old " + std::to_string(who) }, { "l", std::move(lines) } });
+        }
+        const auto old = Json{ { "v", kVersion }, { "p", std::move(people) } }.dump();
+        CHECK(old.size() > kBudget && old.size() <= kMaxBytes);
+        Store older;
+        CHECK(older.Decode(old) && older.people.size() == 28 && older.trimmed > 0);
+        CHECK(older.Encode().size() <= kBudget);
+        for (const auto& [key, person] : older.people) CHECK(person.lines.front().text.ends_with("o0") && person.lines.back().text.ends_with("o119"));
+    }
     std::cout << "PASS talk: lines kept per person, repeats counted, bad kinds/blank/empty refused, chatter cap, line cap keeps first words, clipping, co-save round trip, quest quotes\n";
+    std::cout << "PASS talk: a running byte budget keeps the co-save record under its cap (oldest lines go, first words stay), and an older record over the budget still loads\n";
 }

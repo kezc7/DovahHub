@@ -89,5 +89,46 @@ int main()
     CHECK(many.size() == D::kMaxDevices && many.front().name == "D1");
     CHECK(!D::View(many)[0].contains("hash"));
     std::cout << "PASS devices: a token each, only its HMAC kept, found again, last seen saved sparingly, revoked alone, sixteen at most" << std::endl;
+    // API review L2: wrong codes, per address and overall; the address map stays small.
+    {
+        namespace P = DovahHub::Web::Pairing;
+        using namespace std::chrono_literals;
+        P::Failures f;
+        auto t = P::Failures::Clock::time_point{} + 1h;
+        for (int i = 0; i < P::Failures::kPerAddress; ++i) CHECK(!f.Blocked("10.0.0.1", t) && !f.Fail("10.0.0.1", t));
+        CHECK(f.Blocked("10.0.0.1", t) && !f.Blocked("10.0.0.2", t));         // that address waits a minute; others don't
+        CHECK(!f.Blocked("10.0.0.1", t + 61s));
+        // Many addresses: 30 wrong codes in ten minutes pause pairing for everyone, logged once.
+        int pausedAt = -1;
+        for (int i = 0; i < 40; ++i) {
+            const auto who = "10.0.1." + std::to_string(i);
+            if (f.Blocked(who, t + 1s)) break;
+            if (f.Fail(who, t + 1s)) pausedAt = i;
+        }
+        CHECK(pausedAt == static_cast<int>(P::Failures::kOverall - P::Failures::kPerAddress - 1));
+        CHECK(f.Paused(t + 1s) && f.Blocked("192.168.1.50", t + 2s));
+        CHECK(f.PausedUntil(t + 2s) == t + P::Failures::kWindow);             // until the oldest of the 30 is ten minutes old
+        CHECK(!f.Paused(t + P::Failures::kWindow + 2s) && !f.Blocked("192.168.1.50", t + P::Failures::kWindow + 2s));
+        f.Succeed("10.0.0.1");
+        // The map never grows past its cap; addresses whose wait is over go first.
+        P::Failures many;
+        auto when = P::Failures::Clock::time_point{} + 2h;
+        for (int i = 0; i < 1000; ++i) { many.Fail("10.1." + std::to_string(i / 250) + "." + std::to_string(i % 250), when); when += 2min; }
+        CHECK(many.Addresses() <= P::Failures::kMaxAddresses);
+        std::cout << "PASS pairing failures: eight per address then a minute's wait, thirty overall in ten minutes pause pairing (logged once), the address map capped" << std::endl;
+    }
+    // API review L1: what another device may be sent of a page script.
+    {
+        namespace P = DovahHub::Web::Pairing;
+        CHECK(!P::ForOtherDevices("window.dovahhubSetWebDevices && window.dovahhubSetWebDevices([]);").send);
+        const auto plain = P::ForOtherDevices("window.dovahhubSetPeople({\"code\":\"123456\"});");
+        CHECK(plain.send && !plain.changed);  // only the settings' web code is blanked
+        const auto settings = P::ForOtherDevices(R"(window.dovahhubSetSettings({"a":1,"web":{"addresses":["x"],"browsers":1,"code":"654321","enabled":true}});)");
+        CHECK(settings.send && settings.changed && *settings.changed == R"(window.dovahhubSetSettings({"a":1,"web":{"addresses":["x"],"browsers":1,"code":"","enabled":true}});)");
+        const auto blank = P::ForOtherDevices(R"(window.dovahhubSetSettings({"web":{"code":"","enabled":true}});)");
+        CHECK(blank.send && !blank.changed);
+        CHECK(!P::ForOtherDevices(R"(window.dovahhubSetSettings({"web":{"code":"65432)").send);  // cut short: not sent
+        std::cout << "PASS another device gets no device list and the settings without the access code" << std::endl;
+    }
     return 0;
 }

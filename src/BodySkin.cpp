@@ -67,11 +67,19 @@ namespace DovahHub
             copyObjects.insert(a_object);
             return RE::BSVisit::BSVisitControl::kContinue;
         });
+        // API review L7: the live actor's bone transforms too (its nodes' and its flattened trees'), so a bone or transform
+        // the remap couldn't match (names, types or child counts differing) is counted when it still points at the actor.
+        std::unordered_set<const RE::NiTransform*> liveTransforms;
         RE::BSVisit::TraverseScenegraphObjects(a_live, [&](RE::NiAVObject* a_object) {
             liveObjects.insert(a_object);
+            liveTransforms.insert(&a_object->world);
+            if (auto* tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(a_object)) {
+                const auto& data = tree->GetRuntimeData();
+                for (std::uint32_t i = 0; data.boneEntries && i < data.numBones; ++i) liveTransforms.insert(&data.boneEntries[i].world);
+            }
             return RE::BSVisit::BSVisitControl::kContinue;
         });
-        int boneLinks = 0, transformLinks = 0, roots = 0, treeLinks = 0, shared = 0, ownRoots = 0, liveRoots = 0, otherRoots = 0;
+        int boneLinks = 0, transformLinks = 0, roots = 0, treeLinks = 0, shared = 0, ownRoots = 0, liveRoots = 0, otherRoots = 0, liveLeft = 0;
         for (auto* tree : trees) {
             auto& data = tree->GetRuntimeData();
             for (std::uint32_t i = 0; i < data.numBones; ++i) {
@@ -111,20 +119,25 @@ namespace DovahHub
                     if (const auto it = nodes.find(skin->bones[i]); it != nodes.end()) {
                         skin->bones[i] = it->second;
                         ++boneLinks;
+                    } else if (skin->bones[i] && liveObjects.contains(skin->bones[i])) {
+                        ++liveLeft;  // still the actor's bone: the copy can't outlive its 3D
                     }
                 }
                 if (ownTransforms) {
                     if (const auto it = transforms.find(skin->boneWorldTransforms[i]); it != transforms.end()) {
                         skin->boneWorldTransforms[i] = it->second;
                         ++transformLinks;
+                    } else if (skin->boneWorldTransforms[i] && liveTransforms.contains(skin->boneWorldTransforms[i])) {
+                        ++liveLeft;
                     }
                 }
             }
             return RE::BSVisit::BSVisitControl::kContinue;
         });
         logger::info("DovahHub: person {:08X} body skin: {} bone, {} transform, {} root and {} flattened-node link(s) rebound; "
-                     "{} shared skin/array(s) left untouched; skin roots: {} in the copy, {} on the live actor, {} elsewhere",
-                     a_formId, boneLinks, transformLinks, roots, treeLinks, shared, ownRoots, liveRoots, otherRoots);
-        return shared + liveRoots + otherRoots;
+                     "{} shared skin/array(s) left untouched; skin roots: {} in the copy, {} on the live actor, {} elsewhere; "
+                     "{} bone link(s) still on the live actor",
+                     a_formId, boneLinks, transformLinks, roots, treeLinks, shared, ownRoots, liveRoots, otherRoots, liveLeft);
+        return shared + liveRoots + otherRoots + liveLeft;
     }
 }

@@ -6,10 +6,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const web = fs.readFileSync('src/WebAccess.cpp', 'utf8').replace(/\r\n/g, '\n');
 
-assert(/bool remote = false;\s*std::uint64_t generation = 0;/.test(web), 'each stream knows whether it is remote and what it was let in under');
+// API review L8: and which device it is, so a change to that device's Actions reaches only its streams.
+assert(/bool remote = false;\s*std::string device;[^\n]*\n\s*std::uint64_t generation = 0;/.test(web), 'each stream knows whether it is remote and what it was let in under');
 assert(/return \(a_client\.stopping && a_client\.stopping->load\(\)\) \|\| \(a_client\.remote && a_client\.generation != securityGeneration\.load\(\)\);/.test(web), 'only other devices\' streams go stale on a security change (this PC\'s stay); every stream ends when its server stops (DHUB-156)');
 // The stream: the generation is read before the pairing is checked again, so a change after either leaves it stale.
-assert(/const auto generation = securityGeneration\.load\(\);\s*const bool remote = !IsLocal\(a_req\);\s*if \(remote && !Paired\(a_req\)\) \{\s*a_res\.status = 401;/.test(web));
+assert(/const auto generation = securityGeneration\.load\(\);\s*const bool remote = !IsLocal\(a_req\);\s*const auto caller = remote \? Identify\(a_req\) : Caller\{\};\s*if \(remote && !caller\.paired\) \{\s*a_res\.status = 401;/.test(web));
+// API review L8: an Actions change is pushed to the device's streams after the access lock is let go.
+assert(/done = Devices::SetActions\(devices, a_id, a_on\);\s*\}\s*if \(done\) \{[\s\S]{0,600}Push\(/.test(web), 'the clients\' lock is taken after the access lock is released');
 assert(/\[client, first = true, sendNow = true\]\(std::size_t, httplib::DataSink& a_sink\) mutable \{\s*if \(Stale\(\*client\)\) \{\s*Close\(\*client\);\s*return false;/.test(web), 'checked before anything is written');
 assert(/if \(client->closed \|\| Stale\(\*client\)\) \{\s*client->closed = true;\s*client->queue\.clear\(\);\s*return false;\s*\}\s*for \(auto& item : client->queue\) ready\.push_back/.test(web), 'and again with the frames in hand');
 // Every change: revoke, Apply (code, key, network off), eviction on pairing (both ways in).

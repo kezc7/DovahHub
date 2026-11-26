@@ -5,7 +5,9 @@ const fs = require('node:fs'), assert = require('node:assert/strict');
 const skin = fs.readFileSync('src/BodySkin.cpp', 'utf8'), main = require('./lib/source.cjs').readSource('src/main.cpp');
 assert(skin.includes('copyObjects.insert(a_object);') && skin.includes('liveObjects.insert(a_object);'), 'both trees are known');
 assert(/\} else if \(!skin->rootParent \|\| copyObjects\.contains\(skin->rootParent\)\) \{\s*\+\+ownRoots;\s*\} else if \(liveObjects\.contains\(skin->rootParent\)\) \{\s*\+\+liveRoots;\s*\} else \{\s*\+\+otherRoots;/.test(skin), 'roots sorted by where they point');
-assert(skin.includes('return shared + liveRoots + otherRoots;'), 'a root already in the copy is safe');
+// A root already in the copy is safe (ownRoots isn't counted); since the 25 Nov API review (L7), a bone or transform
+// still on the live actor after the remap counts too.
+assert(skin.includes('return shared + liveRoots + otherRoots + liveLeft;'), 'a root already in the copy is safe');
 assert(skin.includes('skin roots: {} in the copy, {} on the live actor, {} elsewhere'), 'all three counts logged');
 const fades = main.slice(main.indexOf('    int RepointBodyFades('), main.indexOf('    // Which hair the full body carries'));
 assert(fades.includes('sharedOutside += isShared ? 1 : 0;') && fades.includes('return sharedOutside;') && fades.includes('{} shared and left'), 'a shared outside-faded material counts and is logged');

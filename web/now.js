@@ -89,21 +89,41 @@
     if (state.canAct !== undefined) return state.canAct !== false;
     return !(window.__dovahhubWeb && window.__dovahhubWeb.canAct === false);  // this device's Actions, as the page was served
   }
+  // Patches come once a second (several in combat), most of them health or effects. The buttons are kept, not rebuilt:
+  // each is matched to its action by id and only what changed is touched, so a tap that lands during a patch still
+  // clicks, and the pad's highlight (MeridianInput finds it by data-meridian-id) stays where it was.
   function renderActions(actions) {
+    actions = (Array.isArray(actions) ? actions : []).filter(function (a) { return a && typeof a === 'object' && a.id !== undefined && a.id !== null; });
     $('now-actions-card').hidden = !actions.length;
     const host = $('now-actions');
-    host.replaceChildren();
-    actions.forEach(function (action) {
-      const button = el('button', 'hearth-proof-button' + (action.available === false ? ' is-off' : ''), action.title);
-      button.type = 'button';
-      button.disabled = action.available === false || !canAct();
-      if (!canAct()) DovahHubI18n.setAttribute(button, 'title', P('Turn on Actions for this device in DovahHub’s Settings.'));
-      button.addEventListener('click', function () {
-        if (action.confirm) { ask(action); return; }
-        run(action, false);
-      });
-      host.appendChild(button);
+    const able = canAct();
+    const old = new Map();
+    Array.from(host.children).forEach(function (node) { if (node.__nowAction) old.set(node.__nowAction.id, node); else node.remove(); });
+    actions.forEach(function (action, index) {
+      const key = String(action.id);
+      let button = old.get(action.id) || old.get(key);
+      old.delete(action.id); old.delete(key);
+      if (!button) {
+        button = el('button', 'hearth-proof-button');
+        button.type = 'button';
+        button.addEventListener('click', function () {
+          const current = button.__nowAction;
+          if (!current || button.disabled) return;
+          if (current.confirm) { ask(current); return; }
+          run(current, false);
+        });
+      }
+      button.__nowAction = action;
+      button.setAttribute('data-meridian-id', 'now-action-' + key);
+      button.classList.toggle('is-off', action.available === false);
+      if (button.__nowTitle !== action.title) { DovahHubI18n.setText(button, action.title); button.__nowTitle = action.title; }
+      const disabled = action.available === false || !able;
+      if (button.disabled !== disabled) button.disabled = disabled;
+      if (!able) DovahHubI18n.setAttribute(button, 'title', P('Turn on Actions for this device in DovahHub’s Settings.'));
+      else if (button.hasAttribute('title')) button.removeAttribute('title');
+      if (host.children[index] !== button) host.insertBefore(button, host.children[index] || null);
     });
+    old.forEach(function (node) { node.remove(); });
   }
   function run(action, confirmed) {
     if (typeof window.dovahhubRemoteAction !== 'function') return;
@@ -133,16 +153,26 @@
   window.dovahhubRemoteResult = function (result) { if (result && result.message) notice(result.message, result.ok); };
 
   // ---- DHUB-103: other mods' "now" sections ------------------------------------------------------------------------
+  // Rebuilt only when what they show changed. A row or section that isn't an object (an add-on's slip) is left out,
+  // not allowed to stop every render after it.
+  let sectionsShown = null;
   function renderSections(sections) {
+    sections = (Array.isArray(sections) ? sections : []).filter(function (s) { return s && typeof s === 'object'; });
+    let signature;
+    try { signature = JSON.stringify(sections); } catch (e) { signature = null; }
+    if (signature !== null && signature === sectionsShown) return;
+    sectionsShown = signature;
     const host = $('now-sections');
     host.replaceChildren();
     sections.forEach(function (section) {
       const card = el('section', 'hearth-panel wf-now__card' + (section.stale ? ' is-stale' : ''));
       const kicker = el('div', 'hearth-detail-kicker');
-      kicker.append(el('span', '', section.title || section.module));
+      kicker.append(el('span', '', section.title || section.module || ''));
       kicker.appendChild(el('small', '', section.stale ? P('not updated · {0} s', [section.age || 0]) : section.moduleTitle || ''));
       card.appendChild(kicker);
-      (section.rows || []).forEach(function (r) { card.appendChild(row(r.label, r.value)); });
+      (Array.isArray(section.rows) ? section.rows : []).forEach(function (r) {
+        if (r && typeof r === 'object') card.appendChild(row(r.label === undefined ? '' : r.label, r.value === undefined ? '' : r.value));
+      });
       host.appendChild(card);
     });
   }
@@ -164,5 +194,7 @@
     render();
   };
   window.dovahhubNowEnter = function () { render(); };
+  // API review L8: native says when this device's Actions switch changes (WebAccess.cpp SetDeviceActions).
+  window.dovahhubCanActChanged = function () { render(); };
   setInterval(function () { if (route && !route.hidden) $('now-live').classList.toggle('is-stale', Date.now() - seen > 5000); }, 2000);
 }());

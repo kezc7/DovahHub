@@ -262,7 +262,15 @@ namespace DovahHub::Together
     void Save(SKSE::SerializationInterface* intfc)
     {
         const std::lock_guard lock{ mutex };
-        const auto text = store.Encode();
+        auto text = store.Encode();
+        // A record over the cap isn't written, and the next load would have no history at all: the oldest moments go
+        // instead, until it fits.
+        if (text.size() > kMaxBytes) {
+            const auto before = text.size();
+            const auto gone = store.TrimToFit(kMaxBytes - 32 * 1024);
+            text = store.Encode();
+            logger::warn("DovahHub: Together was {} bytes, over the co-save cap; let {} oldest entries go ({} bytes now)", before, gone, text.size());
+        }
         if (text.size() > kMaxBytes || !intfc->OpenRecord(kRecord, kVersion) ||
             !intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
             logger::error("DovahHub: Together co-save write failed ({} bytes)", text.size());
