@@ -200,7 +200,35 @@ for (const [file, factory, needs, gives] of [
          sheetLeft.includes('using DovahHub::Character::RefreshCharacter;') && !/\{/.test(sheetLeft), 'the Character sheet is its own unit; hub/Character.inc has no code left');
   const museum = read('src/Museum.cpp'), museumLeft = read('src/hub/Museum.inc');
   assert(museum.includes('    void FindMuseumLists()') && museum.includes('    void OnWebMuseumPage(const char* a_payload)') && read('src/Museum.h').includes('    extern bool g_museumMarkers;'), 'the Museum is its own unit');
-  assert(museumLeft.includes('using DovahHub::Museum::BuildMuseumStates;') && museumLeft.includes('    struct InventoryRow') && !museumLeft.includes('void SendMuseum('), 'hub/Museum.inc keeps the Inventory and Magic rows, and the Museum names');
+  assert(museumLeft.includes('using DovahHub::Museum::BuildMuseumStates;') && !museumLeft.includes('void SendMuseum('), 'hub/Museum.inc keeps the Museum names');
+}
+
+// Slice 9, native: the Inventory tab's refresh and the Magic tab (the rest of hub/Museum.inc and the spells in hub/Magic.inc).
+{
+  const inventory = read('src/Inventory.cpp'), museumLeft = read('src/hub/Museum.inc');
+  assert(main.includes('#include "Magic.h"') && inventory.includes('namespace DovahHub::Inventory\n{') && inventory.includes('    struct InventoryRow') &&
+         inventory.includes('    const char* CompareSlotOf(RE::TESBoundObject* object)') &&
+         inventory.includes('    void RefreshInventory(Host::View::ViewHandle view, const InventoryMap* sharedInventory)  // its default is in the header') &&
+         read('src/Inventory.h').includes('    void RefreshInventory(Host::View::ViewHandle view, const InventoryMap* sharedInventory = nullptr);'), 'the Inventory refresh is its own unit');
+  assert(museumLeft.includes('using DovahHub::Inventory::RefreshInventory;') && museumLeft.includes('using DovahHub::FormKeys::HexFormId;') && !/\{/.test(museumLeft), 'hub/Museum.inc keeps names only');
+  const magic = read('src/Magic.cpp'), magicLeft = read('src/hub/Magic.inc');
+  for (const name of ['StripNumberTags', 'DescriptionOf', 'ClearDescriptionCache', 'RefreshSpells']) {
+    assert(new RegExp('\\b' + name + '\\(').test(read('src/Magic.h')) && magicLeft.includes('using DovahHub::Magic::' + name + ';'), name + ' is declared and keeps its name in main.cpp');
+  }
+  assert(magic.includes('namespace DovahHub::Magic\n{') && magic.includes('    const char* SchoolCategory(RE::ActorValue skill)') && magic.includes('    struct SpellRow') &&
+         magic.includes('    class SpellVisitor final : public RE::Actor::ForEachSpellVisitor') && magic.includes('    std::unordered_map<RE::FormID, std::string> g_descriptionCache;'), 'the Magic tab is its own unit, as it was');
+  assert(magicLeft.includes('    void RefreshQuests(Host::View::ViewHandle view)') && !magicLeft.includes('SpellVisitor'), 'hub/Magic.inc keeps the quests');
+}
+
+// Slice 9: the Mods tab, one page script for its two sections, which share their state.
+{
+  const mods = read('web/mods.js');
+  assert(page.includes('= window.DovahHubPageMods({ P, N, controlLabel, icon, moveHighlight, isFollowingHighlight: function () { return followingHighlight; }, emptyState, activeRoute, renderPrompts });'), 'index.html calls the Mods tab where it was, with a getter for the flag');
+  assert(mods.includes("    // --- Mods. Native runs SkyUI's own MCM functions") && mods.includes("    // --- Changing options. A (or a click) does what the game's menu does") &&
+         mods.includes('    let modDialogState = null;') && !/\bfollowingHighlight\b/.test(mods.replace(/isFollowingHighlight/g, '')), 'mods.js has both sections and reads the flag only through the getter');
+  assert(page.includes("if (event.phase === 'press' && modsState.dialog() && modsState.dialog().kind === 'key'") && !/\bmodDialogState\b/.test(page), 'the page reads the open dialog through modsState');
+  assert(!page.includes('window.dovahhubSetModPage = ') && page.indexOf('<script src="mods.js"></script>') > 0 && page.indexOf('<script src="mods.js"></script>') < page.indexOf('const P = DovahHubI18n.phrase') &&
+         read('scripts/package.ps1').includes("'..\\web\\mods.js'"), 'mods.js loads first and is packaged');
 }
 
 // Slice 8: the Crafting tab, its page flags read through getters.

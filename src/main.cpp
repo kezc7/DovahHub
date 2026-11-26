@@ -84,6 +84,7 @@ using DovahHub::Ui;
 #include "Inventory.h"
 #include "Character.h"
 #include "Museum.h"
+#include "Magic.h"
 #include "PageBridge.h"
 #include "SafeNumber.h"
 #include "SaveLifecycle.h"

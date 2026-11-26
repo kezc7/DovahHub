@@ -61,8 +61,9 @@ assert(!/^\.hearth-setting-row \{|^\.hearth-toggle \{|^\.hearth-toggle__track \{
 // The kit's parts wear DovahHub's theme: the kit's tokens take the theme's values below <html>.
 assert(/body \{\s*--dv-ink: var\(--ink\);[\s\S]{0,600}--dv-accent: var\(--accent\);[\s\S]{0,400}--dv-font: var\(--font-body\);[^}]{0,200}\}/.test(themes), 'the bridge');
 assert((index.match(/<div class="hearth-setting-row dv-setting-row/g) || []).length >= 14 && !/<div class="hearth-setting-row(?! dv-setting-row)/.test(index), 'setting rows are the kit\'s');
-assert(!/<div class="hearth-setting-label">/.test(index) && index.includes("label.className = 'hearth-setting-label dv-setting-row__label';"));
-assert(index.includes("toggle.className = 'hearth-toggle dv-toggle';") && index.includes("track.className = 'hearth-toggle__track dv-toggle__track';"));
+const page = require('./lib/source.cjs').readPage();  // DHUB-195: the Mods tab's option rows are in mods.js
+assert(!/<div class="hearth-setting-label">/.test(index) && page.includes("label.className = 'hearth-setting-label dv-setting-row__label';"));
+assert(page.includes("toggle.className = 'hearth-toggle dv-toggle';") && page.includes("track.className = 'hearth-toggle__track dv-toggle__track';"));
 assert(modules.includes("row.className = 'hearth-setting-row dv-setting-row';") && modules.includes("label.className = 'hearth-setting-label dv-setting-row__label';"));
 // DHUB-70: the kit's art and fixed colours wear the theme too. SVG data can't read a var(), so each of DovahHub's
 // themes carries its own corners and select arrow. Since DHUB-85 (the answers to the 0.97.6 look questions) the whole
