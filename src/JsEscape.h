@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // Game text as a JavaScript string literal for scripts sent to the page. The output is plain ASCII:
 // anything else becomes a unicode escape, so a plugin's Windows-1252 name (an accented letter as one
@@ -99,5 +100,19 @@ namespace DovahHub::JsEscape
 
         escaped.push_back('"');
         return escaped;
+    }
+
+    // A JSON array of strings for a page script, each escaped as EscapeJavaScriptString does (moved here from
+    // hub/Character.inc, unchanged).
+    inline void AppendStringArray(std::string& script, const std::vector<std::string>& values)
+    {
+        script.push_back('[');
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            if (i) {
+                script.push_back(',');
+            }
+            script += EscapeJavaScriptString(values[i]);
+        }
+        script.push_back(']');
     }
 }

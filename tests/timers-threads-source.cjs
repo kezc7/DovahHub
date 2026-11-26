@@ -14,7 +14,7 @@ const allowed = {
   'src/Timer.h': 1,                // the timer itself
   'src/WorkQueue.h': 1,            // the queue's workers
   'src/hub/Gifts.inc': 1,          // the gamepad feed: XInput read every 16 ms for the whole session
-  'src/hub/FreezeProbes.inc': 1,   // the lock watch: samples a game lock, so it must not wait behind other work
+  'src/FreezeProbes.cpp': 1,       // the lock watch: samples a game lock, so it must not wait behind other work
   'src/hub/Notes.inc': 1,          // the portrait file dialog: a modal COM dialog needs its own apartment thread
   'src/SelfTestChecks.cpp': 2,     // the self-test proves work from other threads reaches the game thread
   'src/WebAccess.cpp': 5,          // the web server, its dispatcher and its shutdown (DHUB-184 left these by design)

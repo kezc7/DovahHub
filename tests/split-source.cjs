@@ -165,4 +165,28 @@ for (const [file, factory, needs, gives] of [
   assert(atlas.includes('constexpr std::uint32_t kRecord = 0x41544C53;  // ATLS'), 'Atlas moved as it was');
 }
 
+// Slice 7, native: the freeze probes, the game's "$Key" text, the Mods tab and the Ledger.
+{
+  assert(read('src/JsEscape.h').includes('    inline void AppendStringArray(std::string& script, const std::vector<std::string>& values)') &&
+         read('src/hub/Character.inc').includes('using DovahHub::JsEscape::AppendStringArray;'), 'AppendStringArray is with the escaper');
+  const probes = read('src/FreezeProbes.h');
+  assert(probes.includes('    void LogPlayerExtraLock(const char* a_step, bool a_onlyIfHeld = false);') && probes.includes('    struct ExtraLockState') &&
+         read('src/FreezeProbes.cpp').includes('    void LogPlayerExtraLock(const char* a_step, bool a_onlyIfHeld)'), 'the freeze probes are their own unit, the default in the header');
+  assert(read('src/GameText.cpp').includes('    std::string TranslateUiText(const std::string& text)') && read('src/hub/Skills.inc').includes('using DovahHub::GameText::TranslateUiText;') &&
+         read('src/Mcm.cpp').includes('using DovahHub::GameText::TranslateUiText;'), 'the game\'s text is its own unit, for the Skills and Mods tabs');
+  const mcmLeft = read('src/hub/Mcm.inc');
+  assert(read('src/Mcm.h').includes('    void CloseMcmMod(const char* reason);') && mcmLeft.includes('using DovahHub::Mcm::OnWebModAction;') && !/\{/.test(mcmLeft), 'the Mods tab is its own unit; hub/Mcm.inc has no code left');
+  const ledgerLeft = read('src/hub/Ledger.inc');
+  assert(read('src/hub/Common.inc').includes('    namespace LedgerImpl = DovahHub::LedgerImpl;') && read('src/LedgerImpl.cpp').includes('    namespace LedgerImpl\n    {') &&
+         ledgerLeft.includes('using DovahHub::OnWebLedgerChange;') && !/\{/.test(ledgerLeft), 'the Ledger is its own unit, under its name');
+}
+
+// Slice 7: the Alchemy tab.
+{
+  const alchemy = read('web/alchemy.js');
+  assert(page.includes('    const { alchemyRail, ALCHEMY_MODES, renderAlchemy, alchemySelection } = window.DovahHubPageAlchemy({ P, N, icon, emptyState, lootCell, lootCountCell });'), 'index.html calls the Alchemy tab where it was');
+  assert(!/selectedAlchemyKey|\balchemyMode\b(?!:)/.test(page.replace(/alchemyMode: text|value\('alchemyMode'\)/g, '')), 'the page reaches the Alchemy mode and selection only through its accessor');
+  assert(/setMode: function \(mode\) \{ alchemyMode = mode; \}/.test(alchemy) && read('scripts/package.ps1').includes("'..\\web\\alchemy.js'"), 'alchemy.js keeps them and is packaged');
+}
+
 console.log('PASS split: each moved slice is a unit or page script of its own, its names unchanged');

@@ -4,7 +4,7 @@
 // moments. tests/ledger-state.cpp covers the rules; tests/ledger-browser-check.js the page.
 const assert = require('node:assert/strict');
 const read = (f) => require('./lib/source.cjs').readSource(f).replace(/\r\n/g, '\n');
-const main = read('src/main.cpp'), inc = read('src/hub/Ledger.inc');
+const main = read('src/main.cpp'), inc = read('src/LedgerImpl.cpp');  // DHUB-195
 
 const sink = inc.slice(inc.indexOf('class Sink final'), inc.indexOf('void Register()'));
 assert(/const std::lock_guard lock\{ ringMutex \};[\s\S]{0,200}ring\.push_back\(raw\);/.test(sink), 'the sink appends to the ring under its lock');

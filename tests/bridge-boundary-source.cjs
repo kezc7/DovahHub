@@ -19,7 +19,7 @@ assert(/bool EmitToPage\(std::string_view a_function, std::initializer_list<nloh
 assert(/EmitToPage\("dovahhubItem3DPose"/.test(read('src/hub/ItemPreview.inc')), 'the item pose goes through EmitToPage');
 assert(!/std::format\(\s*"window\.dovahhubItem3DPose/.test(read('src/hub/ItemPreview.inc')), 'no hand-built pose script');
 
-const mcm = read('src/hub/Mcm.inc');
+const mcm = read('src/Mcm.cpp');  // DHUB-195
 assert(!mcm.includes('static_cast<std::int32_t>(value)'), 'MCM values reach an integer only clamped');
 assert(/Boundary::Run\("an MCM page's reply", \[this\]\(\) \{ done\(\); \}\)/.test(mcm), 'a Papyrus reply runs behind Boundary');
 assert(read('src/hub/Trading.inc').includes('SafeNumber::ToInt<std::int32_t>(std::floor(price + 0.5))'), 'a barter price is clamped');

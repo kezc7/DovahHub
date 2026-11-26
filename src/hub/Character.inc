@@ -111,17 +111,7 @@
         return std::isfinite(value) ? FormatRecordValue(std::round(value * 10.0f) / 10.0f) : std::string("null");
     }
 
-    void AppendStringArray(std::string& script, const std::vector<std::string>& values)
-    {
-        script.push_back('[');
-        for (std::size_t i = 0; i < values.size(); ++i) {
-            if (i) {
-                script.push_back(',');
-            }
-            script += EscapeJavaScriptString(values[i]);
-        }
-        script.push_back(']');
-    }
+    using DovahHub::JsEscape::AppendStringArray;  // DHUB-195: src/JsEscape.h
 
     void RefreshCharacter(Host::View::ViewHandle view, const InventoryMap* sharedInventory = nullptr)
     {

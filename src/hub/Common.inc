@@ -33,15 +33,8 @@
         void AfterLoad();  // a save loaded or a new game began: DovahWheel's slices (DHUB-93)
     }
     // DHUB-104..107: the Ledger (hub/Ledger.inc).
-    namespace LedgerImpl
-    {
-        void Save(SKSE::SerializationInterface* a_intfc);
-        void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length);
-        void Revert();
-        void AfterLoad();
-        void Tick();
-        void Register();
-    }
+    // DHUB-195: in src/LedgerImpl.cpp, under the same name.
+    namespace LedgerImpl = DovahHub::LedgerImpl;
     // DHUB-100: the Now snapshot for browsers. DHUB-195: in src/NowImpl.cpp, under the same name.
     namespace NowImpl = DovahHub::NowImpl;
     // DHUB-102: the remote action queue (hub/Remote.inc).
