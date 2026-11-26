@@ -141,7 +141,7 @@ for (const [file, factory, needs, gives] of [
 // Slice 6: the Library, Museum and Character tabs.
 {
   const library = read('web/library.js'), museum = read('web/museum.js'), character = read('web/character.js');
-  assert(page.includes('= window.DovahHubPageLibrary({ P, N, sendViewState, emptyState, icon, followingHighlight, museumState, setBestiaryFact, lootCell });') &&
+  assert(page.includes('= window.DovahHubPageLibrary({ P, N, sendViewState, emptyState, icon, isFollowingHighlight: function () { return followingHighlight; }, museumState, setBestiaryFact, lootCell });') &&
          page.includes('= window.DovahHubPageMuseum({ P, N, museumChip, emptyState, icon, activeRoute, libraryTexts, plainBookText, librarySelection, showLibraryText, selectedLibraryBook, setBestiaryFact });') &&
          page.indexOf('window.DovahHubPageLibrary(') < page.indexOf('window.DovahHubPageMuseum('), 'index.html calls the Library, then the Museum, where they were');
   assert(!/selectedLibraryKey/.test(page) && !/selectedLibraryKey/.test(museum) && /set: function \(key\) \{ selectedLibraryKey = key; \}/.test(library), 'the Library selection lives in library.js');
@@ -187,6 +187,25 @@ for (const [file, factory, needs, gives] of [
   assert(page.includes('    const { alchemyRail, ALCHEMY_MODES, renderAlchemy, alchemySelection } = window.DovahHubPageAlchemy({ P, N, icon, emptyState, lootCell, lootCountCell });'), 'index.html calls the Alchemy tab where it was');
   assert(!/selectedAlchemyKey|\balchemyMode\b(?!:)/.test(page.replace(/alchemyMode: text|value\('alchemyMode'\)/g, '')), 'the page reaches the Alchemy mode and selection only through its accessor');
   assert(/setMode: function \(mode\) \{ alchemyMode = mode; \}/.test(alchemy) && read('scripts/package.ps1').includes("'..\\web\\alchemy.js'"), 'alchemy.js keeps them and is packaged');
+}
+
+// DHUB-202: a let handed to a page script, or handed back by one, is a copy that never changes again. Page state
+// crosses as a getter or an accessor instead.
+{
+  const lets = text => new Set([...text.matchAll(/^    let ([^=;]+)/gm)].flatMap(m => m[1].split(',').map(s => s.trim().split(/\s/)[0])));
+  const pageLets = lets(page);
+  for (const call of page.matchAll(/window\.(DovahHubPage[A-Za-z]+)\(\{([^}]*)\}\)/g)) {
+    for (const passed of call[2].split(',').map(s => s.trim()).filter(s => /^[A-Za-z_$][\w$]*$/.test(s))) {
+      assert(!pageLets.has(passed), call[1] + ' is handed the page\'s let ' + passed + ' as a value; pass a getter');
+    }
+  }
+  for (const file of require('./lib/source.cjs').MOVED_PAGE) {
+    const script = read(file), returned = (script.match(/^    return \{([^}]*)\};/gm) || []).pop() || '';
+    for (const name of returned.replace(/^    return \{|\};$/g, '').split(',').map(s => s.trim())) {
+      assert(!lets(script).has(name), file + ' hands back its let ' + name + ' as a value; return an accessor');
+    }
+  }
+  assert(read('web/library.js').includes('if (!isFollowingHighlight()) readSelectedLibraryBook();'), 'the Library reads the highlight flag when a row is clicked');
 }
 
 console.log('PASS split: each moved slice is a unit or page script of its own, its names unchanged');

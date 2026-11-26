@@ -11183,7 +11183,7 @@
     const { setBestiaryFact, renderBestiarySummary, renderBestiaryList, bestiarySelection } = window.DovahHubPageBestiary({ P, N, icon, emptyState, lootCell, lootCountCell });
 
     // DHUB-195: the Library tab is in library.js, and the Museum tab (Legacy of the Dragonborn) in museum.js.
-    const { libraryTexts, plainBookText, selectedLibraryBook, showLibraryText, renderLibraryList, librarySelection } = window.DovahHubPageLibrary({ P, N, sendViewState, emptyState, icon, followingHighlight, museumState, setBestiaryFact, lootCell });
+    const { libraryTexts, plainBookText, selectedLibraryBook, showLibraryText, renderLibraryList, librarySelection } = window.DovahHubPageLibrary({ P, N, sendViewState, emptyState, icon, isFollowingHighlight: function () { return followingHighlight; }, museumState, setBestiaryFact, lootCell });
     const { enterMuseumTab, applyMuseumAvailable } = window.DovahHubPageMuseum({ P, N, museumChip, emptyState, icon, activeRoute, libraryTexts, plainBookText, librarySelection, showLibraryText, selectedLibraryBook, setBestiaryFact });
 
     // --- Settings and controller support. Native owns the settings (Data/SKSE/Plugins/DovahHub.ini);

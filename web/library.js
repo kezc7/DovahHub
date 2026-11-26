@@ -1,8 +1,8 @@
 // DHUB-195: moved from index.html's page script as it was. index.html calls DovahHubPageLibrary where this section was,
-// passing what it uses from the page (P, N, sendViewState, emptyState, icon, followingHighlight, museumState, setBestiaryFact, lootCell) and taking back what the page uses (libraryTexts, plainBookText, selectedLibraryBook, showLibraryText, renderLibraryList),
+// passing what it uses from the page (P, N, sendViewState, emptyState, icon, isFollowingHighlight, museumState, setBestiaryFact, lootCell) and taking back what the page uses (libraryTexts, plainBookText, selectedLibraryBook, showLibraryText, renderLibraryList),
 // so it runs at the same moment with the same names.
 window.DovahHubPageLibrary = function (page) {
-    const P = page.P, N = page.N, sendViewState = page.sendViewState, emptyState = page.emptyState, icon = page.icon, followingHighlight = page.followingHighlight, museumState = page.museumState, setBestiaryFact = page.setBestiaryFact, lootCell = page.lootCell;
+    const P = page.P, N = page.N, sendViewState = page.sendViewState, emptyState = page.emptyState, icon = page.icon, isFollowingHighlight = page.isFollowingHighlight, museumState = page.museumState, setBestiaryFact = page.setBestiaryFact, lootCell = page.lootCell;
     // --- Library. Native sends every book the player has read (the game's read flag, saved with
     // the game); spell tomes are left out. Text is asked for only when a book is selected, and
     // Read closes the menu and opens the game's book screen. ---
@@ -135,7 +135,8 @@ window.DovahHubPageLibrary = function (page) {
           libraryList.querySelectorAll('.hearth-list-row').forEach(function (r) { r.classList.toggle('is-selected', r === row); });
           showLibraryDetails(book);
           // Only activation reads: rendering/restoring the list never opens a book.
-          if (!followingHighlight) readSelectedLibraryBook();
+          // DHUB-202: the page's flag, read now (it is true only while the controller highlight is following).
+          if (!isFollowingHighlight()) readSelectedLibraryBook();
         });
         row.addEventListener('keydown', function (event) {
           if (event.key !== 'Enter' && event.key !== ' ') return;
