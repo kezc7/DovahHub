@@ -1,3 +1,9 @@
+# 0.99.28-beta
+Release candidate. Everything in 0.99.27-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- How quest and location names and text are worked out, and the Journey log, are now their own parts of the plugin, unchanged.
+- The Quests tab is now its own page script, unchanged; the page still remembers which quest was selected.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.27-beta
 Release candidate. Everything in 0.99.26-beta, with the Companion HUD, the save-change fixes and the fixes from the 25 Nov code review:
 - New, off by default: Settings > People > Show Companion HUD. On Magelight, a small strip shows your nearby followers' portraits and their health, magicka and stamina while you play. It stays out of menus and load screens and never takes the controller.
