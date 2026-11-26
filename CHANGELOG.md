@@ -1,3 +1,9 @@
+# 0.99.30-beta
+Release candidate. Everything in 0.99.29-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- The Mods tab, the Ledger, the freeze checks and how the game's own text is looked up are now their own parts of the plugin, unchanged.
+- The Alchemy tab is now its own page script, unchanged; the page still remembers which mode and entry were selected.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.29-beta
 Release candidate. Everything in 0.99.28-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - The Map's layers and trail are now their own part of the plugin, unchanged.
