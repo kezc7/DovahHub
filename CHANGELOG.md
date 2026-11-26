@@ -1,3 +1,9 @@
+# 0.99.29-beta
+Release candidate. Everything in 0.99.28-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- The Map's layers and trail are now their own part of the plugin, unchanged.
+- The Library, Museum and Character tabs are now their own page scripts, unchanged; the page still remembers which book was selected.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.28-beta
 Release candidate. Everything in 0.99.27-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - How quest and location names and text are worked out, and the Journey log, are now their own parts of the plugin, unchanged.
