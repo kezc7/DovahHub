@@ -1,3 +1,9 @@
+# 0.99.33-beta
+Release candidate. Everything in 0.99.32-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- The Inventory tab's list and the Magic tab are now their own parts of the plugin, unchanged.
+- The Mods tab is now its own page script, unchanged.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.32-beta
 Release candidate. Everything in 0.99.31-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - The Character sheet and the Legacy of the Dragonborn museum markers and Museum tab are now their own parts of the plugin, unchanged.
