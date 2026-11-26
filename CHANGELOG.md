@@ -1,3 +1,9 @@
+# 0.99.32-beta
+Release candidate. Everything in 0.99.31-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
+- The Character sheet and the Legacy of the Dragonborn museum markers and Museum tab are now their own parts of the plugin, unchanged.
+- The Crafting tab is now its own page script, unchanged.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.31-beta
 Release candidate. Everything in 0.99.30-beta, and one fix:
 - With a controller, moving the highlight onto a book in the Library no longer closes DovahHub and opens that book in the game (or, for another mod's keepsake, jumps to that mod's tab). This came in with 0.99.29; now only picking a book opens it, as before.
