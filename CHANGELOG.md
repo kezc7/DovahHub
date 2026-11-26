@@ -1,3 +1,8 @@
+# 0.99.31-beta
+Release candidate. Everything in 0.99.30-beta, and one fix:
+- The Library no longer opens each book's text as the controller highlight moves over the list. Since 0.99.29 it read every book the highlight passed; now only picking a book reads it, as before.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.30-beta
 Release candidate. Everything in 0.99.29-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - The Mods tab, the Ledger, the freeze checks and how the game's own text is looked up are now their own parts of the plugin, unchanged.
