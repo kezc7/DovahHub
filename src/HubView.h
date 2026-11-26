@@ -13,4 +13,6 @@ namespace DovahHub::HubView
     extern std::atomic<bool> g_isOpen;
     // A save has finished loading (or a new game started), so the world is safe to read.
     extern std::atomic<bool> g_saveReady;
+    // The page is on screen somewhere: the in-game menu, or a browser connected to web access.
+    bool PageShowing();
 }

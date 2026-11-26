@@ -4,7 +4,7 @@
 const fs = require('node:fs'), assert = require('node:assert/strict');
 const api = fs.readFileSync('src/api/DovahHub_API.h', 'utf8'), host = fs.readFileSync('src/ModuleHost.cpp', 'utf8');
 const main = require('./lib/source.cjs').readSource('src/main.cpp'), bio = fs.readFileSync('src/Biography.cpp', 'utf8');
-const homes = fs.readFileSync('src/Homes.cpp', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8'), modules = fs.readFileSync('web/modules.js', 'utf8');
+const homes = fs.readFileSync('src/Homes.cpp', 'utf8'), page = require('./lib/source.cjs').readPage()  /* DHUB-195 */, modules = fs.readFileSync('web/modules.js', 'utf8');
 // The table: appended after GetLanguage, in the agreed order, and gated.
 const order = ['GetLanguage', 'GetBestiaryJson', 'GetPeopleJson', 'GetPersonJson', 'GetHomesJson', 'GetPortraitJson', 'AddLibraryEntry', 'RemoveLibraryEntry'];
 let at = 0;

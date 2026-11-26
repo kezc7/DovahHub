@@ -75,6 +75,8 @@ using DovahHub::Ui;
 #include "ItemIcons.h"
 #include "QuestText.h"
 #include "JourneyLog.h"
+#include "Worlds.h"
+#include "AtlasImpl.h"
 #include "PageBridge.h"
 #include "SafeNumber.h"
 #include "SaveLifecycle.h"

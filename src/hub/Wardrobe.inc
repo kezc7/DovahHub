@@ -91,57 +91,7 @@
     RE::BGSKeyword* g_kwCastle = nullptr;  // DHUB-116: LocTypeCastle, found by editor ID
     std::vector<RE::BGSKeyword*> g_kwTownish;
 
-    RE::TESForm* FormFromKey(std::string_view a_key)
-    {
-        const auto bar = a_key.rfind('|');
-        if (bar == std::string_view::npos) {
-            return nullptr;
-        }
-        std::uint32_t local = 0;
-        const auto hex = a_key.substr(bar + 1);
-        if (std::from_chars(hex.data(), hex.data() + hex.size(), local, 16).ec != std::errc{}) {
-            return nullptr;
-        }
-        auto* data = RE::TESDataHandler::GetSingleton();
-        if (!data) {
-            return nullptr;
-        }
-        if (auto* form = data->LookupForm(local, a_key.substr(0, bar)); form && FormKey(form) == a_key) {
-            return form;
-        }
-        // A key names the file FormKey read (GetFile(0)), which isn't always the defining file (Lydia's
-        // is "Update.esm|000A2C94"). Try the same local ID in every loaded file's range and keep the
-        // form whose own key matches. Cached per key.
-        static std::unordered_map<std::string, RE::FormID> resolved;  // hits only: a reference may not exist yet
-        static std::mutex resolvedMutex;
-        const std::string key(a_key);
-        {
-            const std::lock_guard lock{ resolvedMutex };
-            if (const auto it = resolved.find(key); it != resolved.end()) {
-                return RE::TESForm::LookupByID(it->second);
-            }
-        }
-        RE::TESForm* match = nullptr;
-        for (auto* file : data->files) {
-            if (!file || (file->GetCompileIndex() == 0xFF && !file->IsLight())) {
-                continue;
-            }
-            const RE::FormID id = file->IsLight()
-                ? (0xFE000000u | (static_cast<RE::FormID>(file->GetSmallFileCompileIndex()) << 12) | (local & 0xFFF))
-                : ((static_cast<RE::FormID>(file->GetCompileIndex()) << 24) | (local & 0xFFFFFF));
-            auto* form = RE::TESForm::LookupByID(id);
-            if (form && FormKey(form) == a_key) {
-                match = form;
-                break;
-            }
-        }
-        if (match) {
-            const std::lock_guard lock{ resolvedMutex };
-            resolved.emplace(key, match->GetFormID());
-            logger::info("DovahHub: {} found as {:08X}", key, match->GetFormID());
-        }
-        return match;
-    }
+    using DovahHub::FormKeys::FormFromKey;  // DHUB-195: src/FormKeys.cpp
 
     void RebuildWardrobeAssigned();  // below
 

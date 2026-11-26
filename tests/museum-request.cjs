@@ -1,5 +1,5 @@
 const fs=require('fs'), vm=require('vm'), assert=require('assert/strict');
-const html=fs.readFileSync('web/index.html','utf8');
+const html=fs.readFileSync('web/museum.js','utf8');  // DHUB-195: the Museum tab is in museum.js
 const source=html.slice(html.indexOf('    function askMuseumPage('),html.indexOf('    // What has come so far'));
 let timers=[], calls=[], traces=[];
 const state={send:17,pages:3,got:{0:[]},received:1,tries:0,missing:[]};

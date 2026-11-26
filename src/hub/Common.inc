@@ -7,7 +7,7 @@
     using DovahHub::HubView::g_isOpen;
     using DovahHub::HubView::g_saveReady;
     // The page is on screen somewhere: the in-game menu, or a browser connected to web access.
-    bool PageShowing() { return g_isOpen || DovahHub::Web::Clients() > 0; }
+    using DovahHub::HubView::PageShowing;  // DHUB-195: src/HubView.cpp
     // The page may only show a 3D surface between the start of an open and the start of a close;
     // a late request could otherwise leave a model drawn over the game after closing.
     std::atomic<bool> g_surfacesAllowed{ false };
@@ -49,16 +49,8 @@
     {
         void Revert();
     }
-    // DHUB-95..98: the Map's layers and the trail (hub/Atlas.inc).
-    namespace AtlasImpl
-    {
-        void Save(SKSE::SerializationInterface* a_intfc);
-        void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length);
-        void Revert();
-        void AfterLoad();
-        void Tick();
-        void NoteKill(RE::Actor* a_victim);  // DHUB-98
-    }
+    // DHUB-95..98: the Map's layers and the trail. DHUB-195: in src/AtlasImpl.cpp, under the same name.
+    namespace AtlasImpl = DovahHub::AtlasImpl;
     // This character's choices, kept in the co-save. Written by game-thread work (rank and wardrobe
     // saves from the page's tasks and the module API, which refuses other threads, and the legacy
     // import) and by the co-save load and revert callbacks; read by those and the save callback.

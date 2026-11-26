@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const main = require('./lib/source.cjs').readSource('src/main.cpp');
-const page = fs.readFileSync('web/index.html', 'utf8');
+const page = require('./lib/source.cjs').readPage();  // DHUB-195
 const css = fs.readFileSync('web/hearth-shell.css', 'utf8');
 const host = fs.readFileSync('src/ModuleHost.cpp', 'utf8');
 const magelight = fs.readFileSync('src/host/MagelightView.cpp', 'utf8');

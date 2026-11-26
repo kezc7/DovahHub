@@ -138,4 +138,31 @@ for (const [file, factory, needs, gives] of [
   assert(/set: function \(id\) \{ selectedQuestId = id; \}/.test(quests) && read('scripts/package.ps1').includes("'..\\web\\quests.js'"), 'quests.js keeps the selection and is packaged');
 }
 
+// Slice 6: the Library, Museum and Character tabs.
+{
+  const library = read('web/library.js'), museum = read('web/museum.js'), character = read('web/character.js');
+  assert(page.includes('= window.DovahHubPageLibrary({ P, N, sendViewState, emptyState, icon, followingHighlight, museumState, setBestiaryFact, lootCell });') &&
+         page.includes('= window.DovahHubPageMuseum({ P, N, museumChip, emptyState, icon, activeRoute, libraryTexts, plainBookText, librarySelection, showLibraryText, selectedLibraryBook, setBestiaryFact });') &&
+         page.indexOf('window.DovahHubPageLibrary(') < page.indexOf('window.DovahHubPageMuseum('), 'index.html calls the Library, then the Museum, where they were');
+  assert(!/selectedLibraryKey/.test(page) && !/selectedLibraryKey/.test(museum) && /set: function \(key\) \{ selectedLibraryKey = key; \}/.test(library), 'the Library selection lives in library.js');
+  assert(page.includes('library: text(librarySelection.get())') && page.includes("if (value('library')) librarySelection.set(value('library'));") && museum.includes('payload.formId === librarySelection.get()'), 'the page and the Museum reach it through its accessor');
+  assert(page.includes('window.DovahHubPageCharacter({ P, N, icon, showCharacterModel, setCharacterModelRefId: function (id) { characterModelRefId = id; } });'), 'index.html calls the Character sheet where it was, with a setter for the model');
+  assert(character.includes('setCharacterModelRefId(Number.isInteger(data.refId) && data.refId > 0 ? data.refId : 0);') && !/characterModelRefId =/.test(character), 'the Character sheet sets the model only through it');
+  for (const file of ['library.js', 'museum.js', 'character.js']) {
+    assert(page.indexOf('<script src="' + file + '"></script>') > 0 && page.indexOf('<script src="' + file + '"></script>') < page.indexOf('const P = DovahHubI18n.phrase') && read('scripts/package.ps1').includes("'..\\web\\" + file + "'"), file + ' loads first and is packaged');
+  }
+}
+
+// Slice 6, native: the helpers Atlas needs, then Atlas.
+{
+  assert(read('src/hub/Map.inc').includes('using DovahHub::Worlds::RootWorld;') && read('src/Worlds.cpp').includes('RE::TESWorldSpace* RootWorld(RE::TESWorldSpace* world)'), 'RootWorld is its own unit');
+  assert(read('src/hub/Wardrobe.inc').includes('using DovahHub::FormKeys::FormFromKey;') && read('src/hub/CoSave.inc').includes('using DovahHub::FormKeys::FormFromKey;') &&
+         read('src/FormKeys.cpp').includes('RE::TESForm* FormFromKey(std::string_view a_key)'), 'FormFromKey is with FormKey');
+  assert(read('src/hub/Common.inc').includes('using DovahHub::HubView::PageShowing;') && read('src/HubView.cpp').includes('bool PageShowing() { return g_isOpen || DovahHub::Web::Clients() > 0; }'), 'PageShowing is with the view state');
+  const atlas = read('src/AtlasImpl.cpp'), left = read('src/hub/Atlas.inc');
+  assert(read('src/hub/Common.inc').includes('    namespace AtlasImpl = DovahHub::AtlasImpl;') && atlas.includes('    namespace AtlasImpl\n    {'), 'Atlas is its own unit, under its name');
+  assert(left.includes('using DovahHub::OnWebAtlasGet;') && left.includes('using DovahHub::OnWebAtlasChange;') && !/\{/.test(left), 'the page\'s two calls keep their names; hub/Atlas.inc has no code left');
+  assert(atlas.includes('constexpr std::uint32_t kRecord = 0x41544C53;  // ATLS'), 'Atlas moved as it was');
+}
+
 console.log('PASS split: each moved slice is a unit or page script of its own, its names unchanged');

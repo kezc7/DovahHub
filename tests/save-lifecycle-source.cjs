@@ -33,7 +33,8 @@ for (const file of fs.readdirSync('src').filter(f => /\.h$/.test(f))) {
   if (!/\bvoid Revert\(/.test(text)) continue;
   const ns = (text.match(/namespace DovahHub::(\w+)/) || [])[1];
   assert(ns, file + ' has a Revert() outside a DovahHub namespace');
-  assert(new RegExp('Phase::Revert, \\d+, \\[\\]\\(\\) \\{ DovahHub::' + ns + '::Revert\\(\\); \\}').test(life), ns + '::Revert() is not in the lifecycle');
+  // DHUB-195: a part that moved out under its old name (AtlasImpl) is reached through main.cpp's alias.
+  assert(new RegExp('Phase::Revert, \\d+, \\[\\]\\(\\) \\{ (?:DovahHub::)?' + ns + '::Revert\\(\\); \\}').test(life), ns + '::Revert() is not in the lifecycle');
 }
 for (const m of read('src/hub/Common.inc').matchAll(/namespace (\w+Impl)\s*\{([^}]*)\}/g)) {
   if (!/\bvoid Revert\(\)/.test(m[2])) continue;

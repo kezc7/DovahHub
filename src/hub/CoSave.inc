@@ -165,7 +165,7 @@
 
     // Quests recorded before only journal quests counted (scripted scenes such as Riften's) go, as in
     // Together. A quest no loaded file has now (a removed mod) stays. Game thread, after a load.
-    RE::TESForm* FormFromKey(std::string_view a_key);
+    using DovahHub::FormKeys::FormFromKey;  // DHUB-195: src/FormKeys.cpp
     void DropBackgroundJourneyQuests()
     {
         std::vector<std::string> keys;
