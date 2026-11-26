@@ -73,6 +73,8 @@ using DovahHub::Ui;
 #include "FormKeys.h"
 #include "NowImpl.h"
 #include "ItemIcons.h"
+#include "QuestText.h"
+#include "JourneyLog.h"
 #include "PageBridge.h"
 #include "SafeNumber.h"
 #include "SaveLifecycle.h"

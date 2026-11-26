@@ -94,4 +94,17 @@ namespace DovahHub::PeopleFacts
 
         return name;
     }
+
+    // The name of the location the player is in, or "" (moved here from hub/Bestiary.inc).
+    std::string PlayerLocationName()
+    {
+        if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+            if (auto* location = player->GetCurrentLocation()) {
+                if (const char* name = location->GetName(); name && name[0] != '\0') {
+                    return name;
+                }
+            }
+        }
+        return {};
+    }
 }

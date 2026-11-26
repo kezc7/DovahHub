@@ -16,4 +16,6 @@ namespace DovahHub::PeopleFacts
     std::string HoldOf(RE::BGSLocation* location);
     // The player's name, or "Unknown".
     std::string ResolvePlayerName();
+    // The name of the location the player is in, or "".
+    std::string PlayerLocationName();
 }

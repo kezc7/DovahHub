@@ -369,11 +369,7 @@
     using DovahHub::FormKeys::HexFormId;
     using DovahHub::FormKeys::FormKey;
 
-    // DHUB-191: "0" for a value that isn't finite; std::to_chars wrote nan or inf, which broke the whole script.
-    std::string FormatRecordValue(float value)
-    {
-        return DovahHub::SafeNumber::Text(value);
-    }
+    using DovahHub::SafeNumber::FormatRecordValue;  // DHUB-195: src/SafeNumber.h
 
     // Equipment slot a weapon or armour piece competes for, using Loot's "best held" classes
     // (one-handed, two-handed, ranged, shield, head, body, hands, feet). Staffs, bound and

@@ -72,19 +72,9 @@
         return "Other";
     }
 
-    std::string PlayerLocationName()
-    {
-        if (auto* player = RE::PlayerCharacter::GetSingleton()) {
-            if (auto* location = player->GetCurrentLocation()) {
-                if (const char* name = location->GetName(); name && name[0] != '\0') {
-                    return name;
-                }
-            }
-        }
-        return {};
-    }
+    using DovahHub::PeopleFacts::PlayerLocationName;  // DHUB-195: src/PeopleFacts.cpp
 
-    void AddJourneyEntry(const char* kind, std::string title, std::string detail, std::string key);
+    using DovahHub::JourneyLog::AddJourneyEntry;  // DHUB-195: src/JourneyLog.cpp
 
     void RecordKill(RE::Actor* victim)
     {

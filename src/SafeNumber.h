@@ -19,6 +19,13 @@ namespace DovahHub::SafeNumber
         return error == std::errc{} ? std::string(buffer, end) : std::string("0");
     }
 
+    // DHUB-191: a record value for a page script, "0" for one that isn't finite (std::to_chars wrote nan or inf, which
+    // broke the whole script). DHUB-195: moved here from hub/Museum.inc, unchanged.
+    inline std::string FormatRecordValue(float value)
+    {
+        return Text(value);
+    }
+
     // a_value rounded to a_places decimals, or a_fallback when it isn't finite.
     inline double Rounded(double a_value, int a_places, double a_fallback = 0.0)
     {

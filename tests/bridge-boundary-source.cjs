@@ -5,7 +5,9 @@ const fs = require('node:fs');
 const read = file => fs.readFileSync(file, 'utf8');
 
 const museum = read('src/hub/Museum.inc');
-assert(/std::string FormatRecordValue\(float value\)\s*\{\s*return DovahHub::SafeNumber::Text\(value\);/.test(museum), 'record values are never nan or inf');
+// DHUB-195: FormatRecordValue moved into SafeNumber.h, beside the Text it calls.
+assert(/inline std::string FormatRecordValue\(float value\)\s*\{\s*return Text\(value\);/.test(read('src/SafeNumber.h')) &&
+       museum.includes('using DovahHub::SafeNumber::FormatRecordValue;'), 'record values are never nan or inf');
 assert(museum.includes('SafeNumber::ToInt<std::uint32_t>(ExtractJsonNumberField(a_payload, "send")') &&
        museum.includes('SafeNumber::ToInt<std::size_t>(ExtractJsonNumberField(a_payload, "page")'), 'the museum page numbers are clamped');
 

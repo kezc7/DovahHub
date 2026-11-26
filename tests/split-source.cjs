@@ -116,4 +116,26 @@ for (const [file, factory, needs, gives] of [
   assert(read('scripts/package.ps1').includes("'..\\web\\bestiary.js'"), 'bestiary.js is packaged');
 }
 
+// Slice 5: quest and location text, record values and the player's location, then the Journey log, and the Quests tab.
+{
+  const magic = read('src/hub/Magic.inc'), quest = read('src/QuestText.cpp');
+  for (const name of ['LocationCategory', 'QuestCategory', 'EqualsIgnoreCase', 'HumanizeAliasName', 'ResolveAliasToken', 'ResolveQuestText']) {
+    assert(magic.includes('using DovahHub::QuestText::' + name + ';') && new RegExp('^    [^\\n]*\\b' + name + '\\(', 'm').test(quest), name + ' is in QuestText, its name kept');
+  }
+  assert(magic.includes('struct QuestRow') && !quest.includes('struct QuestRow'), 'the quest rows stay with RefreshQuests');
+  assert(read('src/hub/Museum.inc').includes('using DovahHub::SafeNumber::FormatRecordValue;'), 'FormatRecordValue keeps its name');
+  assert(read('src/hub/Bestiary.inc').includes('using DovahHub::PeopleFacts::PlayerLocationName;') && read('src/PeopleFacts.cpp').includes('std::string PlayerLocationName()'), 'the player\'s location is in PeopleFacts');
+  const journal = read('src/JourneyLog.cpp'), journalH = read('src/JourneyLog.h'), left = read('src/hub/Journey.inc');
+  for (const name of ['JourneyEntry', 'kMaxJourneyEntries', 'g_journeyMutex', 'g_journey', 'g_journeyDropped', 'AddJourneyEntry', 'SkillName', 'JourneySink', 'RefreshJourney']) {
+    assert(left.includes('using DovahHub::JourneyLog::' + name + ';'), name + ' keeps its name in main.cpp');
+  }
+  assert(!/\{/.test(left) && main.includes('#include "JourneyLog.h"'), 'hub/Journey.inc has no code of its own left');
+  assert(journalH.includes('class JourneySink final :') && (journal.match(/RE::BSEventNotifyControl JourneySink::ProcessEvent\(/g) || []).length === 5, 'the sink is declared in the header, its five handlers defined in the unit');
+  assert(journal.includes('if (g_journey.size() > kMaxJourneyEntries) {'), 'the log moved as it was');
+  const quests = read('web/quests.js');
+  assert(page.includes('    const { renderQuestList, questSelection } = window.DovahHubPageQuests({ P, N, noteBox, emptyState, icon, noteMark });'), 'index.html calls the Quests tab where it was');
+  assert(page.includes('quests: text(questSelection.get()),') && page.includes("if (value('quests')) questSelection.set(value('quests'));") && !/selectedQuestId/.test(page), 'the page reads and restores the Quests selection through its accessor');
+  assert(/set: function \(id\) \{ selectedQuestId = id; \}/.test(quests) && read('scripts/package.ps1').includes("'..\\web\\quests.js'"), 'quests.js keeps the selection and is packaged');
+}
+
 console.log('PASS split: each moved slice is a unit or page script of its own, its names unchanged');
