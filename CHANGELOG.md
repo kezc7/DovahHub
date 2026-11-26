@@ -1,3 +1,14 @@
+# 0.99.27-beta
+Release candidate. Everything in 0.99.26-beta, with the Companion HUD, the save-change fixes and the fixes from the 25 Nov code review:
+- New, off by default: Settings > People > Show Companion HUD. On Magelight, a small strip shows your nearby followers' portraits and their health, magicka and stamina while you play. It stays out of menus and load screens and never takes the controller.
+- A phone action, a loadout change or an outfit change started in one save can no longer finish in the next one after a load; a dropped phone action says why. A phone's Now page clears when the save changes, and a tap on a page still showing the last save is refused.
+- What they told you and Together no longer lose their whole history in a very long playthrough. Each now keeps within its co-save size (the oldest lines go first; everyone's first words and first moments stay), where a record over the size used to be left out of the save, so the next load had nothing.
+- On Magelight, a big tab (a late-game People list, an add-on's page) is sent in small parts the page puts back together, so it can't arrive empty.
+- The phone's Now page keeps its quick-action buttons through updates: a tap during an update still works, and the controller highlight stays on the action. Turning a device's Actions on or off reaches its open page at once.
+- Phones no longer receive the access code or the list of paired devices. Wrong pairing codes are also limited overall (30 in 10 minutes pauses pairing, shown in Settings).
+- Steadier in rare cases: an add-on folder with an unusual name, an add-on page that can't be read (no more endless "Loading..."), a self-test while a mod unregisters, a creature preview after changing form, settings written just before a power cut, the character card drawn twice, add-on drop-downs in DovahHub's own markup, and one add-on's bad row emptying the others.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.26-beta
 Release candidate. Everything in 0.99.25-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - The game clock and dates, item categories, form keys, the Now snapshot for phones and add-on item icons are now their own parts of the plugin, unchanged.
