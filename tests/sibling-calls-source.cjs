@@ -38,8 +38,8 @@ assert(modules.includes("typeof json.mapLayerChanged === 'string' && window.dova
 const accept = ledger.slice(ledger.indexOf('DOVAHHUB_API::Result Accept('), ledger.indexOf('// ---- the page'));
 assert(/pending\.push_back\(\{ a_module, text \}\)/.test(accept) && /GameThread::After\(std::chrono::milliseconds\(150\)/.test(accept), 'AddLedgerEntry copies, queues and matches on the game thread');
 // DHUB-103: only from the snapshot builder, only while a browser is connected, at most once a second per module.
-assert(main.includes('NowImpl::g_moduleSections = NowImpl::ModuleSections;') && /if \(DovahHub::Web::Clients\(\) == 0\) \{[\s\S]{0,80}return;  \/\/ nobody is watching/.test(now), 'no "now" ask without the snapshot running');
-assert(/if \(!sections\.ShouldAsk\(module\.id, now\)\) continue;/.test(now), 'each module at most once a second');
+assert(now.includes('snapshot["sections"] = ModuleSections(current);') && /if \(DovahHub::Web::Clients\(\) == 0\) \{[\s\S]{0,80}return;  \/\/ nobody is watching/.test(now), 'no "now" ask without the snapshot running');
+assert(/askNow = sections\.ShouldAsk\(module\.id, now\);\s*\}\s*if \(!askNow\) continue;/.test(now), 'each module at most once a second');
 // DHUB-108: the foe keys, beside the names.
 assert(/const auto keys = Core::BestiaryKeys\(name, race, raceKey\);\s*if \(!keys\.first\.empty\(\)\) ask\["raceKey"\] = keys\.first;\s*if \(!keys\.second\.empty\(\)\) ask\["baseKey"\] = keys\.second;/.test(host), 'the bestiary request carries raceKey and, for a unique, baseKey');
 // DovahDamage's rules (DHUB-108's comment): recorded at the kill, never guessed from a race name; the victim's race at

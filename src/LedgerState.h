@@ -67,6 +67,7 @@ namespace DovahHub::Ledger
         std::uint32_t sold = 0, bought = 0;   // items, in a barter entry
         std::string bestName;                 // the best single sale in it
         std::int64_t bestValue = 0;
+        std::int64_t boughtBestValue = -1;    // dearest purchase while open
         std::uint32_t session = 0;
         std::string module;                   // DHUB-106: the sibling that labelled it
         bool open = false;                    // a barter still being merged

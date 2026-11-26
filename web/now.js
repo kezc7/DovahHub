@@ -8,7 +8,7 @@
   const $ = function (id) { return document.getElementById(id); };
   const route = document.querySelector('[data-route-panel="now"]');
   const tab = document.querySelector('.hearth-route-tab[data-route="now"]');
-  let state = {};
+  let state = { available: false };
   let seen = 0;
   let confirmAction = null;
 
@@ -51,6 +51,7 @@
     if (!route || route.hidden) return;
     const s = state;
     $('now-live').classList.toggle('is-stale', Date.now() - seen > 5000);
+    $('now-grid').hidden = s.available === false;
     if (s.available === false) {
       DovahHubI18n.setText($('now-place'), P('Waiting for the game'));
       DovahHubI18n.setText($('now-when'), P('Load a save; this page follows it live.'));
@@ -106,7 +107,9 @@
   }
   function run(action, confirmed) {
     if (typeof window.dovahhubRemoteAction !== 'function') return;
-    window.dovahhubRemoteAction(JSON.stringify({ id: action.id, confirmed: !!confirmed }));
+    // DHUB-199: with the save this page shows, so native can refuse a tap meant for the last save.
+    const save = typeof state.save === 'number' ? state.save : 0;
+    window.dovahhubRemoteAction(JSON.stringify({ id: action.id, confirmed: !!confirmed, save: save }));
     notice(P('Sent: {0}. It runs when the game allows it.', [action.title]), true);
   }
   function ask(action) {
@@ -146,11 +149,17 @@
 
   window.dovahhubNow = function (patch, full) {
     if (!patch || typeof patch !== 'object') return;
-    if (full) state = {};
-    Object.keys(patch).forEach(function (key) {
-      if (patch[key] === null) delete state[key];
-      else state[key] = patch[key];
-    });
+    if (patch.available === false) {
+      state = { available: false };
+      confirmAction = null;
+      $('now-confirm').hidden = true;
+    } else {
+      if (full) state = {};
+      Object.keys(patch).forEach(function (key) {
+        if (patch[key] === null) delete state[key];
+        else state[key] = patch[key];
+      });
+    }
     seen = Date.now();
     render();
   };

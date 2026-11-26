@@ -18,6 +18,11 @@ assert(native.includes('AutomaticProgress')&&native.includes('automaticProgress.
 assert(!native.includes('autoSituation=situation;autoApplied=autoSettings;')&&!native.includes('state.automatic.wearing=situational;'));
 assert(native.includes('kAutomaticRetryLimit')&&native.includes('automaticProgress.BeginAttempt()')&&native.includes('automaticProgress.CanRetry(kAutomaticRetryLimit)'));
 assert(native.includes('op->settings!=autoSettings.load()')&&native.includes('automaticProgress.Cancel()'));
+// A timer from the previous save cannot cancel the new outfit or its automatic progress.
+const step=native.slice(native.indexOf('void Step('),native.indexOf('void Tick('));
+assert(/void Step[^\(]*\([^\n]*\)\s*\{\s*if\(op->epoch!=epoch\.load\(\) \|\| activeOperation!=op\) return;/.test(step));
+assert(/if\(operationEpoch!=current\)\{\s*operationEpoch=current;\s*activeOperation\.reset\(\);/.test(native));
+assert(native.includes('{"working",activeOperation!=nullptr}'));
 // Deleting an outfit clears its slots.
 assert(native.includes('for(auto& slot:state.automatic.slots)if(slot==id)slot=0;'));
 // The page: the four rows, the switch, and the note that outfits have to be made first.

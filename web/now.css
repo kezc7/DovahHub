@@ -8,6 +8,7 @@
 .wf-now__notice { margin: 0; padding: .6rem .8rem; border-left: 3px solid var(--accent); background: rgba(var(--accent-rgb), .1); color: var(--ink-soft); font-size: .9rem; }
 .wf-now__notice.is-warning { border-left-color: var(--accent-bright); }
 .wf-now__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: .8rem; align-items: start; }
+.wf-now__grid[hidden] { display: none; }
 .wf-now__sections { display: contents; }
 .wf-now__card { padding: 1rem 1.2rem; min-height: 0; }
 .wf-now__card.is-stale { opacity: .75; }

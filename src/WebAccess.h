@@ -30,6 +30,7 @@ namespace DovahHub::Web
         // DHUB-102: a call from a device (not this PC) that changes something: queue it for the game thread, which runs
         // it only when the game allows. a_device is the device's name. Any thread. Unset: the call runs as it is.
         std::function<void(Host::View::ListenerCallback, std::string a_payload, std::string a_name, std::string a_device)> remoteCall;
+        std::function<std::uint64_t()> saveGeneration;  // the current save at receipt, or 0 while loading
     };
 
     void Configure(Hooks hooks);
@@ -44,8 +45,9 @@ namespace DovahHub::Web
     bool RevokeDevice(const std::string& id);
     bool SetDeviceActions(const std::string& id, bool on);
     // DHUB-100: the Now snapshot for browsers: a_full is the whole snapshot (JSON) a browser gets when it connects or
-    // falls behind; a_diff is what changed since the last one. Any thread; holds a lock only for the pointer swap.
+    // falls behind; a_diff is what changed since the last one. Updates and save resets are delivered in order.
     void PublishNow(const std::string& a_full, const std::string& a_diff);
+    void ClearNow();  // discard pending Now data and tell connected browsers the save changed
     std::string NewCode();
     std::string NewKey();  // 64 hex for Settings::key; empty only if Windows gives no random bytes
     bool ValidKey(const std::string& key);

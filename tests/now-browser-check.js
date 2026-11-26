@@ -55,3 +55,10 @@ module.exports = async function () {
   tab.hidden = true;
   return checks;
 };
+  verify(getComputedStyle(document.getElementById('now-grid')).display === 'none', 'the old character’s cards and actions are hidden during the load');
+  verify(document.getElementById('now-confirm').hidden, 'the old confirmation is dismissed');
+  document.getElementById('now-confirm-yes').click();
+  verify(sent.length === 2, 'the old confirmation cannot send an action');
+  window.dovahhubNow({ available: true, place: 'Solitude' }, false);
+  verify(!document.getElementById('now-grid').hidden && document.getElementById('now-place').textContent === 'Solitude', 'the next save can display its data');
+  verify(!document.getElementById('now-followers').textContent.includes('Lydia') && !document.querySelector('#now-actions button'), 'the next save starts without the previous followers and actions');

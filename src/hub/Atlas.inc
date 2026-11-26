@@ -249,6 +249,7 @@
             const std::lock_guard lock{ mutex };
             BeginSession(state, calendar ? calendar->GetDaysPassed() : 0.0);
             ticks = 0;
+            answers.clear();
         }
     }
 

@@ -500,7 +500,6 @@ namespace DovahHub::Biography
     void Revert() {
         ready=false; enabled=false; ++epoch; ++token; queueDropped=0;
         {const std::lock_guard lock{mutex}; store.Clear(); book.Clear(); loadedRecord=false;}
-        pendingStarts.clear();
-        DovahHub::GameThread::Defer([](){ Reconcile(); });
+        DovahHub::GameThread::Defer([](){ pendingStarts.clear(); Reconcile(); });
     }
 }

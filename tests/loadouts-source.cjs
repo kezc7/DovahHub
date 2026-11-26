@@ -24,7 +24,15 @@ assert(!/AddTask|AddUITask/.test(inc), 'never AddTask');
 assert(inc.includes('DovahHub::GameThread::After(DovahHub::GameThread::kFrame, [a_op]() { RunStep(a_op); });'), 'one step a frame');
 assert(/if \(!plan\.busy\.empty\(\)\) \{[\s\S]{0,200}return DOVAHHUB_API::Result::Busy;/.test(inc), 'busy is refused, not queued');
 assert(/void OutfitDone[\s\S]{0,300}PlayerOutfitEquipResultFrom\(a_ok, a_message, "loadout"\);[\s\S]{0,400}RunStep/.test(inc), 'the outfit goes on first and says so before the hands');
-assert(/void Finish[\s\S]{0,200}Dispatch\(\*a_op\);/.test(inc) && inc.includes('DOVAHHUB_API::kMsgLoadoutChanged'), 'kMsgLoadoutChanged when it finishes');
+const finish = inc.slice(inc.indexOf('void Finish('), inc.indexOf('void OutfitDone('));
+assert(finish.includes('Dispatch(*a_op);') && inc.includes('DOVAHHUB_API::kMsgLoadoutChanged'), 'kMsgLoadoutChanged when it finishes');
+
+// An old equip or outfit callback cannot clear the new save's busy state or its queued restore.
+assert(/void RunStep\(const std::shared_ptr<Operation>& a_op\)\s*\{\s*if \(a_op->epoch != epoch\.load\(\)\) return;/.test(inc), 'an old timer leaves the new loadout alone');
+assert(/\[a_op\]\(bool a_ok, const std::string& a_message\) \{ OutfitDone\(a_op, a_ok, a_message\); \}/.test(inc) &&
+  /void OutfitDone[^\n]*\n\s*\{\s*if \(a_op->epoch != epoch\.load\(\)\) return;/.test(inc), 'an outfit result resumes only the loadout that requested it');
+assert(inc.includes('workingEpoch.load() == epoch.load()') &&
+  /if \(operationEpoch != current\) \{\s*operationEpoch = current;\s*restore = \{\};/.test(inc), 'busy state and temporary restore belong to one save');
 
 // The co-save record, its load (forms resolved) and revert.
 assert(main.includes('LoadoutsImpl::Save(a_intfc);') && main.includes('LoadoutsImpl::Load(a_intfc, version, length);') && main.includes('LoadoutsImpl::Revert();'), 'saved, loaded and reverted');

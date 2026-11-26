@@ -821,6 +821,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 a_res.status = 204;
             });
 
+                    if (hooks.saveGeneration) call["saveGeneration"] = hooks.saveGeneration();
             a_server.Get(".*", ServeFile);
 
             a_server.set_exception_handler([](const httplib::Request&, httplib::Response& a_res, std::exception_ptr) {
@@ -1039,18 +1040,12 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
         return done;
     }
 
-    void PublishNow(const std::string& a_full, const std::string& a_diff)
+    // Serialize the initial snapshot and updates so a save reset replaces any waiting Now data.
+    static void QueueNow(const Frame& a_full, const Frame& a_diff)
     {
-        const Frame full = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},{});", a_full, "true"));
-        {
-            const std::lock_guard lock{ nowMutex };
-            nowFull = full;  // the pointer swap, and nothing else, under the lock
-        }
-        if (!clientCount.load()) {
-            return;
-        }
-        const Frame diff = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},{});", a_diff, "false"));
-        const std::lock_guard lock{ clientsMutex };
+        const std::lock_guard lock{ nowMutex };
+        nowFull = a_full;
+        const std::lock_guard clientsLock{ clientsMutex };
         for (const auto& client : clients) {
             const std::lock_guard clientLock{ client->mutex };
             if (client->closed) {
@@ -1059,12 +1054,21 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             // A browser still holding an unsent snapshot frame gets the whole snapshot in its place: one frame, never
             // a backlog, so a slow phone never holds anything up.
             const auto waiting = std::find_if(client->queue.begin(), client->queue.end(), [](const Item& a_item) { return a_item.now; });
-            if (waiting != client->queue.end()) {
-                client->bytes += full->size() - (std::min)(client->bytes, waiting->frame->size());
-                waiting->frame = full;
-            } else if (client->bytes + diff->size() <= kMaxBacklog) {
-                client->bytes += diff->size();
-                client->queue.push_back({ diff, true });
+            if (!a_diff) {
+                if (waiting != client->queue.end()) {
+                    client->bytes -= waiting->frame->size();
+                    client->queue.erase(waiting);
+                }
+                // Keep the reset in order even if a new character snapshot arrives before the stream writes it.
+                client->bytes += a_full->size();
+                client->queue.push_back({ a_full, false });
+            } else if (waiting != client->queue.end()) {
+                client->bytes -= waiting->frame->size();
+                client->bytes += a_full->size();
+                waiting->frame = a_full;
+            } else if (client->bytes + a_diff->size() <= kMaxBacklog) {
+                client->bytes += a_diff->size();
+                client->queue.push_back({ a_diff, true });
             }
             client->wake.notify_all();
         }
@@ -1105,3 +1109,16 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
         return &tee;
     }
 }
+    void PublishNow(const std::string& a_full, const std::string& a_diff)
+    {
+        const Frame full = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},true);", a_full));
+        const Frame diff = MakeFrame(std::format("window.dovahhubNow && window.dovahhubNow({},false);", a_diff));
+        QueueNow(full, diff);
+    }
+
+    void ClearNow()
+    {
+        static const Frame reset = MakeFrame(R"(window.dovahhubNow && window.dovahhubNow({"available":false},true);)");
+        QueueNow(reset, {});
+    }
+

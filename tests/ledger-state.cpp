@@ -56,6 +56,14 @@ int main()
     Add(state, At(12, -1500, 8575, kBarter, "Belethor", { { "Glass Sword", 1, 1500, true } }));
     moments = CloseOpen(state);
     CHECK(moments.size() == 1 && moments[0].kind == "acquired" && moments[0].subject == "Glass Sword" && moments[0].value == 1500 && state.records.biggestPurchase == 1500);
+    // A cheaper later purchase in the same open barter keeps the dearest item's name.
+    {
+        State multi;
+        Add(multi, At(12.0, -1500, 8500, kBarter, "Belethor", { { "Glass Sword", 1, 1500, true } }));
+        Add(multi, At(12.001, -20, 8480, kBarter, "Belethor", { { "Apple", 2, 20, true } }));
+        const auto m = CloseOpen(multi);
+        CHECK(m.size() == 1 && m[0].subject == "Glass Sword" && m[0].value == 1520 && multi.entries[0].note == "Glass Sword");
+    }
     Add(state, At(12.5, -1200, 7375, kBarter, "Belethor", { { "Elven Armor", 1, 1200, true } }));
     CHECK(CloseOpen(state).empty());  // smaller than the record
     Add(state, At(12.6, -400, 6975, kBarter, "Belethor", { { "Steel Plate", 1, 400, true } }));

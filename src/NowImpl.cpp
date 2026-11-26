@@ -12,6 +12,9 @@
 #include "ModuleRegistry.h"
 #include "NowSections.h"
 #include "PeopleFacts.h"
+#include "SaveLifecycle.h"
+#include <atomic>
+#include <mutex>
 
 // DHUB-195: moved from main.cpp's hub/Now.inc as it was, into a translation unit of its own.
 namespace DovahHub
@@ -29,11 +32,13 @@ namespace DovahHub
     {
         using Json = nlohmann::json;
 
-        int ticks = 0;
-        Json last;  // the last published snapshot (game thread)
-        // DHUB-102/103 fill these in.
+        std::mutex stateMutex;  // Reset runs from the co-save revert (any thread); Tick/ModuleSections on the game thread
+        std::atomic<int> ticks{ 0 };
+        std::atomic<std::uint64_t> snapshotEpoch{ 1 };
+        Json last;  // the last published snapshot (under stateMutex)
+        // DHUB-102 fills this in.
         std::function<Json()> g_quickActions;
-        std::function<Json(bool)> g_moduleSections;
+        Json ModuleSections(std::uint64_t a_epoch);
 
         Json Bar(RE::Actor* a_actor, RE::ActorValue a_value)
         {
@@ -125,7 +130,9 @@ namespace DovahHub
 
         Json Build(RE::PlayerCharacter* a_player)
         {
-            Json snapshot = { { "available", true } };
+            // DHUB-199: the save this snapshot is from; a quick action sends it back, so a tap on a page still showing the
+            // last save (a phone woken after a load, before its stream is back) is refused rather than run here.
+            Json snapshot = { { "available", true }, { "save", DovahHub::SaveLifecycle::Lifecycle().Epoch().load() } };
             std::string place;
             if (auto* location = a_player->GetCurrentLocation(); location && location->GetName()) place = location->GetName();
             else if (auto* cell = a_player->GetParentCell(); cell && cell->GetName()) place = cell->GetName();
@@ -146,8 +153,10 @@ namespace DovahHub
             return snapshot;
         }
 
-        void Publish(Json a_snapshot)
+        void Publish(std::uint64_t a_epoch, Json a_snapshot)
         {
+            const std::lock_guard lock{ stateMutex };
+            if (a_epoch != snapshotEpoch.load()) return;
             Json diff = Json::object();
             for (const auto& [key, value] : a_snapshot.items()) {
                 if (!last.contains(key) || last[key] != value) diff[key] = value;
@@ -167,6 +176,7 @@ namespace DovahHub
                 ticks = 0;
                 return;  // nobody is watching: no snapshot, and no "now" section is asked for
             }
+            const auto current = snapshotEpoch.load();
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* ui = RE::UI::GetSingleton();
             const bool ready = g_saveReady.load() && player && player->Is3DLoaded() && !(ui && ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME));
@@ -174,17 +184,17 @@ namespace DovahHub
             if (!combat && ++ticks < 3) return;
             ticks = 0;
             if (!ready) {
-                Publish({ { "available", false } });
+                Publish(current, { { "available", false } });
                 return;
             }
             auto snapshot = Build(player);
-            if (g_moduleSections) snapshot["sections"] = g_moduleSections(combat);
-            Publish(std::move(snapshot));
+            snapshot["sections"] = ModuleSections(current);
+            Publish(current, std::move(snapshot));
         }
 
         // DHUB-103: each module with a "now" section, asked at most once a second on the game thread; rows from the cache.
         DovahHub::NowSections::Cache sections;
-        Json ModuleSections(bool)
+        Json ModuleSections(std::uint64_t a_epoch)
         {
             const auto now = static_cast<std::int64_t>(GetTickCount64());
             std::map<std::string, std::string> titles;
@@ -192,7 +202,13 @@ namespace DovahHub
                 const auto section = module.sections.find("now");
                 if (section == module.sections.end() || !module.onRequest) continue;
                 titles[module.id] = section->second;
-                if (!sections.ShouldAsk(module.id, now)) continue;
+                bool askNow = false;
+                {
+                    const std::lock_guard lock{ stateMutex };
+                    if (a_epoch != snapshotEpoch.load()) return Json::array();
+                    askNow = sections.ShouldAsk(module.id, now);
+                }
+                if (!askNow) continue;
                 const Json ask{ { "tab", "now" }, { "language", DovahHub::Core::LanguageCode() } };
                 const auto payload = ask.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), module.handle };  // DHUB-159
@@ -209,16 +225,24 @@ namespace DovahHub
                         rows.push_back({ { "label", label }, { "value", (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) : std::string()).substr(0, 120) } });
                     }
                 }
-                sections.Answer(module.id, rows, now);
+                {
+                    const std::lock_guard lock{ stateMutex };
+                    if (a_epoch != snapshotEpoch.load()) return Json::array();
+                    sections.Answer(module.id, rows, now);
+                }
             }
-            return sections.View(titles, now);
+            const std::lock_guard lock{ stateMutex };
+            return a_epoch == snapshotEpoch.load() ? sections.View(titles, now) : Json::array();
         }
 
         void Reset()
         {
-            last = Json::object();
+            const std::lock_guard lock{ stateMutex };
+            ++snapshotEpoch;
             ticks = 0;
+            last = { { "available", false } };
             sections = {};
+            DovahHub::Web::ClearNow();
         }
     }
 }

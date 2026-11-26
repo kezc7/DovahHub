@@ -77,6 +77,15 @@ int main()
     auto renamed = state.loadouts[0];
     renamed.name = "Spellsword";
     CHECK(Put(state, renamed, &id).empty() && id == 1 && Find(state, 1)->name == "Spellsword" && state.loadouts.size() == 2);
+    // Changing a loadout's right hand to a two-handed weapon clears any leftover left-hand part.
+    {
+        State edit;
+        auto mix = FromHeld({ Item(0x13989, "Steel Sword"), Spell(0x1C789, "Fireball"), Held{}, Held{} }, "Mix");
+        CHECK(Put(edit, mix, &id).empty());
+        auto edited = *Find(edit, id);
+        edited.parts[0] = FromHeld({ Item(0x139A5, "Ancient Nord Bow", true), Held{}, Held{}, Held{} }, "Tmp").parts[0];
+        CHECK(Put(edit, edited).empty() && Find(edit, id)->parts[0].twoHanded && Find(edit, id)->parts[1].kind == PartKind::Keep);
+    }
     {
         State full;
         for (std::size_t i = 0; i < kMaxLoadouts; ++i) CHECK(Put(full, FromHeld({ Item(1, "Dagger"), Held{}, Held{}, Held{} }, "L" + std::to_string(i))).empty());

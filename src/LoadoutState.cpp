@@ -162,6 +162,10 @@ namespace DovahHub::Loadouts
         for (std::size_t i = 0; i < kSlots; ++i) {
             if (!KindFits(a_loadout.parts[i].kind, static_cast<Slot>(i))) return "That part doesn't fit there.";
         }
+        // A bow or two-handed weapon holds both hands: clear any leftover left-hand part from an earlier edit.
+        if ((a_loadout.parts[0].kind == PartKind::Item || a_loadout.parts[0].kind == PartKind::Spell) && a_loadout.parts[0].twoHanded) {
+            a_loadout.parts[1] = {};
+        }
         if (std::all_of(a_loadout.parts.begin(), a_loadout.parts.end(), [](const Part& p) { return p.kind == PartKind::Keep; }) && !a_loadout.outfit) {
             return "A loadout needs at least one part.";
         }

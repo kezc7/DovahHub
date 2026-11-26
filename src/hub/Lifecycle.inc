@@ -40,10 +40,10 @@
             const std::lock_guard lock{ g_saveChoicesMutex };
             g_saveWardrobe = "{}";
             g_saveRanks.clear();
+        add("save", "save not ready", Phase::Revert, 5, []() { g_saveReady = false; });
             g_lastGoodChoices.clear();
         });
         add("OBody", "OBody preset requests dropped", Phase::Revert, 30, []() { ++g_obodyPresetRequest; });
-        add("save", "save not ready", Phase::Revert, 40, []() { g_saveReady = false; });
         add("Your Story", "story page requests dropped", Phase::Revert, 50, []() { ++g_storyUiRequest; });
         add("Your Story", "emptied", Phase::Revert, 60, []() { DovahHub::Biography::Revert(); });
         add("track on map", "emptied", Phase::Revert, 70, []() { RevertTrack(); });
@@ -63,6 +63,7 @@
             g_bestiary.clear();
             g_recordedDeaths.clear();
             g_bestiaryDropped = 0;
+        add("remote actions", "stale actions marked for discard", Phase::Revert, 185, []() { RemoteImpl::Revert(); });
         });
         add("Journey", "emptied", Phase::Revert, 200, []() {
             const std::lock_guard lock{ g_journeyMutex };
@@ -110,10 +111,10 @@
 
         // A new game (kNewGame). No kPreLoadGame comes before it, so it does that phase's work too.
         add("save", "save ready", Phase::NewGame, 10, []() { g_saveReady = true; });
-        add("save", "save epoch moved on", Phase::NewGame, 20, []() { ++g_characterGeneration; });
         add("wardrobe", "game outfits back on NPC records", Phase::NewGame, 30, []() { WardrobeRestoreBaseOutfits(); });  // DHUB-145
         add("page", "character caches cleared", Phase::NewGame, 40, []() { ClearCharacterFileState(); });
         add("page", "page told the save is changing", Phase::NewGame, 50, []() { TellPageSaveChanging(); });
+        add("save", "save epoch moved on", Phase::NewGame, 5, []() { ++g_characterGeneration; });
         add("Your Story", "ready", Phase::NewGame, 60, []() { DovahHub::Biography::SetReady(true); });
         add("Together", "ready", Phase::NewGame, 70, []() { DovahHub::Together::SetReady(true); });
         add("Scrapbook", "ready", Phase::NewGame, 80, []() { DovahHub::Scrapbook::SetReady(true); });

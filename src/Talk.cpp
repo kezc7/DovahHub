@@ -302,10 +302,15 @@ namespace DovahHub::Talk
     {
         ready = false;
         ++epoch;
-        speaking.clear();
         following = 0;
-        const std::lock_guard lock{ mutex };
-        store.Clear();
-        loadedRecord = false;
+        {
+            const std::lock_guard lock{ mutex };
+            store.Clear();
+            loadedRecord = false;
+        }
+        DovahHub::GameThread::Defer([]() {
+            speaking.clear();
+            following = 0;
+        });
     }
 }

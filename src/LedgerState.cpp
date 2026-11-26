@@ -133,12 +133,11 @@ namespace DovahHub::Ledger
         entry->days = (std::max)(entry->days, a_change.days);
         entry->amount += a_change.amount;
         entry->balance = a_change.balance;
-        std::int64_t boughtValue = -1;
         for (const auto& item : a_change.items) {
             if (item.toPlayer) {
                 entry->bought += static_cast<std::uint32_t>((std::max)(1, item.count));
-                if (item.value > boughtValue) {
-                    boughtValue = item.value;
+                if (item.value > entry->boughtBestValue) {
+                    entry->boughtBestValue = item.value;
                     if (category == "trade") entry->note = item.name.substr(0, 120);  // the dearest thing bought names a purchase
                 }
             } else {

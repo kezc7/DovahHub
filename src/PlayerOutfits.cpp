@@ -19,7 +19,6 @@ namespace DovahHub::PlayerOutfits
         std::mutex mutex;
         std::atomic<std::uint64_t> epoch{1};
         std::atomic<std::uint64_t> autoSettings{0};
-        std::atomic_bool working{false};
         std::atomic<std::uint64_t> inventoryVersion{0}, appearanceRevision{0};
         std::vector<Piece> lastInventory; // identities only, never ExtraDataList pointers
         constexpr std::uint32_t kMaxBytes=1024*1024;
@@ -102,6 +101,19 @@ namespace DovahHub::PlayerOutfits
         std::string automaticFailure;
         bool automaticFailureBlocked=false;
         bool automaticFailureKeySet=false;
+        std::uint64_t operationEpoch=0;
+
+        // The co-save can change the epoch off-thread. Only the game thread owns the active operation.
+        std::uint64_t SyncOperationEpoch()
+        {
+            const auto current=epoch.load();
+            if(operationEpoch!=current){
+                operationEpoch=current;
+                activeOperation.reset();
+                automaticProgress.Cancel(); automaticFailure.clear(); automaticFailureBlocked=false; automaticFailureKeySet=false;
+            }
+            return current;
+        }
         std::uint64_t InventorySignature(const std::vector<Piece>& pieces)
         {
             std::uint64_t hash=1469598103934665603ull;
@@ -145,16 +157,19 @@ namespace DovahHub::PlayerOutfits
         }
         void Complete(const std::shared_ptr<Operation>& op,bool ok,bool retryable,const std::string& message)
         {
-            working=false;
-            if(activeOperation.get()==op.get()) activeOperation.reset();
-            if(ok){const std::lock_guard lock{mutex};lastWorn={op->preset,op->presetName,op->kind==OperationKind::Automatic};}
+            if(op->epoch!=epoch.load() || activeOperation!=op) return;
+            activeOperation.reset();
+            if(ok){
+                const std::lock_guard lock{mutex};
+                if(op->epoch!=epoch.load()) return;
+                lastWorn={op->preset,op->presetName,op->kind==OperationKind::Automatic};
+                if(op->kind==OperationKind::Automatic){
+                    state.automatic.wearing=op->targetWearing;
+                    if(!op->targetWearing) state.automatic.remembered.clear();
+                }
+            }
             if(op->kind==OperationKind::Automatic) {
                 if(ok) {
-                    {
-                        const std::lock_guard lock{mutex};
-                        state.automatic.wearing=op->targetWearing;
-                        if(!op->targetWearing) state.automatic.remembered.clear();
-                    }
                     automaticProgress.Succeed(); automaticFailure.clear(); automaticFailureBlocked=false;
                     if(op->notify) op->notify(true,op->done);
                 } else if(retryable) {
@@ -173,10 +188,9 @@ namespace DovahHub::PlayerOutfits
         }
         void Step(const std::shared_ptr<Operation>& op)
         {
-            if(op->epoch!=epoch.load() || op->cancelled ||
-               (op->kind==OperationKind::Automatic && op->settings!=autoSettings.load())) {
-                working=false;
-                if(activeOperation.get()==op.get()) activeOperation.reset();
+            if(op->epoch!=epoch.load() || activeOperation!=op) return;
+            if(op->cancelled || (op->kind==OperationKind::Automatic && op->settings!=autoSettings.load())) {
+                activeOperation.reset();
                 if(op->kind==OperationKind::Automatic) automaticProgress.Cancel();
                 return;
             }
@@ -214,8 +228,9 @@ namespace DovahHub::PlayerOutfits
     void Tick(int situation,BusyCheck busy,Notify announce)
     {
         if(situation<0 || situation>3) return;
-        if(working.load()) {
-            if(activeOperation && activeOperation->kind==OperationKind::Automatic && activeOperation->situation!=situation) activeOperation->cancelled=true;
+        const auto current=SyncOperationEpoch();
+        if(activeOperation) {
+            if(activeOperation->kind==OperationKind::Automatic && activeOperation->situation!=situation) activeOperation->cancelled=true;
             return;
         }
         const auto settings=autoSettings.load();
@@ -267,7 +282,8 @@ namespace DovahHub::PlayerOutfits
         if(plan.remove.empty() && plan.equip.empty()){AutomaticSucceeded(situation,settings,situational);return;}
         if(!automaticProgress.CanRetry(kAutomaticRetryLimit)) return;
         logger::info("DovahHub: player outfit (automatic): situation {} -> {}",situation,name);
-        working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->settings=settings;op->situation=situation;
+        if(current!=Epoch()) return;
+        auto op=std::make_shared<Operation>();op->epoch=current;op->settings=settings;op->situation=situation;
         op->kind=OperationKind::Automatic;op->targetWearing=situational;op->wanted=std::move(wanted);op->busy=busy;op->notify=announce;
         op->keepProtected=true;op->done=DovahHub::Ui("Changed into {0}.",name);op->preset=id;op->presetName=name;automaticProgress.BeginAttempt();activeOperation=op;
         DovahHub::GameThread::Defer([op](){Step(op);});
@@ -293,10 +309,11 @@ namespace DovahHub::PlayerOutfits
     std::uint64_t Revision(){return appearanceRevision.load();}
     Json Snapshot(BusyCheck busy)
     {
+        const auto current=SyncOperationEpoch();
         auto* rawPlayer=RE::PlayerCharacter::GetSingleton();auto* player=Reader(busy);
         const bool loaded=rawPlayer && rawPlayer->Is3DLoaded() && !rawPlayer->IsDead(), lockBusy=busy(), inCombat=rawPlayer && rawPlayer->IsInCombat();
         if(!player) logger::info("DovahHub: player outfits unavailable (loaded {}, inventory lock busy {}, in combat {})",loaded,lockBusy,inCombat);
-        Json out={{"available",player!=nullptr},{"inCombat",inCombat},{"reason",player ? "" : !loaded ? "loading" : "lock"},{"epoch",Epoch()},{"working",working.load()},{"inventoryVersion",++inventoryVersion},
+        Json out={{"available",player!=nullptr},{"inCombat",inCombat},{"reason",player ? "" : !loaded ? "loading" : "lock"},{"epoch",current},{"working",activeOperation!=nullptr},{"inventoryVersion",++inventoryVersion},
             {"player",{{"name",rawPlayer && rawPlayer->GetName() ? rawPlayer->GetName() : "Player"},{"refId",rawPlayer ? rawPlayer->GetFormID() : 0},{"loaded",player!=nullptr}}},
             {"inventory",Json::array()},{"presets",Json::array()}};
         lastInventory.clear();
@@ -321,9 +338,10 @@ namespace DovahHub::PlayerOutfits
     {
         try {
             const auto request=Json::parse(payload);
-            if(!request.is_object() || !request.at("epoch").is_number_unsigned() || request.at("epoch").get<std::uint64_t>()!=Epoch()){notify(false,"This wardrobe belongs to another save. Refresh it.");return;}
+            const auto current=SyncOperationEpoch();
+            if(!request.is_object() || !request.at("epoch").is_number_unsigned() || request.at("epoch").get<std::uint64_t>()!=current){notify(false,"This wardrobe belongs to another save. Refresh it.");return;}
             const auto action=request.at("action").get<std::string>();
-            if(working && action!="auto"){notify(false,"An outfit change is already running.");return;}
+            if(activeOperation && action!="auto"){notify(false,"An outfit change is already running.");return;}
             auto* player=action=="auto" ? RE::PlayerCharacter::GetSingleton() : Reader(busy);
             if(action!="auto" && !player){notify(false,"Load a save, or wait a moment for the inventory to finish.");return;}
             if(action=="equip" && player->IsInCombat()){notify(false,"Leave combat to change outfits.");return;}
@@ -336,7 +354,8 @@ namespace DovahHub::PlayerOutfits
                 if(!preset.id){notify(false,"That player outfit no longer exists.");return;}
                 auto inventory=ReadInventory(player);const auto plan=MakePlan(preset.pieces,inventory.pieces);
                 if(!plan.error.empty()){notify(false,DovahHub::Ui("{0} Nothing was changed.",plan.error));return;}
-                working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->preset=preset.id;op->presetName=preset.name;op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;activeOperation=op;
+                if(current!=Epoch()){notify(false,"This wardrobe belongs to another save. Refresh it.");return;}
+                auto op=std::make_shared<Operation>();op->epoch=current;op->preset=preset.id;op->presetName=preset.name;op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;activeOperation=op;
                 DovahHub::GameThread::Defer([op](){Step(op);});return;
             }
             std::string error;
@@ -402,26 +421,20 @@ namespace DovahHub::PlayerOutfits
         for(auto& x:loaded.automatic.remembered)fix(x);
         {
             const std::lock_guard lock{mutex};state=std::move(loaded);
+            epoch.fetch_add(1);
+            autoSettings.fetch_add(1);
             logger::info("DovahHub: player outfits loaded: {} preset(s), automatic {}, Everyday {}, Town {}, Home {}, Bed {}",
                 state.presets.size(),state.automatic.enabled,state.automatic.slots[0],state.automatic.slots[1],state.automatic.slots[2],state.automatic.slots[3]);
         }
-        epoch.fetch_add(1);
-        working=false;
-        if(activeOperation) activeOperation->cancelled=true;
-        activeOperation.reset();
-        automaticProgress.Cancel(); automaticFailure.clear(); automaticFailureBlocked=false; automaticFailureKeySet=false;
-        autoSettings.fetch_add(1);
+        DovahHub::GameThread::Defer([](){ SyncOperationEpoch(); });
     }
     void Revert()
     {
         {
             const std::lock_guard lock{mutex};state={};lastWorn={};
+            epoch.fetch_add(1);
+            inventoryVersion.fetch_add(1); appearanceRevision.fetch_add(1); autoSettings.fetch_add(1);
         }
-        epoch.fetch_add(1);
-        working=false;
-        if(activeOperation) activeOperation->cancelled=true;
-        activeOperation.reset();
-        automaticProgress.Cancel(); automaticFailure.clear(); automaticFailureBlocked=false; automaticFailureKeySet=false;
-        inventoryVersion.fetch_add(1); appearanceRevision.fetch_add(1); autoSettings.fetch_add(1);
+        DovahHub::GameThread::Defer([](){ SyncOperationEpoch(); });
     }
 }

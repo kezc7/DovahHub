@@ -1248,7 +1248,8 @@ namespace DovahHub::ModuleHost
                 const auto answer = [token](const Json& a_reply) {
                     Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(a_reply) + ");");
                 };
-                const bool queued = Core::RemoteEnqueue(title, device, [token, module, request, sent, answer]() {
+                const auto generation = DovahHub::JsonRead::Value(call, "saveGeneration", std::uint64_t{ 0 });
+                const bool queued = Core::RemoteEnqueue(generation, title, device, [token, module, request, sent, answer]() {
                     const auto again = Modules::Modules().Find(module);
                     if (!again || !again->onRequest) {
                         answer(Json{ { "error", "no such module" } });

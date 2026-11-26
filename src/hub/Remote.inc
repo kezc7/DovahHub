@@ -12,6 +12,7 @@
         {
             std::string title, device;
             std::function<void()> run;
+            std::uint64_t generation;
             std::chrono::steady_clock::time_point queued;
             std::string lastWhy;
             std::function<void(const std::string&)> drop;  // DHUB-187: told why, when it never runs
@@ -20,6 +21,16 @@
         std::deque<Job> jobs;
         std::atomic<bool> draining{ false };
         constexpr std::size_t kMaxJobs = 32;
+        std::uint64_t RequestGeneration()
+        {
+            const auto generation = g_characterGeneration.load();
+            return g_saveReady.load() ? generation : 0;
+        }
+
+        bool SameSave(std::uint64_t a_generation)
+        {
+            return a_generation != 0 && a_generation == g_characterGeneration.load();
+        }
 
         void Tell(bool a_ok, const std::string& a_message)
         {
@@ -28,6 +39,14 @@
             DovahHub::Web::BrowsersOnly(true);
             DovahHub::Core::RunScript(script);
             DovahHub::Web::BrowsersOnly(false);
+        }
+
+        void DropForSaveChange(const Job& a_job)
+        {
+            logger::info("DovahHub: remote action {} from {} dropped: save changed", a_job.title, a_job.device);
+            const auto message = DovahHub::Ui("Wait for the game to finish loading.");
+            Tell(false, message);
+            if (a_job.drop) a_job.drop(message);
         }
 
         // Why the game can't take an action now, or "".
@@ -53,13 +72,15 @@
         {
             draining = false;
             const auto why = Why();
-            std::vector<Job> ready, expired;
+            std::vector<Job> ready, expired, stale;
             {
                 const std::lock_guard lock{ mutex };
                 const auto now = std::chrono::steady_clock::now();
                 while (!jobs.empty()) {
                     auto& job = jobs.front();
-                    if (why.empty()) {
+                    if (!SameSave(job.generation)) {
+                        stale.push_back(std::move(job));
+                    } else if (why.empty()) {
                         ready.push_back(std::move(job));
                     } else if (now - job.queued >= kExpiry) {
                         job.lastWhy = why;
@@ -70,7 +91,12 @@
                     jobs.pop_front();
                 }
             }
+            for (const auto& job : stale) DropForSaveChange(job);
             for (auto& job : ready) {
+                if (!SameSave(job.generation) || !g_saveReady.load()) {
+                    DropForSaveChange(job);
+                    continue;
+                }
                 logger::info("DovahHub: remote action {} from {}", job.title, job.device);
                 job.run();
             }
@@ -88,13 +114,21 @@
             if (more) Schedule();
         }
 
+        // Any thread. Revert has already advanced the character generation.
+        void Revert()
+        {
+            DovahHub::GameThread::Defer([]() { Drain(); });
+        }
+
         // Any thread.
-        bool Enqueue(std::string a_title, std::string a_device, std::function<void()> a_run, std::function<void(const std::string&)> a_drop = {})
+        bool Enqueue(std::uint64_t a_generation, std::string a_title, std::string a_device, std::function<void()> a_run,
+            std::function<void(const std::string&)> a_drop = {})
         {
             {
                 const std::lock_guard lock{ mutex };
                 if (jobs.size() >= kMaxJobs) return false;
-                jobs.push_back({ std::move(a_title), std::move(a_device), std::move(a_run), std::chrono::steady_clock::now(), {}, std::move(a_drop) });
+                jobs.push_back({ std::move(a_title), std::move(a_device), std::move(a_run), a_generation,
+                    std::chrono::steady_clock::now(), {}, std::move(a_drop) });
             }
             DovahHub::GameThread::Defer([]() { Drain(); });
             return true;
@@ -103,8 +137,9 @@
         // Web access's hook: a device's call that changes something (DHUB-101 already refused it without Actions).
         void WebCall(Host::View::ListenerCallback a_callback, std::string a_payload, std::string a_name, std::string a_device)
         {
+            const auto generation = RequestGeneration();
             const auto title = a_name.starts_with("dovahhub") ? a_name.substr(8) : a_name;
-            if (!Enqueue(title, a_device, [a_callback, a_payload]() { a_callback(a_payload.c_str()); })) {
+            if (!Enqueue(generation, title, a_device, [a_callback, a_payload]() { a_callback(a_payload.c_str()); })) {
                 DovahHub::GameThread::Defer([title]() { Tell(false, DovahHub::Ui("{0} didn't run: too many actions are waiting.", title)); });
             }
         }
@@ -117,7 +152,7 @@
             {
                 const std::lock_guard lock{ LoadoutsImpl::mutex };
                 for (const auto& loadout : LoadoutsImpl::state.loadouts) {
-                    out.push_back({ { "id", "loadout." + std::to_string(loadout.id) }, { "title", loadout.name }, { "available", !LoadoutsImpl::working } });
+                    out.push_back({ { "id", "loadout." + std::to_string(loadout.id) }, { "title", loadout.name }, { "available", !LoadoutsImpl::Working() } });
                 }
             }
             for (const auto& module : DovahHub::Modules::Modules().List()) {
@@ -134,16 +169,23 @@
             return out;
         }
 
-        // dovahhubRemoteAction {id, confirmed} + origin/actions/device from the server.
+        // dovahhubRemoteAction {id, confirmed, save} + origin/actions/device/saveGeneration from the server. save is the
+        // save the phone's Now page showed (0 from an older page); one that isn't this save is refused (DHUB-199).
         void OnAction(const char* a_payload)
         {
             const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
             if (!request.is_object()) return;
+            const auto generation = DovahHub::JsonRead::Value(request, "saveGeneration", RequestGeneration());
             const auto id = DovahHub::JsonRead::Value(request, "id", std::string()).substr(0, 100);
             const bool mayAct = DovahHub::JsonRead::Value(request, "origin", std::string()) != "remote" || DovahHub::JsonRead::Value(request, "actions", false);
             const auto device = DovahHub::JsonRead::Value(request, "device", std::string()).substr(0, 40);
             const bool confirmed = DovahHub::JsonRead::Value(request, "confirmed", false);
-            DovahHub::GameThread::Defer([id, mayAct, device, confirmed]() {
+            const auto shown = DovahHub::JsonRead::Value(request, "save", std::uint64_t{ 0 });
+            DovahHub::GameThread::Defer([id, mayAct, device, confirmed, generation, shown]() {
+                if (!SameSave(generation) || (shown != 0 && shown != generation) || !g_saveReady.load()) {
+                    Tell(false, DovahHub::Ui("Wait for the game to finish loading."));
+                    return;
+                }
                 if (!mayAct) {
                     Tell(false, DovahHub::Ui("This device can only look. Turn on its Actions in DovahHub's Settings in the game."));
                     return;
@@ -165,7 +207,7 @@
                         Tell(false, DovahHub::Ui("That loadout no longer exists."));
                         return;
                     }
-                    Enqueue(name, device, [number]() {
+                    if (!Enqueue(generation, name, device, [number]() {
                         DovahHub::Loadouts::Loadout loadout;
                         {
                             const std::lock_guard lock{ LoadoutsImpl::mutex };
@@ -176,7 +218,7 @@
                         std::string why;
                         const auto result = LoadoutsImpl::Start(loadout, "remote", [](bool a_ok, const std::string& a_message) { Tell(a_ok, a_message); }, &why);
                         if (result != DOVAHHUB_API::Result::Ok) Tell(false, why.empty() ? DovahHub::Ui("Load a save first.") : why);
-                    });
+                    })) Tell(false, DovahHub::Ui("{0} didn't run: too many actions are waiting.", name));
                     return;
                 }
                 const auto dot = id.find('.');
@@ -195,7 +237,7 @@
                 payload["origin"] = "remote";
                 payload["language"] = DovahHub::Core::LanguageCode();
                 const auto title = action->title;
-                Enqueue(title, device, [moduleId, requestName, title, body = payload.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)]() {
+                if (!Enqueue(generation, title, device, [moduleId, requestName, title, body = payload.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)]() {
                     const auto found = DovahHub::Modules::Modules().Find(moduleId);
                     if (!found || !found->onRequest) return;
                     const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), found->handle };  // DHUB-159
@@ -206,7 +248,7 @@
                     if (!said.empty()) Tell(!failed, said);
                     else if (failed) Tell(false, DovahHub::Ui("{0} didn't work.", title));
                     else Tell(true, DovahHub::Ui("{0}: done.", title));
-                });
+                })) Tell(false, DovahHub::Ui("{0} didn't run: too many actions are waiting.", title));
             });
         }
     }

@@ -199,7 +199,10 @@
         if (who.where) name.appendChild(el('em', '', ' · ' + who.where));
         const value = Number.isFinite(who.value) && who.value >= 0 ? [P('{0} gold', [who.value])] : [];
         if (who.count > 1) value.push(' ×' + who.count);
-        if (who.source === 'inventory') value.push(' · ', P('carried'));
+        if (who.source === 'inventory') {
+          if (value.length) value.push(' · ');
+          value.push(P('carried'));
+        }
         row.append(name, el('em', 'wf-find-who__value', DovahHubI18n.join(value)));
         row.addEventListener('click', function () {
           setMode('people');

@@ -103,7 +103,7 @@
     ctx.font = '12px ' + getComputedStyle(document.body).fontFamily;
     if (!rows.length) { ctx.fillStyle = muted; ctx.fillText(String(P('Nothing earned or spent yet.')), 8, h / 2); return; }
     const most = Math.max.apply(null, rows.map(function (r) { return Math.max(r.income, r.spending); }));
-    const labelW = 86, numberW = 104, mid = labelW + (w - labelW - numberW) / 2, half = (w - labelW - numberW) / 2 - 4;
+    const labelW = 86, numberW = 104, mid = labelW + Math.max(0, w - labelW - numberW) / 2, half = Math.max(0, (w - labelW - numberW) / 2 - 4);
     const step = Math.min(26, (h - 8) / rows.length);
     rows.forEach(function (r, i) {
       const cy = 8 + i * step + step / 2;

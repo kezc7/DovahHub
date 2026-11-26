@@ -1,11 +1,12 @@
 #pragma once
 #include "PlayerOutfitState.h"
+#include <functional>
 namespace SKSE {class SerializationInterface;}
 namespace DovahHub::PlayerOutfits
 {
     constexpr std::uint32_t kRecord=0x504F5554; // POUT, per-save player presets
     using BusyCheck=bool(*)();
-    using Notify=void(*)(bool,const std::string&);
+    using Notify=std::function<void(bool,const std::string&)>;
     nlohmann::json Snapshot(BusyCheck busy);
     void Change(std::string_view payload,BusyCheck busy,Notify notify);
     // Game thread, a few times a second (and as the sleep menu opens): if automatic changes are on

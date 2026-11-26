@@ -22,6 +22,6 @@ assert(main.includes('QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach
 assert(main.includes('WardrobeApplyAssigned(actor, false, "situation");') && main.includes('WardrobeApplyAssigned(actor.get(), true, "api");'), 'situation ticks and other mods say so');
 assert(!main.includes('DispatchOutfitChanged("player"'), 'the player goes through its own message');
 assert(main.includes('DispatchPlayerOutfitChanged(PlayerSituationOf(player), "situation");') && main.includes('PlayerOutfitEquipResultFrom(a_ok, a_message, "api");') && main.includes('PlayerOutfitEquipResultFrom(ok,message,"wardrobe");'), 'the player\'s three paths');
-assert(outfits.includes('if(ok){const std::lock_guard lock{mutex};lastWorn={op->preset,op->presetName,op->kind==OperationKind::Automatic};}'));
+assert(/if\(ok\)\{\s*const std::lock_guard lock\{mutex\};\s*if\(op->epoch!=epoch\.load\(\)\) return;\s*lastWorn=\{op->preset,op->presetName,op->kind==OperationKind::Automatic\};/.test(outfits));
 assert(outfits.includes('op->preset=preset.id;op->presetName=preset.name;') && outfits.includes('op->preset=id;op->presetName=name;'), 'manual and automatic changes say what they put on');
 console.log('PASS story messages: kMsgStoryEvent with source, category, tier and title; reason on every outfit message; table unchanged');

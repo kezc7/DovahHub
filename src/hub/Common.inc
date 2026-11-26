@@ -44,6 +44,11 @@
     }
     // DHUB-100: the Now snapshot for browsers. DHUB-195: in src/NowImpl.cpp, under the same name.
     namespace NowImpl = DovahHub::NowImpl;
+    // DHUB-102: the remote action queue (hub/Remote.inc).
+    namespace RemoteImpl
+    {
+        void Revert();
+    }
     // DHUB-95..98: the Map's layers and the trail (hub/Atlas.inc).
     namespace AtlasImpl
     {

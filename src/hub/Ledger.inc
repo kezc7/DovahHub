@@ -263,22 +263,26 @@
             if (json.contains("note") && (!json["note"].is_string() || json["note"].get<std::string>().size() > 120)) return DOVAHHUB_API::Result::InvalidArgument;
             if (json.contains("key") && (!json["key"].is_string() || json["key"].get<std::string>().size() > 120)) return DOVAHHUB_API::Result::InvalidArgument;
             if (!g_saveReady.load()) return DOVAHHUB_API::Result::NoSave;
+            std::uint64_t sentIn = 0;
             {
                 const std::lock_guard lock{ pendingMutex };
                 if (pending.size() >= 64) return DOVAHHUB_API::Result::Busy;
+                sentIn = epoch.load();
                 pending.push_back({ a_module, text });
             }
             // DHUB-178: for the save it was sent in: a load or a new game since (Revert moves the epoch on and empties
-            // the queue) drops it.
-            const auto sentIn = epoch.load();
+            // the queue) drops it without touching anything queued for the new save.
             DovahHub::GameThread::After(std::chrono::milliseconds(150), [sentIn]() {
                 std::deque<Pending> taken;
                 {
                     const std::lock_guard lock{ pendingMutex };
+                    if (!g_saveReady.load() || sentIn != epoch.load()) return;
                     taken.swap(pending);
                 }
-                if (!g_saveReady.load() || sentIn != epoch.load()) return;
-                for (const auto& entry : taken) Match(entry);
+                for (const auto& entry : taken) {
+                    if (!g_saveReady.load() || sentIn != epoch.load()) return;
+                    Match(entry);
+                }
             });
             return DOVAHHUB_API::Result::Ok;
         }
@@ -461,15 +465,19 @@
             }
             {
                 const std::lock_guard lock{ pendingMutex };  // DHUB-178: nothing sent before the load lands after it
+                epoch.fetch_add(1);
                 pending.clear();
             }
-            const std::lock_guard lock{ mutex };
-            state = {};
-            epoch.fetch_add(1);
-            barterWasOpen = false;
-            lastBounty = -1;
-            lastCell = nullptr;
-            runLocation = nullptr;
+            {
+                const std::lock_guard lock{ mutex };
+                state = {};
+            }
+            DovahHub::GameThread::Defer([]() {
+                barterWasOpen = false;
+                lastBounty = -1;
+                lastCell = nullptr;
+                runLocation = nullptr;
+            });
         }
 
         // A save loaded or a new game began: a new session.

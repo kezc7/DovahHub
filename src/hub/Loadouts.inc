@@ -15,14 +15,27 @@
         State state;
         std::atomic<std::uint64_t> epoch{ 1 };
         std::atomic<std::uint64_t> choicesVersion{ 0 };
+        std::atomic<std::uint64_t> workingEpoch{ 0 };  // written on the game thread, read by DovahWheel
+        bool Working() { return workingEpoch.load() == epoch.load(); }
+
         // Game thread only.
         std::vector<Part> choices;  // what the page's pickers offer, by token
-        bool working = false;
         struct Restore
         {
             bool armed = false, sawDrawn = false;
             Loadout previous;  // what the hands held before a temporary loadout
         } restore;
+        std::uint64_t operationEpoch = 0;
+
+        std::uint64_t SyncOperationEpoch()
+        {
+            const auto current = epoch.load();
+            if (operationEpoch != current) {
+                operationEpoch = current;
+                restore = {};
+            }
+            return current;
+        }
 
         struct Carried
         {
@@ -287,7 +300,6 @@
             std::vector<std::string> notes;
             std::function<void(bool, const std::string&)> done;
         };
-        std::shared_ptr<Operation> afterOutfit;  // waiting for the player's outfit to finish going on
 
         void Dispatch(const Operation& a_op)
         {
@@ -300,7 +312,8 @@
 
         void Finish(const std::shared_ptr<Operation>& a_op, bool a_ok, std::string a_message)
         {
-            working = false;
+            if (a_op->epoch != epoch.load()) return;
+            workingEpoch = 0;
             if (a_ok) {
                 Dispatch(*a_op);
                 logger::info("DovahHub: loadout '{}' equipped ({}), {} part(s) skipped", a_op->name, a_op->reason, a_op->plan.skipped.size());
@@ -311,15 +324,13 @@
             SendState();
         }
 
-        void OutfitDone(bool a_ok, const std::string& a_message)
+        void OutfitDone(const std::shared_ptr<Operation>& a_op, bool a_ok, const std::string& a_message)
         {
+            if (a_op->epoch != epoch.load()) return;
             // The outfit's own result (kMsgOutfitChanged, the page) first, so it comes before kMsgLoadoutChanged.
             PlayerOutfitEquipResultFrom(a_ok, a_message, "loadout");
-            auto op = std::move(afterOutfit);
-            afterOutfit.reset();
-            if (!op) return;
-            if (!a_ok) op->notes.push_back(DovahHub::Ui("The outfit wasn't changed: {0}", a_message));
-            DovahHub::GameThread::After(DovahHub::GameThread::kFrame, [op]() { RunStep(op); });
+            if (!a_ok) a_op->notes.push_back(DovahHub::Ui("The outfit wasn't changed: {0}", a_message));
+            DovahHub::GameThread::After(DovahHub::GameThread::kFrame, [a_op]() { RunStep(a_op); });
         }
 
         bool EquipItem(RE::PlayerCharacter* a_player, const Step& a_step)
@@ -414,10 +425,7 @@
 
         void RunStep(const std::shared_ptr<Operation>& a_op)
         {
-            if (a_op->epoch != epoch.load()) {
-                working = false;
-                return;
-            }
+            if (a_op->epoch != epoch.load()) return;
             auto* player = RE::PlayerCharacter::GetSingleton();
             if (!player || !player->Is3DLoaded() || player->IsDead() || PlayerOutfitInventoryBusy()) {
                 Finish(a_op, false, DovahHub::Ui("The game was busy; {0} was only partly equipped.", a_op->name));
@@ -443,10 +451,10 @@
                     return found ? found->outfit : 0u;
                 }();
                 if (loadout) {
-                    afterOutfit = a_op;
                     const Json request{ { "action", "equip" }, { "id", loadout }, { "epoch", DovahHub::PlayerOutfits::Epoch() } };
-                    // OutfitDone continues the loadout, whether the outfit is refused at once or goes on over a few frames.
-                    DovahHub::PlayerOutfits::Change(request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), PlayerOutfitInventoryBusy, OutfitDone);
+                    // The outfit result continues this loadout, whether it is refused at once or goes on over a few frames.
+                    DovahHub::PlayerOutfits::Change(request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
+                        PlayerOutfitInventoryBusy, [a_op](bool a_ok, const std::string& a_message) { OutfitDone(a_op, a_ok, a_message); });
                     return;
                 }
                 break;
@@ -476,9 +484,10 @@
         // Game thread. Ok when it's under way; Busy (with why) when the game can't now.
         DOVAHHUB_API::Result Start(const Loadout& a_loadout, std::string a_reason, std::function<void(bool, const std::string&)> a_done, std::string* a_why = nullptr)
         {
+            const auto current = SyncOperationEpoch();
             auto* player = RE::PlayerCharacter::GetSingleton();
             if (!g_saveReady.load() || !player) return DOVAHHUB_API::Result::NoSave;
-            if (working) {
+            if (Working()) {
                 if (a_why) *a_why = DovahHub::Ui("A loadout is already being equipped.");
                 return DOVAHHUB_API::Result::Busy;
             }
@@ -489,6 +498,7 @@
                 logger::info("DovahHub: loadout '{}' not equipped now: {}", a_loadout.name, plan.busy);
                 return DOVAHHUB_API::Result::Busy;
             }
+            if (current != epoch.load()) return DOVAHHUB_API::Result::NoSave;
             // DHUB-92: a temporary loadout remembers what the hands held, for the next sheathe.
             if (a_loadout.id && a_loadout.temporary) {
                 auto previous = FromHeld(ReadHeld(player), "previous");
@@ -498,15 +508,16 @@
                 restore = {};
             }
             auto op = std::make_shared<Operation>();
-            op->epoch = epoch.load();
+            op->epoch = current;
             op->id = a_loadout.id;
             op->name = a_loadout.name;
             op->reason = std::move(a_reason);
             op->plan = std::move(plan);
             op->done = std::move(a_done);
-            working = true;
+            workingEpoch = current;
             if (a_loadout.id) {
                 const std::lock_guard lock{ mutex };
+                if (current != epoch.load()) return DOVAHHUB_API::Result::NoSave;
                 state.last = a_loadout.id;
             }
             DovahHub::GameThread::Defer([op]() { RunStep(op); });
@@ -602,7 +613,7 @@
             return DovahHub::Boundary::Value("DovahWheel's loadout check", false, [a_user]() {
                 const auto id = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(a_user));
                 const std::lock_guard lock{ mutex };
-                return !working && Find(state, id) != nullptr;
+                return !Working() && Find(state, id) != nullptr;
             });
         }
 
@@ -680,9 +691,10 @@
 
         Json Snapshot()
         {
+            const auto current = SyncOperationEpoch();
             auto* player = RE::PlayerCharacter::GetSingleton();
             const bool ready = g_saveReady.load() && player && player->Is3DLoaded();
-            Json out = { { "available", ready && !PlayerOutfitInventoryBusy() }, { "epoch", epoch.load() }, { "choicesVersion", ++choicesVersion }, { "working", working },
+            Json out = { { "available", ready && !PlayerOutfitInventoryBusy() }, { "epoch", current }, { "choicesVersion", ++choicesVersion }, { "working", Working() },
                          { "loadouts", Json::array() }, { "held", Json::array() }, { "outfits", DovahHub::PlayerOutfits::Presets()["outfits"] },
                          { "choices", { { "right", Json::array() }, { "left", Json::array() }, { "ammo", Json::array() }, { "voice", Json::array() } } } };
             choices.clear();
@@ -834,6 +846,7 @@
                     return;
                 }
                 std::string error;
+                bool errorTranslated = false;
                 if (action == "capture") {
                     auto loadout = FromHeld(ReadHeld(player), request.at("name").get<std::string>());
                     const std::lock_guard lock{ mutex };
@@ -894,6 +907,7 @@
                     for (const auto& loadout : state.loadouts) {
                         if (key.code && loadout.key.code == key.code && loadout.key.shift == key.shift && loadout.key.ctrl == key.ctrl && loadout.key.alt == key.alt) {
                             error = DovahHub::Ui("{0} already uses that key.", loadout.name);
+                            errorTranslated = true;
                         }
                     }
                     if (error.empty()) state.cycleKey = key;
@@ -901,7 +915,7 @@
                     throw std::runtime_error("action");
                 }
                 if (error.empty()) SyncWheel();
-                Reply(error.empty(), error.empty() ? DovahHub::Ui("Saved with this character. Save your game to keep it.") : DovahHub::Ui(error));
+                Reply(error.empty(), error.empty() ? DovahHub::Ui("Saved with this character. Save your game to keep it.") : errorTranslated ? error : DovahHub::Ui(error));
             } catch (const std::exception&) {
                 Reply(false, DovahHub::Ui("That loadout request wasn't understood."));
             }
@@ -934,7 +948,8 @@
         // Every 300 ms (the wardrobe's poll): a temporary loadout's hands go back on the first sheathe after it.
         void Tick()
         {
-            if (!restore.armed || working) return;
+            SyncOperationEpoch();
+            if (!restore.armed || Working()) return;
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* ui = RE::UI::GetSingleton();
             if (!player || !player->Is3DLoaded() || !g_saveReady.load() || (ui && ui->GameIsPaused())) return;
@@ -1001,12 +1016,12 @@
             {
                 const std::lock_guard lock{ mutex };
                 state = {};
+                epoch.fetch_add(1);
             }
-            epoch.fetch_add(1);
-            working = false;
-            afterOutfit.reset();
-            restore = {};
-            DovahHub::GameThread::Defer([]() { SyncWheel(); });  // the last character's slices go
+            DovahHub::GameThread::Defer([]() {
+                SyncOperationEpoch();
+                SyncWheel();
+            });  // the last character's slices go
         }
 
         void AfterLoad()

@@ -133,7 +133,8 @@ int main(int argc, char** argv)
     api->RegisterListener(1, "dovahhubClose", [](const char* p) { Remember("dovahhubClose", p); });
     api->RegisterListener(1, "dovahhubSetWebAccess", [](const char* p) { Remember("dovahhubSetWebAccess", p); });
     api->RegisterListener(1, "dovahhubModuleCall", [](const char* p) { Remember("dovahhubModuleCall", p); });
-    DovahHub::Web::Configure({ [] { return std::filesystem::path("web"); }, [] { ++refreshes; std::thread([] { SendSample(); }).detach(); } });
+    DovahHub::Web::Configure({ [] { return std::filesystem::path("web"); },
+        [] { ++refreshes; std::thread([] { SendSample(); }).detach(); }, {}, {}, [] { return 17u; } });
     DovahHub::Web::Apply({ true, 18710, false, "" });
     CHECK(DovahHub::Web::Running() && DovahHub::Web::Problem().empty());
     CHECK(DovahHub::Web::Addresses() == std::vector<std::string>{ "http://localhost:18710" });
@@ -204,14 +205,14 @@ int main(int argc, char** argv)
     std::cout << "PASS calls need the token, only reach allowed listeners, and run in order" << std::endl;
 
     // DHUB-158: this PC's own browser isn't a phone: its module calls carry no "remote" origin, even one it sent itself.
-    CHECK(local.Post("/api/call", auth, R"({"name":"dovahhubModuleCall","payload":"{\"module\":\"m\",\"request\":\"r\",\"origin\":\"remote\",\"token\":\"t\"}"})",
+    CHECK(local.Post("/api/call", auth, R"({"name":"dovahhubModuleCall","payload":"{\"module\":\"m\",\"request\":\"r\",\"origin\":\"remote\",\"token\":\"t\",\"saveGeneration\":99}"})",
                      "application/json")->status == 204);
     std::this_thread::sleep_for(std::chrono::milliseconds(300));
     {
         const std::lock_guard lock{ seenMutex };
         CHECK(!seen.empty() && seen.back().starts_with("dovahhubModuleCall:"));
         const auto relayed = nlohmann::json::parse(seen.back().substr(19));
-        CHECK(!relayed.contains("origin") && relayed["module"] == "m");
+        CHECK(!relayed.contains("origin") && relayed["module"] == "m" && relayed["saveGeneration"] == 17);
         seen.pop_back();
     }
     std::cout << "PASS this PC's module calls aren't marked as from a phone" << std::endl;
@@ -274,6 +275,26 @@ int main(int argc, char** argv)
         CHECK(late.find("dovahhubSetPeople") == std::string::npos || at < late.find("dovahhubSetPeople"));  // the snapshot comes first
     }
     std::cout << "PASS the Now snapshot: browsers get what changed, a new one gets the whole snapshot first" << std::endl;
+
+    // A save reset reaches existing streams before any subsequent snapshot.
+    DovahHub::Web::ClearNow();
+    DovahHub::Web::PublishNow(R"({"available":true,"place":"Solitude"})", R"({"available":true,"place":"Solitude"})");
+    const auto resetFrame = R"(window.dovahhubNow({"available":false},true);)";
+    const auto nextPlace = R"("place":"Solitude")";
+    for (int i = 0; i < 50; ++i) {
+        {
+            const std::lock_guard lock{ streamMutex };
+            if (stream.find(nextPlace) != std::string::npos) break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    {
+        const std::lock_guard lock{ streamMutex };
+        const auto resetAt = stream.find(resetFrame);
+        const auto nextAt = stream.find(nextPlace);
+        CHECK(resetAt != std::string::npos && nextAt != std::string::npos && resetAt < nextAt);
+    }
+    std::cout << "PASS the Now reset reaches connected browsers before the next save's snapshot" << std::endl;
 
     // Off stops it; a busy port says so.
     stop = true;
