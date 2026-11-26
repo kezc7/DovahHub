@@ -154,16 +154,10 @@
     using DovahHub::GameClock::FormatGameDateOfDays;
     using DovahHub::GameClock::FormatGameDateFields;
 
-    // One inventory read shared by refreshes that run together (on open and after an action).
-    // A refresh given none reads its own.
-    using InventoryMap = RE::TESObjectREFR::InventoryItemMap;
-
-    const InventoryMap& InventoryOf(RE::PlayerCharacter* player, const InventoryMap* shared, std::optional<InventoryMap>& own)
-    {
-        return shared ? *shared : own.emplace(player->GetInventory());
-    }
-
-    std::string JsonNumber(float value);  // defined with the character sheet below
+    // DHUB-195: the shared inventory read is in src/Inventory.h, and JsonNumber is with the character sheet (src/Character.cpp).
+    using DovahHub::Inventory::InventoryMap;
+    using DovahHub::Inventory::InventoryOf;
+    using DovahHub::Character::JsonNumber;
 
     void RefreshPlayerName(Host::View::ViewHandle view, const InventoryMap* sharedInventory = nullptr)
     {

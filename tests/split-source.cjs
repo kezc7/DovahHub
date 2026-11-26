@@ -168,7 +168,7 @@ for (const [file, factory, needs, gives] of [
 // Slice 7, native: the freeze probes, the game's "$Key" text, the Mods tab and the Ledger.
 {
   assert(read('src/JsEscape.h').includes('    inline void AppendStringArray(std::string& script, const std::vector<std::string>& values)') &&
-         read('src/hub/Character.inc').includes('using DovahHub::JsEscape::AppendStringArray;'), 'AppendStringArray is with the escaper');
+         read('src/Character.cpp').includes('using DovahHub::JsEscape::AppendStringArray;'), 'AppendStringArray is with the escaper');  // slice 8 moved the sheet
   const probes = read('src/FreezeProbes.h');
   assert(probes.includes('    void LogPlayerExtraLock(const char* a_step, bool a_onlyIfHeld = false);') && probes.includes('    struct ExtraLockState') &&
          read('src/FreezeProbes.cpp').includes('    void LogPlayerExtraLock(const char* a_step, bool a_onlyIfHeld)'), 'the freeze probes are their own unit, the default in the header');
@@ -187,6 +187,30 @@ for (const [file, factory, needs, gives] of [
   assert(page.includes('    const { alchemyRail, ALCHEMY_MODES, renderAlchemy, alchemySelection } = window.DovahHubPageAlchemy({ P, N, icon, emptyState, lootCell, lootCountCell });'), 'index.html calls the Alchemy tab where it was');
   assert(!/selectedAlchemyKey|\balchemyMode\b(?!:)/.test(page.replace(/alchemyMode: text|value\('alchemyMode'\)/g, '')), 'the page reaches the Alchemy mode and selection only through its accessor');
   assert(/setMode: function \(mode\) \{ alchemyMode = mode; \}/.test(alchemy) && read('scripts/package.ps1').includes("'..\\web\\alchemy.js'"), 'alchemy.js keeps them and is packaged');
+}
+
+// Slice 8, native: the shared inventory read, the Character sheet and the Museum.
+{
+  const common = read('src/hub/Common.inc');
+  assert(read('src/Inventory.h').includes('    inline const InventoryMap& InventoryOf(RE::PlayerCharacter* player, const InventoryMap* shared, std::optional<InventoryMap>& own)') &&
+         common.includes('using DovahHub::Inventory::InventoryOf;') && common.includes('using DovahHub::Character::JsonNumber;') && !/std::string JsonNumber\(float value\);/.test(common), 'the inventory read has a header; JsonNumber is with the sheet');
+  const sheetLeft = read('src/hub/Character.inc');
+  assert(read('src/Character.h').includes('    void RefreshCharacter(Host::View::ViewHandle view, const Inventory::InventoryMap* sharedInventory = nullptr);') &&
+         read('src/Character.cpp').includes('    void RefreshCharacter(Host::View::ViewHandle view, const InventoryMap* sharedInventory)  // its default is in the header') &&
+         sheetLeft.includes('using DovahHub::Character::RefreshCharacter;') && !/\{/.test(sheetLeft), 'the Character sheet is its own unit; hub/Character.inc has no code left');
+  const museum = read('src/Museum.cpp'), museumLeft = read('src/hub/Museum.inc');
+  assert(museum.includes('    void FindMuseumLists()') && museum.includes('    void OnWebMuseumPage(const char* a_payload)') && read('src/Museum.h').includes('    extern bool g_museumMarkers;'), 'the Museum is its own unit');
+  assert(museumLeft.includes('using DovahHub::Museum::BuildMuseumStates;') && museumLeft.includes('    struct InventoryRow') && !museumLeft.includes('void SendMuseum('), 'hub/Museum.inc keeps the Inventory and Magic rows, and the Museum names');
+}
+
+// Slice 8: the Crafting tab, its page flags read through getters.
+{
+  const crafting = read('web/crafting.js');
+  assert(page.includes('= window.DovahHubPageCrafting({ icon, P, N, SUBTYPES, isNativeItem3D: function () { return nativeItem3D; }, updateNative3DHole, museumChip, emptyState, museumMark, isFollowingHighlight: function () { return followingHighlight; }, moveHighlight, pageLog, activeRoute, museumState, renderPrompts });'), 'index.html calls the Crafting tab where it was, with getters for the two flags');
+  assert(!/\bnativeItem3D\b|\bfollowingHighlight\b/.test(crafting.replace(/isNativeItem3D|isFollowingHighlight/g, '')), 'crafting.js reads the flags only through them');
+  assert(page.includes('if (craftingState.detailFor() && craftingState.detailFor().formId === detail.formId) {') && page.includes("if (!craftingState.station() && document.documentElement.classList.contains('is-station')) {") &&
+         !/\bcraftStation\b|\bcraftDetailFor\b/.test(page), 'the page reads the station and the detail through craftingState');
+  assert(page.indexOf('<script src="crafting.js"></script>') > 0 && page.indexOf('<script src="crafting.js"></script>') < page.indexOf('const P = DovahHubI18n.phrase') && read('scripts/package.ps1').includes("'..\\web\\crafting.js'"), 'crafting.js loads first and is packaged');
 }
 
 // DHUB-202: a let handed to a page script, or handed back by one, is a copy that never changes again. Page state

@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const read = file => fs.readFileSync(file, 'utf8');
 
-const museum = read('src/hub/Museum.inc');
+const museum = read('src/hub/Museum.inc') + read('src/Museum.cpp');  // DHUB-195: the Museum moved; the Inventory rows stayed
 // DHUB-195: FormatRecordValue moved into SafeNumber.h, beside the Text it calls.
 assert(/inline std::string FormatRecordValue\(float value\)\s*\{\s*return Text\(value\);/.test(read('src/SafeNumber.h')) &&
        museum.includes('using DovahHub::SafeNumber::FormatRecordValue;'), 'record values are never nan or inf');

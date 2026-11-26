@@ -9,7 +9,7 @@ const stackAt = controller.indexOf('global.DovahHubOverlays = {');
 assert(stackAt > 0 && stackAt < controller.indexOf('if (global.MeridianInput) return;'), 'the stack is there whichever host provides the pad');
 assert(/if \(item\.escape === 'own'\) return;\s*event\.preventDefault\(\);\s*event\.stopImmediatePropagation\(\);\s*if \(item\.escape === 'block'\) return;/.test(controller), 'Escape: the top overlay\'s alone');
 
-const page = read('web/index.html');
+const page = require('./lib/source.cjs').readPage().replace(/\r\n/g, '\n');  // DHUB-195: index.html and the tabs moved out of it
 for (const [name, root] of [['soul gem picker', 'chargePicker'], ['wheel editor', 'wheelEditor'], ['rank order', 'rankOrderDialog'], ['game question', 'gameQuestion'], ['mod dialog', 'modDialog']]) {
   assert(page.includes(`window.DovahHubOverlays.register({ name: '${name}', root: ${root}`), name + ' is an overlay');
 }

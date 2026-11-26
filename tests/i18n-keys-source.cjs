@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 const family = fs.readFileSync('web/family.js', 'utf8');
-const html = fs.readFileSync('web/index.html', 'utf8');
+const html = require('./lib/source.cjs').readPage();  // DHUB-195: index.html and the tabs moved out of it
 
 assert(family.includes("showSearch('actor');") && family.includes("showSearch('parent');"), 'Family searches take the keys actor and parent');
 assert(!/showSearch\(DovahHubI18n\.message/.test(family), 'never a translated search target');

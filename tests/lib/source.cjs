@@ -11,9 +11,10 @@ const path = require('node:path');
 const MOVED_UNITS = ['src/PeopleFacts.cpp', 'src/PageFolders.cpp', 'src/InventoryRules.cpp', 'src/HubView.cpp', 'src/JsonText.cpp',
   'src/TabSwitches.cpp', 'src/Pictures.cpp', 'src/GameClock.cpp', 'src/ItemCategories.cpp', 'src/FormKeys.cpp', 'src/NowImpl.cpp',
   'src/ItemIcons.cpp', 'src/QuestText.cpp', 'src/JourneyLog.cpp', 'src/Worlds.cpp', 'src/AtlasImpl.cpp',
-  'src/FreezeProbes.cpp', 'src/GameText.cpp', 'src/Mcm.cpp', 'src/LedgerImpl.cpp'];
+  'src/FreezeProbes.cpp', 'src/GameText.cpp', 'src/Mcm.cpp', 'src/LedgerImpl.cpp',
+  'src/Character.cpp', 'src/Museum.cpp'];
 const MOVED_PAGE = ['web/journey.js', 'web/stats.js', 'web/skills.js', 'web/loot.js', 'web/bestiary.js', 'web/quests.js',
-  'web/library.js', 'web/museum.js', 'web/character.js', 'web/alchemy.js'];
+  'web/library.js', 'web/museum.js', 'web/character.js', 'web/alchemy.js', 'web/crafting.js'];
 
 function readSource(file) {
   const text = fs.readFileSync(file, 'utf8');
