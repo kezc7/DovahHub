@@ -148,7 +148,11 @@
     const focused = document.activeElement && document.activeElement.dataset.meridianId;
     tree.replaceChildren();
     byId('family-add').disabled = !snapshot.available || pending;
-    DovahHubI18n.setText(byId('family-count'), (snapshot.available ? DovahHubI18n.message("s_910008d30299", [snapshot.members.filter(function (m) { return m.role === 'spouse'; }).length, snapshot.members.filter(function (m) { return m.role === 'child'; }).length]) : DovahHubI18n.message("s_99ac244adf21")));
+    // "1 spouse · 2 children": each count in its own singular or plural, by the language's plural rule.
+    const spouses = snapshot.members.filter(function (m) { return m.role === 'spouse'; }).length;
+    const children = snapshot.members.filter(function (m) { return m.role === 'child'; }).length;
+    DovahHubI18n.setText(byId('family-count'), (snapshot.available ? DovahHubI18n.join([DovahHubI18n.count(spouses, "s_2361a641689c", "s_316dae5febe4"), ' · ',
+      DovahHubI18n.count(children, "s_c24d09359ec5", "s_8d4ecb112927")]) : DovahHubI18n.message("s_99ac244adf21")));
     if (snapshot.available) {
       const canvas = el('div', 'wf-family-canvas');
       const couple = el('section', 'wf-family-couple'); DovahHubI18n.setAttribute(couple, 'aria-label', DovahHubI18n.message("s_ba1c4c9750b8"));
@@ -314,9 +318,12 @@
     say((data && N(data.message) || DovahHubI18n.message("s_7a78d27f85c9"))); renderDetails();
   };
   // DHUB-110: other mods' gallery under the tree, asked when the page opens and when arms change (kMsgArmsChanged).
+  // DHUB-204: modules.js moves it to the Arms tab when a module offers it; it is asked by whichever page holds it.
   function askGallery() { if (window.dovahhubModuleSectionsFor) window.dovahhubModuleSectionsFor('familyGallery', {}); }
-  window.dovahhubFamilyGalleryRefresh = function () { if (route && !route.hidden) askGallery(); };
-  window.dovahhubFamilyEnter = function () { call('dovahhubFamilyGet'); askGallery(); };
+  function galleryPage() { const gallery = byId('family-gallery'); return gallery ? gallery.closest('[data-route-panel]') : null; }
+  window.dovahhubFamilyGalleryRefresh = function () { const page = galleryPage(); if (page && !page.hidden) askGallery(); };
+  window.dovahhubFamilyEnter = function () { call('dovahhubFamilyGet'); if (galleryPage() === route) askGallery(); };
+  window.dovahhubArmsEnter = function () { if (galleryPage() !== route) askGallery(); };
   byId('family-refresh').addEventListener('click', function () { if (draft) { say(DovahHubI18n.message("s_e3af01a0aaaa")); return; } window.dovahhubFamilyEnter(); });
   render();
 })();

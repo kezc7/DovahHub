@@ -47,7 +47,7 @@
     }
     toString() { return render(this); }
     valueOf() { return render(this); }
-    toJSON() { if (this.original !== undefined) return this.original; return this.parts ? this.parts.map(value => value instanceof Message ? value.toJSON() : String(value == null ? '' : value)).join('') : format(catalog.source[this.key] || this.key, this.values, true); }
+    toJSON() { if (this.original !== undefined) return this.original; if (this.plural) return format(catalog.source[pluralKey(this.plural, 'en')] || this.key, this.values, true); return this.parts ? this.parts.map(value => value instanceof Message ? value.toJSON() : String(value == null ? '' : value)).join('') : format(catalog.source[this.key] || this.key, this.values, true); }
   }
   function format(text, values, english) {
     return String(text).replace(/\{(\d+)\}/g, (_, index) => {
@@ -61,10 +61,25 @@
     // The game's clock ("10:42 PM"): as it is in English, on a 24-hour clock in the other languages.
     if (message.clock) return language === 'en' ? message.clock.text : String(message.clock.hours).padStart(2, '0') + ':' + message.clock.minutes;
     if (message.parts) return message.parts.map(value => value instanceof Message ? render(value) : String(value == null ? '' : value)).join('');
-    const translated = language !== 'en' && catalog.locales[language] && catalog.locales[language][message.key];
-    return format(translated || catalog.source[message.key] || message.key, message.values);
+    const key = message.plural ? pluralKey(message.plural, language) : message.key;
+    const translated = language !== 'en' && catalog.locales[language] && catalog.locales[language][key];
+    return format(translated || catalog.source[key] || key, message.values);
   }
   function message(key, values) { return new Message(key, values); }
+  // A number with its noun ("1 child", "2 children"): the singular message where the language's own plural rule says
+  // singular (French also for 0, Polish only for 1), the plural one otherwise. It's picked each time the text is shown,
+  // so a language change picks again. Each language's plural message must read right for every other count: Polish's
+  // and Turkish's do for the nouns used with it (one form for 2 and up), and Chinese, Japanese and Korean have one form.
+  function pluralKey(plural, code) {
+    let category = plural.n === 1 ? 'one' : 'other';
+    try { category = new Intl.PluralRules(code).select(plural.n); } catch (error) { /* no plural rules: English's */ }
+    return category === 'one' ? plural.one : plural.other;
+  }
+  function count(n, oneKey, otherKey) {
+    const counted = new Message(otherKey, [n]);
+    counted.plural = { n: Number(n), one: oneKey, other: otherKey };
+    return counted;
+  }
   const englishKeys = new Map(Object.entries(catalog.source).map(([key, value]) => [value, key]));
   // Use only for interface labels and result messages, never game records or user names.
   function ui(value) {
@@ -313,7 +328,7 @@
     if (save && typeof window.dovahhubSetLanguage === 'function') window.dovahhubSetLanguage(JSON.stringify({ language: language }));
     window.dispatchEvent(new CustomEvent('dovahhubLanguageChanged', { detail: { language: language } }));
   }
-  window.DovahHubI18n = { message: message, ui: ui, phrase: phrase, join: join, result: result, native: native, learn: learn, setText: setText, textNode: textNode, setHTML: setHTML, setAttribute: setAttribute,
+  window.DovahHubI18n = { message: message, count: count, ui: ui, phrase: phrase, join: join, result: result, native: native, learn: learn, setText: setText, textNode: textNode, setHTML: setHTML, setAttribute: setAttribute,
     setLanguage: setLanguage, ready: () => pending, languages: languages, getLanguage: () => language, applyStatic: applyStatic };
   document.documentElement.lang = language;
   document.documentElement.dataset.language = language;

@@ -478,6 +478,23 @@
     if (pendingRoute === PREFIX + entry.id) window.dovahhubShowTab(pendingRoute);
   };
 
+  // DHUB-204: with a module offering the "familyGallery" section (DovahHeraldry's arms of everyone else), the gallery
+  // gets the People > Arms tab and the Family tab keeps the tree to itself. Without one, Arms stays hidden and the
+  // gallery's home stays under the tree, as before.
+  function placeFamilyGallery() {
+    const tab = document.getElementById('arms-tab');
+    const gallery = document.getElementById('family-gallery');
+    const armsMain = document.getElementById('arms-main');
+    const familyMessage = document.getElementById('family-message');
+    if (!tab || !gallery || !armsMain || !familyMessage) return;
+    const on = Array.from(modules.values()).some(function (entry) { return entry.info.sections && entry.info.sections.familyGallery; });
+    if (on && gallery.parentElement !== armsMain) armsMain.insertBefore(gallery, document.getElementById('arms-empty'));
+    else if (!on && gallery.nextElementSibling !== familyMessage) familyMessage.before(gallery);
+    if (tab.hidden === !on) return;
+    tab.hidden = !on;
+    if (!on && tab.classList.contains('is-active')) document.querySelector('.hearth-route-tab[data-route="family"]').click();
+  }
+
   // index.html's applyModules passes native's list here before it gates tabs.
   window.dovahhubApplyRegisteredModules = function (list) {
     if (!Array.isArray(list)) return;
@@ -498,6 +515,7 @@
     });
     modules.forEach(function (entry, id) { if (!seen.has(id)) removeEntry(entry); });
     renderSettings();
+    placeFamilyGallery();
     if (typeof applyNavGroup === 'function') applyNavGroup();
     if (pendingRoute) window.dovahhubShowTab(pendingRoute);
   };

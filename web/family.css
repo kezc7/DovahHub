@@ -74,3 +74,9 @@
 .wf-module-gallery__shield small { max-width: 100%; color: var(--muted); font-size: .76rem; }
 .wf-module-gallery__blazon { display: -webkit-box; overflow: hidden; font-style: italic; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .wf-module-gallery__shield .hearth-proof-button { margin-top: .3rem; }
+/* DHUB-204: the Arms tab, the gallery on a page of its own. "Nothing here" shows while the gallery is empty (hidden). */
+.hearth-workspace.wf-arms-workspace { grid-template-columns: minmax(0, 1fr); }
+.wf-arms-main { min-width: 0; }
+.wf-arms-main .wf-family-gallery { flex: 1 1 auto; min-height: 0; max-height: none; padding: 1rem 2rem 1.5rem; border-top: 0; }
+.wf-arms-empty { display: none; }
+.wf-arms-main .wf-family-gallery[hidden] + .wf-arms-empty { display: block; }

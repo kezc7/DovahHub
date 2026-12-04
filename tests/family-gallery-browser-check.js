@@ -3,6 +3,9 @@
 // asked with no actor when the page opens, drawn as a shield per entry (the picture from GetArmsSvg by the shield's
 // key), with the module's button sent back as "sectionAction" with that key; asked again after a press and when arms
 // change; a module answering nothing shows nothing. Simulated native; never Skyrim proof.
+// DHUB-204: with a module offering "familyGallery" (DovahHeraldry) the gallery is on the People > Arms tab and the
+// Family tab has the tree to itself; without one the Arms tab is hidden and the gallery's home is under the tree.
+// The Family header counts each noun in its own singular or plural ("1 spouse · 0 children").
 module.exports = async function () {
   const checks = [], verify = (ok, message) => { if (!ok) throw new Error('FAILED: ' + message); checks.push(message); };
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -26,15 +29,48 @@ module.exports = async function () {
     setTimeout(() => window.dovahhubModuleReply(call.token, { message: 'Opening the Herald tab.' }), 10);
   };
   window.dovahhubFamilyGet = () => {};
-  window.dovahhubSetModules(['heraldry'], [{ id: 'heraldry', tab: '', pageDir: '', version: '0.4.30', registered: true, pageOnly: false, sections: { family: 'Coat of arms', familyGallery: 'Arms of others' } }]);
-  document.querySelector('.hearth-route-tab[data-route="family"]').click();
-  window.dovahhubSetFamily({ available: true, epoch: 6, player: { name: 'Ysolde' }, providers: [], members: [{ id: 1, actor: 0x13BAB, name: 'Ysolda', role: 'spouse', stage: 'adult', source: 'Marriage' }] });
   const gallery = document.getElementById('family-gallery');
+  const armsTab = document.querySelector('.hearth-route-tab[data-route="arms"]');
+  const familyTab = document.querySelector('.hearth-route-tab[data-route="family"]');
+  const armsPage = document.querySelector('[data-route-panel="arms"]');
+  const armsEmpty = document.getElementById('arms-empty');
+  const underTree = () => gallery.closest('.wf-family-main') && gallery.previousElementSibling && gallery.previousElementSibling.id === 'family-tree';
+  const heraldry = sections => [{ id: 'heraldry', tab: '', pageDir: '', version: '0.4.30', registered: true, pageOnly: false, sections: sections }];
+
+  // Without DovahHeraldry: nothing changes. No Arms tab, the gallery's home under the tree, nothing asked.
+  window.dovahhubSetModules([], []);
+  verify(armsTab.hidden && underTree(), 'without a module offering the gallery: no Arms tab, and the gallery stays under the tree');
+  familyTab.click();
+  window.dovahhubSetFamily({ available: true, epoch: 6, player: { name: 'Ysolde' }, providers: [], members: [{ id: 1, actor: 0x13BAB, name: 'Ysolda', role: 'spouse', stage: 'adult', source: 'Marriage' }] });
+  await wait(60);
+  verify(gallery.hidden && !asks.some(a => a.tab === 'familyGallery' && a.token), 'and the Family page shows only the tree');
+  const header = document.getElementById('family-count');
+  verify(header.textContent === '1 spouse · 0 children', 'the Family header counts each noun in its own number: "' + header.textContent + '"');
+  window.dovahhubSetFamily({ available: true, epoch: 6, player: { name: 'Ysolde' }, providers: [], members: [
+    { id: 1, actor: 0x13BAB, name: 'Ysolda', role: 'spouse', stage: 'adult', source: 'Marriage' },
+    { id: 2, actor: 0, name: 'Lucia', role: 'child', stage: 'child', source: 'Adoption' }] });
+  verify(header.textContent === '1 spouse · 1 child', 'one child reads "1 child": "' + header.textContent + '"');
+  window.dovahhubSetFamily({ available: true, epoch: 6, player: { name: 'Ysolde' }, providers: [], members: [
+    { id: 2, actor: 0, name: 'Lucia', role: 'child', stage: 'child', source: 'Adoption' },
+    { id: 3, actor: 0, name: 'Sofie', role: 'child', stage: 'child', source: 'Adoption' }] });
+  verify(header.textContent === '0 spouses · 2 children', 'none and two read as plurals: "' + header.textContent + '"');
+
+  // DovahHeraldry offers the gallery: the Arms tab shows, beside Family, and the gallery moves there.
+  window.dovahhubSetModules(['heraldry'], heraldry({ family: 'Coat of arms', familyGallery: 'Arms of others' }));
+  verify(!armsTab.hidden && armsTab.dataset.group === 'people' && armsTab.previousElementSibling === familyTab, 'with DovahHeraldry, an Arms tab under People, after Family');
+  verify(armsTab.textContent.trim() === 'Arms', 'called "Arms"');
+  verify(gallery.closest('[data-route-panel="arms"]') && !document.querySelector('[data-route-panel="family"] #family-gallery'), 'the gallery is on the Arms page, and the Family page has the tree to itself');
+  familyTab.click();
+  window.dovahhubSetFamily({ available: true, epoch: 6, player: { name: 'Ysolde' }, providers: [], members: [{ id: 1, actor: 0x13BAB, name: 'Ysolda', role: 'spouse', stage: 'adult', source: 'Marriage' }] });
+  await wait(60);
+  verify(!asks.some(a => a.tab === 'familyGallery'), 'opening Family no longer asks for the gallery');
+  armsTab.click();
+  verify(!armsPage.hidden, 'the Arms tab opens its page');
 
   await until(() => !gallery.hidden, 'the gallery');
   const galleryAsk = asks.find(a => a.tab === 'familyGallery');
-  verify(galleryAsk && !('refId' in galleryAsk) && !('actor' in galleryAsk) && !('role' in galleryAsk), 'opening the Family page asks for the gallery, about nobody in particular');
-  verify(gallery.closest('.wf-family-main') && gallery.previousElementSibling && gallery.previousElementSibling.id === 'family-tree', 'the gallery sits under the family tree');
+  verify(galleryAsk && !('refId' in galleryAsk) && !('actor' in galleryAsk) && !('role' in galleryAsk), 'opening the Arms page asks for the gallery, about nobody in particular');
+  verify(getComputedStyle(armsEmpty).display === 'none', 'with shields, no "Nothing here"');
   verify(gallery.querySelector('.hearth-detail-kicker').textContent === 'Arms of others', 'under the module\'s title');
   const tiles = () => Array.from(gallery.querySelectorAll('.wf-module-gallery__shield'));
   verify(tiles().length === 2 && tiles().map(t => t.querySelector('b').textContent).join() === 'Ysolde,Lydia', 'a shield per entry, in the module\'s order');
@@ -65,13 +101,22 @@ module.exports = async function () {
   window.dovahhubFamilyGalleryRefresh();
   await until(() => gallery.hidden, 'nothing');
   verify(gallery.hidden && !gallery.children.length, 'a module answering nothing shows nothing');
+  verify(getComputedStyle(armsEmpty).display !== 'none' && armsEmpty.textContent === 'Nothing here', 'and the Arms page says "Nothing here"');
 
-  // Away from the Family page, arms changing asks nothing.
+  // Away from the Arms page, arms changing asks nothing.
   quiet = false;
   document.querySelector('.hearth-route-tab[data-route="settings"]').click();
   const away = asks.length;
   window.dovahhubFamilyGalleryRefresh();
   await wait(100);
-  verify(asks.length === away, 'off the Family page, nothing is asked');
+  verify(asks.length === away, 'off the Arms page, nothing is asked');
+
+  // DovahHeraldry gone (or no longer offering the gallery) while Arms is open: the tab goes, Family opens, and the
+  // gallery is back under the tree.
+  armsTab.click();
+  window.dovahhubSetModules(['heraldry'], heraldry({ family: 'Coat of arms' }));
+  verify(armsTab.hidden && familyTab.classList.contains('is-active') && armsPage.hidden, 'the Arms tab hides and Family opens when no module offers the gallery');
+  verify(underTree(), 'and the gallery is back under the tree');
+  window.dovahhubSetModules([], []);
   return checks;
 };

@@ -129,6 +129,41 @@ module.exports = async function () {
   await wait(100);
   await walk('with every row shown');
 
+  // DHUB-203: as in the player's game, with only the story tab installed: the Station test's row is hidden, so Import
+  // older wardrobe and rank choices is the last control and the Diagnostics list sits below it. Down walks every row,
+  // and Down on Import then scrolls on to the end of the page, the highlight staying on Import.
+  window.dovahhubSetModules(['story']);
+  document.getElementById('selftest').hidden = true;
+  window.dovahhubShowSuite(['DovahHub', 'Chronicle', 'DovahFollowerControl', 'DovahHeraldry', 'DovahHubKeepsakes', 'DovahMenu', 'DovahStable',
+    'DovahWheel', 'DovahWorks', 'DovahDamage', 'DovahCamp', 'MiniPets', 'Magelight UI', 'PrismaUI', 'OStim'].map(n => ({ name: n, version: '1.0', status: 'Answers', state: 'present', suite: true })));
+  await wait(100);
+  const gameRows = await walk('as in the game, only the story tab installed');
+  const importButton = document.getElementById('import-legacy-choices');
+  check(gameRows[gameRows.length - 1].items.includes(importButton) && document.getElementById('setting-alchemy-probe').getClientRects().length === 0,
+    'with the Station test hidden, Import older wardrobe and rank choices is the last control');
+  const scroller = body;  // Settings scrolls in its body
+  importButton.focus();
+  await frames(2);
+  const suiteList = document.getElementById('suite-rows');
+  const below = () => suiteList.getBoundingClientRect().bottom > scroller.getBoundingClientRect().bottom + 1;
+  if (below()) {
+    let presses = 0, last = -1;
+    while (scroller.scrollTop !== last && presses < 40) {
+      last = scroller.scrollTop;
+      await press('down');
+      presses += 1;
+      check(focused() === importButton, 'Down past the last control keeps the highlight on Import (press ' + presses + ')');
+    }
+    check(!below() && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2, 'Down past Import scrolls on until the whole Diagnostics list shows (' + presses + ' presses)');
+  } else {
+    check(true, 'the Diagnostics list already shows below Import at this window size');
+  }
+  await press('up');
+  check(focused() !== importButton && rowOf(gameRows, focused()) === gameRows.length - 2, 'Up from Import, scrolled away, goes to the row above');
+  window.dovahhubSetModules(null);
+  document.getElementById('selftest').hidden = false;
+  await wait(100);
+
   // DHUB-134: A on a dropdown opens its list on the current choice. Up and Down move in the list and change nothing; A
   // chooses (one change, the highlight back on the dropdown); B closes it with nothing changed. A closed dropdown is
   // never changed by the D-pad, and Down moves on from it.

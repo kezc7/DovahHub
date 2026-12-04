@@ -282,6 +282,8 @@
           <button type="button" data-group="people" class="hearth-route-tab" data-route="companions" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-companions"/></svg><span><span data-i18n="s_759f9cdcb417">Companions</span></span></button>
           <button type="button" data-group="people" class="hearth-route-tab" data-route="relationships" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-relationships"/></svg><span><span data-i18n="s_229981dd1dc4">Relationships</span></span></button>
           <button type="button" data-group="people" class="hearth-route-tab" data-route="family" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-people"/></svg><span><span data-i18n="s_4efb6cb7c018">Family</span></span></button>
+          <!-- DHUB-204: Arms, beside Family, only when a module (DovahHeraldry) offers the "familyGallery" section; modules.js shows it. -->
+          <button type="button" data-group="people" class="hearth-route-tab" data-route="arms" role="tab" aria-selected="false" id="arms-tab" hidden><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#loc-shield"/></svg><span><span data-i18n="s_047072f53ca8">Arms</span></span></button>
           <button type="button" data-group="character" class="hearth-route-tab" data-route="character" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#nav-character"/></svg><span><span data-i18n="s_ee9946c82d4a">Character</span></span></button>
           <button type="button" data-group="character" class="hearth-route-tab" data-route="stats" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#st-level"/></svg><span><span data-i18n="s_be763e9aba2a">Stats</span></span></button>
           <button type="button" data-group="character" class="hearth-route-tab" data-route="milestones" role="tab" aria-selected="false"><svg class="hearth-route-tab__icon" aria-hidden="true"><use href="#ui-star"/></svg><span><span data-i18n="s_e7bdefe8f85d">Milestones</span></span></button>
@@ -1952,6 +1954,18 @@
           </aside>
         </div>
       </section>
+      <!-- =============================== ARMS ================================== -->
+      <!-- DHUB-204: Everyone's arms on a page of its own; the gallery (#family-gallery) is moved in here while the tab shows. -->
+      <section class="hearth-route" data-route-panel="arms" aria-label="Arms" data-i18n-aria-label="s_047072f53ca8" hidden>
+        <div class="hearth-workspace wf-arms-workspace">
+          <section class="hearth-panel wf-arms-main" id="arms-main" aria-label="Arms" data-i18n-aria-label="s_047072f53ca8">
+            <div class="hearth-panel-toolbar">
+              <div><h2><span data-i18n="s_047072f53ca8">Arms</span></h2></div>
+            </div>
+            <p class="wf-family-message wf-arms-empty" id="arms-empty"><span data-i18n="s_76216f7884fd">Nothing here</span></p>
+          </section>
+        </div>
+      </section>
       <!-- =============================== FAMILY ================================ -->
       <section class="hearth-route" data-route-panel="family" aria-label="DovahHub family" data-i18n-aria-label="s_5594633bd75b" hidden>
         <div class="hearth-workspace wf-family-workspace">
@@ -1961,7 +1975,8 @@
               <div class="hearth-toolbar-side"><button type="button" class="hearth-proof-button" id="family-add"><span data-i18n="s_338662f7a3f2">Add family member</span></button><button type="button" class="hearth-proof-button" id="family-refresh"><span data-i18n="s_56e3badc4e6c">Refresh</span></button></div>
             </div>
             <div class="wf-family-tree" id="family-tree" data-pad-grid></div>
-            <!-- DHUB-110: other mods' gallery under the tree (DovahHeraldry's arms of everyone else given arms). -->
+            <!-- DHUB-110: other mods' gallery under the tree (DovahHeraldry's arms of everyone else given arms).
+                 DHUB-204: when a module offers it, modules.js moves it to the Arms tab and the tree has the page to itself. -->
             <div class="wf-module-sections wf-family-gallery" id="family-gallery" data-module-sections="familyGallery" hidden></div>
             <p class="wf-family-message" id="family-message" role="status" aria-live="polite"></p>
           </section>
@@ -4048,6 +4063,7 @@
           // The Wardrobe tab's try-on view.
           if (route === 'wardrobe') enterWardrobeTab();
           if (route === 'family' && typeof window.dovahhubFamilyEnter === 'function') window.dovahhubFamilyEnter();
+          if (route === 'arms' && typeof window.dovahhubArmsEnter === 'function') window.dovahhubArmsEnter();
           // The Museum tab reads Legacy's lists when it opens.
           if (route === 'museum') enterMuseumTab();
           if (route === 'stats' && typeof window.dovahhubGetStats === 'function') window.dovahhubGetStats('');
@@ -11211,12 +11227,31 @@
         if (inRow.length) pick = inRow.reduce(function (a, b) { return across(b) < across(a) ? b : a; });
       }
       if (pick) { moveHighlight(pick.element); return true; }
-      // Nothing that way: Up from the first row goes to the page's tab; the rest stay.
+      // Nothing that way: Up from the first row goes to the page's tab; Down scrolls on to what's left below (DHUB-203);
+      // Left and Right stay.
       if (direction === 'up') {
         const tab = document.querySelector('.hearth-route-tab.is-active');
         if (tab) moveHighlight(tab);
+      } else if (direction === 'down') {
+        scrollPastLast(current);
       }
       return true;
+    }
+
+    // DHUB-203: Down with no control below used to do nothing, and the pad only scrolls a page to show the highlighted
+    // control, so anything under a page's last control could never be read with the pad: on Settings, with the Station
+    // test's tab not installed, Import older wardrobe and rank choices is the last control and the Diagnostics list sat
+    // below it out of reach. Now each such Down scrolls the page on by most of a screenful, until its end; the highlight
+    // stays where it is.
+    function scrollPastLast(current) {
+      for (let e = current.parentElement; e && e !== document.body; e = e.parentElement) {
+        const overflow = getComputedStyle(e).overflowY;
+        if ((overflow === 'auto' || overflow === 'scroll') && e.scrollTop + e.clientHeight < e.scrollHeight - 1) {
+          e.scrollBy({ top: Math.max(40, Math.round(e.clientHeight * 0.6)) });
+          return true;
+        }
+      }
+      return false;
     }
 
     function navigateWithinPage(direction) {
@@ -11300,11 +11335,14 @@
         moveHighlight(target);
         return true;
       }
-      // Nothing that way: Up leaves the page for its own tab; the rest stay.
+      // Nothing that way: Up leaves the page for its own tab; Down scrolls on to what's left below (DHUB-203); the rest
+      // stay.
       if (container !== question && direction === 'up' && !document.documentElement.classList.contains('is-station') &&
           !document.documentElement.classList.contains('is-container')) {
         const tab = document.querySelector('.hearth-route-tab.is-active');
         if (tab) moveHighlight(tab);
+      } else if (container !== question && direction === 'down') {
+        scrollPastLast(current);
       }
       return true;
     }

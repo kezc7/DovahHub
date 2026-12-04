@@ -18,11 +18,18 @@ assert(/auto armsKey = ExtractJsonStringField\(a_payload, "key"\);\s*if \(!Dovah
 assert(main.includes('window.dovahhubFamilyGalleryRefresh && window.dovahhubFamilyGalleryRefresh();'), 'kMsgArmsChanged asks for the gallery again');
 // The page.
 assert(page.includes('<div class="wf-module-sections wf-family-gallery" id="family-gallery" data-module-sections="familyGallery" hidden></div>'), 'a block under the tree');
-assert(family.includes("window.dovahhubFamilyEnter = function () { call('dovahhubFamilyGet'); askGallery(); };") && family.includes('if (route && !route.hidden) askGallery();'), 'asked when the page opens, and when arms change while it shows');
+assert(family.includes("window.dovahhubFamilyEnter = function () { call('dovahhubFamilyGet'); if (galleryPage() === route) askGallery(); };") &&
+       family.includes('window.dovahhubArmsEnter = function () { if (galleryPage() !== route) askGallery(); };') &&
+       family.includes('const page = galleryPage(); if (page && !page.hidden) askGallery();'), 'asked when the page holding it opens, and when arms change while it shows');
+// DHUB-204: the People > Arms tab, shown and given the gallery only when a module offers "familyGallery".
+assert(page.includes('data-route="arms" role="tab" aria-selected="false" id="arms-tab" hidden>') && page.includes('<section class="hearth-panel wf-arms-main" id="arms-main"'), 'an Arms tab and page, hidden by default');
+assert(page.includes("if (route === 'arms' && typeof window.dovahhubArmsEnter === 'function') window.dovahhubArmsEnter();"), 'opening Arms asks for the gallery');
+assert(/function placeFamilyGallery\(\) \{[\s\S]{0,700}entry\.info\.sections && entry\.info\.sections\.familyGallery/.test(modules) &&
+       /renderSettings\(\);\s*placeFamilyGallery\(\);/.test(modules), 'placed when the registered modules arrive, by whether one offers "familyGallery"');
 assert(modules.includes("entry.api.call('sectionAction', { tab: String(tab), actor: shield.key, action: String(shield.action) })"), 'a press: sectionAction with the shield\'s key');
 assert(modules.includes('if (window.dovahhubShowArms) window.dovahhubShowArms(arms, shield.key);') && /byKey \? \{ token: token, player: false, refId: 0, key: key, view: 'shield' \}/.test(heraldry), 'pictures from GetArmsSvg by key');
 // Appended: the constant after every older one, documented with it.
 const at = api.indexOf('inline constexpr std::uint32_t kHostWithFamilyGallery = 9900;');
 assert(at > api.indexOf('inline constexpr std::uint32_t kHostWithAtlas = 9900;') && api.indexOf('kHostWithAtlas = 9900;') > 0, 'kHostWithFamilyGallery appended after kHostWithAtlas');
 assert(api.slice(api.indexOf('kHostWithAtlas = 9900;'), at).includes('{"tab":"familyGallery","language":"en"}'), 'documented with the constant');
-console.log('PASS family gallery: "familyGallery" asked with no actor on the game thread, shields cleaned, pictures by key, presses as sectionAction, asked again on kMsgArmsChanged, appended to the header');
+console.log('PASS family gallery: "familyGallery" asked with no actor on the game thread, on the Arms tab when offered (DHUB-204), shields cleaned, pictures by key, presses as sectionAction, asked again on kMsgArmsChanged, appended to the header');
