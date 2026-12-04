@@ -1,3 +1,10 @@
+# 0.99.34-beta
+Release candidate. Everything in 0.99.33-beta, and three fixes from the in-game test pass:
+- With a controller, D-pad Down in Settings no longer stops at "Import older wardrobe and rank choices". When there is nothing more to pick below, Down now scrolls the page on, so the Diagnostics list underneath can be read to the end. This works the same on every page.
+- With DovahHeraldry installed, "Everyone's arms" now has its own People tab, Arms, beside Family, and the Family tab shows only the tree. Without DovahHeraldry, nothing changes.
+- The Family header now says "1 spouse" and "1 child", with the right singular or plural in every language, instead of "0 spouses · 1 children".
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.33-beta
 Release candidate. Everything in 0.99.32-beta, and the next step in splitting DovahHub's code into smaller parts. Nothing should look or play differently:
 - The Inventory tab's list and the Magic tab are now their own parts of the plugin, unchanged.
