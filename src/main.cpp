@@ -46,6 +46,7 @@ using DovahHub::Ui;
 #include "IconKey.h"
 #include "OStimInterface.h"
 #include "RuntimeCompatibility.h"
+#include "RuntimeGate.h"
 #include "VanillaStats.h"
 #include "WebAccess.h"
 #include "ModuleHost.h"
@@ -696,15 +697,30 @@ SKSE_EXPORT bool SKSEPlugin_Query(SKSE::QueryInterface*, SKSE::PluginInfo* a_plu
 extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_skse)
 {
     REL::Module::reset();
+    if (!a_skse) return false;
 
     // SKSE::Init starts DovahHub.log afresh, so keep the last session's log beside it first.
-    if (const auto directory = SKSE::log::log_directory()) {
+    // (log_directory reads no game address: the Documents folder and the game's folder name only.)
+    const auto directory = SKSE::log::log_directory();
+    if (directory) {
         std::error_code error;
         const auto current = *directory / "DovahHub.log";
         if (std::filesystem::exists(current, error)) {
             std::filesystem::copy_file(current, *directory / "DovahHub.previous.log",
                                        std::filesystem::copy_options::overwrite_existing, error);
         }
+    }
+
+    // DHUB-205: before SKSE::Init and before any game address is read. SKSE's own runtime version needs no address
+    // library. On a game version DovahHub isn't built for, one line in DovahHub.log and no load; the game goes on.
+    if (const auto game = a_skse->RuntimeVersion(); !DovahHub::RuntimeGate::Supported(game.major(), game.minor(), game.patch())) {
+        if (directory) {
+            std::error_code error;
+            std::filesystem::create_directories(*directory, error);
+            std::ofstream log(*directory / "DovahHub.log", std::ios::trunc);
+            log << DovahHub::RuntimeGate::UnsupportedLine(game.major(), game.minor(), game.patch(), game.build()) << '\n';
+        }
+        return false;
     }
 
     SKSE::Init(a_skse);

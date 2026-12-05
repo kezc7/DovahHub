@@ -227,6 +227,7 @@ local native_tests = {
     { 'now-sections' },
     { 'page-loads' },
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
+    { 'runtime-gate' },
     { 'people-roles' },
     { 'person-place' },
     { 'pump-hook-site' },

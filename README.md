@@ -41,7 +41,8 @@ while the game runs; the 3D views stay in the game.
 
 ## Requirements
 
-- Skyrim Special Edition 1.6.1170
+- Skyrim Special Edition / Anniversary Edition 1.6.1170 only. 1.7.104 and other versions aren't supported: on them
+  DovahHub writes one line to DovahHub.log and stays off.
 - [SKSE](https://skse.silverlock.org/)
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
 - [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 1.9.3 or later (preferred: it's what I play and test

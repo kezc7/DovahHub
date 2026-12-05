@@ -315,7 +315,8 @@ function cppStrings(source) {
   });
   return out;
 }
-const nativeFiles = fs.readdirSync(path.join(root, 'src')).filter(f => /\.(?:cpp|h)$/.test(f));
+// DHUB-205: RuntimeGate.h's line goes only to DovahHub.log, before SKSE::Init, on a game version DovahHub won't run on.
+const nativeFiles = fs.readdirSync(path.join(root, 'src')).filter(f => /\.(?:cpp|h)$/.test(f) && f !== 'RuntimeGate.h');
 for (const f of nativeFiles) {
   for (const s of cppStrings(read('src/' + f))) {
     // Words joined to other text with + are part of a sentence being built, however short (" reached ").
