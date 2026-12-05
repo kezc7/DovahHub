@@ -11,6 +11,7 @@
   let state = { available: false };
   let seen = 0;
   let confirmAction = null;
+  let confirmSave = 0;  // DHUB-208: the save the confirm sheet was opened for
 
   if (document.documentElement.classList.contains('is-web') && tab) tab.hidden = false;
 
@@ -125,21 +126,24 @@
     });
     old.forEach(function (node) { node.remove(); });
   }
-  function run(action, confirmed) {
+  function currentSave() { return typeof state.save === 'number' ? state.save : 0; }
+  function run(action, confirmed, forSave) {
     if (typeof window.dovahhubRemoteAction !== 'function') return;
-    // DHUB-199: with the save this page shows, so native can refuse a tap meant for the last save.
-    const save = typeof state.save === 'number' ? state.save : 0;
+    // DHUB-199: with the save this page shows, so native can refuse a tap meant for the last save. DHUB-208: a confirmed
+    // one goes with the save its sheet was opened for, never a later one.
+    const save = typeof forSave === 'number' ? forSave : currentSave();
     window.dovahhubRemoteAction(JSON.stringify({ id: action.id, confirmed: !!confirmed, save: save }));
     notice(P('Sent: {0}. It runs when the game allows it.', [action.title]), true);
   }
   function ask(action) {
     confirmAction = action;
+    confirmSave = currentSave();
     DovahHubI18n.setText($('now-confirm-title'), P('{0}?', [action.title]));
     DovahHubI18n.setText($('now-confirm-text'), action.confirmText || P('This can’t be undone from here.'));
     DovahHubI18n.setText($('now-confirm-yes'), action.title);
     $('now-confirm').hidden = false;
   }
-  $('now-confirm-yes').addEventListener('click', function () { $('now-confirm').hidden = true; if (confirmAction) run(confirmAction, true); confirmAction = null; });
+  $('now-confirm-yes').addEventListener('click', function () { $('now-confirm').hidden = true; if (confirmAction) run(confirmAction, true, confirmSave); confirmAction = null; });
   $('now-confirm-no').addEventListener('click', function () { $('now-confirm').hidden = true; confirmAction = null; });
   let noticeTimer = 0;
   function notice(text, ok) {
@@ -189,6 +193,12 @@
         if (patch[key] === null) delete state[key];
         else state[key] = patch[key];
       });
+      // DHUB-208: a snapshot or patch from another save (a phone reconnecting after a save switch sends a full one with
+      // no "not available" first) closes a confirm sheet opened for the last save; nothing is sent.
+      if (confirmAction && currentSave() !== confirmSave) {
+        confirmAction = null;
+        $('now-confirm').hidden = true;
+      }
     }
     seen = Date.now();
     render();

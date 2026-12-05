@@ -96,6 +96,29 @@ module.exports = async function () {
   window.dovahhubNow({ available: true, place: 'Solitude' }, false);
   verify(!document.getElementById('now-grid').hidden && document.getElementById('now-place').textContent === 'Solitude', 'the next save can display its data');
   verify(!document.getElementById('now-followers').textContent.includes('Lydia') && !document.querySelector('#now-actions button'), 'the next save starts without the previous followers and actions');
+  // DHUB-208: a phone reconnecting after a save switch gets a full snapshot of the new save with no "not available"
+  // first. A confirm sheet opened on the last save closes and sends nothing; one opened on the new save sends its save.
+  const dump = () => Array.from(document.querySelectorAll('#now-actions button')).find(b => /Dump all/.test(b.textContent));
+  const sheet = document.getElementById('now-confirm');
+  window.dovahhubNow({ available: true, save: 5, place: 'Whiterun', canAct: true, actions: originalActions }, true);
+  await wait(20);
+  dump().click();
+  verify(!sheet.hidden, 'DHUB-208: a confirm sheet open on save 5');
+  window.dovahhubNow({ health: [70, 240] }, false);
+  verify(!sheet.hidden, 'a patch with no save keeps it open');
+  const before208 = sent.length;
+  window.dovahhubNow({ available: true, save: 6, place: 'Markarth', canAct: true, actions: originalActions }, true);
+  await wait(20);
+  verify(sheet.hidden, 'a full snapshot for save 6 closes the sheet opened on save 5');
+  document.getElementById('now-confirm-yes').click();
+  verify(sent.length === before208, 'and nothing is sent for it');
+  dump().click();
+  verify(!sheet.hidden, 'a fresh sheet on save 6');
+  document.getElementById('now-confirm-yes').click();
+  verify(sent.length === before208 + 1 && sent[sent.length - 1].id === 'works.dumpAll' && sent[sent.length - 1].confirmed === true && sent[sent.length - 1].save === 6, 'sends with save 6: ' + JSON.stringify(sent[sent.length - 1]));
+  dump().click();
+  window.dovahhubNow({ save: 7 }, false);
+  verify(sheet.hidden, 'a patch carrying another save closes it too');
   tab.hidden = true;
   return checks;
 };

@@ -50,8 +50,10 @@ assert(host.includes('g_api.SetRemote = &Guarded<&ApiSetRemote>::Call;') && host
 // DHUB-199 review: a quick action carries the save the phone's Now page showed, and one for another save is refused.
 {
   const nowNative = read('src/NowImpl.cpp'), nowPage = read('web/now.js'), remote = read('src/hub/Remote.inc');
+  // DHUB-208: a confirmed tap goes with the save its sheet was opened for.
+  assert(nowPage.includes("function currentSave() { return typeof state.save === 'number' ? state.save : 0; }") && nowPage.includes('run(confirmAction, true, confirmSave)'), 'DHUB-208: a confirmed tap carries its own save');
   assert(nowNative.includes('Json snapshot = { { "available", true }, { "save", DovahHub::SaveLifecycle::Lifecycle().Epoch().load() } };'), 'the Now snapshot names its save');
-  assert(/const save = typeof state\.save === 'number' \? state\.save : 0;\s*window\.dovahhubRemoteAction\(JSON\.stringify\(\{ id: action\.id, confirmed: !!confirmed, save: save \}\)\);/.test(nowPage), 'a tap sends it back');
+  assert(/const save = typeof forSave === 'number' \? forSave : currentSave\(\);\s*window\.dovahhubRemoteAction\(JSON\.stringify\(\{ id: action\.id, confirmed: !!confirmed, save: save \}\)\);/.test(nowPage), 'a tap sends it back');
   assert(/const auto shown = DovahHub::JsonRead::Value\(request, "save", std::uint64_t\{ 0 \}\);[\s\S]{0,200}if \(!SameSave\(generation\) \|\| \(shown != 0 && shown != generation\) \|\| !g_saveReady\.load\(\)\)/.test(remote), 'a tap for another save is refused');
 }
 console.log('PASS remote actions: one queue drained only when the game allows, dropped after 5 s with why; the relay passes only listed reads and actions from phones');
