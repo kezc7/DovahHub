@@ -127,6 +127,20 @@ namespace DovahHub::SaveLifecycle
             };
         }
 
+        // DHUB-206: as ForSave, but work that finds another save begun runs a_stale instead, so a caller waiting on an
+        // answer gets one. The epoch is read when this is called (when the request arrives), on the same counter the
+        // PreLoad, Revert and NewGame steps bump, so a load in between always counts as a change.
+        std::function<void()> ForSaveOr(std::function<void()> a_work, std::function<void()> a_stale)
+        {
+            return [this, epoch = epoch_.load(), work = std::move(a_work), stale = std::move(a_stale)]() {
+                if (epoch_.load() == epoch) {
+                    if (work) work();
+                } else if (stale) {
+                    stale();
+                }
+            };
+        }
+
     private:
         mutable std::mutex mutex_;
         std::vector<Step> steps_;

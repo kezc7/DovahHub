@@ -35,7 +35,7 @@ assert(drop.includes('Tell(false, message);') && drop.includes('if (a_job.drop) 
 assert(main.includes('}, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration });'), 'a device\'s core call that changes something goes through the queue');
 assert(/if \(!caller\.local && !kBrowserReads\.contains\(name\) && hooks\.remoteCall\)/.test(web), 'this PC\'s browser and reads go straight through');
 // The module relay from a phone.
-const gate = host.slice(host.indexOf('if (text("origin") == "remote") {'), host.indexOf('Later([token, module, request, sent]() {'));
+const gate = host.slice(host.indexOf('if (text("origin") == "remote") {'), host.indexOf('Later(DovahHub::SaveLifecycle::Lifecycle().ForSaveOr([token, module, request, sent]() {'));
 assert(gate.includes('Modules::JudgeRemote(found->remote, request)') && gate.includes('UiText::Ui("Not allowed from a phone or tablet.")'), 'only listed requests reach the module');
 assert(gate.includes('if (!mayAct) return refuse(') && gate.includes('if (listed->confirm && !DovahHub::JsonRead::Value(values, "confirmed", false))'), 'actions need the device\'s Actions on, and a confirm tap when listed so');
 assert(gate.includes('Core::RemoteEnqueue(generation, title, device,'), 'and wait in the queue');

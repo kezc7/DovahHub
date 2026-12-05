@@ -59,6 +59,25 @@ int main()
     fresh();
     CHECK(done == 2);
 
+    // DHUB-206: ForSaveOr: the work for the same save; the refusal, and not the work, once another save has begun
+    // (a load bumps the epoch twice, PreLoad then Revert; both count).
+    int worked = 0, refused = 0;
+    auto same = r.ForSaveOr([&worked]() { ++worked; }, [&refused]() { ++refused; });
+    same();
+    CHECK(worked == 1 && refused == 0);
+    auto queued = r.ForSaveOr([&worked]() { ++worked; }, [&refused]() { ++refused; });
+    ++r.Epoch();  // PreLoad
+    ++r.Epoch();  // Revert
+    queued();
+    CHECK(worked == 1 && refused == 1);
+    auto after = r.ForSaveOr([&worked]() { ++worked; }, [&refused]() { ++refused; });
+    after();
+    CHECK(worked == 2 && refused == 1);
+    auto noStale = r.ForSaveOr([&worked]() { ++worked; }, nullptr);
+    ++r.Epoch();
+    noStale();
+    CHECK(worked == 2);
+
     // The shared registry is one object.
     CHECK(&Lifecycle() == &Lifecycle());
 

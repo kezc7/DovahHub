@@ -13,7 +13,14 @@ assert(main.includes('{ "dovahhubModuleCall", DovahHub::ModuleHost::OnModuleCall
 assert(host.includes('window.dovahhubModuleReply(') && host.includes('window.dovahhubModulePush(') && host.includes('window.dovahhubModuleFilesLoaded('));
 assert(host.includes('{ "error", "no such module" }') && host.includes('{ "error", "unknown request" }'));
 // The relay and pushes go through the task queue; game-thread calls refuse other threads.
-assert(host.includes('Later([token, module, request, sent]()'));
+assert(host.includes('Later(DovahHub::SaveLifecycle::Lifecycle().ForSaveOr([token, module, request, sent]()'));
+// DHUB-206: a page call queued before a load is refused after it (the token answered, onRequest not called); the
+// epoch is read on arrival from the counter the load bumps. No "save ready" test, so the main menu still works.
+{
+  const job = host.slice(host.indexOf('Later(DovahHub::SaveLifecycle::Lifecycle().ForSaveOr([token, module, request, sent]()'), host.indexOf('void OnKeyOwner('));
+  assert(/\}, \[token, module, request\]\(\) \{\s*logger::info\("DovahHub: module \{\} request \{\} refused: the save changed before it ran", module, request\);\s*Core::RunScript\("window\.dovahhubModuleReply && window\.dovahhubModuleReply\(" \+ Dump\(token\) \+ "," \+\s*Dump\(Json\{ \{ "error", "the save changed" \}, \{ "refused", true \} \}\) \+ "\);"\);\s*\}\)\);/.test(job), 'DHUB-206: refused with the token answered');
+  assert(!job.includes('g_saveReady') && !job.includes('SaveReady'), 'DHUB-206: not refused just because no save is loaded');
+}
 assert(host.includes('bool GameThreadOnly(const char* a_call)') && main.includes('DovahHub::ModuleHost::MarkGameThread();'));
 // Open and close, the active tab, and when the page exists.
 assert(main.includes('g_isOpen = true;\n            DovahHub::ModuleHost::SetOpen(true);') || main.includes('g_isOpen = true;\r\n            DovahHub::ModuleHost::SetOpen(true);'));

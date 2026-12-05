@@ -11,6 +11,7 @@
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
+#include "SaveLifecycle.h"
 #include "WorkQueue.h"
 
 #include <algorithm>
@@ -1292,7 +1293,10 @@ namespace DovahHub::ModuleHost
                 return;
             }
         }
-        Later([token, module, request, sent]() {
+        // DHUB-206: for the save that was in when the call arrived. The UI host keeps delivering page calls while a load
+        // holds the game thread, so one queued just before the load could run after it, in the new save; it is refused
+        // instead (the page's token is answered). No save loaded is fine: settings and sectionAction work at the menu.
+        Later(DovahHub::SaveLifecycle::Lifecycle().ForSaveOr([token, module, request, sent]() {
             // DovahHub's language goes with every "settings" request, so a module can follow it. Read here
             // on the game thread, after a language change the page sent before this call.
             auto payload = sent;
@@ -1328,7 +1332,11 @@ namespace DovahHub::ModuleHost
                 }
             }
             Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(reply) + ");");
-        });
+        }, [token, module, request]() {
+            logger::info("DovahHub: module {} request {} refused: the save changed before it ran", module, request);
+            Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," +
+                            Dump(Json{ { "error", "the save changed" }, { "refused", true } }) + ");");
+        }));
     }
 
     void OnKeyOwner(const char* a_payload)
