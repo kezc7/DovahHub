@@ -285,8 +285,14 @@
                     // written down, so Restore couldn't give it back. One already moved isn't moved again.
                     auto& books = g_wardrobe.moved[person];
                     if (std::any_of(books.begin(), books.end(), [&](const DovahHub::WardrobeRules::Moved& a_had) { return a_had.Same(piece); })) break;
+                    // DHUB-209: booked only once it is with them; a move that didn't land leaves the books as they were.
+                    const auto before = WardrobeCountOf(actor, copy.object);
                     player->RemoveItem(copy.object, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, copy.extra, actor);
-                    DovahHub::WardrobeRules::AddMoved(books, piece);
+                    const bool landed = DovahHub::WardrobeRules::Landed(before, WardrobeCountOf(actor, copy.object)) && WardrobeFindMoved(actor, piece);
+                    if (!DovahHub::WardrobeRules::BookIfLanded(books, piece, landed)) {
+                        logger::warn("DovahHub: wardrobe: the player's {} didn't reach {}; not booked", piece.name, person);
+                        break;
+                    }
                     logger::info("DovahHub: wardrobe: the player's {} moved to {} ({})", piece.name, person, piece.enchant.empty() ? "not enchanted" : piece.enchant);
                     ++moved;
                     break;
@@ -323,24 +329,34 @@
             g_wardrobe.situations.erase(person);
             g_wardrobe.random.erase(person);
             g_wardrobeRolls.erase(actor->GetFormID());
-            int back = 0, left = 0;
+            int back = 0, left = 0, stuck = 0;
             if (const auto books = g_wardrobe.moved.find(person); books != g_wardrobe.moved.end()) {
-                for (const auto& piece : books->second) {
-                    const auto copy = giveBack ? WardrobeFindMoved(actor, piece) : std::nullopt;
-                    if (copy) {
-                        actor->RemoveItem(copy->object, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, copy->extra, player);
-                        ++back;
-                    } else {
+                using DovahHub::WardrobeRules::GiveBack;
+                // DHUB-209: an entry whose return didn't land stays on the books (they still have the piece); the rest go.
+                // Without giveBack the pieces are theirs now, and the books empty.
+                DovahHub::WardrobeRules::GiveBackMoved(books->second, [&](const DovahHub::WardrobeRules::Moved& a_piece) {
+                    const auto copy = giveBack ? WardrobeFindMoved(actor, a_piece) : std::nullopt;
+                    if (!copy) {
                         ++left;
+                        return GiveBack::Gone;
                     }
-                }
-                g_wardrobe.moved.erase(books);
+                    const auto before = WardrobeCountOf(player, copy->object);
+                    actor->RemoveItem(copy->object, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, copy->extra, player);
+                    if (!DovahHub::WardrobeRules::Landed(before, WardrobeCountOf(player, copy->object))) {
+                        logger::warn("DovahHub: wardrobe: the player's {} didn't come back from {}; kept on the books", a_piece.name, person);
+                        ++stuck;
+                        return GiveBack::Failed;
+                    }
+                    ++back;
+                    return GiveBack::Returned;
+                });
+                if (books->second.empty()) g_wardrobe.moved.erase(books);
             }
             SaveWardrobe();
             const bool ok = WardrobeApplyAssigned(actor, true);
             NotifyWhenDressed(actor->GetHandle());
             const char* name = actor->GetDisplayFullName();
-            logger::info("DovahHub: wardrobe: {} back in their own clothes; {} moved piece(s) given back, {} left with them", person, back, left);
+            logger::info("DovahHub: wardrobe: {} back in their own clothes; {} moved piece(s) given back, {} left with them, {} didn't come back", person, back, left, stuck);
             SendWardrobeState();
             SendWardrobeResult(ok, back > 0 ? Ui("{0} is back in their own clothes, and you have your {1} pieces back.", name ? name : "They", back)
                                    : left > 0 ? Ui("{0} is back in their own clothes and keeps your {1} pieces.", name ? name : "They", left)

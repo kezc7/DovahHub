@@ -227,6 +227,24 @@ int main()
     CHECK(plan.wear.size() == 1 && plan.wear[0].Same(boots) && plan.make.empty());
     CHECK(RemoveMoved(books, boots) && !RemoveMoved(books, boots) && books.size() == 1);
     CHECK(RemoveMoved(books, Moved{ "Skyrim.esm|0x12E49", "", 1100, "" }) && books.empty());
+    // DHUB-209: a move is booked only once it landed; Restore keeps the entries whose return didn't land.
+    CHECK(Landed(0, 1) && Landed(2, 3) && !Landed(1, 1) && !Landed(2, 1));
+    std::vector<Moved> ledger;
+    CHECK(!BookIfLanded(ledger, cuirass, Landed(1, 1)) && ledger.empty());  // the move failed: no entry
+    CHECK(BookIfLanded(ledger, cuirass, Landed(1, 2)) && ledger.size() == 1);
+    CHECK(!BookIfLanded(ledger, cuirass, true) && ledger.size() == 1);      // already booked
+    CHECK(BookIfLanded(ledger, boots, true) && BookIfLanded(ledger, boots2, true) && ledger.size() == 3);
+    int tries = 0;
+    GiveBackMoved(ledger, [&](const Moved& a_piece) {
+        ++tries;
+        if (a_piece.Same(cuirass)) return GiveBack::Returned;
+        if (a_piece.Same(boots)) return GiveBack::Failed;  // the return didn't land
+        return GiveBack::Gone;                              // they no longer have it
+    });
+    CHECK(tries == 3 && ledger.size() == 1 && ledger[0].Same(boots));
+    GiveBackMoved(ledger, [](const Moved&) { return GiveBack::Returned; });
+    CHECK(ledger.empty());
+
     // What may be offered for moving.
     CHECK(CanOffer(false, false, false, true));
     CHECK(!CanOffer(true, false, false, false));   // quest items never

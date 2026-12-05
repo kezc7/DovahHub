@@ -337,6 +337,31 @@ namespace DovahHub::WardrobeRules
         return false;
     }
 
+    // DHUB-209: a move or a give-back landed when the one receiving it holds one more of the record than before.
+    // RemoveItem to another container can fail without a word (a full or refused container, an item scripts hold
+    // back), so the books record only what arrived.
+    inline bool Landed(std::int32_t a_before, std::int32_t a_after) { return a_after > a_before; }
+
+    // DHUB-209: a moved piece booked only once it reached them.
+    inline bool BookIfLanded(std::vector<Moved>& a_books, const Moved& a_piece, bool a_landed)
+    {
+        return a_landed && AddMoved(a_books, a_piece);
+    }
+
+    // DHUB-209: Restore's give-back, piece by piece. a_give(piece) tries to hand it back and says how it went. A piece
+    // that came back, or that they no longer have (taken back, sold: as the dress pass drops it), leaves the books;
+    // one whose return didn't land stays on them, so a later Restore can try again.
+    enum class GiveBack { Returned, Gone, Failed };
+    template <class Give>
+    void GiveBackMoved(std::vector<Moved>& a_books, Give a_give)
+    {
+        std::vector<Moved> kept;
+        for (const auto& piece : a_books) {
+            if (a_give(piece) == GiveBack::Failed) kept.push_back(piece);
+        }
+        a_books = std::move(kept);
+    }
+
     // May this piece of the player's be offered for moving? Never a quest item; never a favourite while that guard
     // is on; never one the player is wearing (take it off first).
     inline bool CanOffer(bool a_quest, bool a_favourite, bool a_worn, bool a_keepFavourites)

@@ -607,6 +607,27 @@
         return copy;
     }
 
+    // DHUB-209: how many of a record someone holds: the record's base count in their container, plus what's been added
+    // or taken (as WardrobeCopiesOf counts them).
+    std::int32_t WardrobeCountOf(RE::Actor* a_actor, RE::TESBoundObject* a_object)
+    {
+        auto* changes = a_actor && a_object ? a_actor->GetInventoryChanges() : nullptr;
+        if (!changes) return 0;
+        std::int32_t count = 0;
+        if (auto* container = a_actor->GetContainer()) {
+            container->ForEachContainerObject([&](RE::ContainerObject& a_entry) {
+                if (a_entry.obj == a_object) count += a_entry.count;
+                return RE::BSContainer::ForEachResult::kContinue;
+            });
+        }
+        if (changes->entryList) {
+            for (auto* entry : *changes->entryList) {
+                if (entry && entry->object == a_object) count += entry->countDelta;
+            }
+        }
+        return count;
+    }
+
     std::vector<WardrobeCopy> WardrobeCopiesOf(RE::Actor* a_actor, RE::TESBoundObject* a_object)
     {
         std::vector<WardrobeCopy> out;
