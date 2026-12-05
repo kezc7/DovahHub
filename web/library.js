@@ -18,6 +18,9 @@ window.DovahHubPageLibrary = function (page) {
     const KEEPSAKE_KINDS = { letter: P('Letter'), poster: P('Poster') };
     const LIBRARY_PREVIEW_LENGTH = 1500;
     let latestLibrary = [];
+    // DHUB-207: the game's books, and every keepsake native sent; the shelf shows only those of registered add-ons.
+    let libraryBooks = [];
+    let libraryKeepsakes = [];
     let activeLibraryCategory = 'all';
     let librarySearchQuery = '';
     let selectedLibraryKey = null;
@@ -44,9 +47,11 @@ window.DovahHubPageLibrary = function (page) {
 
     function readSelectedLibraryBook() {
       const book = selectedLibraryBook();
-      // Another mod's keepsake opens on that mod's tab.
+      // Another mod's keepsake opens on that mod's tab. DHUB-207: if that mod has gone, say so.
       if (book && book.module) {
-        if (window.dovahhubOpenModuleEntry) window.dovahhubOpenModuleEntry(book.module, book.key);
+        if (!(window.dovahhubOpenModuleEntry && window.dovahhubOpenModuleEntry(book.module, book.key))) {
+          DovahHubI18n.setText(libraryText, DovahHubI18n.message("s_1aab9f182430"));
+        }
         return;
       }
       if (!book || typeof window.dovahhubLibraryAction !== 'function') return;
@@ -169,7 +174,7 @@ window.DovahHubPageLibrary = function (page) {
     window.dovahhubSetLibrary = function (payload) {
       const text = function (value) { return typeof value === 'string' ? value : ''; };
       const books = payload && Array.isArray(payload.books) ? payload.books : [];
-      latestLibrary = books.filter(function (b) {
+      libraryBooks = books.filter(function (b) {
         return b && typeof b.formId === 'string' && b.formId && typeof b.name === 'string' && b.name.length > 0;
       }).map(function (b) {
         return {
@@ -183,14 +188,31 @@ window.DovahHubPageLibrary = function (page) {
       });
       // Other mods' keepsakes, on their own shelf.
       const keepsakes = payload && Array.isArray(payload.keepsakes) ? payload.keepsakes : [];
-      keepsakes.forEach(function (k) {
-        if (!k || typeof k.module !== 'string' || typeof k.key !== 'string' || typeof k.title !== 'string' || !k.title) return;
-        latestLibrary.push({ formId: 'keepsake:' + k.module + ':' + k.key, name: k.title, category: 'Keepsakes', skill: '', module: k.module, key: k.key,
-          kind: text(k.kind), source: (window.dovahhubModuleTitle && window.dovahhubModuleTitle(k.module)) || k.module, museum: museumState(null) });
-      });
-      document.getElementById('library-keepsakes').hidden = !latestLibrary.some(function (b) { return b.module; });
-      renderLibraryList();
+      libraryKeepsakes = keepsakes.filter(function (k) {
+        return k && typeof k.module === 'string' && typeof k.key === 'string' && typeof k.title === 'string' && k.title;
+      }).map(function (k) { return { module: k.module, key: k.key, title: k.title, kind: text(k.kind) }; });
+      showLibraryShelves();
     };
+
+    // DHUB-207: a keepsake shows only while its add-on is registered (a player who removed one keeps its records in the
+    // co-save, and they come back with it); without any, the Keepsakes shelf stays hidden. Asked again whenever the
+    // registered add-ons change (modules.js).
+    function showLibraryShelves() {
+      latestLibrary = libraryBooks.slice();
+      libraryKeepsakes.forEach(function (k) {
+        const title = window.dovahhubModuleTitle ? window.dovahhubModuleTitle(k.module) : '';
+        if (!title) return;
+        latestLibrary.push({ formId: 'keepsake:' + k.module + ':' + k.key, name: k.title, category: 'Keepsakes', skill: '', module: k.module, key: k.key,
+          kind: k.kind, source: title, museum: museumState(null) });
+      });
+      const shelf = document.getElementById('library-keepsakes');
+      shelf.hidden = !latestLibrary.some(function (b) { return b.module; });
+      // The shelf gone while it was open: back to every book, as a click on All would.
+      const all = libraryRail.querySelector('.hearth-rail-item[data-category="all"]');
+      if (shelf.hidden && activeLibraryCategory === 'Keepsakes' && all) { all.click(); return; }
+      renderLibraryList();
+    }
+    window.dovahhubLibraryModulesChanged = showLibraryShelves;
 
     // The selection, for the Museum tab and the page's "remember where I was", which read it and put it back.
     const librarySelection = {

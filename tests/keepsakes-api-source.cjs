@@ -35,7 +35,7 @@ assert(!/Clone\(|LoadPerson|PortraitRequest/.test(portrait), 'never renders or c
 // Library: kept per save, shown on the Keepsakes shelf, opened on the module's tab.
 assert(main.includes("constexpr std::uint32_t kModuleLibraryRecord = 'MLIB';") && main.includes('SaveModuleLibrary(a_intfc);') && main.includes('LoadModuleLibrary(a_intfc, version);'));
 assert(main.includes('script += ",\\"keepsakes\\":"'), 'sent with the Library');
-assert(page.includes("category: 'Keepsakes'") && page.includes('if (window.dovahhubOpenModuleEntry) window.dovahhubOpenModuleEntry(book.module, book.key);'));
+assert(page.includes("category: 'Keepsakes'") && page.includes('if (!(window.dovahhubOpenModuleEntry && window.dovahhubOpenModuleEntry(book.module, book.key))) {'));
 assert(modules.includes("entry.api.call('libraryOpen', { key: String(key), language: DovahHubI18n.getLanguage() });"));
 assert(page.includes('data-module-sections="people"') && page.includes("window.dovahhubModuleSectionsFor('people', person && person.refId > 0 ? { refId: person.refId } : null);"));
 console.log('PASS keepsakes API: reads appended in the agreed order behind HasKeepsakes, game thread, API keys, saved pictures only, Library shelf and People section');

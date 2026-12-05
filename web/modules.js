@@ -516,6 +516,7 @@
     modules.forEach(function (entry, id) { if (!seen.has(id)) removeEntry(entry); });
     renderSettings();
     placeFamilyGallery();
+    if (window.dovahhubLibraryModulesChanged) window.dovahhubLibraryModulesChanged();  // DHUB-207
     if (typeof applyNavGroup === 'function') applyNavGroup();
     if (pendingRoute) window.dovahhubShowTab(pendingRoute);
   };
