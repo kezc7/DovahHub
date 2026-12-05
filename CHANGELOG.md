@@ -1,3 +1,12 @@
+# 0.99.35-beta
+Release candidate. Everything in 0.99.34-beta, and five fixes from the pre-release code review:
+- DovahHub runs on Skyrim SE/AE 1.6.1170 only. On any other game version, Steam's 1.7.104 included, it now writes one line to DovahHub.log and stays off, instead of possibly closing the game at start.
+- A call from another mod's tab that was still waiting when a save loaded is now turned down, instead of running in the save that just loaded.
+- The Library no longer shows a Keepsakes shelf for an add-on that has been removed. Its entries are kept and come back if the add-on is installed again.
+- On a phone or tablet, a quick action's confirm prompt now closes if the game moves to another save, and a confirmed action always goes with the save it was asked on.
+- The Wardrobe only records one of your pieces as moved to a follower once it has actually arrived, and keeps a record if a piece didn't come back on Restore.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.34-beta
 Release candidate. Everything in 0.99.33-beta, and three fixes from the in-game test pass:
 - With a controller, D-pad Down in Settings no longer stops at "Import older wardrobe and rank choices". When there is nothing more to pick below, Down now scrolls the page on, so the Diagnostics list underneath can be read to the end. This works the same on every page.
