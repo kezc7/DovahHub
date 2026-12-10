@@ -31,6 +31,8 @@ Built for Skyrim AE 1.6.1170.
 - **Herald** (on Character): your coat of arms, drawn on shields, capes, tabards, barding and banners
   you make at the forge, the arms of everyone you know, and banners for your homes. This was
   DovahHeraldry; it's built in now, and Settings > Features turns it off.
+- **Keepsakes**: wanted posters, trophies and letters. This was DovahHub Keepsakes; it's built in
+  now and off: `Keepsakes=true` under `[Features]` in DovahHub.ini turns it on.
 
 Optional modules add Inventory, Magic, Map, Quests, Skills and crafting-station screens. Each one
 drops a marker file into `PrismaUI/views/DovahHub/modules/`; without it the game's own menu is
@@ -43,8 +45,8 @@ translations, so I'd welcome corrections.
 Keyboard, mouse and controller all work. It opens with N, or LB and A on a controller, by default
 (change either in Settings).
 
-My other mods add tabs of their own under Integrations when they're installed, such as DovahHub
-Keepsakes. DovahHub works without any of them.
+My other mods add tabs of their own under Integrations when they're installed, such as
+DovahStable. DovahHub works without any of them.
 
 Web access (off by default, in Settings) opens the same menu in a browser on your PC or phone
 while the game runs; the 3D views stay in the game.
@@ -65,14 +67,19 @@ of the Dragonborn, Wheeler, SkyUI's MCM and Custom Skills Framework.
 ## Installing
 
 Install the packaged zip with your mod manager and tick `DovahHub.esp` (a light plugin with one
-quest, for Track on map) and `DovahHeraldry.esp` (a light plugin with Heraldry's items and recipes). It
+quest, for Track on map), `DovahHeraldry.esp` (a light plugin with Heraldry's items and recipes) and
+`DovahHubKeepsakes.esp` (a light plugin with Keepsakes' objects, letters and its guests' quest). It
 contains:
 
 ```text
 DovahHub.esp
 DovahHeraldry.esp
+DovahHubKeepsakes.esp
 meshes\DovahHeraldry\... and textures\DovahHeraldry\...
+meshes\DovahHubKeepsakes\... and textures\DovahHubKeepsakes\...
+Scripts\DKS_GuestQuest.pex (and its source)
 SKSE\Plugins\DovahHub.dll (and its .pdb, licence and notices)
+SKSE\Plugins\DovahHubKeepsakes\... (Keepsakes' poster spots and fonts)
 PrismaUI\views\DovahHub\...
 ```
 
@@ -90,6 +97,17 @@ leaves its list off and says so once.
 saves stay. DovahHub copies your DovahHeraldry.ini once, to DovahHub-Heraldry.ini, and reads your saves' arms on
 their first load. While the old DovahHeraldry.dll is still installed, DovahHub leaves Heraldry off and says so once.
 The cape follows XPMSSE's cape bones, so it needs XPMSSE (or a skeleton with the same bones), as before.
+
+**Coming from DovahHub Keepsakes:** while Keepsakes is off in DovahHub (as it is unless you turn it on), the old
+mod keeps working as before. Once you turn it on, untick (or remove) the old DovahHub Keepsakes mod, and keep
+`DovahHubKeepsakes.esp` ticked: DovahHub ships it under the same name, so the posters, trophies, letters and guests
+in your saves stay. DovahHub copies your DovahHubKeepsakes.ini once, to DovahHub-Keepsakes.ini, and reads your
+saves' keepsakes on their first load. While the old DovahHubKeepsakes.dll is still installed, DovahHub leaves
+Keepsakes off and says so once.
+
+**ESLifier:** DovahHub.dll looks for `SkaldsMail.esp` (Keepsakes reads letters through Skald's Mail when it's
+there), as DovahHubKeepsakes.dll did, so ESLifier with `show_dlls = False` leaves that plugin off its list. If your
+ESLifier ignored files name `DovahHubKeepsakes.dll`, name `DovahHub.dll` there instead.
 
 To uninstall, remove the mod and make a new save. DovahHub keeps its own records in the SKSE co-save,
 which the game ignores without it.
@@ -127,6 +145,9 @@ the checkout, or through these environment variables:
 - `DOVAH_BLENDER`, `DOVAH_SKYRIM_DATA` and `DOVAH_XPMSSE_RESOURCE` (or `DOVAH_XPMSSE_SKELETON`, with `DOVAH_7ZIP`
   for the first): Blender 5.2 with PyNifly, the game's Data folder and the XPMSSE modders resource, for Heraldry's
   meshes (`scripts\heraldry-assets.ps1`, which `scripts\release.ps1` runs). Nothing of either skeleton ships.
+- `DOVAH_TEXCONV` (DirectXTex's texconv.exe) and `XSE_TES5_GAME_PATH` (the game's folder, with the Creation Kit's
+  Papyrus compiler), with `DOVAH_BLENDER`, for Keepsakes' meshes, textures and script
+  (`scripts\keepsakes-assets.ps1`, which `scripts\release.ps1` runs).
 
 `scripts\release.ps1` keeps xmake's packages and temporary files in `xmake-global\DovahHub` at the
 root of the drive the checkout is on, so no user folder ends up in the build. It builds through a
@@ -144,6 +165,6 @@ GPL-3.0-or-later with the same Modding Exception as CommonLibSSE-NG; see `LICENS
 `EXCEPTIONS.md`. Third-party code keeps its own licence: CommonLibSSE-NG (`lib/`), nlohmann/json,
 miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), the
 Meridian UI API headers (`src/MeridianUIAPI/`), the PrismaUI API header (`src/host/`), lunasvg and plutovg (Heraldry's
-drawing, through xmake), and Barlow
+drawing, through xmake), MinHook (Keepsakes' book hook, through xmake) and stb (`src/third_party/stb/`), and Barlow
 Condensed and Noto Sans CJK (subset) under the SIL Open Font License (`web/fonts/`). The full notices
 ship as `DovahHub-THIRD_PARTY_NOTICES.txt`.

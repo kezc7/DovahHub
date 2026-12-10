@@ -1,3 +1,11 @@
+# 0.99.39-beta
+Release candidate. Everything in 0.99.38-beta, and DovahHub Keepsakes built in (the fourth step of bringing the Dovah suite's features into DovahHub):
+- Keepsakes (wanted posters, trophies and letters) is now part of DovahHub. It is off, and has no switch on Settings > Features yet: nothing of it runs, and DovahHub works as in 0.99.38-beta. `Keepsakes=true` under `[Features]` in DovahHub.ini turns it on the next time you start the game.
+- DovahHubKeepsakes.esp ships with DovahHub under the same name and form IDs, with its script, so the keepsakes and guests in your saves stay: keep it ticked.
+- If you use DovahHub Keepsakes, it keeps working as before while Keepsakes is off here. Once you turn Keepsakes on: untick the old DovahHub Keepsakes mod in your mod manager (keep DovahHubKeepsakes.esp ticked). While its DLL is still installed, DovahHub leaves Keepsakes off and says so once in game. DovahHub copies DovahHubKeepsakes.ini once, to DovahHub-Keepsakes.ini, and reads your saves' keepsakes on their first load.
+- ESLifier: DovahHub.dll now looks for SkaldsMail.esp, as DovahHubKeepsakes.dll did. If ESLifier's ignored files name DovahHubKeepsakes.dll, name DovahHub.dll there instead.
+- Checked with the build and all of the native, source and browser tests, and Keepsakes' own tests and mesh check. Not yet run in the game.
+
 # 0.99.38-beta
 Release candidate. Everything in 0.99.37-beta, and DovahHeraldry built in (the third step of bringing the Dovah suite's features into DovahHub):
 - Heraldry is now part of DovahHub: the Herald tab is the last tab under Character, with your arms, the arms of everyone you know, and the shields, capes, tabards, barding and banners you make at the forge. It is on for a new install.
