@@ -12,7 +12,7 @@ import sys
 import bmesh
 from mathutils import Vector
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "blender"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tools", "keepsakes", "blender"))  # DHUB-217
 import keepsake_models as km  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:]
