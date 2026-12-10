@@ -1,3 +1,9 @@
+# 0.99.40-beta
+Release candidate. Everything in 0.99.39-beta, and the tidy-up after bringing the Dovah suite's features into DovahHub (the fifth step):
+- Settings > Diagnostics no longer looks for DovahDamage.dll or DovahMenu.dll. It lists Damage, the list of mod menus and Heraldry as built in, each saying whether it's running or turned off, and Keepsakes too while it's on. An old DLL that's still installed and connects to DovahHub shows on a row of its own.
+- The readme says the four features are part of DovahHub.dll, and where the font licences and font tools are.
+- Checked with the build and all of the native, source and browser tests, and the features' own tests and mesh checks. Not yet run in the game.
+
 # 0.99.39-beta
 Release candidate. Everything in 0.99.38-beta, and DovahHub Keepsakes built in (the fourth step of bringing the Dovah suite's features into DovahHub):
 - Keepsakes (wanted posters, trophies and letters) is now part of DovahHub. It is off, and has no switch on Settings > Features yet: nothing of it runs, and DovahHub works as in 0.99.38-beta. `Keepsakes=true` under `[Features]` in DovahHub.ini turns it on the next time you start the game.
