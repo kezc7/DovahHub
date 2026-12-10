@@ -35,6 +35,14 @@
             },
             version = "v2.4.0"
         },
+        ["minhook v1.3.4#a0c24696"] = {
+            repo = {
+                branch = "master",
+                commit = "e651350be2dca5d0dcb08c77ae0eb0c4166b2f84",
+                url = "https://gitlab.com/tboox/xmake-repo.git"
+            },
+            version = "v1.3.4"
+        },
         ["ninja#f56260b5"] = {
             repo = {
                 branch = "master",
