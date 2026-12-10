@@ -27,6 +27,14 @@
             },
             version = "24.2.0"
         },
+        ["lunasvg v2.4.0#f56260b5"] = {
+            repo = {
+                branch = "master",
+                commit = "e651350be2dca5d0dcb08c77ae0eb0c4166b2f84",
+                url = "https://gitlab.com/tboox/xmake-repo.git"
+            },
+            version = "v2.4.0"
+        },
         ["ninja#f56260b5"] = {
             repo = {
                 branch = "master",
@@ -34,6 +42,14 @@
                 url = "https://gitlab.com/tboox/xmake-repo.git"
             },
             version = "v1.13.2"
+        },
+        ["plutovg#f56260b5"] = {
+            repo = {
+                branch = "master",
+                commit = "e651350be2dca5d0dcb08c77ae0eb0c4166b2f84",
+                url = "https://gitlab.com/tboox/xmake-repo.git"
+            },
+            version = "v1.3.3"
         },
         ["spdlog v1.16.0#09c8c173"] = {
             repo = {
