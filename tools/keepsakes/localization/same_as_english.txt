@@ -1,0 +1,101 @@
+# Text a translation may keep as it is in English. Lines are "code|text": a language code, or * for every language.
+# A whole value equal to its English key passes when the key is listed here; inside a longer translation the listed
+# text is ignored when looking for English words left behind. Keep this to names and words that are native in the
+# language: anything else is a missing translation.
+
+# names
+*|DovahHub Keepsakes  # the add-on's name, shown as is in every language
+*|DovahHub  # the hub's name, shown as is in every language
+*|Skald's Mail  # another mod's name (a courier alternative), shown as is in every language
+
+# words that are the same in the language
+es|No  # Spanish "no"
+es|has  # Spanish "has" (you have), as in "has conocido"
+es|real  # Spanish "real" (true, actual)
+fr|corrections  # French "corrections"
+fr|arrive  # French "arrive" (arrives)
+de|was  # German "was" (what)
+pl|to  # Polish "to" (it, this)
+
+# the game's race names, the same in the language
+*|Nord  # the race's name in every language's game
+*|Khajiit  # the race's name in every language's game
+tr|Breton  # the Turkish name of the race
+tr|Redguard  # the Turkish name of the race
+tr|Elf  # Turkish "Elf" (Yüce Elf, Kara Elf)
+de|Gold  # German "Gold"
+es|imperial  # Spanish "imperial"
+pl|elf  # Polish "elf"
+*|{0}, {1}  # a comma pattern: the same where the language uses a Latin comma
+*|{0}, {1}, {2}  # a comma pattern: the same where the language uses a Latin comma
+*|Jarl  # the game's own title for a hold's ruler, kept in every Latin-script language
+*|{0},  # a greeting that is only the name
+*|{0}.  # a threat's greeting: only the name
+*|Thane  # the game's own title, kept in these languages
+*|thane  # the game's own title, kept in these languages
+fr|table  # French "table"
+fr|place  # French "place"
+fr|rare  # French "rare"
+fr|dragons  # French "dragons"
+fr|bandit  # French "bandit"
+it|come  # Italian "come" (how, as)
+it|No  # Italian "no"
+es|final  # Spanish "final" (end)
+pl|No  # Polish "no" (well)
+pl|but  # Polish "but" (a boot)
+it|Dragonsreach  # the Italian game's own name for Dragonsreach
+fr|Or  # French "or" (gold)
+de|Rest  # German "Rest" (the rest)
+pl|stole  # Polish "stole" (on the table)
+de|warm  # German "warm"
+de|Kind  # German "Kind" (child)
+de|will  # German "will" (want)
+de|also  # German "also" (so)
+de|Bring  # German "Bring" (bring)
+pl|was  # Polish "was" (you, formal)
+fr|poster  # French "poster" (to post)
+fr|Invitation  # French "invitation"
+fr|invitation  # French "invitation"
+fr|moment  # French "moment"
+fr|question  # French "question"
+fr|respects  # French "respects"
+fr|note  # French "note" (I note)
+de|Moment  # German "Moment" (hold on)
+fr|forge  # French "forge"
+fr|mine  # French "mine" (a mine)
+de|Mine  # German "Mine" (a mine)
+es|metal  # Spanish "metal"
+pl|metal  # Polish "metal"
+tr|metal  # Turkish "metal"
+*|{0} / {1}  # a count, characters of the most: the same in every language
+fr|Inscription  # French "inscription"
+es|mod  # "mod", as Spanish players say it
+pl|mod  # "mod", as Polish players say it
+ja|MOD  # "MOD", as Japanese players write it
+fr|mod  # "mod", as French players say it
+it|mod  # "mod", as Italian players say it
+de|Tore  # German "Tore" (gates)
+fr|Portrait  # French "portrait"
+fr|portrait  # French "portrait"
+fr|portraits  # French "portraits"
+fr|Portraits  # French "portraits"
+fr|service  # French "service"
+de|Than  # German "Than" (thane)
+de|Hand  # German "Hand"
+de|Land  # German "Land"
+*|DovahStable  # a mod's name, the same in every language
+de|Update  # German "Update"
+fr|page  # French "page"
+
+# DKS-71: the milestone letters
+fr|dragon  # French "dragon"
+fr|part  # French "part" (a share; "de la part de")
+fr|temple  # French "temple"
+*|daedra  # the Daedra, a name kept in Bethesda's own translations
+de|Daedra  # the same, capitalised as a German noun
+*|Arkay  # a god's name
+de|Winter  # German "Winter"
+de|Pass  # German "pass auf" (watch out)
+it|Skyrim  # the province's name in the Italian game
+es|Skyrim  # the province's name in the Spanish game
+pl|Skyrim  # the province's name in the Polish game

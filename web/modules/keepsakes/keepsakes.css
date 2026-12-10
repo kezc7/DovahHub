@@ -1,0 +1,44 @@
+/* DovahHub Keepsakes' tab, on the suite's theme kit (THEME, DHUB-70): the parts are the kit's dv- classes
+   (theme/dovah-theme.css, linked by DovahHub's page); this file only lays them out. Everything under .dks, only
+   the kit's tokens (--dv-*), square corners. */
+.dks { display: flex; flex-direction: column; gap: .9rem; max-width: 64rem; }
+.dks .dks__page { display: flex; flex-direction: column; gap: .7rem; }
+.dks .dks__note { margin: 0; color: var(--dv-muted); font-size: .98rem; line-height: 1.45; }
+.dks .dks__list { display: flex; flex-direction: column; max-height: 22rem; }
+.dks .dks__row { display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 2.95rem; flex: none; padding: .55rem 1rem; appearance: none; border: 1px solid var(--dv-line, var(--line)); background: transparent; color: var(--dv-ink, var(--ink)); font: inherit; text-align: left; cursor: pointer; }
+.dks .dks__row:hover, .dks .dks__row:focus-visible { background: rgba(var(--dv-accent-rgb, var(--accent-rgb)), .12); border-color: var(--dv-accent, var(--accent)); outline: none; }
+.dks .dks__row.is-selected { background: var(--dv-select, var(--select)); color: var(--dv-ink-bright, var(--ink)); border-color: var(--dv-accent, var(--accent)); }
+.dks .dks__row > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dks .dks__meta { flex: 0 0 auto; color: var(--dv-muted); font-size: .9rem; letter-spacing: .04em; }
+.dks .dks__row.is-selected .dks__meta { color: var(--dv-ink-soft); }
+.dks .dks__card { display: flex; flex-direction: column; gap: .45rem; padding: 1.1rem 1.25rem; }
+.dks .dks__line { margin: 0; color: var(--dv-ink-soft); font-size: 1.02rem; line-height: 1.45; }
+.dks .dks__actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .5rem; }
+.dks .dks__picture { width: 16rem; max-width: 100%; height: auto; align-self: flex-start; border: 1px solid var(--dv-line); }
+.dks .dks__empty { display: flex; flex-direction: column; gap: .35rem; padding: .6rem 0; }
+.dks .dks__empty-title { margin: 0; color: var(--dv-ink); font-size: 1.12rem; letter-spacing: .06em; }
+/* DKS-22: writing a letter, on the kit's setting rows, select, slider and buttons; the text box from its tokens */
+.dks .dks__write { display: flex; flex-wrap: wrap; gap: .6rem; }
+.dks .dks__composer { display: flex; flex-direction: column; gap: .5rem; padding: 1.1rem 1.25rem; }
+.dks .dks__composer .dv-setting-row { padding: .55rem 0; }
+.dks .dks__text { width: 100%; min-height: 7rem; padding: .6rem .8rem; border: 1px solid var(--dv-line); background: var(--dv-control-fill); color: var(--dv-ink); font: inherit; font-size: 1.02rem; line-height: 1.45; resize: vertical; }
+.dks .dks__text:focus { border-color: var(--dv-accent-bright); outline: none; }
+/* DKS-55: letters by person: the chips, a person's line, their letters under it, an unread dot */
+.dks .dks__boxes { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dks .dks__boxes .dv-chip { padding: .35rem .75rem; font-size: .86rem; }
+.dks [data-dks-panel="letters"] .dks__list { max-height: none; }  /* the groups open in place: the page scrolls, not the list */
+.dks .dks__group { font-size: 1.05rem; }
+.dks .dks__group > span:first-child::before { content: '\25B8'; display: inline-block; width: 1.1rem; color: var(--dv-muted); }
+.dks .dks__group.is-open > span:first-child::before { content: '\25BE'; }
+.dks .dks__row--sub { padding-left: 2.2rem; }
+.dks .dks__list > .dks__card { margin: .2rem 0 .4rem 1.2rem; }
+.dks .dks__dot { display: inline-block; width: .45rem; height: .45rem; margin-right: .55rem; background: var(--dv-accent-bright); vertical-align: middle; transform: rotate(45deg); }
+/* DKS-59: the Hall of Fame's headings, a bettered trophy dimmed, the hidden ones' switch, the inscription */
+.dks .dks__group-kicker { margin: .6rem 0 .2rem; }
+.dks .dks__row.is-dim { opacity: .6; }
+.dks .dks__row.is-hidden { opacity: .45; font-style: italic; }
+.dks .dks__show-hidden { align-self: flex-start; }
+.dks .dks__inscription { min-height: 0; }
+.dks .dks__count { font-size: .86rem; }
+/* DKS-61: marking a poster wall */
+.dks .dks__mark { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin-top: .6rem; }

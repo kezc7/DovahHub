@@ -1,0 +1,15 @@
+SpriggitSource:
+  PackageName: Spriggit.Yaml.Skyrim
+  Version: 0.41
+ModKey: DovahHubKeepsakes.esp
+GameRelease: SkyrimSE
+ModHeader:
+  Flags:
+  - Small
+  Stats:
+    Version: 1.7
+  Author: KezC7
+  Description: DovahHub Keepsakes - wanted posters, trophies and letters
+  MasterReferences:
+  - Master: Skyrim.esm
+    FileSize: 0

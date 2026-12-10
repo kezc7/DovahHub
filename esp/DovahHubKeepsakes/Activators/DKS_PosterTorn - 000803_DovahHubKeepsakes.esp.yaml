@@ -1,0 +1,10 @@
+FormKey: 000803:DovahHubKeepsakes.esp
+EditorID: DKS_PosterTorn
+ObjectBounds:
+  First: -17, 0, -2
+  Second: 17, 2, 23
+Name:
+  TargetLanguage: English
+  Value: Torn poster
+Model:
+  File: DovahHubKeepsakes\PosterTorn.nif

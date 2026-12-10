@@ -1,0 +1,10 @@
+FormKey: 000801:DovahHubKeepsakes.esp
+EditorID: DKS_TrophyPlaque
+ObjectBounds:
+  First: -17, 0, -21
+  Second: 17, 3, 21
+Name:
+  TargetLanguage: English
+  Value: Trophy
+Model:
+  File: DovahHubKeepsakes\Plaque.nif

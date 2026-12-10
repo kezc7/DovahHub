@@ -1,0 +1,10 @@
+FormKey: 00080A:DovahHubKeepsakes.esp
+EditorID: DKS_PictureFrame
+ObjectBounds:
+  First: -15, 0, -19
+  Second: 15, 3, 28
+Name:
+  TargetLanguage: English
+  Value: Portrait
+Model:
+  File: DovahHubKeepsakes\PictureFrame.nif

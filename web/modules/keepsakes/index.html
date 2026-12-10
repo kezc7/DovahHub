@@ -1,0 +1,120 @@
+<div class="dks dv-page" data-dks="root">
+  <div class="dks__pages dv-tabs" data-dks="pages">
+    <button type="button" class="dv-tab is-active" data-dks-page="trophies"><span data-i18n="Trophies">Trophies</span></button>
+    <button type="button" class="dv-tab" data-dks-page="posters"><span data-i18n="Wanted posters">Wanted posters</span></button>
+    <button type="button" class="dv-tab" data-dks-page="letters"><span data-i18n="Letters">Letters</span></button>
+    <button type="button" class="dv-tab" data-dks-page="walls"><span data-i18n="Portraits and charters">Portraits and charters</span></button>
+  </div>
+  <p class="dks__note" data-dks="status" data-i18n="Loading…">Loading…</p>
+
+  <section class="dks__page" data-dks-panel="trophies">
+    <p class="dv-kicker" data-i18n="Hall of fame">Hall of fame</p>
+    <p class="dks__note" data-dks="off" hidden data-i18n="Trophies are turned off in Settings.">Trophies are turned off in Settings.</p>
+    <div class="dks__list dv-list" data-dks="list"></div>
+    <div class="dks__card dv-panel dv-panel--plain" data-dks="card" hidden></div>
+    <!-- DKS-59: hidden trophies come back on request -->
+    <button type="button" class="dv-toggle dks__show-hidden" role="switch" aria-checked="false" data-dks="show-hidden" hidden>
+      <span data-dks="show-hidden-label"></span><span class="dv-toggle__track"><i></i></span>
+    </button>
+    <div class="dks__empty" data-dks="empty" hidden>
+      <p class="dks__empty-title" data-i18n="No trophies yet">No trophies yet</p>
+      <p class="dks__note" data-i18n="Your first kill of a kind, or a harder one than before, becomes a trophy.">Your first kill of a kind, or a harder one than before, becomes a trophy.</p>
+    </div>
+  </section>
+
+  <section class="dks__page" data-dks-panel="posters" hidden>
+    <p class="dv-kicker" data-i18n="Your wanted posters">Your wanted posters</p>
+    <p class="dks__note" data-dks="off" hidden data-i18n="Wanted posters are turned off in Settings.">Wanted posters are turned off in Settings.</p>
+    <div class="dks__list dv-list" data-dks="list"></div>
+    <div class="dks__card dv-panel dv-panel--plain" data-dks="card" hidden></div>
+    <div class="dks__empty" data-dks="empty" hidden>
+      <p class="dks__empty-title" data-i18n="No posters yet">No posters yet</p>
+      <p class="dks__note" data-i18n="Run up a real bounty in a hold and posters with your face go up on its walls.">Run up a real bounty in a hold and posters with your face go up on its walls.</p>
+    </div>
+    <!-- DKS-61: a wall for posters where a city mod moved an inn or a gate -->
+    <div class="dks__mark" data-dks="mark-row">
+      <button type="button" class="dv-button" data-dks="mark-wall"><span data-i18n="Mark a poster wall here">Mark a poster wall here</span></button>
+      <p class="dks__note" data-i18n="For inns and gates a city mod moved: look at the wall and press it.">For inns and gates a city mod moved: look at the wall and press it.</p>
+      <p class="dks__note" data-dks="mark-note" hidden></p>
+    </div>
+  </section>
+
+  <section class="dks__page" data-dks-panel="letters" hidden>
+    <p class="dv-kicker" data-i18n="Your letters">Your letters</p>
+    <p class="dks__note" data-dks="off" hidden data-i18n="Letters are turned off in Settings.">Letters are turned off in Settings.</p>
+    <!-- DKS-22, DKS-70: writing a letter (at a desk, or with a quill and an inkwell; a roll of paper), sealed and sent
+         with the courier -->
+    <div class="dks__write" data-dks="write">
+      <button type="button" class="dv-button dv-button--primary" data-dks="write-open"><span data-i18n="Write a letter">Write a letter</span></button>
+      <button type="button" class="dv-button" data-dks="writing-box"><span data-i18n="Place a writing box here">Place a writing box here</span></button>
+    </div>
+    <p class="dks__note" data-dks="write-note" hidden></p>
+    <div class="dks__composer dv-panel dv-panel--plain" data-dks="composer" hidden>
+      <p class="dv-heading dv-heading--small" data-i18n="A new letter">A new letter</p>
+      <p class="dks__note" data-dks="write-why" hidden></p>
+      <p class="dks__note" data-dks="write-where" hidden></p>
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b data-i18n="To">To</b></div>
+        <div class="dv-setting-row__control"><button type="button" class="dv-select" data-choice data-dks="write-to"><span hidden data-choice-options></span></button></div>
+      </div>
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b data-i18n="What it's for">What it's for</b></div>
+        <div class="dv-setting-row__control"><button type="button" class="dv-select" data-choice data-dks="write-purpose"><span hidden data-choice-options></span></button></div>
+      </div>
+      <div class="dv-setting-row" data-dks="write-gift" hidden>
+        <div class="dv-setting-row__label"><b data-i18n="Gold to send">Gold to send</b></div>
+        <div class="dv-setting-row__control">
+          <input type="range" class="dv-slider" data-dks="write-gold" min="10" max="1000" step="10" value="50">
+          <span class="dv-setting-row__value" data-dks="write-gold-value">50</span>
+        </div>
+      </div>
+      <div class="dv-setting-row" data-dks="write-home-row" hidden>
+        <div class="dv-setting-row__label"><b data-i18n="Which home">Which home</b></div>
+        <div class="dv-setting-row__control"><button type="button" class="dv-select" data-choice data-dks="write-home"><span hidden data-choice-options></span></button></div>
+      </div>
+      <p class="dv-kicker" data-i18n="Your letter">Your letter</p>
+      <textarea class="dks__text" data-dks="write-text" rows="5" maxlength="600"></textarea>
+      <p class="dks__note" data-dks="write-cost"></p>
+      <div class="dks__actions">
+        <button type="button" class="dv-button dv-button--primary" data-dks="write-send"><span data-i18n="Seal the letter">Seal the letter</span></button>
+        <button type="button" class="dv-button" data-dks="write-cancel"><span data-i18n="Cancel">Cancel</span></button>
+      </div>
+    </div>
+    <!-- DKS-55: which letters show, a group a person -->
+    <div class="dks__boxes" data-dks="boxes" hidden>
+      <button type="button" class="dv-chip" data-dks-box="inbox"><span data-i18n="Inbox">Inbox</span></button>
+      <button type="button" class="dv-chip" data-dks-box="waiting"><span data-i18n="Waiting">Waiting</span></button>
+      <button type="button" class="dv-chip" data-dks-box="sent"><span data-i18n="Sent">Sent</span></button>
+      <button type="button" class="dv-chip is-selected" data-dks-box="all"><span data-i18n="All">All</span></button>
+    </div>
+    <div class="dks__list dv-list" data-dks="list"></div>
+    <div class="dks__card dv-panel dv-panel--plain" data-dks="card" hidden></div>
+    <div class="dks__empty" data-dks="empty" hidden>
+      <p class="dks__empty-title" data-i18n="No letters yet">No letters yet</p>
+      <p class="dks__note" data-i18n="People you've met write when something happens: a wedding, a new home, a death.">People you've met write when something happens: a wedding, a new home, a death.</p>
+    </div>
+  </section>
+
+  <!-- DKS-62, DKS-63: portraits of the people closest to you, and the charters and deeds that come with your letters -->
+  <section class="dks__page" data-dks-panel="walls" hidden>
+    <p class="dv-kicker" data-i18n="Portraits and charters">Portraits and charters</p>
+    <p class="dks__note" data-dks="off" hidden data-i18n="Turn on Trophies or Letters in Settings for portraits and charters.">Turn on Trophies or Letters in Settings for portraits and charters.</p>
+    <div data-dks="portrait-row">
+      <div class="dv-setting-row">
+        <div class="dv-setting-row__label"><b data-i18n="Whose portrait">Whose portrait</b></div>
+        <div class="dv-setting-row__control"><button type="button" class="dv-select" data-choice data-dks="portrait-who"><span hidden data-choice-options></span></button></div>
+      </div>
+      <div class="dks__write">
+        <button type="button" class="dv-button dv-button--primary" data-dks="portrait-order"><span data-i18n="Order a portrait">Order a portrait</span></button>
+      </div>
+      <p class="dks__note" data-dks="portrait-cost"></p>
+      <p class="dks__note" data-dks="portrait-note" hidden></p>
+    </div>
+    <div class="dks__list dv-list" data-dks="list"></div>
+    <div class="dks__card dv-panel dv-panel--plain" data-dks="card" hidden></div>
+    <div class="dks__empty" data-dks="empty" hidden>
+      <p class="dks__empty-title" data-i18n="No portraits or charters yet">No portraits or charters yet</p>
+      <p class="dks__note" data-i18n="Order a portrait of someone close to you here. The Jarl's letter brings a charter when you become a Thane, and the steward's a deed with a new home.">Order a portrait of someone close to you here. The Jarl's letter brings a charter when you become a Thane, and the steward's a deed with a new home.</p>
+    </div>
+  </section>
+</div>

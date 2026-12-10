@@ -1,0 +1,18 @@
+FormKey: 00086D:DovahHubKeepsakes.esp
+EditorID: DKS_PosterKeepsake13
+ObjectBounds:
+  First: -17, -23, 0
+  Second: 17, 23, 2
+Name:
+  TargetLanguage: English
+  Value: Wanted poster
+Model:
+  File: DovahHubKeepsakes\PosterSheet.nif
+BookText:
+  TargetLanguage: English
+  Value: <p align="center">~</p>
+Type: NoteOrScroll
+Teaches:
+  MutagenObjectType: BookTeachesNothing
+  RawContent: 0
+InventoryArt: 097788:Skyrim.esm

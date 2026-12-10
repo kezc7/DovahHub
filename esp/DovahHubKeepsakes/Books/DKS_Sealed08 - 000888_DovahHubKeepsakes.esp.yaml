@@ -1,0 +1,18 @@
+FormKey: 000888:DovahHubKeepsakes.esp
+EditorID: DKS_Sealed08
+ObjectBounds:
+  First: -6, -8, 0
+  Second: 6, 8, 1
+Name:
+  TargetLanguage: English
+  Value: Your letter
+Model:
+  File: Clutter\Books\Note01.nif
+BookText:
+  TargetLanguage: English
+  Value: <p align="center">~</p>
+Type: NoteOrScroll
+Teaches:
+  MutagenObjectType: BookTeachesNothing
+  RawContent: 0
+InventoryArt: 097788:Skyrim.esm

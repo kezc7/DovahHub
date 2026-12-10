@@ -1,0 +1,10 @@
+FormKey: 000802:DovahHubKeepsakes.esp
+EditorID: DKS_Poster
+ObjectBounds:
+  First: -17, 0, -23
+  Second: 17, 2, 23
+Name:
+  TargetLanguage: English
+  Value: Wanted poster
+Model:
+  File: DovahHubKeepsakes\Poster.nif

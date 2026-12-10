@@ -1,0 +1,40 @@
+FormKey: 000807:DovahHubKeepsakes.esp
+EditorID: DKS_GuestQuest
+VirtualMachineAdapter:
+  Scripts:
+  - Name: DKS_GuestQuest
+  FileName: ''
+Flags:
+- StartGameEnabled
+- ExcludeFromDialogExport
+Priority: 60
+Type: Misc
+NextAliasID: 4
+Aliases:
+- Name: Guest00
+  Flags:
+  - Optional
+  - AllowReserved
+  PackageData:
+  - 0BFB6B:Skyrim.esm
+- ID: 1
+  Name: Guest01
+  Flags:
+  - Optional
+  - AllowReserved
+  PackageData:
+  - 0BFB6B:Skyrim.esm
+- ID: 2
+  Name: Guest02
+  Flags:
+  - Optional
+  - AllowReserved
+  PackageData:
+  - 0BFB6B:Skyrim.esm
+- ID: 3
+  Name: Guest03
+  Flags:
+  - Optional
+  - AllowReserved
+  PackageData:
+  - 0BFB6B:Skyrim.esm

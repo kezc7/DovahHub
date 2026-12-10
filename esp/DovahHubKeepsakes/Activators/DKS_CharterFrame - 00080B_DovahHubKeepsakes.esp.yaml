@@ -1,0 +1,10 @@
+FormKey: 00080B:DovahHubKeepsakes.esp
+EditorID: DKS_CharterFrame
+ObjectBounds:
+  First: -22, 0, -43
+  Second: 22, 2, 28
+Name:
+  TargetLanguage: English
+  Value: Charter
+Model:
+  File: DovahHubKeepsakes\CharterFrame.nif

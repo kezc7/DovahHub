@@ -1,0 +1,10 @@
+FormKey: 00080C:DovahHubKeepsakes.esp
+EditorID: DKS_WritingBox
+ObjectBounds:
+  First: -18, -12, 0
+  Second: 18, 12, 31
+Name:
+  TargetLanguage: English
+  Value: Writing box
+Model:
+  File: DovahHubKeepsakes\WritingBox.nif

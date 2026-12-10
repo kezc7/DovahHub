@@ -1,0 +1,193 @@
+{
+ "version": 1,
+ "note": "Poster spots. Written by tools/posters/starter_spots.py from the game's data; /keepsakes.poster.mark adds exact ones to PosterSpots-marked.json.",
+ "spots": [
+  {
+   "hold": "Whiterun",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x1A26F",
+   "door": "Skyrim.esm|0x1A6F4",
+   "x": 25726.1,
+   "y": -7631.2,
+   "z": -3189.5,
+   "heading": 0.0,
+   "approx": true
+  },
+  {
+   "hold": "Whiterun",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x1A26F",
+   "door": "Skyrim.esm|0x1B1F3",
+   "x": 19367.3,
+   "y": -7433.1,
+   "z": -3547.4,
+   "heading": 0.0,
+   "approx": true
+  },
+  {
+   "hold": "Rift",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x16BB4",
+   "door": "Skyrim.esm|0x430A6",
+   "x": 173322.0,
+   "y": -95222.0,
+   "z": 11136.0,
+   "heading": 45.0,
+   "approx": true
+  },
+  {
+   "hold": "Rift",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x16BB4",
+   "door": "Skyrim.esm|0x42283",
+   "x": 174310.0,
+   "y": -92484.0,
+   "z": 11136.0,
+   "heading": 270.0,
+   "approx": true
+  },
+  {
+   "hold": "Rift",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x16BB4",
+   "door": "Skyrim.esm|0x42285",
+   "x": 172228.0,
+   "y": -100374.0,
+   "z": 11136.0,
+   "heading": 90.0,
+   "approx": true
+  },
+  {
+   "hold": "Haafingar",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x37EDF",
+   "door": "Skyrim.esm|0x37F25",
+   "x": -64572.3,
+   "y": 105586.9,
+   "z": -8255.4,
+   "heading": 225.0,
+   "approx": true
+  },
+  {
+   "hold": "Haafingar",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x37EDF",
+   "door": "Skyrim.esm|0x37F1B",
+   "x": -65474.6,
+   "y": 104524.0,
+   "z": -8247.1,
+   "heading": 245.0,
+   "approx": true
+  },
+  {
+   "hold": "Haafingar",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x37EDF",
+   "door": "Skyrim.esm|0x52551",
+   "x": -60256.7,
+   "y": 103987.1,
+   "z": -8961.0,
+   "heading": 250.0,
+   "approx": true
+  },
+  {
+   "hold": "Eastmarch",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x1691D",
+   "door": "Skyrim.esm|0xD18B2",
+   "x": 135095.2,
+   "y": 36710.9,
+   "z": -12163.3,
+   "heading": 270.0,
+   "approx": true
+  },
+  {
+   "hold": "Eastmarch",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x1691D",
+   "door": "Skyrim.esm|0x55FCA",
+   "x": 135007.9,
+   "y": 34668.7,
+   "z": -12446.7,
+   "heading": 90.0,
+   "approx": true
+  },
+  {
+   "hold": "Eastmarch",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x1691D",
+   "door": "Skyrim.esm|0xA17D3",
+   "x": 138250.8,
+   "y": 37535.2,
+   "z": -12689.4,
+   "heading": 45.0,
+   "approx": true
+  },
+  {
+   "hold": "Reach",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x16D71",
+   "door": "Skyrim.esm|0x16E3B",
+   "x": -174602.0,
+   "y": 4889.9,
+   "z": -3250.2,
+   "heading": 127.5,
+   "approx": true
+  },
+  {
+   "hold": "Reach",
+   "kind": "gate",
+   "world": "Skyrim.esm|0x16D71",
+   "door": "Skyrim.esm|0x1C38B",
+   "x": -173258.0,
+   "y": 5442.9,
+   "z": -3337.9,
+   "heading": 75.0,
+   "approx": true
+  },
+  {
+   "hold": "Falkreath",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x3C",
+   "door": "Skyrim.esm|0x17762",
+   "x": -32219.0,
+   "y": -87591.6,
+   "z": -3088.1,
+   "heading": 327.0,
+   "approx": true
+  },
+  {
+   "hold": "Hjaalmarch",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x3C",
+   "door": "Skyrim.esm|0x177AF",
+   "x": -40095.4,
+   "y": 65546.9,
+   "z": -13802.0,
+   "heading": 330.0,
+   "approx": true
+  },
+  {
+   "hold": "Pale",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x3C",
+   "door": "Skyrim.esm|0x17636",
+   "x": 29359.0,
+   "y": 102030.8,
+   "z": -13208.8,
+   "heading": 180.0,
+   "approx": true
+  },
+  {
+   "hold": "Winterhold",
+   "kind": "inn",
+   "world": "Skyrim.esm|0x3C",
+   "door": "Skyrim.esm|0x177FB",
+   "x": 110324.1,
+   "y": 101642.3,
+   "z": -8954.7,
+   "heading": 68.0,
+   "approx": true
+  }
+ ]
+}

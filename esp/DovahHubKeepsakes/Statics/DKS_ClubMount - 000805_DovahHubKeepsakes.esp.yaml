@@ -1,0 +1,8 @@
+FormKey: 000805:DovahHubKeepsakes.esp
+EditorID: DKS_ClubMount
+ObjectBounds:
+  First: -40, 0, -8
+  Second: 40, 9, 8
+Model:
+  File: DovahHubKeepsakes\ClubMount.nif
+Unused: 0x000000

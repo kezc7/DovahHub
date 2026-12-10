@@ -1,0 +1,8 @@
+FormKey: 000808:DovahHubKeepsakes.esp
+EditorID: DKS_TrophyPedestalSmall
+ObjectBounds:
+  First: -40, -44, -51
+  Second: 40, 44, 0
+Model:
+  File: _BYOH\Architecture\BYOHHouse\BYOHBYOHTrophyPedistal01.nif
+Unused: 0x000000

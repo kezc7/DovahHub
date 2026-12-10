@@ -1,0 +1,240 @@
+# Source text the coverage check skips because the player never reads it as written. Lines are "*|text" for one
+# string, or "file|path" for a whole file whose strings are all of that kind. Say why after " #". Anything the player
+# can read belongs in catalog.txt instead.
+
+# whole files
+file|src/plugin/main.cpp  # the SKSE plugin declaration (name and author) and the log
+file|src/api/DovahHubKeepsakes_API.h  # the API header's usage example
+file|src/core/Json.cpp  # parse errors: log only
+
+# single strings
+*|DovahHub Keepsakes  # the add-on's name: the tab title and the settings title, the same in every language
+file|src/core/Localization.h  # each language's name in its own language, for the Language choice
+file|src/core/Settings.cpp  # the INI file's comments and the older stored language names it still reads
+*|use strict  # JavaScript's strict-mode directive
+file|src/core/Forms.h  # plugin names and form keys
+file|src/core/texture/Dds.cpp  # decoder errors: log only
+file|src/plugin/Dress.cpp  # outcome reasons written to the log only
+file|src/core/Wall.cpp  # why a spot was refused: the log only
+file|src/core/Senders.cpp  # why someone can't write, or isn't mourned: the log only (DKS-19)
+*|timed out  # placing log reason
+*|cancelled by the player  # placing log reason
+*|Fader Menu  # the game's menu name
+*|a menu opened:   # placing log reason
+*|no camera or world yet  # placing log reason
+*|nothing within reach  # placing log reason
+*|dead or alive  # bounty tier name in the log (the poster heading is the catalogue key "Wanted, dead or alive")
+# the holds' internal keys (src/plugin/Bounties.cpp); the player sees the game's own hold names
+*|Whiterun  # hold key
+*|Rift  # hold key
+*|Haafingar  # hold key
+*|Eastmarch  # hold key
+*|Reach  # hold key
+*|Falkreath  # hold key
+*|Hjaalmarch  # hold key
+*|Pale  # hold key
+*|Winterhold  # hold key
+*|cell attached  # bounty log reason
+*|poster v1|{}|{}|{}|{}|{}|{}|{}|{}  # the poster texture's description, hashed into its file name
+*|Vampire  # the suffix of a vampire race's editor ID
+# where a poster's face came from: the log only (src/plugin/Posters.cpp)
+*|DovahHub isn't installed
+*|DovahHub is older than 0.97.0
+*|DovahHub has no picture of the player yet
+*|an ink silhouette (
+*|DovahHub's {} portrait ({}x{})
+*|an ink silhouette (DovahHub's picture could not be read:
+file|src/core/Spots.cpp  # why a spots file was refused (the log) and the marked file's note (a file a tester reads)
+file|src/plugin/Commands.cpp  # replies to testers' Chronicle commands, in English by design (see its header)
+# what was placed or removed, and why a place was looked at: the log only (src/plugin/PosterWalls.cpp)
+*|torn poster
+*|stray poster
+*|poster (torn down by the player)
+*|a bounty changed
+*|a cell loaded
+*|marked
+*|posters switched on
+*|posters switched off
+*|Legendary  # matched in the game's own creature names (src/plugin/Trophies.cpp), never shown
+*|not found  # the /keepsakes trophies reply for testers (English by design)
+# what was removed and why: the log only (src/plugin/Trophies.cpp)
+*|trophy part of {} ({})
+*|a half-hung trophy
+*|taken down by the player
+file|src/core/Mail.cpp  # trigger names for the log
+# why a letter was or wasn't queued, and the /keepsakes letters reply: the log and testers (src/plugin/Letters.cpp)
+*|not queued (letters are off)
+*|not queued (already written)
+*|dropped (too many waiting)
+*|{} letters, {} waiting; spouse {}, {} children; {} ranks noted
+*|not available (before 0.96.4)
+*|not available (before 0.97.0): no letters from friends or kin
+*|waiting: every letter book is still sealed in your pack
+*|sent in book {} by {}
+*|the courier
+*|hand (no courier script found)
+
+# the game-thread queue's job labels (gamethread::Run and Later, src/plugin/GameThread.h): the log only
+*|bounty poll  # job label
+*|open tab  # job label
+*|story event  # job label
+*|heraldry texture ready  # job label
+*|poster picture  # job label
+*|torn poster (pulled off by the player)  # the log's name for what was removed
+*|quest stage  # job label
+*|letters day  # job label
+*|placing input  # job label
+*|placing cancel  # job label
+*|poster store  # job label
+*|poster dress  # job label
+*|book opened  # job label
+*|texture ready  # job label
+*|trophy fight  # job label
+*|plaque dress  # job label
+*|trophy death  # job label
+*|trophy mount  # job label
+*|trophy take down  # job label
+*|no seller in the event  # the warranty letter's log line (src/plugin/Letters.cpp)
+*|bought a home in Whiterun  # why Nazeem writes: the log only (DKS-18)
+*|Thane of Whiterun  # why Nazeem writes: the log only (DKS-18)
+*|Nazeem  # his name when the game's NPC has none (the game's own name is used otherwise)
+*|Belethor  # his name when the game's NPC has none (the game's own name is used otherwise)
+*|not pumping: SKSE's UI tasks  # the game-thread pump's state in the log (src/plugin/GameThread.cpp)
+*|Actor  # the Papyrus class SetRelationshipRank is called on (src/plugin/Letters.cpp, DKS-22)
+
+# the in-game self-test (DKS-23): its lines and reasons are for testers, in English, in the log only
+file|src/core/SelfTest.h  # the self-test's report and steps
+file|src/core/SelfTest.cpp  # the self-test's report and steps
+file|src/plugin/SelfTest.cpp  # the self-test's report and steps
+*|Self-test dragon priest  # a self-test reason or log line
+*|a form is missing (the mask, the mount or the plaque)  # a self-test reason or log line
+*|every letter book is in the pack  # a self-test reason or log line
+*|handed over by the self-test in book {} (the courier's walk is skipped)  # a self-test reason or log line
+*|in another cell  # a self-test reason or log line
+*|it came back undelivered  # a self-test reason or log line
+*|it could not be hung (the log says why)  # a self-test reason or log line
+*|it is still on its way  # a self-test reason or log line
+*|it was already settled  # a self-test reason or log line
+*|letters are switched off  # a self-test reason or log line
+*|no book  # a self-test reason or log line
+*|no equip manager  # a self-test reason or log line
+*|no record  # a self-test reason or log line
+*|no such letter  # a self-test reason or log line
+*|no test person  # a self-test reason or log line
+*|no texture drawn  # a self-test reason or log line
+*|not in the world  # a self-test reason or log line
+*|not loaded  # a self-test reason or log line
+*|not recorded as mounted  # a self-test reason or log line
+*|queued by the self-test  # a self-test reason or log line
+*|the book is called "{}"  # a self-test reason or log line
+*|the book isn't in the player's pack  # a self-test reason or log line
+*|the letter book isn't loaded  # a self-test reason or log line
+*|the letter isn't in that book  # a self-test reason or log line
+*|the mask  # a self-test reason or log line
+*|the mask can be taken  # a self-test reason or log line
+*|the mount  # a self-test reason or log line
+*|the note's text has a {n} left in it  # a self-test reason or log line
+*|the note's text isn't ready  # a self-test reason or log line
+*|the plaque  # a self-test reason or log line
+*|the player is in no cell  # a self-test reason or log line
+*|the queue refused it  # a self-test reason or log line
+*|the self-test's wall  # a self-test reason or log line
+*|the wrong object  # a self-test reason or log line
+
+# DKS-24's correspondence: log lines, and the self-test's reasons and states
+*|, picking up "{}"  # a letters log line or a self-test reason
+*|an innkeeper,  # a letters log line or a self-test reason
+*|it is still sealed: it was never posted  # a letters log line or a self-test reason
+*|no sealed letter book is free  # a letters log line or a self-test reason
+*|nobody is visiting  # a letters log line or a self-test reason
+*|on its way  # a letters log line or a self-test reason
+*|the hours were up  # a letters log line or a self-test reason
+*|the invitation wasn't accepted  # a letters log line or a self-test reason
+*|the mailbox at {}'s inn  # a letters log line or a self-test reason
+*|the player left  # a letters log line or a self-test reason
+*|the self-test  # a letters log line or a self-test reason
+*|the self-test's home  # a letters log line or a self-test reason
+*|the timer  # a letters log line or a self-test reason
+*|their own quill and inkwell  # a letters log line or a self-test reason
+*|they didn't come  # a letters log line or a self-test reason
+*|they stayed  # a letters log line or a self-test reason
+
+# DKS-25: log lines, the guests' quest script's function names, and the self-test's reasons
+*|Fill  # a log line, a script function's name or a self-test reason
+*|Release  # a log line, a script function's name or a self-test reason
+*|hang mailbox  # a log line, a script function's name or a self-test reason
+*|no mailbox was hung  # a log line, a script function's name or a self-test reason
+*|nobody near a mounted trophy  # a log line, a script function's name or a self-test reason
+*|notice look away  # a log line, a script function's name or a self-test reason
+*|the home mailbox  # a log line, a script function's name or a self-test reason
+*|the home mailbox (moved)  # a log line, a script function's name or a self-test reason
+*|the mailbox at {}  # a log line, a script function's name or a self-test reason
+*|the player's poster in  # a log line, a script function's name or a self-test reason
+*|the test person isn't a bystander (dead, hostile, fighting, or not loaded)  # a log line, a script function's name or a self-test reason
+*|the trophy  # a log line, a script function's name or a self-test reason
+*|trophies are switched off  # a log line, a script function's name or a self-test reason
+
+# DKS-27: log lines and the self-test's own letter and reasons
+*|sealed book moved  # a log line or a self-test reason
+*|DovahHub absent notice  # a game-thread job label (DKS-30): the log only
+*|needs DovahHub  # a game-thread job label (DKS-30): the log only
+file|src/core/HubLink.cpp  # the log line for a missing DovahHub (DKS-30); the player's words are the catalogue keys in HubLink.h
+*|A letter to be dropped and torn up.  # a log line or a self-test reason
+*|, which is away from the pack: retired  # a log line or a self-test reason
+*|it is still there  # a log line or a self-test reason
+# DKS-39: the review's fixes
+*|posters cell  # job label
+*|poster loaded  # job label
+*|trophy loaded  # job label
+*|trophy held still  # job label
+*|kept (not a stray preview)  # placing log line
+*|gone already  # placing log line
+*|the placing preview this save was written with  # placing log line ("Removed: ...")
+*|an ink silhouette (DovahHub's picture could not be inked:  # poster log line, as "could not be read:" above
+*|someone else's kill  # trophy log reason (DKS-58)
+*|a teammate's kill, the player did too little of it  # trophy log reason (DKS-58)
+*|a teammate's kill, the player hit it too few times  # trophy log reason (DKS-58)
+*|trophy hit  # job label
+*|; finished by {} after {} hits of the player's  # trophy log line (DKS-58)
+*|trophy pin  # job label
+*|trophy hide  # job label
+*|trophy inscribe  # job label
+*|kept poster v1|  # a texture description, hashed into a file name (DKS-57)
+*|kept poster {} ({})  # poster log line (DKS-57)
+*|kept poster {}  # placing log name (DKS-57)
+*|kept poster dress  # job label
+*|kept poster hang  # job label
+*|kept poster take down  # job label
+*|dv-button dv-button--primary  # CSS classes
+*|dks__text dks__inscription  # CSS classes
+*|dks__note dks__count  # CSS classes
+*|dv-kicker dks__group-kicker  # CSS classes
+*|portrait v1|{}|{}|{}|{}  # a texture description, hashed into a file name (DKS-62)
+*|charter v1|{}|{}|{}|{}|{}|{}|{}|{}  # a texture description (DKS-63)
+*|Data  # the game's Data folder, a path part
+*|frame dress  # job label
+*|portrait ordered  # job label
+*|writing box  # placing log name (DKS-64)
+*|the writing box (moved)  # placing log line
+*|frame loaded  # job label
+*|frame hang  # job label
+*|frame take down  # job label
+*|Dead  # DovahStable's roster state for a dead horse, compared, never shown (DKS-68)
+
+# DKS-71: DovahHub's milestone titles, matched against its story events (the player reads the letter's line instead)
+*|Dragon Hunter  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Guild Master  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Hero  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Long Road  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Wanderer  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Delver  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Monster Slayer  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Grave Warden  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Daedra Bane  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Wealthy  # a DovahHub milestone title (src/core/Writers.cpp)
+*|Investor  # a DovahHub milestone title (src/core/Writers.cpp)
+# DKS-70, DKS-71: log only
+*|dropped on load (DKS-71: not sent under the new rules)  # the log
+*|a Keepsakes mailbox (mailboxes are gone: letters come by courier)  # the log
+*|on load: mailboxes are gone, sealed letters go with the courier  # the log
+*|not queued ({} wrote this week)  # the log
