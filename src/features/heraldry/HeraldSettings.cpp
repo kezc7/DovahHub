@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "HeraldParts.h"
 
@@ -15,7 +16,13 @@ namespace dovah::Herald::detail
     Settings                     g_settings;
     std::atomic<heraldry::Finish> g_apiFinish = Settings{}.finish;
 
-    std::filesystem::path IniPath() { return std::filesystem::current_path() / "Data/SKSE/Plugins/DovahHeraldry.ini"; }
+    // DHUB-215: DovahHub-Heraldry.ini beside DovahHub.ini (src/FeatureHost.cpp copies DovahHeraldry.ini there once)
+    namespace
+    {
+        std::filesystem::path g_iniPath = std::filesystem::current_path() / "Data/SKSE/Plugins/DovahHub-Heraldry.ini";
+    }
+    void                  SetIniPath(const std::filesystem::path& a_path) { g_iniPath = a_path; }
+    std::filesystem::path IniPath() { return g_iniPath; }
 
     void LoadSettings()
     {
@@ -102,4 +109,5 @@ namespace dovah::Herald
     using namespace detail;
 
     Settings CurrentSettings() { return g_settings; }
+    std::filesystem::path SettingsPath() { return IniPath(); }
 }

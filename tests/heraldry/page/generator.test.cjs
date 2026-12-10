@@ -3,7 +3,7 @@
 //   node --test tests/page/generator.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const load = require('../../tools/gallery/load.cjs');
+const load = require('../../../tools/heraldry/gallery/load.cjs');
 
 const H = load();
 

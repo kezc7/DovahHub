@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Cloth.h"
 
@@ -74,8 +75,9 @@ namespace dovah::Cloth
         RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* a_geometry) {
             if (!Named(a_geometry, a_root, a_shape)) return RE::BSVisit::BSVisitControl::kContinue;
             if (a_matched && a_matched->empty()) *a_matched = a_geometry->name.c_str();
-            auto& properties = a_geometry->GetGeometryRuntimeData().properties;
-            auto* shader = netimmerse_cast<RE::BSLightingShaderProperty*>(properties[RE::BSGeometry::States::kEffect].get());
+            // DHUB-215: CommonLibSSE-NG 8b032fa names the effect property slot (0x08) shaderProperty; b93280e had properties[kEffect]
+            auto& shaderProperty = a_geometry->GetGeometryRuntimeData().shaderProperty;
+            auto* shader = netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProperty.get());
             auto* material = shader ? static_cast<RE::BSLightingShaderMaterialBase*>(shader->material) : nullptr;
             if (!material) {
                 result = "its shape has no lighting material";
@@ -89,7 +91,7 @@ namespace dovah::Cloth
                 shader->CreateDeepCopy(copy);
                 if (auto* own = netimmerse_cast<RE::BSLightingShaderProperty*>(copy.get())) {
                     own->name = kOwnProperty;
-                    properties[RE::BSGeometry::States::kEffect] = RE::NiPointer<RE::NiProperty>(own);
+                    shaderProperty = RE::NiPointer<RE::BSShaderProperty>(own);
                     own->SetupGeometry(a_geometry);
                     own->FinishSetupGeometry(a_geometry);
                     shader = own;
@@ -185,7 +187,7 @@ namespace dovah::Cloth
         if (!a_root) return out;
         RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* a_geometry) {
             if (!Named(a_geometry, a_root, a_shape)) return RE::BSVisit::BSVisitControl::kContinue;
-            auto* shader = netimmerse_cast<RE::BSLightingShaderProperty*>(a_geometry->GetGeometryRuntimeData().properties[RE::BSGeometry::States::kEffect].get());
+            auto* shader = netimmerse_cast<RE::BSLightingShaderProperty*>(a_geometry->GetGeometryRuntimeData().shaderProperty.get());
             auto* material = shader ? static_cast<RE::BSLightingShaderMaterialBase*>(shader->material) : nullptr;
             const char* path = material && material->textureSet ? material->textureSet->GetTexturePath(Slot::kDiffuse) : nullptr;
             if (path) out = path;

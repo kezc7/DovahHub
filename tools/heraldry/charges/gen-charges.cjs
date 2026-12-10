@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const H = require('../gallery/load.cjs')();
 
-const OUT = path.resolve(__dirname, '../../src/core/heraldry/Charges.inc');
+const OUT = path.resolve(__dirname, '../../../src/features/heraldry/core/heraldry/Charges.inc');  // DHUB-215
 const ORDER = ['dragon', 'wolf', 'bear', 'horse', 'hawk', 'sabreCat', 'mammoth', 'tree', 'sword', 'axe', 'crown', 'moon', 'sun', 'tower', 'ship', 'anvil',
   'wolfRampant', 'bearRampant', 'horseRampant', 'sabreCatRampant', 'mammothRampant', 'elk', 'goat', 'eye', 'battleAxe', 'lozenge', 'hand', 'cogwheel'];
 const KIND = { body: 'PartKind::Body', dark: 'PartKind::Dark', line: 'PartKind::Line', armed: 'PartKind::Armed', langued: 'PartKind::Langued' };
@@ -59,7 +59,7 @@ function generate() {
 const text = generate();
 if (process.argv.includes('--check')) {
   const current = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
-  if (current !== text) { console.error('src/core/heraldry/Charges.inc is out of date: run node tools/charges/gen-charges.cjs'); process.exit(1); }
+  if (current !== text) { console.error('src/features/heraldry/core/heraldry/Charges.inc is out of date: run node tools/heraldry/charges/gen-charges.cjs'); process.exit(1); }
   console.log('Charges.inc is up to date');
 } else {
   fs.writeFileSync(OUT, text);

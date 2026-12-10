@@ -1,14 +1,18 @@
 #include "pch.h"
 #include "FeatureHost.h"
 
+#include "Boundary.h"
 #include "CosaveFile.h"
 #include "GameThread.h"
 #include "Mcm.h"
+#include "ModuleHost.h"
 #include "NativeText.h"
 #include "PageFolders.h"
 #include "features/damage/Api.h"
 #include "features/damage/Feature.h"
 #include "features/damage/FightLog.h"
+#include "features/heraldry/Feature.h"
+#include "features/heraldry/Herald.h"
 #include "features/menu/Feature.h"
 #include "host/MagelightShared.h"
 #include "third_party/nlohmann/json.hpp"
@@ -23,6 +27,7 @@ namespace DovahHub::FeatureHost
     namespace
     {
         constexpr std::uint32_t kOldDamageId = 'DDMG';  // DovahDamage's own co-save ID, before the merge
+        constexpr std::uint32_t kOldHeraldryId = 'DHER';  // DHUB-215: DovahHeraldry's
 
         std::mutex g_lock;
         Features::Switches g_atStart;
@@ -32,16 +37,21 @@ namespace DovahHub::FeatureHost
         std::filesystem::path g_damageIni;
         std::filesystem::path g_menuIni;
         bool g_oldMenuDllTold = false;
+        std::filesystem::path g_heraldryIni;
+        bool g_oldHeraldryDllTold = false;
 
-        // A save from before the merge: its DovahDamage chunk, read at kPreLoadGame and taken by the load.
+        // A save from before the merge: its DovahDamage and DovahHeraldry chunks, read at kPreLoadGame and taken by the
+        // load.
         struct Pending
         {
             std::string save;
             std::vector<CosaveFile::Chunk> chunks;
+            std::vector<CosaveFile::Chunk> heraldry;  // DHUB-215: DHER's records
         };
         std::mutex g_pendingLock;
         Pending g_pending;
         bool g_sawDamageRecord = false;  // this load's 'WYFR' had a HIST record: it wins over the old chunk
+        bool g_sawHeraldryRecord = false;  // DHUB-215: and a record of Heraldry's: they win over DHER's
         std::string g_preLoadSave;       // kPreLoadGame's save name
 
         std::filesystem::path GameFolder()
@@ -98,11 +108,30 @@ namespace DovahHub::FeatureHost
         {
             Pending pending;
             bool saw = false;
+            bool sawHeraldry = false;
             {
                 const std::lock_guard lock{ g_pendingLock };
                 pending = std::move(g_pending);
                 g_pending = {};
                 saw = g_sawDamageRecord;
+                sawHeraldry = g_sawHeraldryRecord;
+            }
+            // DHUB-215: Heraldry's records, through the same LoadRecord a load under DovahHub uses
+            if (!pending.heraldry.empty()) {
+                if (sawHeraldry) {
+                    logger::info("DovahHub: Heraldry: save {} has its arms under DovahHub; its older DovahHeraldry copy was left unread", pending.save);
+                } else {
+                    for (const auto& chunk : pending.heraldry) {
+                        if (!dovah::Herald::OwnsRecord(chunk.type)) continue;
+                        const std::vector<std::uint8_t> bytes(chunk.bytes.begin(), chunk.bytes.end());
+                        dovah::Herald::LoadRecord(chunk.type, chunk.version, bytes, a_intfc);
+                    }
+                    const bool loaded = dovah::Herald::LoadedAny();
+                    dovah::Herald::FinishLoad();
+                    logger::info("DovahHub: Heraldry: save {} is from before the merge; its DovahHeraldry records were {} from the save's own "
+                                 "co-save ({}), and are saved under DovahHub from the next save",
+                                 pending.save, loaded ? "read" : "not read", a_when);
+                }
             }
             if (pending.chunks.empty()) return;
             if (saw) {
@@ -150,6 +179,28 @@ namespace DovahHub::FeatureHost
                 g_oldMenuDllTold = true;
                 ShowOldDllBox("DovahMenu is now part of DovahHub. Untick the old DovahMenu mod in your mod manager.", "Mod menus");
             }
+            if (!g_oldHeraldryDllTold && g_running.oldHeraldryDll) {
+                g_oldHeraldryDllTold = true;
+                ShowOldDllBox("DovahHeraldry is now part of DovahHub. Untick the old DovahHeraldry mod in your mod manager, and keep DovahHeraldry.esp ticked.", "Heraldry");
+            }
+        }
+
+        // DHUB-215: DovahHub's pictures of arms (the Family page and its gallery), when someone's arms change
+        void RefreshArms()
+        {
+            DovahHub::Boundary::Run("a Heraldry change", []() {  // DHUB-191, as main.cpp's listener for the old DLL
+                DovahHub::Core::RunScript("window.dovahhubRefreshArms && window.dovahhubRefreshArms(); window.dovahhubFamilyGalleryRefresh && window.dovahhubFamilyGalleryRefresh();");
+            });
+        }
+
+        // DovahHeraldry.esp's recipes show while arms are drawn: by Heraldry here, or by the old DovahHeraldry.dll while
+        // that is still installed (it keeps the feature off here)
+        void SetForge()
+        {
+            DovahHub::GameThread::Run([]() {
+                const auto running = Running();
+                dovah::Herald::Feature::SetForgeGlobal(running.heraldry || running.oldHeraldryDll);
+            });
         }
 
         // DHUB-214: the list reads the Mods tab's MCM names for its rows' "Settings"
@@ -168,11 +219,14 @@ namespace DovahHub::FeatureHost
         for (const auto& key : bad) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using true", key);
         const bool oldDamage = ::GetModuleHandleW(L"DovahDamage.dll") != nullptr;
         const bool oldMenu = ::GetModuleHandleW(L"DovahMenu.dll") != nullptr;
+        const bool oldHeraldry = ::GetModuleHandleW(L"DovahHeraldry.dll") != nullptr;
         {
             const std::lock_guard lock{ g_lock };
             g_atStart = switches;
-            g_running = Features::Decide(switches, oldDamage, oldMenu);
+            g_running = Features::Decide(switches, oldDamage, oldMenu, oldHeraldry);
         }
+        // DHUB-215: from here DovahHeraldry_RequestApi answers for Heraldry, or nullptr while it is off
+        dovah::Herald::Feature::Decide(g_running.heraldry);
         // DHUB-214: from here DovahMenu_RequestApi answers for the list, or nullptr while it is off (Magelight is
         // checked at kDataLoaded, and turns it off then)
         DovahMenu::Feature::Decide(g_running.menu);
@@ -187,6 +241,13 @@ namespace DovahHub::FeatureHost
             // both would hook the same input call and answer the same API
             logger::warn("DovahHub: DovahMenu is now part of DovahHub, and DovahMenu.dll is still loaded: the list stays off this session. "
                          "Untick the old DovahMenu mod in your mod manager.");
+        }
+        logger::info("DovahHub: features this session: Heraldry {} (DovahHub.ini [Features] Heraldry={})",
+                     g_running.heraldry ? "on" : (oldHeraldry ? "off: the old DovahHeraldry.dll is still installed" : "off"), switches.heraldry);
+        if (oldHeraldry) {
+            // both would hook the same activator and draw over the same textures
+            logger::warn("DovahHub: DovahHeraldry is now part of DovahHub, and DovahHeraldry.dll is still loaded: Heraldry stays off this session. "
+                         "Untick the old DovahHeraldry mod in your mod manager, and keep DovahHeraldry.esp ticked.");
         }
         if (oldDamage) {
             // both would hook the same places: every hit counted twice and two overlays
@@ -213,6 +274,26 @@ namespace DovahHub::FeatureHost
             break;
         }
 
+        // DHUB-215: DovahHub-Heraldry.ini beside DovahHub.ini, from DovahHeraldry's own file once. Without one, Heraldry
+        // starts with its defaults and writes the file when a setting is changed, as DovahHeraldry did.
+        g_heraldryIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Heraldry.ini";
+        {
+            const auto oldHeraldryIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahHeraldry.ini";
+            std::error_code heraldryError;
+            if (!std::filesystem::exists(g_heraldryIni, heraldryError) && std::filesystem::is_regular_file(oldHeraldryIni, heraldryError)) {
+                std::string heraldryDetail;
+                switch (Features::PrepareIni(g_heraldryIni, oldHeraldryIni, "", heraldryDetail)) {
+                case Features::IniStep::Copied:
+                    logger::info("DovahHub: Heraldry: settings copied from {} to {} (the old file is left as it was)", oldHeraldryIni.string(), g_heraldryIni.string());
+                    break;
+                case Features::IniStep::Kept: break;
+                default:
+                    logger::warn("DovahHub: Heraldry: {} could not be copied ({}); Heraldry starts with its defaults", oldHeraldryIni.string(), heraldryDetail);
+                    break;
+                }
+            }
+        }
+
         // DHUB-214: DovahHub-Menu.ini beside DovahHub.ini, from DovahMenu's own file once. Without one, the list writes
         // its own defaults when it starts (Settings::Load), so nothing is written here.
         g_menuIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Menu.ini";
@@ -236,11 +317,24 @@ namespace DovahHub::FeatureHost
     void OnDataLoaded()
     {
         StartMenu();
+        StartHeraldry();
         if (!g_running.damage) {
             logger::info("DovahHub: Damage is off this session: no hooks, no tab and no API; its saved fight history still loads and saves");
             return;
         }
         dovah::feature::Start({ g_damageIni, g_running.damageNumbers });
+    }
+
+    void StartHeraldry()
+    {
+        // DovahHub's pictures of arms hear the feature in-process; with the old DLL, main.cpp listens to it instead
+        dovah::Herald::Feature::OnArmsChanged(&RefreshArms);
+        if (!Running().heraldry) {
+            logger::info("DovahHub: Heraldry is off this session: no hooks, no tab and no API; its saved arms and banners still load and save, "
+                         "and the forge hides its recipes");
+            return;
+        }
+        dovah::Herald::Feature::Start(g_heraldryIni);
     }
 
     void StartMenu()
@@ -285,6 +379,20 @@ namespace DovahHub::FeatureHost
         }
         if (!pending.save.empty()) {
             const auto path = CosaveFile::SavePath(GameFolder(), LocalSavePath(), pending.save);
+            // DHUB-215: DovahHeraldry's chunk too
+            const auto heraldry = CosaveFile::ReadFile(path, kOldHeraldryId);
+            switch (heraldry.status) {
+            case CosaveFile::Status::Found:
+                pending.heraldry = heraldry.chunks;
+                logger::info("DovahHub: Heraldry: save {} has a DovahHeraldry chunk from before the merge ({} records); kept for the load",
+                             pending.save, pending.heraldry.size());
+                break;
+            case CosaveFile::Status::Malformed:
+                logger::warn("DovahHub: Heraldry: the co-save {} couldn't be read ({}); arms from before the merge aren't brought in",
+                             path.string(), heraldry.why);
+                break;
+            default: break;
+            }
             const auto read = CosaveFile::ReadFile(path, kOldDamageId);
             switch (read.status) {
             case CosaveFile::Status::Found:
@@ -314,26 +422,37 @@ namespace DovahHub::FeatureHost
         }
         dovah::feature::OnNewGame();
         DovahMenu::Feature::OnNewGame();
+        SetForge();
+        dovah::Herald::Feature::OnNewGame();
         TellOldDll();
     }
 
-    void OnPostLoadGame()
+    void OnPostLoadGame(bool a_loaded)
     {
         // A save whose co-save has nothing of DovahHub's: SKSE called no load callback, so the old chunk is read now.
         // Engine-dependent: SKSE's ResolveFormID still knows this save's plugin list after its load.
         TakePending(SKSE::GetSerializationInterface(), "after the load");
         dovah::feature::OnPostLoadGame();
         DovahMenu::Feature::OnPostLoadGame();
+        SetForge();
+        dovah::Herald::Feature::OnPostLoadGame(a_loaded);
         TellOldDll();
     }
 
     void Save(SKSE::SerializationInterface* a_intfc)
     {
         dovah::fights::SaveRecord(a_intfc);
+        dovah::Herald::OnSave(a_intfc);  // DHUB-215: on or off
     }
 
     bool Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type, std::uint32_t a_version, std::uint32_t a_length)
     {
+        if (dovah::Herald::OwnsRecord(a_type)) {
+            dovah::Herald::LoadRecord(a_intfc, a_type, a_version, a_length);
+            const std::lock_guard lock{ g_pendingLock };
+            g_sawHeraldryRecord = true;
+            return true;
+        }
         if (a_type != dovah::fights::kRecord) return false;
         SkseSource source(a_intfc);
         dovah::fights::LoadRecord(a_version, a_length, source);
@@ -344,14 +463,17 @@ namespace DovahHub::FeatureHost
 
     void FinishLoad(SKSE::SerializationInterface* a_intfc)
     {
+        dovah::Herald::FinishLoad();  // DHUB-215: the records read above, applied together
         TakePending(a_intfc, "during the load");
     }
 
     void Revert()
     {
         dovah::fights::Revert();
+        dovah::Herald::Revert(dovah::Herald::Feature::Started());  // DHUB-215: the world part only while it runs
         const std::lock_guard lock{ g_pendingLock };
         g_sawDamageRecord = false;
+        g_sawHeraldryRecord = false;
     }
 
     Features::Running Running()
@@ -378,7 +500,10 @@ namespace DovahHub::FeatureHost
         const nlohmann::json json{ { "damage", a_chosen.damage },
                                    { "damageNumbers", a_chosen.damageNumbers },
                                    { "menu", a_chosen.menu },
-                                   { "running", { { "damage", running.damage }, { "damageNumbers", running.damageNumbers }, { "menu", running.menu } } },
+                                   { "heraldry", a_chosen.heraldry },
+                                   { "running", { { "damage", running.damage }, { "damageNumbers", running.damageNumbers }, { "menu", running.menu },
+                                                  { "heraldry", running.heraldry } } },
+                                   { "heraldryNote", std::string(Features::NoteKey(Features::HeraldryNote(a_chosen, running))) },
                                    { "note", std::string(Features::NoteKey(Features::RestartNote(a_chosen, running))) },
                                    { "menuNote", std::string(Features::NoteKey(Features::MenuNote(a_chosen, running))) } };
         return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);

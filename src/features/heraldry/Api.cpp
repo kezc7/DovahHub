@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "HeraldParts.h"
 
@@ -155,9 +156,10 @@ namespace dovah::Herald::detail
     }
 }
 
-extern "C" __declspec(dllexport) const void* DovahHeraldry_RequestApi(std::uint32_t a_version)
+// DHUB-215: the export itself is in Feature.cpp, which answers nothing while Heraldry is off
+const void* dovah::Herald::detail::RequestApi(std::uint32_t a_version)
 {
-    if (a_version == DOVAHHERALDRY_API::kApiVersion1) return dovah::Herald::detail::Table();
-    if (a_version == DOVAHHERALDRY_API::kApiVersion2) return dovah::Herald::detail::Table2();
+    if (a_version == DOVAHHERALDRY_API::kApiVersion1) return Table();
+    if (a_version == DOVAHHERALDRY_API::kApiVersion2) return Table2();
     return nullptr;
 }

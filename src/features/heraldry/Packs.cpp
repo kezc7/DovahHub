@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "HeraldParts.h"
 
@@ -113,7 +114,7 @@ namespace dovah::Herald::detail
                 for (const auto& s : skipped) left += (left.empty() ? "" : "; ") + s;
                 logger::info("packs: {}: {} charges{}", pack, charges.size(), left.empty() ? std::string() : ", skipped: " + left);
             }
-            logger::info("packs: {} charges from {} packs", total, std::min(read, heraldry::PackLimits::kMaxPacks));
+            logger::info("packs: {} charges from {} packs", total, (std::min)(read, heraldry::PackLimits::kMaxPacks));
             // DHR-89: a save loaded before the packs were read drew its textures with the stand-in: draw them again (the
             // player's, and every follower's shown), now that the charges are there
             if (total)

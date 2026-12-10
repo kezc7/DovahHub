@@ -19,6 +19,7 @@ namespace DovahHub::Features
         bool damage = true;         // [Features] Damage: the combat record, the Damage tab and the API
         bool damageNumbers = true;  // [Features] DamageNumbers: the numbers over the people you fight (with Damage on)
         bool menu = true;           // [Features] ModMenus: DovahMenu's list of mod menus (DHUB-214; the player's Q14: on)
+        bool heraldry = true;       // [Features] Heraldry: your coat of arms, the Herald tab and the API (DHUB-215; Q3: on)
 
         friend bool operator==(const Switches&, const Switches&) = default;
     };
@@ -32,6 +33,8 @@ namespace DovahHub::Features
         bool menu = false;
         bool oldMenuDll = false;    // DovahMenu.dll was loaded at kPostLoad, so the list stays off and says why
         bool menuNoMagelight = false;  // DovahHub isn't on Magelight UI: the list is a Magelight view, so it stays off
+        bool heraldry = false;
+        bool oldHeraldryDll = false;   // DovahHeraldry.dll was loaded at kPostLoad, so Heraldry stays off and says why
     };
 
     // The keys as DovahHub.ini spells them. DovahHub's parser is section-blind (hub/Settings.inc), so they're names no
@@ -39,6 +42,7 @@ namespace DovahHub::Features
     inline constexpr std::string_view kDamageKey = "Damage";
     inline constexpr std::string_view kDamageNumbersKey = "DamageNumbers";
     inline constexpr std::string_view kMenuKey = "ModMenus";
+    inline constexpr std::string_view kHeraldryKey = "Heraldry";
 
     inline std::string_view Trim(std::string_view a_text)
     {
@@ -61,7 +65,7 @@ namespace DovahHub::Features
     inline bool ReadKey(std::string_view a_key, std::string_view a_value, Switches& a_switches, bool* a_bad = nullptr)
     {
         bool* target = a_key == kDamageKey ? &a_switches.damage : a_key == kDamageNumbersKey ? &a_switches.damageNumbers :
-                       a_key == kMenuKey ? &a_switches.menu : nullptr;
+                       a_key == kMenuKey ? &a_switches.menu : a_key == kHeraldryKey ? &a_switches.heraldry : nullptr;
         if (!target) return false;
         if (const auto value = ParseSwitch(a_value)) {
             *target = *value;
@@ -98,6 +102,8 @@ namespace DovahHub::Features
         out += std::string(kDamageKey) + '=' + (a_switches.damage ? "true" : "false") + '\n';
         out += "; DamageNumbers: the numbers over the people you fight (with Damage on)\n";
         out += std::string(kDamageNumbersKey) + '=' + (a_switches.damageNumbers ? "true" : "false") + '\n';
+        out += "; Heraldry: your coat of arms on shields, capes, tabards, barding and banners, on Character > Herald\n";
+        out += std::string(kHeraldryKey) + '=' + (a_switches.heraldry ? "true" : "false") + '\n';
         out += "; ModMenus: the list of your mods' menus (Home, or Back and Start on a controller; needs Magelight UI)\n";
         out += std::string(kMenuKey) + '=' + (a_switches.menu ? "true" : "false") + '\n';
         return out;
@@ -106,7 +112,7 @@ namespace DovahHub::Features
     // At the start: what runs this session.
     // At the start: what runs this session. The list also needs Magelight UI, which is known later (kDataLoaded):
     // NoMagelight turns it off then.
-    inline Running Decide(const Switches& a_switches, bool a_oldDamageDll, bool a_oldMenuDll = false)
+    inline Running Decide(const Switches& a_switches, bool a_oldDamageDll, bool a_oldMenuDll = false, bool a_oldHeraldryDll = false)
     {
         Running running;
         running.oldDamageDll = a_oldDamageDll;
@@ -114,6 +120,8 @@ namespace DovahHub::Features
         running.damageNumbers = running.damage && a_switches.damageNumbers;
         running.oldMenuDll = a_oldMenuDll;
         running.menu = a_switches.menu && !a_oldMenuDll;
+        running.oldHeraldryDll = a_oldHeraldryDll;
+        running.heraldry = a_switches.heraldry && !a_oldHeraldryDll;
         return running;
     }
 
@@ -137,6 +145,9 @@ namespace DovahHub::Features
         MenuNoMagelight,    // "The list of mod menus needs Magelight UI."
         MenuOn,             // "The list of mod menus is turned on. Start the game again..."
         MenuOff,            // "The list of mod menus is turned off. Start the game again..."
+        OldHeraldryDll,     // "DovahHeraldry is now part of DovahHub. Untick the old DovahHeraldry mod..."
+        HeraldryOn,         // "Heraldry is turned on. Start the game again..."
+        HeraldryOff,        // "Heraldry is turned off. Start the game again..."
     };
 
     inline Note RestartNote(const Switches& a_chosen, const Running& a_running)
@@ -157,6 +168,14 @@ namespace DovahHub::Features
         return Note::None;
     }
 
+    // DHUB-215: Heraldry's own note, under its row
+    inline Note HeraldryNote(const Switches& a_chosen, const Running& a_running)
+    {
+        if (a_running.oldHeraldryDll) return Note::OldHeraldryDll;
+        if (a_chosen.heraldry != a_running.heraldry) return a_chosen.heraldry ? Note::HeraldryOn : Note::HeraldryOff;
+        return Note::None;
+    }
+
     inline std::string_view NoteKey(Note a_note)
     {
         switch (a_note) {
@@ -169,6 +188,9 @@ namespace DovahHub::Features
         case Note::MenuNoMagelight: return "menuNoMagelight";
         case Note::MenuOn: return "menuOn";
         case Note::MenuOff: return "menuOff";
+        case Note::OldHeraldryDll: return "oldHeraldryDll";
+        case Note::HeraldryOn: return "heraldryOn";
+        case Note::HeraldryOff: return "heraldryOff";
         default: return "";
         }
     }

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "HomeBanners.h"
 
@@ -532,14 +533,14 @@ namespace dovah::HomeBanners
 
     std::vector<std::uint8_t> WritePackedStands() { return homes::WritePackedStands(g_packedStands); }
 
-    bool ReadPackedStands(std::span<const std::uint8_t> a_bytes, std::uint32_t a_version, SKSE::SerializationInterface* a_intfc)
+    bool ReadPackedStands(std::span<const std::uint8_t> a_bytes, std::uint32_t a_version, const SKSE::SerializationInterface* a_intfc)
     {
         const auto saved = homes::ReadPackedStands(a_bytes, a_version);
         if (!saved) return false;
         homes::PackedStands resolved;
         for (const auto id : *saved) {
             RE::FormID now = 0;
-            if (a_intfc->ResolveFormID(id, now) && now) resolved.insert(now);
+            if (a_intfc && a_intfc->ResolveFormID(id, now) && now) resolved.insert(now);
         }
         g_packedStands = std::move(resolved);
         return true;

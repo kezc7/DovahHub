@@ -549,7 +549,9 @@ namespace
         case SKSE::MessagingInterface::kPostPostLoad:
             logger::info("DovahHub: received kPostPostLoad");
             ConnectOStim();
-            if (DOVAHHERALDRY_API::RequestApi()) {
+            // DHUB-215: Heraldry inside DovahHub tells the pictures in-process (FeatureHost::StartHeraldry); this listener is
+            // for the old DovahHeraldry.dll, while that is what's installed
+            if (::GetModuleHandleW(L"DovahHeraldry.dll") && DOVAHHERALDRY_API::RequestApi()) {
                 const bool connected = SKSE::GetMessagingInterface()->RegisterListener("DovahHeraldry", [](SKSE::MessagingInterface::Message* message) {
                     if (message && message->type == DOVAHHERALDRY_API::kMsgArmsChanged) {
                         // The pictures, and the Family page's gallery (DHUB-110): someone just given arms appears.

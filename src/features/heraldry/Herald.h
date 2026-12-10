@@ -5,23 +5,32 @@
 #include "core/Settings.h"
 #include "core/heraldry/Earned.h"
 #include "core/heraldry/Family.h"
-#include "dovah-api/DovahHub_API.h"
+#include "api/DovahHub_API.h"
 
 namespace dovah::Herald
 {
     ArmsStore&   Store();
     BannerStore& Banners();
 
-    // game thread: DovahHeraldry.ini's settings as they are now
+    // game thread: DovahHub-Heraldry.ini's settings as they are now
     Settings CurrentSettings();
+    // DHUB-215: that file (beside DovahHub.ini)
+    std::filesystem::path SettingsPath();
 
     // kDataLoaded: the DovahHub "heraldry" module (the Herald tab)
     void Install();
 
-    // co-save
+    // co-save. DHUB-215: the records sit in DovahHub's co-save (WYFR) with DovahHeraldry's tags, versions and bytes,
+    // and load and save whether the feature runs or not, so turning it back on finds them. A save from before the
+    // merge brings its DHER chunk's records through the same LoadRecord (src/FeatureHost.cpp).
     void OnSave(SKSE::SerializationInterface* a_intfc);
-    void OnLoad(SKSE::SerializationInterface* a_intfc);
-    void OnRevert(SKSE::SerializationInterface* a_intfc);
+    bool OwnsRecord(std::uint32_t a_type);
+    void LoadRecord(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type, std::uint32_t a_version, std::uint32_t a_length);
+    void LoadRecord(std::uint32_t a_type, std::uint32_t a_version, const std::vector<std::uint8_t>& a_bytes, const SKSE::SerializationInterface* a_intfc);
+    bool LoadedAny();  // a record of ours was read since the last FinishLoad
+    void FinishLoad();
+    // before every load and a new game: the data; a_world also what the running feature set up in the world
+    void Revert(bool a_world);
 
     // kPostLoadGame and kNewGame: the player's in-world texture for this save (DHR-29), and the banner in the home
     // the player stands in (DHR-32)
@@ -104,4 +113,5 @@ namespace dovah::Herald
     }
 }
 
+// DHUB-215: exported from DovahHub.dll by Feature.cpp
 extern "C" __declspec(dllexport) const void* DovahHeraldry_RequestApi(std::uint32_t a_version);

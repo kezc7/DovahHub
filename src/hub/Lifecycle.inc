@@ -116,7 +116,7 @@
         add("descriptions", "cache cleared", Phase::PostLoad, 180, []() { ClearDescriptionCache(); });
         add("map", "marker cache cleared", Phase::PostLoad, 190, []() { ClearMapMarkerCache(); });
         add("people", "actor cache cleared", Phase::PostLoad, 200, []() { ClearPeopleActorCache(); });
-        add("Damage", "after the load", Phase::PostLoad, 210, []() { DovahHub::FeatureHost::OnPostLoadGame(); });  // DHUB-213
+        add("Damage", "after the load", Phase::PostLoad, 210, []() { DovahHub::FeatureHost::OnPostLoadGame(g_saveReady.load()); });  // DHUB-213
 
         // A new game (kNewGame). No kPreLoadGame comes before it, so it does that phase's work too.
         add("save", "save epoch moved on", Phase::NewGame, 5, []() { ++g_characterGeneration; });

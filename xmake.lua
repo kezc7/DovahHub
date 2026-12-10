@@ -10,6 +10,11 @@ set_warnings('allextra')
 set_policy('package.requires_lock', true)
 set_toolset('msvc', 'ninja')
 
+-- DHUB-215: the Heraldry feature draws arms into in-world textures with lunasvg (MIT; plutovg comes with it, MIT with
+-- FreeType's code under the FTL). THIRD_PARTY_NOTICES.txt names both. Pinned in xmake-requires.lock, as DovahHeraldry
+-- pinned them.
+add_requires('lunasvg v2.4.0')
+
 add_rules('mode.debug', 'mode.releasedbg', 'mode.release')
 
 -- DHUB-213: the Damage feature (src/features/damage, DovahDamage 161c5a4). Its API reports this version as its own,
@@ -19,6 +24,12 @@ local damage_version = { major = 0, minor = 5, patch = 0 }
 -- DHUB-214: the list of mod menus (src/features/menu, DovahMenu 9c65377). Its API, the suite's row and its self-test
 -- report this version as DovahMenu's own (DovahMenu.dll was 0.5.21), so consumers can tell the built-in list apart.
 local menu_version = { major = 0, minor = 6, patch = 0 }
+-- DHUB-215: Heraldry (src/features/heraldry, DovahHeraldry 6066d3a). Its API reports this version as its own
+-- (DovahHeraldry.dll was 0.4.62; consumers gate on 0.4.x versions, so it must stay above them).
+local heraldry_version = { major = 0, minor = 5, patch = 0 }
+local heraldry_defines = { 'DOVAH_HERALDRY_VERSION_MAJOR=' .. heraldry_version.major, 'DOVAH_HERALDRY_VERSION_MINOR=' .. heraldry_version.minor,
+                           'DOVAH_HERALDRY_VERSION_PATCH=' .. heraldry_version.patch }
+
 local menu_defines = { 'DOVAHMENU_VERSION_MAJOR=' .. menu_version.major, 'DOVAHMENU_VERSION_MINOR=' .. menu_version.minor,
                        'DOVAHMENU_VERSION_PATCH=' .. menu_version.patch,
                        'DOVAHMENU_VERSION_STRING="' .. menu_version.major .. '.' .. menu_version.minor .. '.' .. menu_version.patch .. '"' }
@@ -65,9 +76,20 @@ rule('dovahhub.damage.generated')
     end)
 rule_end()
 
+-- DHUB-215: Heraldry's game-independent core (the arms, the co-save formats, the renderer and the textures), as
+-- DovahHeraldry's dovahheraldry-core: no CommonLib, so its tests run without Skyrim. Its sources name each other as
+-- "core/...", so it has its own include folder, apart from Damage's core.
+target('heraldry-core')
+    set_kind('static')
+    add_files('src/features/heraldry/core/**.cpp')
+    add_includedirs('src/features/heraldry', { public = true })
+    add_cxxflags('/utf-8', { tools = 'cl', public = true })
+    add_packages('lunasvg', { public = true })
+
 -- SE/AE only; VR isn't supported.
 target('DovahHub')
     add_deps('commonlibsse-ng')
+    add_deps('heraldry-core')
 
     add_rules('commonlib.plugin')
     on_load(function(target)
@@ -88,7 +110,7 @@ target('DovahHub')
         target:set('configvar', 'COMMONLIB_PLUGIN_VERSION', format('%d.%d.%d', version:major(), version:minor(), version:patch()))
     end)
 
-    add_files('src/**.cpp|WebAccess.cpp|features/damage/core/Localization.cpp|features/heraldry/**.cpp')
+    add_files('src/**.cpp|WebAccess.cpp|features/damage/core/Localization.cpp|features/heraldry/core/**.cpp')
     -- DHUB-213: the Damage feature. Its language table (build/generated/damage/Catalogue.h) is UTF-8 text in ten
     -- languages, so the one file that includes it is compiled as UTF-8, on its own, as DovahDamage built it.
     add_files('src/features/damage/core/Localization.cpp', {cxxflags = {'/Y-', '/utf-8'}})
@@ -98,6 +120,8 @@ target('DovahHub')
                 'DOVAH_DAMAGE_VERSION_PATCH=' .. damage_version.patch)
     -- DHUB-214: the list of mod menus (src/features/menu), with its version
     add_defines(table.unpack(menu_defines))
+    -- DHUB-215: Heraldry (src/features/heraldry), with its version; its core is heraldry-core
+    add_defines(table.unpack(heraldry_defines))
     -- Web access uses Winsock 2, which clashes with the windows.h the precompiled header brings in,
     -- so it's compiled on its own with the lean Windows headers.
     add_files('src/WebAccess.cpp', {cxxflags = '/Y-', defines = {'WIN32_LEAN_AND_MEAN', 'NOMINMAX'}})
@@ -167,6 +191,33 @@ target('dhub-damage-tests')
         os.mkdir(path.join(os.projectdir(), 'build', 'damage-options'))
         os.execv(target:targetfile(), { '--dump-options', 'build/damage-options' }, { curdir = os.projectdir() })
     end)
+
+-- DHUB-215: DovahHeraldry's core tests (tests/heraldry/core, its tests/core at 6066d3a): no game needed. Run from the
+-- project folder after every build: a failed check fails the build.
+target('dhub-heraldry-tests')
+    set_kind('binary')
+    add_deps('heraldry-core')
+    add_files('tests/heraldry/core/**.cpp')
+    add_defines('DOVAH_GOLDEN_DIR="' .. path.unix(path.join(os.projectdir(), 'tests/heraldry/core/golden')) .. '"')
+    set_rundir('$(projectdir)')
+    after_build(function(target)
+        os.execv(target:targetfile(), {}, { curdir = os.projectdir() })
+    end)
+
+-- DHUB-215: the Herald page's requests answered outside the game, for its page tests (tests/heraldry/page), which
+-- release.ps1 runs: built with DovahHub so those tests never skip.
+target('heraldry-relay')
+    set_kind('binary')
+    add_deps('heraldry-core')
+    add_files('tools/heraldry/relay/*.cpp')
+    set_rundir('$(projectdir)')
+
+-- DHUB-215: an in-world texture (DDS) from an SVG, for the plain cloths release.ps1 draws for Heraldry's meshes.
+target('heraldry-texture')
+    set_kind('binary')
+    add_deps('heraldry-core')
+    add_files('tools/heraldry/texture/*.cpp')
+    set_rundir('$(projectdir)')
 
 -- DHUB-214: DovahMenu's tests (tests/menu, its tests/ at 9c65377) over the list's game-independent core
 -- (src/features/menu/core) and its launcher against a stand-in game: no game needed. Run from the project folder (the

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const DIR = path.resolve(__dirname, '../../reference/heraldry');
+const DIR = path.resolve(__dirname, '../reference/heraldry');  // DHUB-215: tools/heraldry/reference
 const FILES = ['arms.js', 'blazon.js', 'charges.js', 'postures.js', 'achievement.js', 'draw.js'];
 
 module.exports = function load() {

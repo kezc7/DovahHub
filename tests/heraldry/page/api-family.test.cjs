@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PLUGIN = path.resolve(__dirname, '../../src/plugin');
+const PLUGIN = path.resolve(__dirname, '../../../src/features/heraldry');
 const code = (name) => fs.readFileSync(path.join(PLUGIN, name), 'utf8').replace(/\/\/[^\n]*/g, '');
 
 test('the API gives every spouse and each child arms, read under the lock the game thread fills', () => {

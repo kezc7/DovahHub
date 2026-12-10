@@ -3,7 +3,7 @@
 // from DovahHub.ini [Features] (src/Features.h); a feature that is off installs nothing: no hooks, no event sinks, no
 // per-frame work, no tab and no API. Its co-save records still load and save as data, so turning it back on finds them
 // where they were. Today: Damage (src/features/damage), with its "Show damage numbers" sub-switch, and (DHUB-214) the list
-// of mod menus (src/features/menu, DovahMenu).
+// of mod menus (src/features/menu, DovahMenu), and (DHUB-215) Heraldry (src/features/heraldry, DovahHeraldry).
 
 #include "Features.h"
 #include "api/DovahDamage_API.h"
@@ -20,18 +20,21 @@ namespace DovahHub::FeatureHost
     void OnDataLoaded();
     // DHUB-214: the list of mod menus (src/features/menu), started by OnDataLoaded: after Magelight is known.
     void StartMenu();
+    // DHUB-215: Heraldry (src/features/heraldry), started by OnDataLoaded
+    void StartHeraldry();
 
     // kPreLoadGame's message, before its phase runs: the save's name, as SKSE passes it.
     void NotePreLoadSave(const void* a_data, std::uint32_t a_length);
     // The save phases (hub/Lifecycle.inc).
     void OnPreLoadGame();
     void OnNewGame();
-    void OnPostLoadGame();
+    void OnPostLoadGame(bool a_loaded);  // a_loaded: kPostLoadGame's result
 
     // DovahHub's co-save callbacks: the features' records under 'WYFR'. Load answers true for a record it took.
     void Save(SKSE::SerializationInterface* a_intfc);
     bool Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type, std::uint32_t a_version, std::uint32_t a_length);
-    // After DovahHub's load loop: a save from before the merge has its old chunk read now, if 'WYFR' had no record.
+    // After DovahHub's load loop: a save from before the merge has its old chunks (DDMG, DHER) read now, if 'WYFR' had
+    // no record of that feature.
     void FinishLoad(SKSE::SerializationInterface* a_intfc);
     void Revert();
 
@@ -43,6 +46,7 @@ namespace DovahHub::FeatureHost
     // DLL's; else nullptr.
     const DOVAHDAMAGE_API::DovahDamageApi2* DamageApi2();
 
-    // Settings > Features, for the page: {"damage":..,"damageNumbers":..,"menu":..,"running":{..},"note":"..","menuNote":".."}.
+    // Settings > Features, for the page: {"damage":..,"damageNumbers":..,"menu":..,"heraldry":..,"running":{..},"note":"..",
+    // "menuNote":"..","heraldryNote":".."}.
     std::string PageJson(const Features::Switches& a_chosen);
 }

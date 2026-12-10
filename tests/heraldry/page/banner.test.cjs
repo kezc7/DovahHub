@@ -10,9 +10,9 @@ const vm = require('node:vm');
 const { spawn } = require('node:child_process');
 const readline = require('node:readline');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PAGE = path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/heraldry');
-const RELAY = path.join(ROOT, 'build/windows/x64/release/dovahheraldry-relay.exe');
+const ROOT = path.resolve(__dirname, '../../..');
+const PAGE = path.join(ROOT, 'web/modules/heraldry');
+const RELAY = path.join(ROOT, 'build/windows/x64/release/heraldry-relay.exe');
 
 function loadBanner() {
   const sandbox = { setTimeout: () => 0 };
@@ -23,7 +23,7 @@ function loadBanner() {
 }
 
 function catalogueKeys() {
-  return new Set(fs.readFileSync(path.join(ROOT, 'tools/localization/catalog.txt'), 'utf8').split(/\r?\n/)
+  return new Set(fs.readFileSync(path.join(ROOT, 'tools/heraldry/localization/catalog.txt'), 'utf8').split(/\r?\n/)
     .filter((l) => l && !l.startsWith('#')).map((l) => l.split('|')[0]));
 }
 
@@ -156,7 +156,7 @@ test('the editor page fits DovahHub: its files and the page as one script', () =
 test("every charge of the arms has a name in the banner's layer list", () => {
   const B = loadBanner();
   const keys = catalogueKeys();
-  const herald = fs.readFileSync(path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/heraldry/herald.js'), 'utf8');
+  const herald = fs.readFileSync(path.join(ROOT, 'web/modules/heraldry/herald.js'), 'utf8');
   const list = herald.slice(herald.indexOf('const CHARGES = ['), herald.indexOf(']];', herald.indexOf('const CHARGES = [')) + 3);
   const ids = [...list.matchAll(/\['(\w+)', /g)].map((m) => m[1]);
   assert.ok(ids.length >= 28 && ids.includes('cogwheel'), "the Herald tab's charges");

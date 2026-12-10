@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const PAGE = path.join(path.resolve(__dirname, '../..'), 'Data/PrismaUI/views/DovahHub/modules/heraldry');
+const PAGE = path.join(path.resolve(__dirname, '../../..'), 'web/modules/heraldry');
 
 function loadPage() {
   const sandbox = { setTimeout: () => 0 };

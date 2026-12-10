@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PAGE = path.join(path.resolve(__dirname, '../..'), 'Data/PrismaUI/views/DovahHub/modules/heraldry');
+const PAGE = path.join(path.resolve(__dirname, '../../..'), 'web/modules/heraldry');
 const herald = fs.readFileSync(path.join(PAGE, 'herald.js'), 'utf8').replace(/\r\n/g, '\n');
 const banner = fs.readFileSync(path.join(PAGE, 'banner.js'), 'utf8').replace(/\r\n/g, '\n');
 

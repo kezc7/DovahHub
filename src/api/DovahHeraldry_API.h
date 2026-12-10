@@ -17,6 +17,12 @@
 //
 // Actor keys are as elsewhere in the suite: "player", or a FormKey ("Skyrim.esm|0x13BAB").
 //
+// DovahHub 0.99.38 and later have DovahHeraldry built in (its Heraldry feature) and export the same
+// DovahHeraldry_RequestApi from DovahHub.dll; it answers nullptr while the feature is turned off. RequestApi asks
+// DovahHeraldry.dll first, then DovahHub.dll, so this header works with either. The messages below then come from
+// the sender "DovahHub": listen to "DovahHeraldry" and to "DovahHub" for them (the types don't clash with DovahHub's
+// own). This copy (DovahHub's src/api) is the one to pin from now on; it only ever grows.
+//
 // C++17. Depends only on <windows.h> (for the loader; define DOVAHHERALDRY_API_NO_LOADER to drop it) and the standard
 // library. Include CommonLib (or your precompiled header) before this header.
 
@@ -118,30 +124,30 @@ namespace DOVAHHERALDRY_API
     }
 
 #ifndef DOVAHHERALDRY_API_NO_LOADER
-    // nullptr when DovahHeraldry is not installed or does not serve this version.
-    inline const DovahHeraldryApi1* RequestApi()
+    // nullptr when DovahHeraldry is not installed (on its own or in DovahHub, turned on) or does not serve this
+    // version. The old DLL first, then DovahHub.dll.
+    inline const void* RequestApiRaw(std::uint32_t version)
     {
-        const HMODULE mod = GetModuleHandleW(L"DovahHeraldry.dll");
-        if (!mod) return nullptr;
         using RequestFn = const void* (*)(std::uint32_t);
-        const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahHeraldry_RequestApi"));
-        return request ? static_cast<const DovahHeraldryApi1*>(request(kApiVersion1)) : nullptr;
+        for (const wchar_t* name : { L"DovahHeraldry.dll", L"DovahHub.dll" }) {
+            const HMODULE mod = GetModuleHandleW(name);
+            if (!mod) continue;
+            const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahHeraldry_RequestApi"));
+            if (const void* api = request ? request(version) : nullptr) return api;
+        }
+        return nullptr;
     }
 
+    inline const DovahHeraldryApi1* RequestApi() { return static_cast<const DovahHeraldryApi1*>(RequestApiRaw(kApiVersion1)); }
+
     // nullptr before DovahHeraldry 0.4.4
-    inline const DovahHeraldryApi2* RequestApi2()
-    {
-        const HMODULE mod = GetModuleHandleW(L"DovahHeraldry.dll");
-        if (!mod) return nullptr;
-        using RequestFn = const void* (*)(std::uint32_t);
-        const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahHeraldry_RequestApi"));
-        return request ? static_cast<const DovahHeraldryApi2*>(request(kApiVersion2)) : nullptr;
-    }
+    inline const DovahHeraldryApi2* RequestApi2() { return static_cast<const DovahHeraldryApi2*>(RequestApiRaw(kApiVersion2)); }
 #endif
 
     // ---- SKSE messaging (push side) ------------------------------------------------------------------------------
     // Dispatched with SKSE::GetMessagingInterface()->Dispatch(type, data, size, nullptr) to every listener of
-    // "DovahHeraldry". Data is UTF-8 JSON (size = length + 1). Always on the game thread.
+    // "DovahHeraldry", or of "DovahHub" when Heraldry is built into DovahHub. Data is UTF-8 JSON (size = length + 1).
+    // Always on the game thread.
 
     // 'DHR' 1  {"actor":"player"}: the actor's arms changed (edited, rolled, imported, or seeded on a new save).
     // Ask GetArmsSvg / GetArmsJson again; nothing is reloaded.

@@ -115,6 +115,30 @@ int main(int argc, char** argv)
               "the list's keys the page reads");
     }
 
+    // DHUB-215: Heraldry, on by default (Q3), off with DovahHeraldry.dll loaded
+    {
+        Check(Read("").heraldry, "a new install has Heraldry on");
+        Check(!Read("[Features]\nHeraldry=false\n").heraldry && Read("[Features]\nHeraldry=false\n").menu, "Heraldry=false is read on its own");
+        Check(Read("[General]\nbHeraldry=false\n").heraldry, "another key that only contains the name is not the switch");
+        for (const bool on : { true, false }) {
+            Switches s;
+            s.heraldry = on;
+            Check(Read(Section(s)) == s, "Section and Read agree on Heraldry");
+        }
+        Check(Section({}).find("\nHeraldry=true\n") != std::string::npos, "the section writes Heraldry");
+        const auto running = Decide({}, false, false, false);
+        Check(running.heraldry && !running.oldHeraldryDll && HeraldryNote({}, running) == Note::None, "on, no note");
+        const auto old = Decide({}, false, false, true);
+        Check(!old.heraldry && old.oldHeraldryDll && HeraldryNote({}, old) == Note::OldHeraldryDll, "DovahHeraldry.dll keeps it off and says why");
+        Check(old.damage && old.menu, "and leaves the other features on");
+        Switches off;
+        off.heraldry = false;
+        Check(HeraldryNote(off, running) == Note::HeraldryOff && HeraldryNote({}, Decide(off, false, false, false)) == Note::HeraldryOn, "restart notes");
+        Check(RestartNote({}, old) == Note::None && MenuNote({}, old) == Note::None, "Heraldry's notes stay off the other rows");
+        Check(NoteKey(Note::OldHeraldryDll) == "oldHeraldryDll" && NoteKey(Note::HeraldryOn) == "heraldryOn" && NoteKey(Note::HeraldryOff) == "heraldryOff",
+              "Heraldry's keys the page reads");
+    }
+
     // the Damage settings file
     {
         const std::filesystem::path root = argc > 1 ? argv[1] : "build/features-test";

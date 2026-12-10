@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "StandingBanners.h"
 
@@ -297,11 +298,11 @@ namespace dovah::StandingBanners
             const auto ground = GroundBelow(a_packed, a_position);
             if (!ground) {
                 logger::warn("standing banners: no ground found below packed banner {:08X}", a_packed->GetFormID());
-                RE::DebugNotification(Translate("No ground found. Move the packed banner and try again.", g_language).data());
+                port::DebugNotification(Translate("No ground found. Move the packed banner and try again.", g_language).data());
                 return;
             }
             a_position.z = *ground;
-            const auto count = std::max<std::int32_t>(a_packed->extraList.GetCount(), 1);
+            const auto count = (std::max<std::int32_t>)(a_packed->extraList.GetCount(), 1);
             const auto toPlayer = a_player->GetPosition() - a_position;
             const RE::NiPoint3 angle{ 0.0f, 0.0f, std::atan2(toPlayer.x, toPlayer.y) };
             // made where it stands, upright, before the game loads its collision (as DovahWorks places its machines)
@@ -327,14 +328,14 @@ namespace dovah::StandingBanners
         public:
             PlacementAnswer(std::uint64_t a_ticket, RE::NiPoint3 a_position) : ticket_(a_ticket), position_(a_position) {}
 
-            void Run(Message a_answer) override
+            void Run(std::uint8_t a_answer) override  // DHUB-215: 8b032fa passes the button index as a byte
             {
                 GameThread::Defer("setting up a standing banner", [ticket = ticket_, position = position_, a_answer] {
                     if (ticket != g_placementTicket) return;
                     const auto packed = g_pendingPlacement.get();
                     CancelPlacement();
                     // The native message box reports the button's zero-based index.
-                    if (a_answer != Message::kUnk0 || !Loose(packed.get())) return;
+                    if (a_answer != 0 || !Loose(packed.get())) return;
                     auto* player = RE::PlayerCharacter::GetSingleton();
                     const auto* model = packed->Get3D();
                     if (!player || !model || player->GetGrabbedRef() || !InPlacementRange(packed.get(), player, model->world.translate)) return;
@@ -368,9 +369,10 @@ namespace dovah::StandingBanners
             box->buttonText.push_back(Translate("Place here", g_language).data());
             box->buttonText.push_back(Translate("Keep moving", g_language).data());
             box->callback = RE::make_smart<PlacementAnswer>(a_ticket, a_position);
-            box->unk38 = 10;
-            box->unk48 = 4;
-            box->QueueMessage();
+            // DHUB-215: 8b032fa's names for the same fields (0x38, 0x48), and its home for the same queue call (51422, 52271)
+            box->warningType = 10;
+            box->menuDepth = 4;
+            RE::MessageBoxMenu::QueueMessage(box);
         }
 
         using Clock = std::chrono::steady_clock;
@@ -495,7 +497,7 @@ namespace dovah::StandingBanners
                 if (a_event->oldContainer != 0x14) return RE::BSEventNotifyControl::kContinue;
                 if (a_event->newContainer == 0) {
                     GameThread::DeferInThisSave("a dropped packed banner", [handle = a_event->reference] {  // DHR-118
-                        RE::DebugNotification(Translate("Grab the packed banner to move it. Release it when it is in position.", g_language).data());
+                        port::DebugNotification(Translate("Grab the packed banner to move it. Release it when it is in position.", g_language).data());
                         CancelPlacement();
                         FindDropped(handle, g_placementTicket, kFindFrames);
                     });
@@ -589,7 +591,7 @@ namespace dovah::StandingBanners
         return out;
     }
 
-    bool ReadOwners(const std::vector<std::uint8_t>& a_bytes, std::uint32_t a_version, SKSE::SerializationInterface* a_intfc)
+    bool ReadOwners(const std::vector<std::uint8_t>& a_bytes, std::uint32_t a_version, const SKSE::SerializationInterface* a_intfc)
     {
         g_owners.clear();
         if (a_version != kOwnersVersion) return false;

@@ -9,9 +9,9 @@ const vm = require('node:vm');
 const { spawn } = require('node:child_process');
 const readline = require('node:readline');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PAGE = path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/heraldry');
-const RELAY = path.join(ROOT, 'build/windows/x64/release/dovahheraldry-relay.exe');
+const ROOT = path.resolve(__dirname, '../../..');
+const PAGE = path.join(ROOT, 'web/modules/heraldry');
+const RELAY = path.join(ROOT, 'build/windows/x64/release/heraldry-relay.exe');
 
 function loadPage() {
   const sandbox = { setTimeout: () => 0 };
@@ -23,7 +23,7 @@ function loadPage() {
 }
 
 function catalogueKeys() {
-  return new Set(fs.readFileSync(path.join(ROOT, 'tools/localization/catalog.txt'), 'utf8').split(/\r?\n/)
+  return new Set(fs.readFileSync(path.join(ROOT, 'tools/heraldry/localization/catalog.txt'), 'utf8').split(/\r?\n/)
     .filter((l) => l && !l.startsWith('#')).map((l) => l.split('|')[0]));
 }
 

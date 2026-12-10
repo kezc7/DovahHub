@@ -246,7 +246,7 @@ TEST("packs: without its pack, a charge shows a plain stand-in, keeps its id, an
 
 TEST("packs: the sample pack shipped with the mod reads clean, every file a charge, named in every language")
 {
-    const std::string folder = ::dovah::tests::GoldenDir() + "/../../../Data/SKSE/Plugins/DovahHeraldry/Charges/Samples/";
+    const std::string folder = ::dovah::tests::GoldenDir() + "/../../../../src/features/heraldry/Charges/Samples/";  // DHUB-215
     std::vector<PackCharge> charges;
     for (const auto* name : { "feather", "key", "lantern" }) {
         std::ifstream     file(folder + name + ".svg", std::ios::binary);

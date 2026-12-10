@@ -54,7 +54,8 @@ namespace dovah::Herald::detail
     extern Settings       g_settings;
     // DHR-85: the finish the API draws with, readable from any thread (g_settings is the game thread's)
     extern std::atomic<heraldry::Finish> g_apiFinish;
-    std::filesystem::path IniPath();  // DovahHeraldry.ini
+    std::filesystem::path IniPath();  // DHUB-215: DovahHub-Heraldry.ini, beside DovahHub.ini
+    void                  SetIniPath(const std::filesystem::path& a_path);
     void            LoadSettings();
     void            ShowSettings();
     void            SaveSettings(const Settings& a_settings);
@@ -91,7 +92,7 @@ namespace dovah::Herald::detail
     extern Family g_family;
     extern bool   g_familyTest;  // the self-test's stand-in family is in place
     void          ReadFamily();
-    void          InstallFamily();  // listens for DovahHub's kMsgFamilyChanged
+    void          InstallFamily();  // DHUB-215: DovahHub tells Feature::FamilyChanged in-process instead
 
     // ---- Grants.cpp --------------------------------------------------------------------------------------------------
     extern Earned g_earned;
@@ -137,4 +138,5 @@ namespace dovah::Herald::detail
 
     // ---- Api.cpp -----------------------------------------------------------------------------------------------------
     const DOVAHHERALDRY_API::DovahHeraldryApi1* Table();
+    const void* RequestApi(std::uint32_t a_version);  // DHUB-215: DovahHeraldry_RequestApi's answer while Heraldry runs
 }

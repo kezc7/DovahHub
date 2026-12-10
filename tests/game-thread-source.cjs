@@ -121,7 +121,19 @@ for (const { f, s } of all) {
     if (new RegExp('(?<![.>\\w:])' + fn.name + '\\(').test(body)) selfQueued.push(f + ' ' + fn.name);
   }
 }
-assert.deepEqual(selfQueued, [], 'tasks that queue themselves again in the same pass');
+// DHUB-215: Heraldry's waits, as DovahHeraldry shipped them (DHR-94): its Defer is DovahGameThread::Post, which runs at the
+// next frame and never in the pass that posted it, so each of these looks once a frame until its thing is there. Named
+// one by one: a new one still fails here.
+const heraldryWaits = ['src/features/heraldry/HomeBanners.cpp DressWhenLoaded', 'src/features/heraldry/SelfTest.cpp Tick',
+  'src/features/heraldry/SelfTest.cpp WaitToStart', 'src/features/heraldry/StandingBanners.cpp DressWhenLoaded',
+  'src/features/heraldry/StandingBanners.cpp WaitForPlacement', 'src/features/heraldry/StandingBanners.cpp FindDropped'];
+assert(/inline void Defer\(const char\* a_where, std::function<void\(\)> a_work\) \{ DovahGameThread::Post\(a_where, std::move\(a_work\)\); \}/.test(read('src/features/heraldry/GameThread.h')),
+  "Heraldry's Defer is the pump's Post (next frame)");
+assert(read('src/api/DovahGameThread.h').includes('work posted while it runs waits for the next frame'), 'and Post never runs in the same pass');
+assert.deepEqual(selfQueued.filter(q => !heraldryWaits.includes(q)), [], 'tasks that queue themselves again in the same pass');
+// DHUB-215 (merge design section 8): one pump in DovahHub. No feature carries its own copy of the pump's header.
+const pumpCopies = fs.readdirSync('src/features', { recursive: true }).map(f => f.replace(/\\/g, '/')).filter(f => /(^|\/)DovahGameThread\.h$/.test(f));
+assert.deepEqual(pumpCopies, [], 'no DovahGameThread.h copy under src/features');
 // The ones that wait for the game, each on a timer and with an end.
 assert(/void RunWhenContainerSettled\(std::function<void\(\)> a_task\)\s*\{\s*DovahHub::GameThread::Defer\([\s\S]{0,400}DovahHub::GameThread::After\(std::chrono::duration_cast<std::chrono::milliseconds>\(g_containerSettleAt - now\),/.test(main), 'container moves wait for the menu on a timer');
 assert(/void RunChargeRequest\(ChargeRequest a_request, int a_tries\)\s*\{\s*DovahHub::GameThread::After\(std::chrono::milliseconds\(50\),[\s\S]{0,700}if \(a_tries > 0\) \{\s*RunChargeRequest\(a_request, a_tries - 1\);/.test(main), 'charging waits for the inventory menu, a few times');

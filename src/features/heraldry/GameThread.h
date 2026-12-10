@@ -3,15 +3,15 @@
 // THREADS and the pump (PUMP-RULE): game work on the game's main thread. Neither of SKSE's task queues can be trusted
 // to get there (in some load orders both run their tasks on worker threads), so game work goes to the suite's
 // pump instead: DovahHub's, run from the game's own frame update, or with no DovahHub (or an older one) a hook of our
-// own on the same call. third_party/dovah-api/DovahGameThread.h does it, copied unchanged from DovahHub; this only
-// names DovahHeraldry's uses of it. Pure work (drawing textures, writing our own files) stays on workers and hands
+// own on the same call. DHUB-215: inside DovahHub it is DovahHub's own pump (src/api/DovahGameThread.h), installed by
+// DovahHub's SKSEPlugin_Load before the feature starts, so the feature installs none; this only names its uses of it. Pure work (drawing textures, writing our own files) stays on workers and hands
 // back with Defer.
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
 
-#include "dovah-api/DovahGameThread.h"
+#include "api/DovahGameThread.h"
 
 // it brings in the Windows headers, whose GetObject macro would rename BGSDefaultObjectManager's GetObject
 #ifdef GetObject
@@ -20,8 +20,8 @@
 
 namespace dovah::GameThread
 {
-    // Once, at kPostLoad: every plugin is loaded by then, so DovahHub's pump can be found
-    inline void Install() { DovahGameThread::Install("DovahHeraldry"); }
+    // DHUB-215: nothing to install: DovahHub's pump is there before the feature starts
+    inline void Install() {}
 
     // Now when this is the game thread, otherwise at the next frame. a_where names the place in the log.
     inline void Run(const char* a_where, std::function<void()> a_work) { DovahGameThread::Run(a_where, std::move(a_work)); }

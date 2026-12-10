@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "HeraldParts.h"
 
@@ -66,16 +67,7 @@ namespace dovah::Herald::detail
         for (const auto& key : members) Context().changed(key);
     }
 
-    namespace
-    {
-        void OnHubMessage(SKSE::MessagingInterface::Message* a_message)
-        {
-            if (a_message && a_message->type == DOVAHHUB_API::kMsgFamilyChanged) GameThread::Defer("reading the family", [] { ReadFamily(); });
-        }
-    }
-
-    void InstallFamily()
-    {
-        if (auto* messaging = SKSE::GetMessagingInterface()) messaging->RegisterListener("DovahHub", OnHubMessage);
-    }
+    // DHUB-215: DovahHub's kMsgFamilyChanged reaches Feature::FamilyChanged in-process (src/ModuleHost.cpp), not through
+    // a listener on "DovahHub": the feature and DovahHub are one plugin now
+    void InstallFamily() {}
 }

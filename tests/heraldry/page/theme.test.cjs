@@ -1,27 +1,18 @@
-// THEME (THEME-RULE.md): the Herald tab wears the Dovah suite's kit. theme/dovah-theme.css and its fonts are DovahHub's,
-// copied unchanged and pinned here; the tab's controls are the kit's classes; and inside DovahHub the tab follows the
+// THEME (THEME-RULE.md): the Herald tab wears the Dovah suite's kit, DovahHub's own (web/theme/dovah-theme.css); the
+// tab's controls are the kit's classes; and inside DovahHub the tab follows the
 // open DovahHub theme because it sets none of the kit's --dv-* tokens and hard-codes no UI colour.
-//   node --test tests/page/theme.test.cjs
+//   node --test tests/heraldry/page/theme.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PAGE = path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/heraldry');
+const ROOT = path.resolve(__dirname, '../../..');
+const PAGE = path.join(ROOT, 'web/modules/heraldry');
 const read = (name) => fs.readFileSync(path.join(PAGE, name), 'utf8');
-const sha = (file) => crypto.createHash('sha256').update(fs.readFileSync(path.join(PAGE, file))).digest('hex');
 
-test('the kit is DovahHub 61ddbbd\'s, unchanged', () => {
-  // the stylesheet hashed with LF line endings, as DovahHub pins it (.gitattributes keeps git off them)
-  assert.equal(sha('theme/dovah-theme.css'), 'ad38a0c64e9c32eb7e128f921fc71a327e9db5a96ce2169daf47ba2f37717814');
-  assert.equal(sha('theme/fonts/BarlowCondensed-Regular.ttf'), '583cec5da3b84bc4dc7c9c72e2a565c94d34e431518b19d7e250b7830ad5f996');
-  assert.equal(sha('theme/fonts/BarlowCondensed-Medium.ttf'), '262bd143292ce479ee0cd09a42b47ab173fca8e9c6eb5ed0b5c8a845bc371d17');
-  assert.equal(sha('theme/fonts/BarlowCondensed-SemiBold.ttf'), '7b619d14bc2327509a9ef32b0890f709626f7ecc9ff61191c2a4314c5499d2d9');
-  assert.ok(fs.existsSync(path.join(PAGE, 'theme/fonts/OFL-BarlowCondensed.txt')), 'the font\'s licence ships with it');
-  assert.match(fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8'), /modules\/heraldry\/theme\/\*\* -text/);
-});
+// DHUB-215 (merge design section 8): the test that pinned the tab's own copy of the kit is gone: inside DovahHub the tab
+// uses DovahHub's kit, and no copy ships (see the last test).
 
 test('inside DovahHub the tab follows DovahHub\'s theme: no --dv-* token set, no UI colour hard-coded', () => {
   const css = read('herald.css').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -48,11 +39,14 @@ test('the tab\'s controls are the kit\'s classes', () => {
   assert.match(read('herald.js'), /b\.className = 'dv-tab'/);
 });
 
-test('the kit loads once: DovahHub\'s, or the tab\'s own copy under a DovahHub without it', () => {
+test('the kit loads once: DovahHub\'s, which its page links before any tab, so the tab\'s fallback never runs', () => {
   const js = read('herald.js');
   assert.match(js, /getPropertyValue\('--dv-accent'\)\.trim\(\)\) return;/);
-  assert.match(js, /link\.href = 'modules\/heraldry\/theme\/dovah-theme\.css';/);
-  assert.match(js, /insertBefore\(link, doc\.querySelector\('style\[data-module-files="heraldry"\]'\)\)/);
-  const release = fs.readFileSync(path.join(ROOT, 'tools/build-release.ps1'), 'utf8');
-  assert.match(release, /Copy-Item -LiteralPath \$kit -Destination \$target -Recurse/);
+  // DHUB-215: DovahHub's page links the kit in its head, and the kit sets --dv-accent
+  const page = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
+  assert.ok(page.indexOf('<link rel="stylesheet" href="theme/dovah-theme.css">') > 0 && page.indexOf('<link rel="stylesheet" href="theme/dovah-theme.css">') < page.indexOf('</head>'), 'DovahHub links the kit');
+  assert.match(fs.readFileSync(path.join(ROOT, 'web/theme/dovah-theme.css'), 'utf8'), /--dv-accent\s*:/);
+  // and no copy of the kit or its fonts sits with the tab, nor ships with it
+  assert.ok(!fs.existsSync(path.join(PAGE, 'theme')), 'no theme folder under web/modules/heraldry');
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'tools/zip-allowlist.txt'), 'utf8'), /modules\/heraldry\/theme/i);
 });

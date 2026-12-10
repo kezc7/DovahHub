@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PAGE = path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/heraldry');
+const ROOT = path.resolve(__dirname, '../../..');
+const PAGE = path.join(ROOT, 'web/modules/heraldry');
 
 // just enough of a DOM for family.js: elements by data-dher name, created elements that keep their children
 function element() {
@@ -63,7 +63,7 @@ test('DovahHub takes both (0.99.0): the Family view is only the one-line pointer
 });
 
 test('every pointer line is a catalogue key', () => {
-  const keys = new Set(fs.readFileSync(path.join(ROOT, 'tools/localization/catalog.txt'), 'utf8').split(/\r?\n/)
+  const keys = new Set(fs.readFileSync(path.join(ROOT, 'tools/heraldry/localization/catalog.txt'), 'utf8').split(/\r?\n/)
     .filter((l) => l && !l.startsWith('#')).map((l) => l.split('|')[0]));
   const html = fs.readFileSync(path.join(PAGE, 'index.html'), 'utf8');
   for (const name of ['fam-onhub', 'fam-galonhub', 'fam-allonhub']) {

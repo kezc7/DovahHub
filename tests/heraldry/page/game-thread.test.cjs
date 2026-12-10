@@ -1,60 +1,35 @@
 // THREADS and the pump (PUMP-RULE): neither of SKSE's task queues reaches the game's main thread in every load order,
-// so game work goes to the suite's pump (third_party/dovah-api/DovahGameThread.h, copied unchanged from DovahHub),
-// installed at kPostLoad. Nothing here queues game work on SKSE's task queues, every hand-off names its place, and each
+// so game work goes to the suite's pump. DHUB-215: inside DovahHub that is DovahHub's own (src/api/DovahGameThread.h),
+// installed by DovahHub before the feature starts. Nothing here queues game work on SKSE's task queues, every hand-off names its place, and each
 // place that touches the game warns once in the log if it ever runs off the game thread.
-//   node --test tests/page/game-thread.test.cjs
+//   node --test tests/heraldry/page/game-thread.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PLUGIN = path.join(ROOT, 'src/plugin');
+const ROOT = path.resolve(__dirname, '../../..');
+const PLUGIN = path.join(ROOT, 'src/features/heraldry');
 const read = (name) => fs.readFileSync(path.join(PLUGIN, name), 'utf8');
-const SHARED = path.join(ROOT, 'third_party/dovah-api/DovahGameThread.h');
-const HUB_COPY = path.resolve(ROOT, '../DovahHub/src/api/DovahGameThread.h');
 
-test('no SKSE task queue for game work: the pump does it, installed at kPostLoad', () => {
+test('no SKSE task queue for game work: DovahHub\'s pump does it, installed before the feature starts', () => {
   for (const name of fs.readdirSync(PLUGIN).filter((n) => /\.(cpp|h)$/.test(n))) {
     const text = read(name).replace(/\/\/[^\n]*/g, '');
     assert.ok(!/AddTask\s*\(|AddUITask\s*\(/.test(text), `${name} still queues on SKSE's task queues`);
   }
   const gt = read('GameThread.h');
-  assert.ok(gt.includes('#include "dovah-api/DovahGameThread.h"'), 'the shared header');
-  assert.ok(gt.includes('DovahGameThread::Install("DovahHeraldry")'));
+  assert.ok(gt.includes('#include "api/DovahGameThread.h"'), 'DovahHub\'s own header');
+  assert.ok(/inline void Install\(\) \{\}/.test(gt) && !gt.includes('DovahGameThread::Install('), 'the feature installs no pump of its own');
   assert.ok(gt.includes('DovahGameThread::Run(a_where, std::move(a_work))') && gt.includes('DovahGameThread::Post(a_where, std::move(a_work))') &&
     gt.includes('DovahGameThread::Note(a_where)'), 'Run, Defer and Note are the pump\'s');
   assert.ok(!/std::thread|sleep_for|RE::Main/.test(gt.replace(/\/\/[^\n]*/g, '')), 'no re-post thread and no RE::Main thread check of our own');
-  const main = read('main.cpp');
-  assert.ok(/kPostLoad\) dovah::GameThread::Install\(\);/.test(main), 'installed at kPostLoad');
-  assert.ok(!main.includes('AtLoad') && !main.includes('LogOnce'));
+  // DovahHub's SKSEPlugin_Load installs the pump; the feature starts at kDataLoaded (src/FeatureHost.cpp)
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src/main.cpp'), 'utf8').includes('DovahGameThread::Install('), 'DovahHub installs the pump');
+  assert.ok(!fs.existsSync(path.join(PLUGIN, 'main.cpp')), 'no plugin entry point of the feature\'s own');
 });
 
-test('the shared header is DovahHub\'s, unchanged', () => {
-  const ours = fs.readFileSync(SHARED);
-  assert.ok(ours.toString().includes('namespace DovahGameThread') && ours.toString().includes('inline void Install(const char* a_name, bool a_host = false)'));
-  // the same text as DovahHub's copy at the commit it was taken from (third_party/dovah-api/SOURCE: the shared headers
-  // come from a named DovahHub commit, never its working copy or its latest, which moves on). A checkout may give
-  // either copy CRLF line endings. Skipped where DovahHub's repository isn't beside this one.
-  const text = (b) => b.toString().replace(/\r\n/g, '\n');
-  const source = fs.readFileSync(path.join(path.dirname(SHARED), 'SOURCE'), 'utf8');
-  // every shared header, each at the commit SOURCE names (DovahHub_API.h 1d05a4f, DHUB-110's Family page gallery, and DovahGameThread.h 025314d (DHUB-123) as
-  // TEAM-RULES names them; DHR-20's sibling deeds add DovahStable's and DovahWorks' API headers from their own repositories)
-  for (const header of ['DovahGameThread.h', 'DovahHub_API.h', 'DovahStable_API.h', 'DovahWorks_API.h']) {
-    const found = source.match(new RegExp(`^${header.replace('.', '\\.')}\\s+([0-9a-f]{7,40})\\b(?:[ \\t]+(\\w+))?`, 'm')) || [];
-    const commit = found[1];
-    const repo = path.resolve(ROOT, '..', found[2] || 'DovahHub');
-    assert.ok(commit, `SOURCE names no commit for ${header}`);
-    let committed = null;
-    try {
-      committed = require('node:child_process').execFileSync('git', ['-C', repo, 'show', `${commit}:src/api/${header}`], { stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch {
-      committed = null;
-    }
-    const copy = fs.readFileSync(path.join(path.dirname(SHARED), header));
-    if (committed) assert.equal(text(copy), text(committed), `third_party/dovah-api/${header} differs from DovahHub's at ${commit}`);
-  }
-});
+// DHUB-215 (merge design section 8): the test that compared the pinned shared headers with DovahHub's copies is gone:
+// inside DovahHub there is one copy, src/api/DovahGameThread.h, and tests/game-thread-source.cjs refuses a second one.
 
 test('every hand-off names its place, and every place that touches the game warns off the game thread', () => {
   const handOffs = {
@@ -65,7 +40,7 @@ test('every hand-off names its place, and every place that touches the game warn
     'Stones.cpp': ['the standing stone check'],
     'Grants.cpp': ['the dragon soul grant', 'the Sovngarde check', 'the thane check', 'the guild office check', 'the sibling deeds check'],
     'HeraldSettings.cpp': ['naming the items'],
-    'Family.cpp': ['reading the family'],
+    'Feature.cpp': ['reading the family'],  // DHUB-215: DovahHub's family message, in-process (was Family.cpp's listener)
   };
   for (const [name, places] of Object.entries(handOffs)) {
     const text = read(name);
@@ -93,11 +68,11 @@ test('only accepting the current native placement prompt creates a player banner
   const banners = read('StandingBanners.cpp');
   const answer = banners.slice(banners.indexOf('class PlacementAnswer'), banners.indexOf('void AskToPlace'));
   assert.match(answer, /if \(ticket != g_placementTicket\) return;/);
-  assert.match(answer, /CancelPlacement\(\);[\s\S]+if \(a_answer != Message::kUnk0 \|\| !Loose\(packed.get\(\)\)\) return;/);
+  assert.match(answer, /CancelPlacement\(\);[\s\S]+if \(a_answer != 0 \|\| !Loose\(packed.get\(\)\)\) return;/);  // DHUB-215: the button's index, a byte
   assert.match(answer, /SetUpWhereItLies\(packed.get\(\), player, position\);/);
   assert.equal((banners.match(/\bSetUpWhereItLies\(/g) || []).length, 2, 'call site and definition');
   assert.match(banners, /buttonText.push_back\(Translate\("Place here"[^\n]+\n[^\n]+buttonText.push_back\(Translate\("Keep moving"/);
-  assert.match(read('CoSave.cpp'), /void OnRevert[\s\S]+StandingBanners::Reset\(\);/);
+  assert.match(read('CoSave.cpp'), /void Revert\(bool a_world\)[\s\S]+if \(a_world\) \{[\s\S]+StandingBanners::Reset\(\);/);
 });
 
 test('placing uses the settled bundle and requires ground before consuming it', () => {
@@ -139,7 +114,7 @@ test('the banners\' lists and the home visit are the game thread\'s, and a chang
   assert.doesNotMatch(cell.slice(0, cell.indexOf('GameThread::Defer(')), /Visit\(/, 'no visit in the event itself');
   assert.match(cell, /GameThread::Defer\("a home's banner"[\s\S]+cell->GetFormID\(\) == id\) Visit\(cell\);/);
   assert.match(homes, /void Reset\(\) \{ GameThread::Run\("resetting home banners", \[\] \{ g_waiting.clear\(\); \}\); \}/);
-  assert.match(read('CoSave.cpp'), /void OnRevert[\s\S]+StandingBanners::Reset\(\);\s+HomeBanners::Reset\(\);/);
+  assert.match(read('CoSave.cpp'), /void Revert\(bool a_world\)[\s\S]+StandingBanners::Reset\(\);\s+HomeBanners::Reset\(\);/);
 });
 
 // DHR-94: no thread of ours sleeps before handing work over: the pump waits, from GameThread::After
@@ -170,7 +145,8 @@ test('delays wait on the pump, and what is earned is read on the game thread', (
 test('delays from the save before are dropped', () => {
   const gt = read('GameThread.h');
   assert.match(gt, /inline void\s+NewSave\(\) \{ \+\+g_save; \}/);
-  assert.match(read('CoSave.cpp'), /void OnRevert\(SKSE::SerializationInterface\*\)\s+\{\s+GameThread::NewSave\(\);/);
+  // DHUB-215: the data part runs whether the feature does or not; the delays are dropped either way
+  assert.match(read('CoSave.cpp'), /void Revert\(bool a_world\)\s+\{\s+GameThread::NewSave\(\);/);
   assert.match(read('Herald.cpp'), /"the DovahHub notice"[\s\S]+?\}, GameThread::Saves::Any\);/);
   const stones = read('Stones.cpp');
   assert.match(stones, /save = GameThread::Save\(\)\] \{\s+if \(save == GameThread::Save\(\)\) CheckStone\(\);\s+if \(last\) pending = false;\s+\}, GameThread::Saves::Any\);/);

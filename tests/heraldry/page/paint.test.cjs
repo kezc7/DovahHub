@@ -10,9 +10,9 @@ const vm = require('node:vm');
 const { spawn } = require('node:child_process');
 const readline = require('node:readline');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PAGE = path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/heraldry');
-const RELAY = path.join(ROOT, 'build/windows/x64/release/dovahheraldry-relay.exe');
+const ROOT = path.resolve(__dirname, '../../..');
+const PAGE = path.join(ROOT, 'web/modules/heraldry');
+const RELAY = path.join(ROOT, 'build/windows/x64/release/heraldry-relay.exe');
 const SIDE = 32;
 
 function loadPage() {

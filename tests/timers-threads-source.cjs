@@ -20,6 +20,10 @@ const allowed = {
   'src/WebAccess.cpp': 5,          // the web server, its dispatcher and its shutdown (DHUB-184 left these by design)
   'src/features/menu/Input.cpp': 1, // DHUB-214: the list's input clock, as DovahMenu shipped it (DMN-54): sleeps until woken, queues one
                                     // game-thread tick at a time, and stops once a tick finds nothing pending
+  // DHUB-215: Heraldry's two, as DovahHeraldry shipped them and the merge design lists them; started only while it runs
+  'src/features/heraldry/Textures.cpp': 1, // the texture worker: draws and writes each DDS off the game thread, one at a time,
+                                           // for the life of the session (DovahHub's WorkQueue would share its disk workers)
+  'src/features/heraldry/Packs.cpp': 1,    // the pack reader: reads the Charges folder once at the start, then ends
 };
 for (const file of fs.readdirSync('src', { recursive: true }).map(f => 'src/' + f.replace(/\\/g, '/'))) {
   if (!/\.(cpp|h|inc)$/.test(file) || file.includes('third_party') || file.startsWith('src/api/')) continue;

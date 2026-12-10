@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Herald.h"
 #include "HeraldParts.h"
@@ -7,6 +8,7 @@
 #include <iterator>
 #include <thread>
 
+#include "Feature.h"
 #include "GameThread.h"
 #include "HomeBanners.h"
 #include "SelfTest.h"
@@ -21,7 +23,9 @@
 #include "core/Settings.h"
 #include "core/heraldry/Render.h"
 #include "core/heraldry/Requests.h"
-#include "dovah-api/DovahHub_API.h"
+#include "api/DovahHub_API.h"
+
+extern "C" __declspec(dllexport) const void* DovahHub_RequestApi(std::uint32_t a_version);
 
 namespace dovah::Herald
 {
@@ -124,7 +128,9 @@ namespace dovah::Herald
 
         void Dispatch(std::uint32_t a_type, const std::string& a_json)
         {
+            // DHUB-215: SKSE names DovahHub as the sender now (DovahHeraldry_API.h); DovahHub's own pictures hear it in-process
             if (auto* messaging = SKSE::GetMessagingInterface()) messaging->Dispatch(a_type, const_cast<char*>(a_json.c_str()), static_cast<std::uint32_t>(a_json.size() + 1), nullptr);
+            if (a_type == DOVAHHERALDRY_API::kMsgArmsChanged) Feature::ArmsChanged();
         }
 
         const RequestContext& Context()
@@ -292,7 +298,8 @@ namespace dovah::Herald
         // with or without DovahHub
         LoadSettings();
         NameItems();
-        g_hub = DOVAHHUB_API::RequestApi();
+        // DHUB-215: DovahHub's table, in-process
+        g_hub = static_cast<const DOVAHHUB_API::DovahHubApi1*>(DovahHub_RequestApi(DOVAHHUB_API::kApiVersion1));
         if (!g_hub) {
             // DHR-63: DovahHeraldry is a DovahHub add-on. Without it there is no editor, but what is worn, placed or
             // already drawn keeps working; the player is told once in game too (SayHubMissing)
@@ -303,7 +310,7 @@ namespace dovah::Herald
         DOVAHHUB_API::ModuleDesc desc{};
         desc.size = sizeof(desc);
         desc.id = "heraldry";
-        desc.tab = "DovahHeraldry";  // DovahHub lists module tabs under Integrations by mod name
+        desc.tab = "Herald";  // DHUB-215: a built-in tab, last on Character (web/modules.js BUILT_IN)
         desc.pageDir = "modules/heraldry/";
         desc.version = Table()->hostVersion;
         desc.onRequest = OnModuleRequest;
@@ -324,7 +331,7 @@ namespace dovah::Herald
         g_hubNoticeAsked = true;
         // after the load's own messages; DHR-94: on the pump
         GameThread::After("the DovahHub notice", std::chrono::seconds(3), [text = *text] {
-            RE::DebugNotification(text.c_str());
+            port::DebugNotification(text.c_str());
             g_hubNoticeShown = true;
             logger::info("suite: told the player in game, once, that the editor needs DovahHub");
         }, GameThread::Saves::Any);  // DHR-95: once a session, whichever save is loaded by then

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Ground.h"
 
@@ -24,7 +25,8 @@ namespace dovah::Ground
             RE::bhkPickData pick;
             pick.rayInput.from = RE::hkVector4((a_from + line * start) * scale);
             pick.rayInput.to = RE::hkVector4(a_to * scale);
-            pick.rayInput.filterInfo = (filter->GetNewSystemGroup() << 16) | static_cast<std::uint32_t>(RE::COL_LAYER::kLOS);
+            // DHUB-215: CommonLibSSE-NG 8b032fa wraps the same 32 bits in a CFilter
+            pick.rayInput.filterInfo.filter = (filter->GetNewSystemGroup() << 16) | static_cast<std::uint32_t>(RE::COL_LAYER::kLOS);
             float at;
             bool  skip;
             {

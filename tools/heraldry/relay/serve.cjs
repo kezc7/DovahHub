@@ -11,9 +11,10 @@ const path = require('path');
 const { spawn } = require('child_process');
 const readline = require('readline');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PAGE = path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/heraldry');
-const RELAY = path.join(ROOT, 'build/windows/x64/release/dovahheraldry-relay.exe');
+// DHUB-215: inside DovahHub
+const ROOT = path.resolve(__dirname, '../../..');
+const PAGE = path.join(ROOT, 'web/modules/heraldry');
+const RELAY = path.join(ROOT, 'build/windows/x64/release/heraldry-relay.exe');
 const port = Number(process.argv[2]) || 8731;
 
 const relay = spawn(RELAY, ['--name', 'Ysolda', '--race', 'nord', '--stone', 'steed'], { stdio: ['pipe', 'pipe', 'inherit'] });

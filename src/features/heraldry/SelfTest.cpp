@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "SelfTest.h"
 
@@ -617,7 +618,7 @@ namespace dovah::SelfTest
 
     void Install()
     {
-        std::ifstream file(std::filesystem::current_path() / "Data/SKSE/Plugins/DovahHeraldry.ini", std::ios::binary);
+        std::ifstream file(Herald::SettingsPath(), std::ios::binary);  // DHUB-215: DovahHub-Heraldry.ini
         if (file) {
             const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
             g_flag = Settings::FromIni(text).selfTest;

@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const ROOT = path.resolve(__dirname, '../..');
-const read = (name) => fs.readFileSync(path.join(ROOT, 'src/plugin', name), 'utf8');
+const ROOT = path.resolve(__dirname, '../../..');
+const read = (name) => fs.readFileSync(path.join(ROOT, 'src/features/heraldry', name), 'utf8');
 const between = (text, from, to) => text.slice(text.indexOf(from), to ? text.indexOf(to, text.indexOf(from)) : undefined);
 
 test('DHR-84: a cleanup keeps the file being written, and a failed drawing is drawn again', () => {
@@ -32,7 +32,7 @@ test('DHR-85: the API\'s calls for any thread read no game and no unlocked setti
 });
 
 test('DHR-90: the family replies to DovahHub cut their text on a character boundary', () => {
-  const requests = fs.readFileSync(path.join(ROOT, 'src/core/heraldry/Requests.cpp'), 'utf8');
+  const requests = fs.readFileSync(path.join(ROOT, 'src/features/heraldry/core/heraldry/Requests.cpp'), 'utf8');
   for (const [from, to] of [['Value FamilySection(', 'Value GallerySection('], ['Value GallerySection(', 'Value SectionAction(']]) {
     const body = between(requests, from, to);
     assert.doesNotMatch(body, /\.substr\(0, \d+\)/, `${from} cuts bytes`);
@@ -76,8 +76,10 @@ test('DHR-104: the automatic home stand can be packed once, preserving old saves
   assert.match(takeDown, /if \(\(takenBase == HomeBanners::StandBase\(\) \|\| takenBase == HomeBanners::WallBase\(\)\) && !HomeBanners::MarkStandPacked\(banner->GetParentCell\(\)\)\) return;[\s\S]+AddObjectToContainer\(Get\(\).packed, nullptr, 1, nullptr\);/);
   const save = read('CoSave.cpp');
   assert.match(save, /OpenRecord\(kPackedStandsRecord, homes::kPackedStandsVersion\)/);
-  assert.match(save, /LoadRecords[\s\S]+HomeBanners::ClearPackedStands\(\);[\s\S]+HomeBanners::ReadPackedStands\(/);
-  assert.match(save, /OnRevert[\s\S]+HomeBanners::ClearPackedStands\(\);/);
+  // DHUB-215: SKSE reverts before every load (DovahHub's Revert reaches Herald::Revert), so the list starts empty; a
+  // record that fails to read clears what was read with it
+  assert.match(save, /void ClearLoaded\(\)[\s\S]+HomeBanners::ClearPackedStands\(\);[\s\S]+void ReadRecord[\s\S]+HomeBanners::ReadPackedStands\(/);
+  assert.match(save, /void Revert\(bool a_world\)[\s\S]+HomeBanners::ClearPackedStands\(\);/);
 });
 
 test('DHR-107: the wall banner in a home is made on its spot, put back when off it, checked for its wall, and can be taken down', () => {
@@ -132,9 +134,11 @@ test('DHR-118: the jobs that change the save are dropped if another save loads f
   for (const where of ['a dropped packed banner", [handle = a_event->reference]', 'a follower setting up a standing banner', 'taking down a standing banner'])
     assert.ok(banners.includes(`GameThread::DeferInThisSave("${where}`), `${where} carries the save`);
   assert.ok(!/GameThread::Defer\("(a follower setting up|taking down) a standing banner"/.test(banners));
-  const main = read('main.cpp');
-  const load = main.indexOf('kPostLoadGame && !a_message->data');
-  assert.ok(load > 0 && load < main.indexOf('dovah::Herald::OnGameLoaded()'), 'a failed load returns before OnGameLoaded');
+  // DHUB-215: DovahHub passes kPostLoadGame's result to the feature (src/FeatureHost.cpp, hub/Lifecycle.inc)
+  const feature = read('Feature.cpp');
+  const load = feature.indexOf('if (!a_loaded) {');
+  assert.ok(load > 0 && load < feature.indexOf('Herald::OnGameLoaded();'), 'a failed load returns before OnGameLoaded');
+  assert.ok(fs.readFileSync(path.join(ROOT, 'src/hub/Lifecycle.inc'), 'utf8').includes('DovahHub::FeatureHost::OnPostLoadGame(g_saveReady.load())'), 'with the load\'s own answer');
 });
 
 test('DHR-119: a follower sets up a banner only while they still hold the packed one', () => {

@@ -27,7 +27,7 @@ namespace dovah::HomeBanners
     bool MarkStandPacked(RE::TESObjectCELL* a_cell);
 
     std::vector<std::uint8_t> WritePackedStands();
-    bool ReadPackedStands(std::span<const std::uint8_t> a_bytes, std::uint32_t a_version, SKSE::SerializationInterface* a_intfc);
+    bool ReadPackedStands(std::span<const std::uint8_t> a_bytes, std::uint32_t a_version, const SKSE::SerializationInterface* a_intfc);
     void ClearPackedStands();
 
     // DHR-83: a change of save: no banner of the game before is kept as waiting for its 3D

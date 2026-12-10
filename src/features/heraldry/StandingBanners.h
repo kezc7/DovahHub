@@ -13,7 +13,7 @@ namespace dovah::StandingBanners
     // co-save: each follower's banner, as its reference's form id and the follower's key
     inline constexpr std::uint32_t kOwnersVersion = 1;
     std::vector<std::uint8_t>      WriteOwners();
-    bool                           ReadOwners(const std::vector<std::uint8_t>& a_bytes, std::uint32_t a_version, SKSE::SerializationInterface* a_intfc);
+    bool                           ReadOwners(const std::vector<std::uint8_t>& a_bytes, std::uint32_t a_version, const SKSE::SerializationInterface* a_intfc);
     void                           ClearOwners();
     // a change of save: no prompt pending, no banner of the game before kept as loaded
     void                           Reset();
