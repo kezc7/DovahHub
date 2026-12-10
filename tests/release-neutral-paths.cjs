@@ -86,6 +86,8 @@ try {
     // The linker's own command line, with its path map.
     ascii(' /PATHMAP:W:\\src\\DovahHub=\\src\\DovahHub -libpath:"W:\\pkgs\\packages\\s\\spdlog\\lib"'),
     Buffer.from([0x39, 0x11, 0x6b, 0x3a, 0x2f, 0x00, 0x26, 0xef, 0x4b, 0x3a, 0x2f, 0x77, 0xed, 0x0c]),
+    // DHUB-214: a type record's hash in 0.99.37's PDB, "g:/3P" then 0xA1
+    Buffer.from([0x84, 0x67, 0x3a, 0x2f, 0x33, 0x50, 0xa1, 0x16]),
   ]);
   const ok = make('clean.zip', [['SKSE/Plugins/DovahHub.dll', ascii('\\src\\DovahHub\\src\\Hub.cpp')], ['SKSE/Plugins/DovahHub.pdb', clean], ['DovahHub.esp', ascii('K:\\Development\\not scanned')]]);
   let result = scanZip(ok);

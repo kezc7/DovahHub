@@ -41,6 +41,11 @@ def roots(data):
             text = match.group().decode(encoding, 'replace')
             if not FIRST.match(text[3:]):
                 continue
+            # DHUB-214: two or three printable bytes after "X:/", cut off by a byte that isn't ASCII, sit inside binary
+            # data (0.99.37's PDB has "g:/3P" in a type record's hash, followed by 0xA1): no string ends that way.
+            end = match.end()
+            if encoding == 'ascii' and len(text) <= 6 and end < len(data) and data[end] >= 0x80:
+                continue
             # On a command line a path ends at a quote, or at the '=' of an option like /PATHMAP:<from>=<to>.
             text = re.split(r'["=;]', text, maxsplit=1)[0]
             parts = [part for part in re.split(r'[\\/]+', text) if part]
