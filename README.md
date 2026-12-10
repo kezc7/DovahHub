@@ -45,6 +45,10 @@ translations, so I'd welcome corrections.
 Keyboard, mouse and controller all work. It opens with N, or LB and A on a controller, by default
 (change either in Settings).
 
+Damage, Mod menus, Heraldry and Keepsakes used to be mods of their own. Their code is in DovahHub.dll now,
+so there's nothing else to install for them. Settings > Diagnostics lists each one as built in, and says
+whether it's running.
+
 My other mods add tabs of their own under Integrations when they're installed, such as
 DovahStable. DovahHub works without any of them.
 
@@ -133,12 +137,14 @@ the checkout, or through these environment variables:
 - `DOVAH_EDGE`: the full path of `msedge.exe`, for the browser checks. Without it they look in Edge's
   usual install folders and say so if it isn't there.
 - `DOVAH_SIBLINGS`: the folder holding checkouts of DovahHeraldry, DovahHub Keepsakes and
-  DovahStable, for the check that runs their real pages inside DovahHub. Without it, the folder beside
+  DovahStable, at the tags the check pins, for the check that runs those releases' pages inside DovahHub. Without it, the folder beside
   this checkout; the check is skipped, with a message, when they aren't there.
 - `DOVAH_ADDRESS_LIBRARY` and `DOVAH_ADDRESS_LIBRARY_SE`: other address library files for the pump
   test. Without them it uses the ones CommonLibSSE-NG ships in its tests.
 - `DOVAH_CJK_FONTS`: the folder holding the Noto Sans CJK 2.004 sources, needed only to rebuild the
-  CJK font subsets (`tools/subset_cjk.py`).
+  CJK font subsets (`tools/subset_cjk.py` for the page, `tools/damage/subset_fonts.py` for Damage). The
+  list of mod menus' and Keepsakes' subsets take the folder as `--source` instead (`tools/menu/subset_cjk.py`,
+  `tools/keepsakes/fonts/subset_cjk.py`).
 - `DOVAH_ESP_TOOLS`: a folder with Spriggit and the .NET SDK for `scripts/esp.ps1`, if you don't
   want them fetched into `tools/`.
 - `DOVAH_CHECK_ZIP`: a release zip for the allowlist test to check as well (optional).
@@ -166,5 +172,5 @@ GPL-3.0-or-later with the same Modding Exception as CommonLibSSE-NG; see `LICENS
 miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), the
 Meridian UI API headers (`src/MeridianUIAPI/`), the PrismaUI API header (`src/host/`), lunasvg and plutovg (Heraldry's
 drawing, through xmake), MinHook (Keepsakes' book hook, through xmake) and stb (`src/third_party/stb/`), and Barlow
-Condensed and Noto Sans CJK (subset) under the SIL Open Font License (`web/fonts/`). The full notices
-ship as `DovahHub-THIRD_PARTY_NOTICES.txt`.
+Condensed and Noto Sans CJK (subset) under the SIL Open Font License (`web/fonts/`, and beside the subsets Damage,
+the list of mod menus and Keepsakes ship). The full notices ship as `DovahHub-THIRD_PARTY_NOTICES.txt`.
