@@ -62,3 +62,19 @@ SKSE/Plugins/DovahHeraldry/Charges/Samples/pack.json
 meshes/DovahHeraldry/*.nif
 meshes/DovahHeraldry/*.xml
 textures/DovahHeraldry/*.dds
+
+# DHUB-217: Keepsakes (DovahHub Keepsakes, built in): its plugin, page, data folder (poster spots and the posters' fonts
+# with their licences), Papyrus script and source, meshes and textures
+DovahHubKeepsakes.esp
+PrismaUI/views/DovahHub/modules/keepsakes/index.html
+PrismaUI/views/DovahHub/modules/keepsakes/keepsakes.css
+PrismaUI/views/DovahHub/modules/keepsakes/keepsakes.js
+PrismaUI/views/DovahHub/modules/keepsakes/locales.js
+SKSE/Plugins/DovahHubKeepsakes/PosterSpots.json
+SKSE/Plugins/DovahHubKeepsakes/fonts/*.ttf
+SKSE/Plugins/DovahHubKeepsakes/fonts/*.otf
+SKSE/Plugins/DovahHubKeepsakes/fonts/OFL-*.txt
+Scripts/DKS_GuestQuest.pex
+Source/Scripts/DKS_GuestQuest.psc
+meshes/DovahHubKeepsakes/*.nif
+textures/DovahHubKeepsakes/*.dds

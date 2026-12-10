@@ -1,5 +1,6 @@
 // TEAM-RULES: DovahFollowerControl's .pex header tools, copied unchanged (tools/SOURCE pins each by SHA-256) and kept
-// byte for byte (-text). DovahHub ships no Papyrus scripts, so the release checks its zip with --allow-none.
+// byte for byte (-text). DHUB-217: Keepsakes ships one Papyrus script, so the release checks its zip holds exactly that
+// one, clean (no --allow-none).
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), crypto = require('node:crypto');
 const source = fs.readFileSync('tools/SOURCE', 'utf8').split(/\r?\n/).filter(line => line && !line.startsWith('#'));
@@ -14,7 +15,8 @@ for (const line of source) {
 }
 const release = fs.readFileSync('scripts/release.ps1', 'utf8');
 // DHUB-189: isolated (-I) like the other checks, and a failure deletes the zip.
-assert(release.includes('python -I tools/test-pex-header.py') && /python -I tools\/pex-header\.py check --allow-none \$zip/.test(release), 'the release runs the tool\'s tests, then checks the zip');
-assert(/python -I tools\/pex-header\.py check --allow-none \$zip\s*if \(\$LASTEXITCODE -ne 0\) \{\s*Remove-Item -LiteralPath \$zip -Force/.test(release), 'a failed pex check deletes the zip');
+assert(release.includes('python -I tools/test-pex-header.py') && /\$pexOutput = & python -I tools\/pex-header\.py check \$zip 2>&1/.test(release), 'the release runs the tool\'s tests, then checks the zip');
+assert(!/pex-header\.py check --allow-none/.test(release), 'the zip must hold its script');
+assert(/if \(\$LASTEXITCODE -ne 0 -or -not \(\$pexOutput -match '\^pex headers: 1 of 1 \\\.pex files clean'\)\) \{\s*Remove-Item -LiteralPath \$zip -Force/.test(release), 'a failed pex check, or any count but one, deletes the zip');
 assert(!/^\s*python (?!-I)/m.test(release), 'every python call in the release is isolated');
 console.log('PASS pex tools: DovahFollowerControl 61986ee and DovahCamp d665e39 and ebd7d9b copies pinned by hash, kept byte for byte, run on every release zip');

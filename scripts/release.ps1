@@ -284,6 +284,39 @@ try {
             throw "Heraldry's page tests (tests\heraldry\page) failed ($exit) or skipped $skipped (is heraldry-relay.exe built?)"
         }
         $output | Where-Object { "$_" -match '^# (tests|pass|fail|skipped) ' } | ForEach-Object { "Heraldry page tests: $_" }
+        # DHUB-217 (merge cut 4): Keepsakes' own gates, as DovahHub Keepsakes' release ran them: its catalogue up to date
+        # and every player-facing string in it (and the check's own tests), the posters' CJK fonts holding every character
+        # its catalogue needs (fontTools, so not -I), its plugin's form IDs, its source checks (the Blender ones run: a
+        # skip fails), then its page test (node --test). Its core tests (dhub-keepsakes-tests) ran with the build.
+        foreach ($gate in @(@('localization\build_catalog.py', '--check'), @('localization\coverage.py'))) {
+            $output = & python -I -X utf8 (Join-Path $root "tools\keepsakes\$($gate[0])") @($gate | Select-Object -Skip 1) 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $output | ForEach-Object { "$_" }
+                throw "Keepsakes' $($gate[0]) failed ($LASTEXITCODE)"
+            }
+            $output | Select-Object -Last 1 | ForEach-Object { "Keepsakes $($gate[0]): $_" }
+        }
+        $output = & python -X utf8 (Join-Path $root 'tools\keepsakes\fonts\subset_cjk.py') --check 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $output | ForEach-Object { "$_" }
+            throw "a Keepsakes CJK font misses catalogue characters: run tools\keepsakes\fonts\subset_cjk.py --source <Noto Sans CJK folder> ($LASTEXITCODE)"
+        }
+        foreach ($suite in @('localization', 'esp', 'source')) {
+            $output = & python -X utf8 -m unittest discover -s (Join-Path $root "tests\keepsakes\$suite") 2>&1
+            $exit = $LASTEXITCODE
+            $summary = @($output | Where-Object { "$_" -match '^(OK|FAILED)' }) | Select-Object -Last 1
+            if ($exit -ne 0 -or "$summary" -match 'skipped') {
+                $output | Where-Object { "$_" -notmatch '\.\.\. ok$' } | ForEach-Object { "$_" }
+                throw "Keepsakes' $suite tests (tests\keepsakes\$suite) failed ($exit) or skipped some (is DOVAH_BLENDER set?)"
+            }
+            $output | Where-Object { "$_" -match '^Ran ' } | ForEach-Object { "Keepsakes $suite tests: $_" }
+        }
+        $output = & node --test (Join-Path $root 'tests\keepsakes\page\keepsakes.test.cjs') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $output | Where-Object { "$_" -notmatch '^ok ' } | ForEach-Object { "$_" }
+            throw "Keepsakes' page test (tests\keepsakes\page\keepsakes.test.cjs) failed ($LASTEXITCODE)"
+        }
+        $output | Where-Object { "$_" -match '^# (tests|pass|fail) ' } | ForEach-Object { "Keepsakes page test: $_" }
         $browserChecks = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*-browser-check.js' -File | Sort-Object Name)
         foreach ($check in $browserChecks) {
             # Built up, never returned from an if: PowerShell unrolls a one-item array to a string, and splatting a string
@@ -301,12 +334,15 @@ try {
         "Tests: $($nativeTests.Count + $sourceTests.Count + $browserChecks.Count) test files, all run (native $($nativeTests.Count), source $($sourceTests.Count), browser $($browserChecks.Count))"
 
         # DHUB-125: DovahHub.esp from its YAML, checked to round-trip, ESL-flagged and with a 1.70 header; and (DHUB-215)
-        # DovahHeraldry.esp the same way.
+        # DovahHeraldry.esp and (DHUB-217) DovahHubKeepsakes.esp the same way.
         & (Join-Path $PSScriptRoot 'esp.ps1') check
         # DHUB-215: Heraldry's meshes and plain textures, made fresh and checked (the SMP check of every worn mesh, the
         # textures each mesh names). It needs Blender 5.2 with PyNifly, the game's Data folder and the XPMSSE skeleton:
         # scripts\heraldry-assets.ps1 names the variables.
         & (Join-Path $PSScriptRoot 'heraldry-assets.ps1')
+        # DHUB-217: Keepsakes' meshes, textures and Papyrus script, made fresh and checked. It needs Blender 5.2 with
+        # PyNifly, texconv and the Creation Kit's compiler: scripts\keepsakes-assets.ps1 names the variables.
+        & (Join-Path $PSScriptRoot 'keepsakes-assets.ps1')
         if (Test-Path -LiteralPath $stage) {
             Assert-NoWorktree -Path $stage -Repo $root
             Remove-Item -LiteralPath $stage -Recurse -Force
@@ -354,15 +390,16 @@ try {
     }
 
     # TEAM-RULES: no .pex may carry the compiling PC's user or machine name (DovahFollowerControl's tools, tools/SOURCE).
-    # DovahHub ships no Papyrus scripts, so its zip must hold none.
+    # DHUB-217: Keepsakes ships one, Scripts/DKS_GuestQuest.pex, so the zip must hold it, clean (no --allow-none).
     # DHUB-189: -I like the other checks, and a failed check deletes the zip so no unchecked one is left behind.
     python -I tools/test-pex-header.py
     if ($LASTEXITCODE -ne 0) {
         Remove-Item -LiteralPath $zip -Force
         throw "the .pex header tool's own tests failed ($LASTEXITCODE); the zip was deleted"
     }
-    python -I tools/pex-header.py check --allow-none $zip
-    if ($LASTEXITCODE -ne 0) {
+    $pexOutput = & python -I tools/pex-header.py check $zip 2>&1
+    $pexOutput | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0 -or -not ($pexOutput -match '^pex headers: 1 of 1 \.pex files clean')) {
         Remove-Item -LiteralPath $zip -Force
         throw "the .pex header check failed on $zip ($LASTEXITCODE); the zip was deleted"
     }

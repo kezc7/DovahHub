@@ -56,7 +56,7 @@ assert(feature.includes('kForgeGlobal = 0x813;') && feature.includes('LookupForm
 assert(host.includes('SetForgeGlobal(running.heraldry || running.oldHeraldryDll)'), 'the global follows Heraldry, or the old DLL');
 
 // DovahHeraldry.esp: built and round-tripped with DovahHub.esp, packaged under its own name.
-assert.match(esp, /\$Plugins\s*= @\('DovahHub', ?'DovahHeraldry'\)/, 'esp.ps1 builds both plugins');
+assert.match(esp, /\$Plugins\s*= @\('DovahHub', ?'DovahHeraldry'(, ?'DovahHubKeepsakes')?\)/, 'esp.ps1 builds both plugins (and, DHUB-217, Keepsakes\')');
 assert(pack.includes("'..\\build\\esp\\DovahHeraldry.esp'") && pack.includes("(Join-Path $outputRoot 'DovahHeraldry.esp')"), 'package.ps1 ships DovahHeraldry.esp at the top');
 const espDir = 'esp/DovahHeraldry';
 const yamls = [];

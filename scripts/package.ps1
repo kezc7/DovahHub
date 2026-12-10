@@ -145,6 +145,42 @@ foreach ($part in @(@('meshes\DovahHeraldry', '*.nif', '*.xml'), @('textures\Dov
         Copy-Item -Path (Join-Path $from $kind) -Destination (Join-Path $outputRoot $part[0]) -Force
     }
 }
+# DHUB-217 (merge cut 4): Keepsakes (DovahHub Keepsakes, built in, off unless DovahHub.ini turns it on): its page (pages
+# only: DovahHub's theme kit serves it), its data folder at DovahHub Keepsakes' own path (the poster spots and the
+# posters' fonts with their licences), the Papyrus script and its source, and the meshes and textures
+# scripts\keepsakes-assets.ps1 made (release.ps1 runs it first). DovahHubKeepsakes.esp is with DovahHub.esp below.
+$keepsakesPage = Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\keepsakes'
+$keepsakesData = Join-Path $outputRoot 'SKSE\Plugins\DovahHubKeepsakes'
+New-Item -ItemType Directory -Force -Path $keepsakesPage, (Join-Path $keepsakesData 'fonts'), (Join-Path $outputRoot 'Scripts'), (Join-Path $outputRoot 'Source\Scripts') | Out-Null
+foreach ($asset in @('index.html', 'keepsakes.css', 'keepsakes.js', 'locales.js')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\modules\keepsakes\' + $asset)) -Destination (Join-Path $keepsakesPage $asset) -Force
+}
+# the same limits on a module page as the Herald page's, above
+$pageScript = 200
+$pageTotal = 0
+$pageFiles = @(Get-ChildItem -LiteralPath $keepsakesPage -File)
+foreach ($f in $pageFiles) {
+    if ($f.Length -gt 1MB) { throw "Keepsakes page file $($f.Name) is $([Math]::Round($f.Length / 1KB)) KB; DovahHub leaves out any file over 1 MiB" }
+    $pageTotal += $f.Length
+    $text = [IO.File]::ReadAllText($f.FullName)
+    $pageScript += [Text.Encoding]::UTF8.GetByteCount($text) + ([regex]::Matches($text, '["\\\r\n\t]')).Count + $f.Name.Length + 24
+}
+if ($pageTotal -gt 4MB) { throw "The Keepsakes page is $([Math]::Round($pageTotal / 1KB)) KB; DovahHub stops reading a module page at 4 MiB" }
+if ($pageScript -gt 1MB) { throw "The Keepsakes page would reach the game as a $([Math]::Round($pageScript / 1KB)) KB script; nothing over 1 MiB has been shown to arrive" }
+Write-Output "Keepsakes page: $($pageFiles.Count) files, $([Math]::Round($pageTotal / 1KB, 1)) KB, about $([Math]::Round($pageScript / 1KB, 1)) KB as one page script"
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\src\features\keepsakes\data\PosterSpots.json') -Destination $keepsakesData -Force
+Copy-Item -Path (Join-Path $PSScriptRoot '..\src\features\keepsakes\data\fonts\*') -Destination (Join-Path $keepsakesData 'fonts') -Force
+Copy-Item -Path (Join-Path $PSScriptRoot '..\papyrus\*.psc') -Destination (Join-Path $outputRoot 'Source\Scripts') -Force
+$keepsakesAssets = Join-Path $PSScriptRoot '..\build\keepsakes'
+foreach ($part in @(@('meshes\DovahHubKeepsakes', '*.nif'), @('textures\DovahHubKeepsakes', '*.dds'), @('scripts', '*.pex'))) {
+    $from = Join-Path $keepsakesAssets $part[0]
+    if (!(Test-Path -LiteralPath $from)) {
+        throw "Keepsakes' $($part[0]) not built: run scripts/keepsakes-assets.ps1 first ($from)"
+    }
+    $to = if ($part[0] -eq 'scripts') { Join-Path $outputRoot 'Scripts' } else { Join-Path $outputRoot $part[0] }
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    Copy-Item -Path (Join-Path $from $part[1]) -Destination $to -Force
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
 # The suite's theme kit (web/theme): DovahHub's own pages load it first.
@@ -171,6 +207,12 @@ if (!(Test-Path -LiteralPath $heraldryEsp)) {
     throw "DovahHeraldry.esp not built: run scripts/esp.ps1 check first ($heraldryEsp)"
 }
 Copy-Item -LiteralPath $heraldryEsp -Destination (Join-Path $outputRoot 'DovahHeraldry.esp') -Force
+# DHUB-217: DovahHubKeepsakes.esp, under its own name and form IDs (saves hold its forms), built the same way.
+$keepsakesEsp = Join-Path $PSScriptRoot '..\build\esp\DovahHubKeepsakes.esp'
+if (!(Test-Path -LiteralPath $keepsakesEsp)) {
+    throw "DovahHubKeepsakes.esp not built: run scripts/esp.ps1 check first ($keepsakesEsp)"
+}
+Copy-Item -LiteralPath $keepsakesEsp -Destination (Join-Path $outputRoot 'DovahHubKeepsakes.esp') -Force
 
 # TEAM-RULES: nothing staged may hold a user-folder path or the build user's name (the DLL records the paths the
 # compiler read). The same scan release.ps1 makes of the zip, on a scratch zip of what was staged here.

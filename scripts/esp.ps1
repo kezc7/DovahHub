@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Builds DovahHub.esp and DovahHeraldry.esp from their Spriggit text sources, and back.
+    Builds DovahHub.esp, DovahHeraldry.esp and DovahHubKeepsakes.esp from their Spriggit text sources, and back.
 
 .DESCRIPTION
     Each ESP lives in git as YAML under esp/<its name> (DHUB-215: DovahHeraldry.esp ships with DovahHub, under its own
-    name and form IDs). Edit it there, or
+    name and form IDs; DHUB-217: DovahHubKeepsakes.esp too). Edit it there, or
     edit the built .esp in xEdit / the Creation Kit and run 'serialize' to write
     the changes back into the YAML before committing.
 
@@ -15,11 +15,11 @@
 
 .EXAMPLE
     ./scripts/esp.ps1 build
-    Writes build/esp/DovahHub.esp and build/esp/DovahHeraldry.esp.
+    Writes build/esp/DovahHub.esp, build/esp/DovahHeraldry.esp and build/esp/DovahHubKeepsakes.esp.
 
 .EXAMPLE
     ./scripts/esp.ps1 serialize -Plugin "<the game's Data folder>\DovahHub.esp"
-    Writes an edited plugin back into esp/DovahHub (or esp/DovahHeraldry, by the plugin's file name).
+    Writes an edited plugin back into esp/DovahHub (or esp/DovahHeraldry or esp/DovahHubKeepsakes, by the plugin's file name).
 
 .EXAMPLE
     ./scripts/esp.ps1 check
@@ -37,8 +37,8 @@ $ErrorActionPreference = 'Stop'
 
 $Root          = Split-Path -Parent $PSScriptRoot
 $OutDir        = Join-Path $Root 'build/esp'
-# DHUB-215: both plugins DovahHub ships, each from esp/<name>
-$Plugins       = @('DovahHub', 'DovahHeraldry')
+# DHUB-215: the plugins DovahHub ships, each from esp/<name>; DHUB-217: and Keepsakes'
+$Plugins       = @('DovahHub', 'DovahHeraldry', 'DovahHubKeepsakes')
 
 $SpriggitVersion = '0.41.0'
 $SpriggitSha256  = '9B1088EED09F3B6B9D30A40B3B0545CEA4C84C3F821B512590A60819F6916529'

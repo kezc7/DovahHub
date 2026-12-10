@@ -78,8 +78,13 @@ const damageFonts = ['src/features/damage/scaleform/fonts/DovahDamageJP.otf', 's
 // checks them against its catalogues).
 const menuFonts = ['web/menu/fonts/NotoSansCJKjp-Regular-subset.otf', 'web/menu/fonts/NotoSansCJKkr-Regular-subset.otf',
   'web/menu/fonts/NotoSansCJKsc-Regular-subset.otf'];
-const own = tracked.filter(file => !damageFonts.includes(file) && !menuFonts.includes(file));
-assert(own.length === 3 && own.every(file => /-subset\.otf$/.test(file)) && tracked.length === 12, 'only the subsets are in git: ' + tracked.join(', '));
+// DHUB-217: Keepsakes brings DovahHub Keepsakes' own three, which its posters are drawn with in the game
+// (tools/keepsakes/fonts/subset_cjk.py --check holds them to its catalogue; release.ps1 runs it).
+const keepsakesFonts = ['src/features/keepsakes/data/fonts/NotoSansCJKjp-Regular-subset.otf', 'src/features/keepsakes/data/fonts/NotoSansCJKkr-Regular-subset.otf',
+  'src/features/keepsakes/data/fonts/NotoSansCJKsc-Regular-subset.otf'];
+for (const file of keepsakesFonts) assert(cmapOf(file).size < 2 * 1024 * 1024, file + ' is a subset');
+const own = tracked.filter(file => !damageFonts.includes(file) && !menuFonts.includes(file) && !keepsakesFonts.includes(file));
+assert(own.length === 3 && own.every(file => /-subset\.otf$/.test(file)) && tracked.length === 15, 'only the subsets are in git: ' + tracked.join(', '));
 assert(fs.readFileSync('.gitignore', 'utf8').split(/\r?\n/).includes('tools/fonts/'), 'tools/fonts is ignored');
 assert(fs.readFileSync('web/fonts/OFL-NotoSansCJK.txt', 'utf8').includes('SIL OPEN FONT LICENSE'), 'the OFL text ships beside the fonts');
 const tool = fs.readFileSync('tools/subset_cjk.py', 'utf8');
