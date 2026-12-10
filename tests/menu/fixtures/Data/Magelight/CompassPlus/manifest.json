@@ -1,0 +1,10 @@
+{
+  "modId": "CompassPlus",
+  "name": "Compass Plus",
+  "version": "1.2.0",
+  "minHost": "0.31.0",
+  "views": {
+    "hud": { "path": "views/hud/index.html", "layer": "hud", "anchor": "top-left", "x": 0, "y": 0, "w": 1920, "h": 120, "clickThrough": true, "startVisible": true, "hotkey": "F12" },
+    "settings": { "path": "views/settings/index.html", "layer": "panel", "fullscreen": true, "hotkey": "F11", "hotkeyPause": true }
+  }
+}

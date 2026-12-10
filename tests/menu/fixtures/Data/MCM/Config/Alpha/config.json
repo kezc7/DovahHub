@@ -1,0 +1,169 @@
+{
+  "modName": "Alpha",
+  "displayName": "$ALPHA_Name",
+  "pages": [
+    {
+      "pageDisplayName": "General",
+      "content": [
+        {
+          "type": "header",
+          "text": "Keys"
+        },
+        {
+          "id": "iOpen:General",
+          "type": "keymap",
+          "text": "$ALPHA_Open",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iToggle:General",
+          "type": "keymap",
+          "text": "Toggle",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "type": "toggle",
+          "id": "bOn:General",
+          "text": "On",
+          "valueOptions": {
+            "sourceType": "ModSettingBool"
+          },
+          "groupControl": 1
+        },
+        {
+          "type": "stepper",
+          "groupCondition": 1,
+          "content": [
+            {
+              "id": "iNested:General",
+              "type": "keymap",
+              "text": "Nested",
+              "valueOptions": {
+                "sourceType": "ModSettingInt"
+              }
+            }
+          ]
+        },
+        {
+          "id": "iUnbound:General",
+          "type": "keymap",
+          "text": "Unbound",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "kScript",
+          "type": "keymap",
+          "text": "Script key"
+        },
+        {
+          "id": "iProp:General",
+          "type": "keymap",
+          "text": "Property key",
+          "valueOptions": {
+            "sourceType": "PropertyValueInt"
+          }
+        },
+        {
+          "id": "NoColon",
+          "type": "keymap",
+          "text": "Bad id",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iMissing:General",
+          "type": "keymap",
+          "text": "Missing",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iJson:General",
+          "type": "keymap",
+          "text": "From the config",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "defaultValue": 48
+          }
+        },
+        {
+          "id": "iHugeIni:General",
+          "type": "keymap",
+          "text": "Oversized INI key",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iHugeJson:General",
+          "type": "keymap",
+          "text": "Oversized JSON key",
+          "valueOptions": {
+            "sourceType": "ModSettingInt",
+            "defaultValue": 9223372036854775808
+          }
+        },
+        {
+          "id": "iPad:General",
+          "type": "keymap",
+          "text": "Pad",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iBig:General",
+          "type": "keymap",
+          "text": "Big",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iEsc:General",
+          "type": "keymap",
+          "text": "Esc key",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "More",
+      "content": [
+        {
+          "id": "iGroup:Groups",
+          "type": "keymap",
+          "text": "$Group {2}",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iBoth:Groups",
+          "type": "keymap",
+          "text": "{$Yes}/{$No}",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        },
+        {
+          "id": "iMouse:Groups",
+          "type": "keymap",
+          "valueOptions": {
+            "sourceType": "ModSettingInt"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  // A widget with no panel: DovahMenu toggles its HUD view.
+  "name": "Hud Only",
+  "views": {
+    "clock": { "path": "views/clock.html", "layer": "hud", "clickThrough": true, "startVisible": true, "hotkey": 199 }
+  }
+}

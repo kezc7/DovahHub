@@ -14,3 +14,5 @@ tools/test-pex-header.py -text
 # DovahCamp's zip user scan (TEAM-RULES, FR-REL-01): the same.
 tools/zip-user-scan.py -text
 tools/rich-header.py -text
+# DovahMenu's translation fixtures (DHUB-214) are UTF-16 as the game ships them: keep their bytes.
+tests/menu/fixtures/Data/Interface/Translations/** -text

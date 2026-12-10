@@ -1,0 +1,75 @@
+/* DovahMenu's own layout, on top of the suite kit (theme/dovah-theme.css, copied unchanged from DovahHub):
+   the kit draws the panel, the rows, the selection, the controller ring, the prompts and the keycaps. This
+   file only places them, sizes the title, and names DovahMenu's CJK font subsets. */
+
+@font-face { font-family: DovahChinese; src: url("../../fonts/NotoSansCJKsc-Regular-subset.otf"); }
+@font-face { font-family: DovahJapanese; src: url("../../fonts/NotoSansCJKjp-Regular-subset.otf"); }
+@font-face { font-family: DovahKorean; src: url("../../fonts/NotoSansCJKkr-Regular-subset.otf"); }
+:root { color-scheme: dark; --dv-font-zh: DovahChinese; --dv-font-ja: DovahJapanese; --dv-font-ko: DovahKorean; }
+
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+/* The game, paused and dimmed to 38% black behind the panel. */
+body { background: rgba(0, 0, 0, .38); user-select: none; }
+[hidden] { display: none !important; }
+
+/* Centred; 32.85rem is 536px at 1920x1080. */
+.panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 32.85rem; max-height: 90vh; display: flex; flex-direction: column; }
+
+/* DovahHub's .hearth-brand, with "Choose a mod" (.hearth-panel-heading) under it. */
+.brand { margin: 0; text-align: center; color: #f1ece2; font: 400 2.45rem/1 var(--dv-font); letter-spacing: .2em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 .1rem .4rem rgba(0, 0, 0, .8); }
+.heading { margin: .65rem 0 0; text-align: center; color: var(--dv-ink-soft); font-size: .82rem; letter-spacing: .28em; text-transform: uppercase; }
+:lang(zh) .heading, :lang(ja) .heading, :lang(ko) .heading { letter-spacing: .1em; }
+.dv-rule { flex: 0 0 auto; }
+
+/* Nine rows, then the list scrolls and the panel keeps its size. */
+.list { flex: 0 1 auto; max-height: 26.55rem; }
+.dv-row { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { padding: 1.2rem 1rem; color: var(--dv-muted); font-size: 1.12rem; letter-spacing: .06em; text-align: center; }
+
+/* DMN-35: the Hotkeys section, under the mods: the kit's kicker for its heading, one muted line saying what
+   the rows do, then each mod's name and its hotkeys (label, who else is on the key, the key, Hide). */
+.section { margin: 1.1rem 0 .15rem; padding: .7rem 1rem 0; border-top: 1px solid var(--dv-line-soft); color: var(--dv-accent); font: 600 .82rem/1.3 var(--dv-font); letter-spacing: .28em; text-transform: uppercase; }
+.section-note { padding: 0 1rem .35rem; color: var(--dv-muted); font-size: .86rem; letter-spacing: .04em; }
+.group { padding: .55rem 1rem .15rem; color: var(--dv-ink-soft); font: 600 .9rem/1.2 var(--dv-font); letter-spacing: .14em; text-transform: uppercase; }
+:lang(zh) .section, :lang(ja) .section, :lang(ko) .section, :lang(zh) .group, :lang(ja) .group, :lang(ko) .group { letter-spacing: .08em; }
+.dv-row.hotkey { display: flex; align-items: center; gap: .6rem; white-space: normal; }
+.hotkey-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.hotkey-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hotkey-shared { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dv-muted); font-size: .8rem; letter-spacing: .03em; }
+.hotkey-key { flex: 0 0 auto; }
+/* A row's buttons (Pin, then Hide), reached with Right (DMN-59, DMN-60); their words come from data-label. */
+.dv-row.mod { display: flex; align-items: center; gap: .45rem; }
+.dv-row.mod .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row-act { flex: 0 0 auto; padding: .12rem .45rem; border: 1px solid var(--dv-line-soft); background: transparent; color: var(--dv-muted); font: 500 .74rem/1.4 var(--dv-font); letter-spacing: .12em; text-transform: uppercase; opacity: 0; cursor: pointer; }
+.row-act::before { content: attr(data-label); }
+.dv-row:hover .row-act, .dv-row.is-selected .row-act, .dv-row.act-focused .row-act { opacity: 1; }
+.dv-row.act-focused { background: var(--dv-select); }
+.row-act.focused { border-color: var(--dv-accent-bright); color: var(--dv-ink-bright); box-shadow: var(--dv-ring); }
+.row-act:hover { border-color: var(--dv-accent-bright); color: var(--dv-ink-bright); }
+.dv-row.is-hidden .hotkey-label, .dv-row.is-hidden .hotkey-key, .dv-row.is-hidden .name { opacity: .45; }
+.dv-row.more { color: var(--dv-muted); font-size: .92rem; letter-spacing: .06em; }
+
+/* DMN-59: the Pinned group: a heading without the rule above it, a gold diamond on each pinned row, and a pinned
+   hotkey's mod name beside its label. */
+.section.first { margin-top: .3rem; border-top: 0; padding-top: .2rem; }
+.pin { flex: 0 0 auto; }
+.pin::before { content: "\25C6"; color: var(--dv-accent); font-size: .7rem; margin-right: .1rem; vertical-align: .12em; }
+.from { color: var(--dv-muted); font-size: .8rem; letter-spacing: .04em; margin-left: .5rem; }
+.group .from { text-transform: none; font-weight: 400; }
+
+/* DMN-58: the counts and the Tab jump under the rule, and a fade with what's below while more rows are below. */
+.overview { display: flex; justify-content: center; align-items: center; gap: .9rem; margin: .55rem 0 .2rem; color: var(--dv-muted); font: 500 .8rem/1.2 var(--dv-font); letter-spacing: .2em; text-transform: uppercase; }
+.overview:empty { display: none; }
+.overview .sep::before { content: "\25C6"; color: rgba(var(--dv-accent-rgb), .55); }
+.overview .dv-keycap { font-size: .7rem; padding: .02rem .3rem; margin-right: .4rem; letter-spacing: .08em; }
+html[data-meridian-input="gamepad"] .overview .jump { display: none; }
+.list.more-below { -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.below { margin: -.2rem 0 0; text-align: center; color: var(--dv-accent); font: 600 .78rem/1.2 var(--dv-font); letter-spacing: .24em; text-transform: uppercase; }
+.below::before { content: "\25BE  "; }
+.below[hidden] { display: none; }
+
+.message { margin: .6rem 0 0; color: var(--dv-accent-bright); font-size: .98rem; letter-spacing: .06em; text-align: center; }
+.message:empty { display: none; }
+
+.prompts { justify-content: center; margin-top: 1.2rem; padding-top: 1.1rem; border-top: 1px solid var(--dv-line-soft); }
+.dv-prompt:focus { outline: none; }

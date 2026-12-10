@@ -1,0 +1,1 @@
+﻿{"modName": "BetaPlugin", "displayName": "$BETA_Name", "content": [{"id": "iKey:Main", "type": "keymap", "text": "$BETA_Key", "valueOptions": {"sourceType": "ModSettingInt"}}]}
