@@ -2,9 +2,9 @@
    the kit draws the panel, the rows, the selection, the controller ring, the prompts and the keycaps. This
    file only places them, sizes the title, and names DovahMenu's CJK font subsets. */
 
-@font-face { font-family: DovahChinese; src: url("../../fonts/NotoSansCJKsc-Regular-subset.otf"); }
-@font-face { font-family: DovahJapanese; src: url("../../fonts/NotoSansCJKjp-Regular-subset.otf"); }
-@font-face { font-family: DovahKorean; src: url("../../fonts/NotoSansCJKkr-Regular-subset.otf"); }
+@font-face { font-family: DovahChinese; src: url("fonts/NotoSansCJKsc-Regular-subset.otf"); }
+@font-face { font-family: DovahJapanese; src: url("fonts/NotoSansCJKjp-Regular-subset.otf"); }
+@font-face { font-family: DovahKorean; src: url("fonts/NotoSansCJKkr-Regular-subset.otf"); }
 :root { color-scheme: dark; --dv-font-zh: DovahChinese; --dv-font-ja: DovahJapanese; --dv-font-ko: DovahKorean; }
 
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }

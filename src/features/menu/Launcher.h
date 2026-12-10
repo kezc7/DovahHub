@@ -1,7 +1,7 @@
 #pragma once
 // Opening an entry once the hub has closed.
 
-#include "core/Catalog.h"
+#include "features/menu/core/Catalog.h"
 #include <functional>
 
 namespace DovahMenu::Launcher

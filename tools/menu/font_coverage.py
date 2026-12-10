@@ -1,13 +1,13 @@
 """The bundled CJK fonts are subsets (tools/subset_cjk.py). Reads each OpenType cmap directly, with no
 fontTools: every character of its language's catalogue must be in it,
-so a catalogue change without rebuilt fonts fails here. scripts/deploy.ps1 runs it before building.
+so a catalogue change without rebuilt fonts fails here. DovahHub's scripts/release.ps1 runs it (DHUB-214).
 """
 import os
 import re
 import struct
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import subset_cjk as fonts  # noqa: E402  (its fontTools imports are only used when building)
 
 
@@ -71,7 +71,7 @@ def main():
         name = fonts.subset_name(variant)
         path = os.path.join(fonts.FONTS, name)
         if not os.path.exists(path):
-            failures.append(f'{name} is missing: run tools/subset_cjk.py')
+            failures.append(f'{name} is missing: run tools/menu/subset_cjk.py')
             continue
         size, has = cmap_of(path)
         if size >= 2 * 1024 * 1024:
@@ -79,8 +79,8 @@ def main():
         lacking = sorted(c for c in fonts.needed(language) - fonts.SYSTEM_DRAWN if not has(c))
         if lacking:
             failures.append(f'{name} lacks {" ".join(f"U+{c:04X}" for c in lacking)} from the {language} catalogue or '
-                            f'the page: run tools/subset_cjk.py')
-        if not re.search(r'font-family:\s*' + families[language] + r';\s*src:\s*url\(["\']\.\./\.\./fonts/' + re.escape(name), css):
+                            f'the page: run tools/menu/subset_cjk.py')
+        if not re.search(r'font-family:\s*' + families[language] + r';\s*src:\s*url\(["\']fonts/' + re.escape(name), css):
             failures.append(f'hub.css does not load {name} as {families[language]}')
         if os.path.exists(os.path.join(fonts.FONTS, source)):
             failures.append(f'the full {source} is in the shipped fonts folder')

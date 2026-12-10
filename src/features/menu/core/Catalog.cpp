@@ -1,7 +1,7 @@
-#include "core/Catalog.h"
+#include "features/menu/core/Catalog.h"
 
-#include "core/Hotkeys.h"
-#include "core/Keys.h"
+#include "features/menu/core/Hotkeys.h"
+#include "features/menu/core/Keys.h"
 
 #include <algorithm>
 #include <cctype>
@@ -316,6 +316,7 @@ namespace DovahMenu::Core
                 std::string hotkey;
                 Keys::Chord chord;
                 bool pauses;
+                bool listed = false;  // DMN-68: the manifest's "launcher" key puts it on Magelight 1.11's own mod list
             };
             std::vector<Candidate> candidates;
             if (const Json& views = (*manifest)["views"]; views.isObject()) {
@@ -325,6 +326,8 @@ namespace DovahMenu::Core
                     }
                     const bool hud = ToLower(view.text("layer", "panel")) == "hud" || view["clickThrough"].asBool(false);
                     Candidate c{ viewName, !hud, {}, {}, view["hotkeyPause"].asBool(false) };
+                    const Json& launcher = view["launcher"];
+                    c.listed = launcher.isObject() || launcher.asBool(false);
                     ReadHotkey(view, c.hotkey, c.chord);
                     candidates.push_back(std::move(c));
                 }
@@ -342,6 +345,17 @@ namespace DovahMenu::Core
                 continue;
             }
             const auto& pick = candidates.front();
+            // DMN-68 (DHUB-214): a page with no key of its own, only an entry in Magelight 1.11's mod list. Magelight
+            // gives other plugins no call that opens another mod's view, and there is no key to press for it, so it is
+            // left out with the reason in the log: the player opens it from Magelight's list (PageUp).
+            if (pick.uiMode && pick.hotkey.empty() && pick.listed) {
+                if (a_skipped) {
+                    a_skipped->push_back(std::format("Magelight folder {}: its view \"{}\" has no key, only an entry in Magelight's own mod list "
+                                                     "(PageUp), and Magelight 1.11 gives other mods no way to open it",
+                                                     folderName, pick.name));
+                }
+                continue;
+            }
             entry.viewName = pick.name;
             entry.hotkey = pick.hotkey;
             entry.relay = pick.chord;
@@ -505,14 +519,14 @@ namespace DovahMenu::Core
                 a_skipped->push_back(std::format("{} (registered): its mod has switched it off for now", entry.id));
             } else if (const auto it = refused.find(ToLower(entry.id)); it != refused.end()) {
                 a_skipped->push_back(std::format("{} {}: its key {} is one DovahMenu won't press (Esc, PageUp, the hub's key or a "
-                                                 "Windows key); give it another under [RelayKeys] in DovahMenu.ini",
+                                                 "Windows key); give it another under [RelayKeys] in DovahHub-Menu.ini",
                                                  entry.where, entry.id, it->second));
             } else if (const auto* route = FindRoute(entry.id); route && entry.source == Source::Folder) {
                 a_skipped->push_back(std::format("{} {}: DovahMenu can open it directly, but {} isn't loaded", entry.where, entry.id, route->plugin));
             } else {
                 a_skipped->push_back(std::format("{} {}: no way to open it (it hasn't registered with DovahMenu, has no key in a "
                                                  "dovahmenu.json and no [RelayKeys] line); add {}=<its open key> under [RelayKeys] "
-                                                 "in DovahMenu.ini to list it",
+                                                 "in DovahHub-Menu.ini to list it",
                                                  entry.where, entry.id, entry.id));
             }
         }

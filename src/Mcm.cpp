@@ -9,6 +9,7 @@
 #include "Boundary.h"
 #include "GameText.h"
 #include "UiText.h"
+#include "ModuleHost.h"
 
 #undef GetObject  // windows.h's, over BSScript::Variable::GetObject
 
@@ -66,6 +67,7 @@ namespace DovahHub::Mcm
     std::vector<std::string> g_mcmPages;        // the open mod's raw page names
     std::uint64_t g_mcmGeneration = 0;          // bumped by every open; older replies are dropped
     std::int32_t g_mcmCurrentPage = -1;  // the page last read
+    void (*g_mcmNamesChanged)() = nullptr;  // DHUB-214: the built-in list, told when the names change
 
     // DHUB-165: a slot's name for the log; a slot from an older list reads "?" instead of past the end.
     std::string McmName(std::int32_t a_slot)
@@ -365,6 +367,9 @@ namespace DovahHub::Mcm
                         [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); });
                 });
                 logger::info("DovahHub: Mods tab: {} mod menus registered", mods.size());
+                if (g_mcmNamesChanged) {
+                    g_mcmNamesChanged();
+                }
 
                 std::string script = "window.dovahhubSetMods({\"available\":true,\"mods\":[";
                 for (std::size_t i = 0; i < mods.size(); ++i) {
@@ -498,6 +503,39 @@ namespace DovahHub::Mcm
                 SendMcmScript(script);
             });
         }, index);
+    }
+
+    std::vector<std::string> McmNames()
+    {
+        std::vector<std::string> names;
+        for (std::int32_t slot = 0; slot < static_cast<std::int32_t>(g_mcmConfigs.size()); ++slot) {
+            if (g_mcmConfigs[slot]) {
+                names.push_back(TranslateUiText(McmName(slot)));
+            }
+        }
+        return names;
+    }
+
+    void ReadMcmNames()
+    {
+        RequestMcmMods();
+    }
+
+    void OnMcmNamesChanged(void (*a_changed)())
+    {
+        g_mcmNamesChanged = a_changed;
+    }
+
+    bool OpenModSettings(const std::string& a_name)
+    {
+        // The page opens the mod once it is on the Mods tab with the list read (mods.js, dovahhubShowModNamed).
+        SendMcmScript("window.dovahhubShowModNamed && window.dovahhubShowModNamed(" + EscapeJavaScriptString(a_name) + ");");
+        const auto result = DovahHub::Core::OpenRoute("mods");
+        if (result != DOVAHHUB_API::Result::Ok) {
+            logger::info("DovahHub: Mods tab: {}'s settings not opened (DovahHub answered {})", a_name, static_cast<int>(result));
+            return false;
+        }
+        return true;
     }
 
     // A loaded save brings new script objects; nothing from before is used.

@@ -5,7 +5,7 @@
   "close": "Cerrar",
   "empty": "Todavía no hay mods para abrir.",
   "error.launch": "El menú de ese mod no se abrió. Comprueba su tecla y vuelve a intentarlo.",
-  "error.notOpened": "{name} no se abrió; consulta DovahMenu.log.",
+  "error.notOpened": "{name} no se abrió; consulta DovahHub.log.",
   "settings.hotkey": "Tecla para abrir DovahMenu",
   "settings.keyNote": "Los cambios se aplican al instante. Escape y PageUp están reservadas.",
   "settings.controller": "Atajo de apertura con mando",
@@ -14,7 +14,7 @@
   "error.key": "Esa tecla es desconocida o está reservada. Elige otra.",
   "error.value": "Ajuste no válido. Se ha conservado el valor anterior.",
   "error.bind": "El anfitrión rechazó esa tecla. Se restaura el atajo anterior si es posible.",
-  "error.write": "No se pudieron guardar los ajustes. Comprueba los permisos de DovahMenu.ini.",
+  "error.write": "No se pudieron guardar los ajustes. Comprueba los permisos de DovahHub-Menu.ini.",
   "error.rollback": "No se pudo restaurar la tecla anterior. Reinicia el juego antes de cambiarla otra vez.",
   "notice.notOpened": "{name} no se abrió.",
   "hotkeys": "Atajos",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name} (DovahMenu pulsa esta tecla para abrirlo)",
   "pin": "Fijar",
   "unpin": "Soltar",
+  "modSettings": "Configuración",
   "pinned": "Fijados",
   "mods": "Mods",
   "error.pinsFull": "Suelta uno primero: 6 como máximo.",
@@ -37,6 +38,6 @@
   "overview.below": "{count} atajos más abajo",
   "overview.jump": "Saltar",
   "more.below": "Más",
-  "custom.from": "de DovahMenu.ini",
+  "custom.from": "de DovahHub-Menu.ini",
   "error.hotkey": "No se pulsó la tecla. Inténtalo de nuevo cuando no haya nada más abierto."
 }

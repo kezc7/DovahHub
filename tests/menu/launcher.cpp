@@ -34,7 +34,7 @@ namespace RE {
     namespace BSScript { struct IFunctionArguments { virtual ~IFunctionArguments() = default; }; }
     template<class... T> BSScript::IFunctionArguments* MakeFunctionArguments(T...) { return new BSScript::IFunctionArguments; }
 }
-#include "../src/plugin/Launcher.cpp"
+#include "../../src/features/menu/Launcher.cpp"
 
 namespace {
     std::vector<std::string> routeCalls;  // DMN-33: the Papyrus calls a route made, in order

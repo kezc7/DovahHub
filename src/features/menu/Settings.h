@@ -1,9 +1,9 @@
 #pragma once
-// Data\SKSE\Plugins\DovahMenu.ini: the opening key, the pad combo, [RelayKeys] and [Debug] SelfTest. The
+// Data\SKSE\Plugins\DovahHub-Menu.ini: the opening key, the pad combo, [RelayKeys] and [Debug] SelfTest. The
 // language follows DovahHub when it is installed, otherwise the game's.
 
-#include "core/Catalog.h"
-#include "core/Hotkeys.h"
+#include "features/menu/core/Catalog.h"
+#include "features/menu/core/Hotkeys.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -29,6 +29,8 @@ namespace DovahMenu::Settings
     // The game folder (where SkyrimSE.exe is); MO2's virtual Data is visible under it.
     std::filesystem::path GamePath();
     std::filesystem::path DataPath();
+    // DHUB-214: where the settings file is (DovahHub-Menu.ini beside DovahHub.ini), before Load.
+    void SetIniPath(std::filesystem::path a_path);
 
     void Load();
     const Values& Get();

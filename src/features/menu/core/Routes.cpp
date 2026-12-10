@@ -1,6 +1,6 @@
 // DMN-57: direct routes from JSON files, so a route can be added or patched without a new DovahMenu.dll. The format
 // mirrors core/Catalog.h's Route, RouteEntry, PapyrusCall and PropertyRead; README "Direct routes in JSON" has it.
-#include "core/Catalog.h"
+#include "features/menu/core/Catalog.h"
 
 #include <algorithm>
 #include <cctype>

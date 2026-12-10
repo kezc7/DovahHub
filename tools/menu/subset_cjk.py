@@ -3,7 +3,7 @@ DovahMenu itself shows in that language.
 
 python tools/subset_cjk.py --source <folder with NotoSansCJK{sc,jp,kr}-Regular.otf> [--check]
 
-Each subset holds the language's catalogue (Data/Magelight/DovahMenu/locales/<code>.json), the
+Each subset holds the language's catalogue (web/menu/locales/<code>.json), the
 characters the page writes itself
 (hub.js, hub.css, index.html), printable ASCII and Latin-1, and the common punctuation, fullwidth and
 CJK symbol blocks. Mod names come from other mods and may be any characters, so
@@ -18,11 +18,12 @@ below; they are not kept in the repository. The approach follows DovahWheel's to
 """
 import argparse, hashlib, json, os, re, sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ASSETS = os.path.join(ROOT, 'Data', 'Magelight', 'DovahMenu')
+# DHUB-214: inside DovahHub, the list's page is web/menu (its fonts and locales beside it)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ASSETS = os.path.join(ROOT, 'web', 'menu')
 FONTS = os.path.join(ASSETS, 'fonts')
 LOCALES = os.path.join(ASSETS, 'locales')
-VIEW = os.path.join(ASSETS, 'views', 'hub')
+VIEW = ASSETS
 # variant: (source file, catalogue language, SHA-256 of the source)
 VARIANTS = {
     'sc': ('NotoSansCJKsc-Regular.otf', 'zh-CN', '2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b'),

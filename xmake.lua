@@ -16,6 +16,13 @@ add_rules('mode.debug', 'mode.releasedbg', 'mode.release')
 -- as DovahDamage's did (DovahDamage_API.h hostVersion), so consumers can tell the built-in feature from 0.4.x.
 local damage_version = { major = 0, minor = 5, patch = 0 }
 
+-- DHUB-214: the list of mod menus (src/features/menu, DovahMenu 9c65377). Its API, the suite's row and its self-test
+-- report this version as DovahMenu's own (DovahMenu.dll was 0.5.21), so consumers can tell the built-in list apart.
+local menu_version = { major = 0, minor = 6, patch = 0 }
+local menu_defines = { 'DOVAHMENU_VERSION_MAJOR=' .. menu_version.major, 'DOVAHMENU_VERSION_MINOR=' .. menu_version.minor,
+                       'DOVAHMENU_VERSION_PATCH=' .. menu_version.patch,
+                       'DOVAHMENU_VERSION_STRING="' .. menu_version.major .. '.' .. menu_version.minor .. '.' .. menu_version.patch .. '"' }
+
 -- DHUB-213: the Damage feature's generated headers, in build/generated/damage: its ten languages (locales/*.json) as
 -- Catalogue.h, and its default settings file as DefaultIni.h (written on the first start when there's no old
 -- DovahDamage.ini to copy). As DovahDamage's own xmake.lua made them.
@@ -89,6 +96,8 @@ target('DovahHub')
     add_includedirs('src/features/damage', '$(projectdir)/build/generated/damage')
     add_defines('DOVAH_DAMAGE_VERSION_MAJOR=' .. damage_version.major, 'DOVAH_DAMAGE_VERSION_MINOR=' .. damage_version.minor,
                 'DOVAH_DAMAGE_VERSION_PATCH=' .. damage_version.patch)
+    -- DHUB-214: the list of mod menus (src/features/menu), with its version
+    add_defines(table.unpack(menu_defines))
     -- Web access uses Winsock 2, which clashes with the windows.h the precompiled header brings in,
     -- so it's compiled on its own with the lean Windows headers.
     add_files('src/WebAccess.cpp', {cxxflags = '/Y-', defines = {'WIN32_LEAN_AND_MEAN', 'NOMINMAX'}})
@@ -157,6 +166,21 @@ target('dhub-damage-tests')
         -- the settings page's options as the DLL answers them, for tests/damage-settings-browser-check.js
         os.mkdir(path.join(os.projectdir(), 'build', 'damage-options'))
         os.execv(target:targetfile(), { '--dump-options', 'build/damage-options' }, { curdir = os.projectdir() })
+    end)
+
+-- DHUB-214: DovahMenu's tests (tests/menu, its tests/ at 9c65377) over the list's game-independent core
+-- (src/features/menu/core) and its launcher against a stand-in game: no game needed. Run from the project folder (the
+-- fixtures are tests/menu/fixtures) after every build: a failed check fails the build.
+target('dhub-menu-tests')
+    set_kind('binary')
+    add_files('tests/menu/*.cpp')
+    add_files('src/features/menu/core/**.cpp')
+    add_includedirs('src')
+    add_defines('UNICODE', '_UNICODE')
+    add_defines(table.unpack(menu_defines))
+    set_rundir('$(projectdir)')
+    after_build(function(target)
+        os.execv(target:targetfile(), {}, { curdir = os.projectdir() })
     end)
 
 -- The game-thread pump's queue (src/api/DovahGameThread.h). Built with DovahHub and run after every build: a
@@ -297,6 +321,7 @@ local native_tests = {
     { 'milestone-table' },
     { 'missing-model-regression', {}, {}, 'missing-model-source.cjs' },
     { 'module-registry', { 'src/ModuleRegistry.cpp' }, { 'DOVAHHUB_MODULE_TEST' } },
+    { 'magelight-route' },
     { 'native-text' },
     { 'now-sections' },
     { 'page-loads' },

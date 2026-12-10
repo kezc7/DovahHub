@@ -9,7 +9,8 @@
 // works on it; that a reload while the menu is shut doesn't open it; and that the message line comes back on a page
 // loaded again while the menu is open. The last test reads Hub.cpp, so the stand-in can't drift from the plugin.
 //
-// Run: node --test tests/page-reload.test.cjs (the release script runs it).
+// Run: node --test tests/menu/page-reload.test.cjs (DovahHub's release script runs it; DHUB-214: the list's page is
+// web/menu, served from PrismaUI/views/DovahHub/menu with DovahHub's theme kit beside it).
 
 'use strict';
 
@@ -20,13 +21,13 @@ const vm = require('node:vm');
 const path = require('node:path');
 const {Document, Event, KeyboardEvent, Window} = require('./page-dom.cjs');
 
-const ROOT = path.join(__dirname, '..');
-const VIEW = path.join(ROOT, 'Data/Magelight/DovahMenu/views/hub');
+const ROOT = path.join(__dirname, '..', '..');
+const VIEW = path.join(ROOT, 'web/menu');
 const html = fs.readFileSync(path.join(VIEW, 'index.html'), 'utf8').replace(/^﻿/, '');
 // The page's own scripts, in the order index.html loads them.
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)]
   .map(m => [m[1], fs.readFileSync(path.join(VIEW, m[1]), 'utf8').replace(/^﻿/, '')]);
-const hubCpp = fs.readFileSync(path.join(ROOT, 'src/plugin/Hub.cpp'), 'utf8');
+const hubCpp = fs.readFileSync(path.join(ROOT, 'src/features/menu/Hub.cpp'), 'utf8');
 
 // What the plugin knows, as in the 20 Nov playthrough: German, the controller in use, DovahStable and DovahWorks
 // found at load, DovahHub's pages registered a second after the page's first load, and one MCM Helper hotkey hidden
@@ -46,6 +47,7 @@ function plugin() {
   const native = {
     entries: [...FOUND], hidden: new Set(['precision:utogglekey:keys']), locale: 'de', pad: false, pinned: [], hiddenMods: new Set(),
     open: false, shown: false, loads: 0, log: [], message: {key: '', name: ''}, next: null, page: null,
+    settings: [],  // DHUB-214: the rows whose mod has an MCM DovahHub's Mods tab reads ({id, mod})
   };
   native.state = () => {
     if (native.next) { native.message = native.next; native.next = null; }
@@ -53,7 +55,7 @@ function plugin() {
       entries: native.entries,
       hotkeys: HOTKEYS.map(k => ({...k, hidden: native.hidden.has(k.id.toLowerCase())})),
       locale: native.locale, pad: native.pad, message: native.message.key,
-      pinned: [...native.pinned], hiddenMods: [...native.hiddenMods],
+      pinned: [...native.pinned], hiddenMods: [...native.hiddenMods], settings: native.settings,
     };
     if (native.message.name) state.messageValues = {name: native.message.name};
     return state;
@@ -191,7 +193,7 @@ test('a reload while the menu is shut brings back everything the first load had,
   assert.equal(native.shown, false, 'the view stays hidden');
   assert.equal(native.log.length, 1, 'one log line for the reload');
   assert.match(native.log[0], /loaded the page again \(reload 1 this session\).*stays closed/);
-  assert.ok(before.stylesheets.includes('theme/dovah-theme.css') && fs.existsSync(path.join(VIEW, 'theme/dovah-theme.css')),
+  assert.ok(before.stylesheets.includes('../theme/dovah-theme.css') && fs.existsSync(path.join(VIEW, '../theme/dovah-theme.css')),
     'the theme comes from the page itself, so a reload loads it again');
 
   // A second release and reload, as at 12:10.
@@ -404,7 +406,7 @@ test('a hidden mod leaves the list, and comes back behind "Show N hidden"', () =
 });
 
 // DMN-61 and DMN-58: a custom group says where it came from, and the line under the rule counts the rows.
-test('custom hotkeys say "from DovahMenu.ini", and the overview line counts mods and hotkeys', () => {
+test('custom hotkeys say "from DovahHub-Menu.ini", and the overview line counts mods and hotkeys', () => {
   const native = plugin();
   const page = load(native);
   native.locale = 'en';
@@ -412,10 +414,33 @@ test('custom hotkeys say "from DovahMenu.ini", and the overview line counts mods
   native.state = (base => () => ({...base(), hotkeys: keys.map(k => ({...k, hidden: native.hidden.has(k.id.toLowerCase())}))}))(native.state);
   native.openMenu();
   const groups = page.document.querySelectorAll('#list .group').map(g => g.textContent);
-  assert.ok(groups.includes('Photo Modefrom DovahMenu.ini'), 'the custom group notes DovahMenu.ini');
+  assert.ok(groups.includes('Photo Modefrom DovahHub-Menu.ini'), 'the custom group notes DovahHub-Menu.ini');
   assert.ok(groups.includes('OGaze'), 'an MCM Helper group doesn\'t');
   const line = page.document.getElementById('overview').textContent;
   assert.ok(line.includes('2 mods') && line.includes('3 hotkeys') && line.includes('Tab'), `the overview line: ${line}`);
+});
+
+// DHUB-214: a mod whose MCM DovahHub's Mods tab reads has "Settings" first among its row's buttons; it asks the plugin for
+// that mod's settings (Hub.cpp closes the list, then DovahHub opens on the Mods tab at it). Other rows are as they were.
+test('a mod with settings in DovahHub has a Settings button before Pin', () => {
+  const native = plugin();
+  native.locale = 'en';
+  native.settings = [{id: 'DovahWorks', mod: 'DovahWorks'}];
+  const page = load(native);
+  native.openMenu();
+  while (page.selected().dataset.id !== 'DovahWorks') page.key('ArrowDown');
+  page.key('ArrowRight');
+  assert.equal(page.focusedAction(), 'modSettings', 'Right reaches Settings first');
+  assert.equal(page.text('open-label'), 'Settings');
+  page.key('Enter');
+  assert.deepEqual(page.sent.at(-1), {name: 'dovahmenu_settings', argument: 'DovahWorks'}, 'it asks for that mod\'s settings');
+  page.key('ArrowRight');
+  assert.equal(page.focusedAction(), 'pin', 'then Pin, as before');
+  page.key('ArrowLeft'); page.key('ArrowLeft');
+  while (page.selected().dataset.id !== 'DovahStable') page.key('ArrowUp');
+  page.key('ArrowRight');
+  assert.equal(page.focusedAction(), 'pin', 'a mod without settings starts at Pin');
+  assert.match(hubCpp, /RegisterJSListenerEx\(g_view, "dovahmenu_settings", &OnPageSettings/, 'Hub.cpp listens for it');
 });
 
 test('the stand-in sends what Hub.cpp sends, and Hub.cpp\'s reload never opens the menu', () => {

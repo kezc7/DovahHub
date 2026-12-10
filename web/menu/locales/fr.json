@@ -5,7 +5,7 @@
   "close": "Fermer",
   "empty": "Aucun mod à ouvrir pour l'instant.",
   "error.launch": "Le menu de ce mod ne s'est pas ouvert. Vérifiez sa touche, puis réessayez.",
-  "error.notOpened": "{name} ne s'est pas ouvert ; voir DovahMenu.log.",
+  "error.notOpened": "{name} ne s'est pas ouvert ; voir DovahHub.log.",
   "settings.hotkey": "Touche d'ouverture de DovahMenu",
   "settings.keyNote": "Les changements sont immédiats. Échap et PageUp sont réservées.",
   "settings.controller": "Raccourci d'ouverture à la manette",
@@ -14,7 +14,7 @@
   "error.key": "Cette touche est inconnue ou réservée. Choisissez-en une autre.",
   "error.value": "Paramètre invalide. La valeur précédente a été conservée.",
   "error.bind": "L'hôte a refusé cette touche. L'ancien raccourci est restauré si possible.",
-  "error.write": "Impossible d'enregistrer les paramètres. Vérifiez les autorisations de DovahMenu.ini.",
+  "error.write": "Impossible d'enregistrer les paramètres. Vérifiez les autorisations de DovahHub-Menu.ini.",
   "error.rollback": "Impossible de restaurer l'ancienne touche. Redémarrez le jeu avant de la modifier à nouveau.",
   "notice.notOpened": "{name} ne s'est pas ouvert.",
   "hotkeys": "Raccourcis",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name} (DovahMenu appuie sur cette touche pour l'ouvrir)",
   "pin": "Épingler",
   "unpin": "Détacher",
+  "modSettings": "Paramètres",
   "pinned": "Épinglés",
   "mods": "Mods",
   "error.pinsFull": "Détachez-en un d'abord : 6 au maximum.",
@@ -37,6 +38,6 @@
   "overview.below": "{count} raccourcis plus bas",
   "overview.jump": "Sauter",
   "more.below": "Suite",
-  "custom.from": "depuis DovahMenu.ini",
+  "custom.from": "depuis DovahHub-Menu.ini",
   "error.hotkey": "Cette touche n'a pas été pressée. Réessayez quand rien d'autre n'est ouvert."
 }

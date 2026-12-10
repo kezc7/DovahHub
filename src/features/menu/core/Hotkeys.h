@@ -6,7 +6,7 @@
 // key ("$Precision_ToggleKey_OptionText"), resolved through Interface\Translations\<mod>_<LANGUAGE>.txt.
 // Nothing here touches the game: the plugin scans, sends and remembers what's hidden.
 
-#include "core/Json.h"
+#include "features/menu/core/Json.h"
 
 #include <cstdint>
 #include <filesystem>

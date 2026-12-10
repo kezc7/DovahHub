@@ -2,9 +2,9 @@
 // suite mod was built against (0.2.3's, with FindKeyOwner and GetHotkey appended). Checked at compile time
 // on x64; a moved or resized member fails the build of the tests.
 #define DOVAHMENU_API_NO_LOADER
-#include "DovahMenu_API.h"
+#include "api/DovahMenu_API.h"
 #define DOVAHHUB_API_NO_LOADER
-#include "dovahhub/DovahHub_API.h"
+#include "api/DovahHub_API.h"
 
 #include <cstddef>
 
@@ -48,12 +48,13 @@ namespace
     static_assert(std::is_same_v<decltype(API::DovahMenuApi1::FindKeyOwner), const char* (*)(const char*)>);
 
     // DHUB-74: DovahMenu's self-test registers through DovahHub 0.98.0's calls, appended straight after
-    // 0.97.7's ReleasePreview (third_party/dovahhub/DovahHub_API.h, pinned to DovahHub 429628b).
+    // 0.97.7's ReleasePreview (src/api/DovahHub_API.h).
     namespace DH = DOVAHHUB_API;
     static_assert(offsetof(DH::DovahHubApi1, RegisterSelfTest) == offsetof(DH::DovahHubApi1, ReleasePreview) + sizeof(void*));
     static_assert(offsetof(DH::DovahHubApi1, ReportSelfTestStep) == offsetof(DH::DovahHubApi1, RegisterSelfTest) + sizeof(void*));
     static_assert(offsetof(DH::DovahHubApi1, FinishSelfTest) == offsetof(DH::DovahHubApi1, ReportSelfTestStep) + sizeof(void*));
-    static_assert(sizeof(DH::DovahHubApi1) == offsetof(DH::DovahHubApi1, FinishSelfTest) + sizeof(void*));
+    // DHUB-214: built into DovahHub, the list uses DovahHub's own header, whose table has grown at its end since.
+    static_assert(sizeof(DH::DovahHubApi1) >= offsetof(DH::DovahHubApi1, FinishSelfTest) + sizeof(void*));
     static_assert(std::is_same_v<DH::SelfTestStartFn, void (*)(const char*, void*)>);
     static_assert(std::is_same_v<decltype(DH::DovahHubApi1::RegisterSelfTest), DH::Result (*)(DH::ModuleId, DH::SelfTestStartFn, void*)>);
     static_assert(std::is_same_v<decltype(DH::DovahHubApi1::ReportSelfTestStep), DH::Result (*)(DH::ModuleId, const char*)>);

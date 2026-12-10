@@ -1,9 +1,9 @@
 // Game-independent tests for the core library. Run from the project root: xmake run dovahmenu-tests
 
-#include "core/Catalog.h"
-#include "core/Ini.h"
-#include "core/Json.h"
-#include "core/Keys.h"
+#include "features/menu/core/Catalog.h"
+#include "features/menu/core/Ini.h"
+#include "features/menu/core/Json.h"
+#include "features/menu/core/Keys.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -41,6 +41,10 @@ namespace
 
     void TestJson()
     {
+        // DHUB-214 (DovahHub's DHUB-140): a byte that isn't UTF-8 (a cp1252 plugin name) is written as U+FFFD; UTF-8 is kept
+        CHECK(Json(std::string("Caf\xE9 \x92s")).dump() == "\"Caf\\ufffd \\ufffds\"");
+        CHECK(Json(std::string("Caf\xC3\xA9 \xE6\xA8\xA1 \xF0\x9F\x90\x89")).dump() == "\"Caf\xC3\xA9 \xE6\xA8\xA1 \xF0\x9F\x90\x89\"");
+        CHECK(Json(std::string("\xC0\xAF \xED\xA0\x80 \xE6\xA8")).dump() == "\"\\ufffd\\ufffd \\ufffd\\ufffd\\ufffd \\ufffd\\ufffd\"");
         std::string error;
         const auto parsed = Json::Parse(R"({"a": 1, "b": [true, null, "xé\n"], "c": {"d": -2.5}, // comment
             "e": "tail", })", &error);
@@ -152,7 +156,7 @@ namespace
         CHECK(!Keys::SameKey(chord("N"), chord("Shift+N")));
         CHECK(!Keys::SameKey(Keys::Chord{}, Keys::Chord{}));
 
-        const std::filesystem::path data = std::filesystem::path("tests") / "fixtures" / "Data";
+        const std::filesystem::path data = std::filesystem::path("tests") / "menu" / "fixtures" / "Data";
         CHECK(std::filesystem::is_directory(data));
         std::vector<std::string> log;
         // Every folder is looked at; Merge keeps the ones DovahMenu can open. Broken's manifest is logged and skipped.
@@ -238,6 +242,7 @@ int RunHotkeyTests();
 int RunPageReloadTests();
 int RunRouteTests();
 int RunListTests();
+int RunModSettingsTests();  // DHUB-214
 
 int main()
 {
@@ -256,6 +261,7 @@ int main()
     g_failures += RunPageReloadTests();
     g_failures += RunRouteTests();
     g_failures += RunListTests();
+    g_failures += RunModSettingsTests();
     if (g_failures) {
         std::printf("%d check(s) failed\n", g_failures);
         return 1;

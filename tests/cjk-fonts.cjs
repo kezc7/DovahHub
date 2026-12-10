@@ -74,8 +74,12 @@ const tracked = require('node:child_process').execFileSync('git', ['ls-files', '
 const damageFonts = ['src/features/damage/scaleform/fonts/DovahDamageJP.otf', 'src/features/damage/scaleform/fonts/DovahDamageKR.otf',
   'src/features/damage/scaleform/fonts/DovahDamageSC.otf', 'web/modules/damage/fonts/DovahDamage-JP.otf', 'web/modules/damage/fonts/DovahDamage-KR.otf',
   'web/modules/damage/fonts/DovahDamage-SC.otf'];
-const own = tracked.filter(file => !damageFonts.includes(file));
-assert(own.length === 3 && own.every(file => /-subset\.otf$/.test(file)) && tracked.length === 9, 'only the subsets are in git: ' + tracked.join(', '));
+// DHUB-214: the list of mod menus brings DovahMenu's own three subsets (tools/menu/subset_cjk.py; tools/menu/font_coverage.py
+// checks them against its catalogues).
+const menuFonts = ['web/menu/fonts/NotoSansCJKjp-Regular-subset.otf', 'web/menu/fonts/NotoSansCJKkr-Regular-subset.otf',
+  'web/menu/fonts/NotoSansCJKsc-Regular-subset.otf'];
+const own = tracked.filter(file => !damageFonts.includes(file) && !menuFonts.includes(file));
+assert(own.length === 3 && own.every(file => /-subset\.otf$/.test(file)) && tracked.length === 12, 'only the subsets are in git: ' + tracked.join(', '));
 assert(fs.readFileSync('.gitignore', 'utf8').split(/\r?\n/).includes('tools/fonts/'), 'tools/fonts is ignored');
 assert(fs.readFileSync('web/fonts/OFL-NotoSansCJK.txt', 'utf8').includes('SIL OPEN FONT LICENSE'), 'the OFL text ships beside the fonts');
 const tool = fs.readFileSync('tools/subset_cjk.py', 'utf8');

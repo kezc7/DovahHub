@@ -1,6 +1,6 @@
-#include "core/SelfTest.h"
+#include "features/menu/core/SelfTest.h"
 
-#include "core/Json.h"
+#include "features/menu/core/Json.h"
 
 #include <algorithm>
 #include <format>

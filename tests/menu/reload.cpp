@@ -1,6 +1,6 @@
 // DMN-42: Magelight loads the page again after releasing it for video memory. The plugin tells a reload from the
 // first load, and the message line comes back on a page loaded again while the menu is open.
-#include "core/PageLoads.h"
+#include "features/menu/core/PageLoads.h"
 
 #include <cstdio>
 

@@ -1,8 +1,8 @@
 #pragma once
 // Entries other plugins register through DovahMenu_API.h, and the exported API table.
 
-#include "DovahMenu_API.h"
-#include "core/Catalog.h"
+#include "api/DovahMenu_API.h"
+#include "features/menu/core/Catalog.h"
 
 #include <vector>
 

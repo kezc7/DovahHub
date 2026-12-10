@@ -3,15 +3,14 @@
 #include <cstdint>
 #include <string_view>
 
-// The version lives in one place: set_version() in xmake.lua. The DovahMenu target turns it into the
-// DOVAHMENU_VERSION_* defines, so the SKSE plugin info, the log line, the API's hostVersion and the
-// hub page all report the same number. Bump it with scripts/deploy.ps1 (every deploy increments the
-// patch number unless -NoBump is given).
+// DovahMenu's own version, inside DovahHub (DHUB-214): xmake.lua's menu_version, which the DovahHub target turns into
+// the DOVAHMENU_VERSION_* defines, so the API's hostVersion and the list page report it. DovahMenu::Plugin, not
+// Plugin: that is DovahHub's own (src/plugin.h).
 #ifndef DOVAHMENU_VERSION_STRING
-#    error "DOVAHMENU_VERSION_* are defined by the DovahMenu target in xmake.lua; build with xmake"
+#    error "DOVAHMENU_VERSION_* are defined by the DovahHub target in xmake.lua (menu_version); build with xmake"
 #endif
 
-namespace Plugin
+namespace DovahMenu::Plugin
 {
     inline constexpr std::string_view NAME = "DovahMenu";
     inline constexpr std::uint32_t VERSION_MAJOR = DOVAHMENU_VERSION_MAJOR;

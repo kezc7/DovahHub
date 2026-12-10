@@ -5,15 +5,18 @@
 #include "Registry.h"
 #include "Settings.h"
 #include "Input.h"
-#include "core/Catalog.h"
-#include "core/Hotkeys.h"
-#include "core/Keys.h"
-#include "core/Lists.h"
-#include "core/OpenCheck.h"
-#include "core/PageLoads.h"
-#include "plugin.h"
+#include "features/menu/core/Catalog.h"
+#include "features/menu/core/Hotkeys.h"
+#include "features/menu/core/Keys.h"
+#include "features/menu/core/Lists.h"
+#include "features/menu/core/OpenCheck.h"
+#include "features/menu/core/PageLoads.h"
+#include "MenuVersion.h"
 
-#include "magelight/MagelightUI_API.h"
+#include "Feature.h"
+#include "features/menu/core/ModSettings.h"
+#include "host/MagelightShared.h"
+#include "host/magelight/MagelightUI_API.h"
 #include <chrono>
 
 namespace DovahMenu::Hub
@@ -24,7 +27,7 @@ namespace DovahMenu::Hub
         namespace API = DOVAHMENU_API;
         using DovahMenu::Core::Entry;
 
-        constexpr std::uint32_t kMinHost = ML::PackVersion(1, 1, 0);
+        // DHUB-214: the list is a view of DovahHub's own Magelight mod, which needs Magelight 1.5 (host/MagelightView.cpp)
 
         const ML::MagelightApi4* g_api = nullptr;
         ML::ModId g_mod = 0;
@@ -47,6 +50,8 @@ namespace DovahMenu::Hub
         std::vector<Entry> g_catalog;
 
         std::optional<Entry> g_pending;  // game thread only: launch once UI mode is released
+        // DHUB-214: a row's "Settings" was picked: DovahHub opens on the Mods tab at this MCM once UI mode is released
+        std::optional<std::string> g_pendingSettings;
         // DMN-35: other mods' hotkeys (the Hotkeys section), under g_catalogMutex; and one chosen, pressed once UI
         // mode is released (game thread), with the self-test's observer for it.
         std::vector<DovahMenu::Core::Hotkeys::Hotkey> g_hotkeys;
@@ -131,7 +136,10 @@ namespace DovahMenu::Hub
 
         std::string PagePath()
         {
-            return (Settings::DataPath() / L"Magelight" / L"DovahMenu" / L"views" / L"hub" / L"index.html").string();
+            // DHUB-214: the list is DovahHub's second Magelight view; its page is beside DovahHub's own (web/menu). UTF-8,
+            // as Magelight reads every path.
+            const auto utf8 = (Settings::DataPath() / L"PrismaUI" / L"views" / L"DovahHub" / L"menu" / L"index.html").u8string();
+            return std::string(utf8.begin(), utf8.end());
         }
 
         std::optional<Entry> FindEntry(std::string_view a_id)
@@ -174,6 +182,22 @@ namespace DovahMenu::Hub
             for (const auto& id : Settings::Get().hiddenMods) {
                 hiddenMods.push_back(DovahMenu::Core::Json(id));
             }
+            // DHUB-214: the rows whose mod has an MCM DovahHub's Mods tab reads get "Settings" ([{id, mod}])
+            DovahMenu::Core::Json::Array settings;
+            if (const auto& names = Feature::Hooks().mcmNames) {
+                std::vector<Entry> entries;
+                {
+                    const std::lock_guard lock{ g_catalogMutex };
+                    entries = g_catalog;
+                }
+                for (const auto& target : DovahMenu::Core::ModSettings::Match(entries, names())) {
+                    DovahMenu::Core::Json::Object row;
+                    row["id"] = target.id;
+                    row["mod"] = target.mod;
+                    settings.push_back(DovahMenu::Core::Json(std::move(row)));
+                }
+            }
+            state["settings"] = DovahMenu::Core::Json(std::move(settings));
             state["pinned"] = DovahMenu::Core::Json(std::move(pinned));
             state["hiddenMods"] = DovahMenu::Core::Json(std::move(hiddenMods));
             state["locale"] = Settings::Get().locale;
@@ -253,6 +277,15 @@ namespace DovahMenu::Hub
 
         void RunPending()
         {
+            if (g_pendingSettings) {
+                const auto mod = std::move(*g_pendingSettings);
+                g_pendingSettings.reset();
+                g_busy = false;
+                const auto& open = Feature::Hooks().openModSettings;
+                const bool opened = open && open(mod);
+                logger::info("DovahMenu: \"{}\": DovahHub's Mods tab {}", mod, opened ? "opened at its settings" : "could not be opened");
+                return;
+            }
             if (g_pendingKey) {
                 PressPendingKey();
                 return;
@@ -292,7 +325,7 @@ namespace DovahMenu::Hub
                 }
                 if (!ok && Input::GameIsForeground()) {
                     // Back to the list with one line saying so, rather than nothing on screen. DMN-36: a direct
-                    // route names the screen, and DovahMenu.log says why.
+                    // route names the screen, and DovahHub.log says why.
                     if (code == "error.notOpened") {
                         Reopen(code, entry.name.empty() ? entry.id : entry.name);
                     } else {
@@ -395,6 +428,10 @@ namespace DovahMenu::Hub
                     break;
                 }
                 logger::info("DovahMenu: opened ({})", g_pad.load() ? "controller" : "keyboard and mouse");
+                // DHUB-214: the MCM names again, for the rows' "Settings" (the page updates when they arrive)
+                if (const auto& read = Feature::Hooks().readMcmNames) {
+                    read();
+                }
                 if (g_dirty.load()) {
                     Rebuild("the opening");
                 }
@@ -433,26 +470,15 @@ namespace DovahMenu::Hub
             }
         }
 
-        // Magelight delivers these as SKSE tasks, which may run off the game thread in some load orders.
-        void OnEvent(const ML::EventData* a_event, void*)
+        // Magelight delivers these as SKSE tasks, which may run off the game thread in some load orders. DHUB-214: DovahHub's
+        // mod gets them and passes the list's on (host/MagelightView.cpp).
+        void OnListEvent(const ML::EventData* a_event)
         {
             if (!a_event) {
                 return;
             }
             Event event{ a_event->type, a_event->view, a_event->x, a_event->detail ? a_event->detail : "" };
             GameThread::Run("a Magelight event", [event = std::move(event)] { HandleEvent(event); });
-        }
-
-        void OnLog(int a_level, const char* a_message, void*)
-        {
-            const char* text = a_message ? a_message : "";
-            if (a_level >= 2) {
-                logger::error("DovahMenu: Magelight: {}", text);
-            } else if (a_level == 1) {
-                logger::warn("DovahMenu: Magelight: {}", text);
-            } else {
-                logger::info("DovahMenu: Magelight: {}", text);
-            }
         }
 
         // Page listeners arrive on Magelight's render thread; every one is forwarded to the game thread.
@@ -471,6 +497,30 @@ namespace DovahMenu::Hub
                 BeginLaunch(a_call->argument);
             } else if (a_call->name == "close") {
                 Close();
+            } else if (a_call->name == "settings") {
+                // DHUB-214: "<entry id>": that row's mod's settings, on DovahHub's Mods tab, once the list has closed
+                std::vector<Entry> entries;
+                {
+                    const std::lock_guard lock{ g_catalogMutex };
+                    entries = g_catalog;
+                }
+                const auto& names = Feature::Hooks().mcmNames;
+                std::optional<std::string> mod;
+                for (const auto& target : DovahMenu::Core::ModSettings::Match(entries, names ? names() : std::vector<std::string>{})) {
+                    if (target.id == a_call->argument) {
+                        mod = target.mod;
+                    }
+                }
+                if (!mod) {
+                    logger::warn("DovahMenu: the page asked for the settings of \"{}\", which has none DovahHub's Mods tab reads", a_call->argument);
+                } else if (!g_busy) {
+                    logger::info("DovahMenu: \"{}\": opening its settings ({}) on DovahHub's Mods tab once the list has closed", a_call->argument, *mod);
+                    g_pendingSettings = std::move(mod);
+                    g_busy = true;
+                    g_releaseDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+                    Input::Wake();
+                    Close();
+                }
             } else if (a_call->name == "hotkey") {
                 BeginHotkey(a_call->argument);
             } else if (a_call->name == "hide") {
@@ -485,46 +535,46 @@ namespace DovahMenu::Hub
                         if (hide) {
                             Settings::SetPinned(DovahMenu::Core::Lists::PinKey("hotkey", id), false);  // DMN-59: a hidden row isn't pinned
                         }
-                        logger::info("DovahMenu: hotkey \"{}\": {} -> {} ([HiddenHotkeys] in DovahMenu.ini)", id, was ? "hidden" : "shown",
+                        logger::info("DovahMenu: hotkey \"{}\": {} -> {} ([HiddenHotkeys] in DovahHub-Menu.ini)", id, was ? "hidden" : "shown",
                                      hide ? "hidden" : "shown");
                     } else {
-                        logger::warn("DovahMenu: hotkey \"{}\" stays {}: it couldn't be saved in DovahMenu.ini", id, was ? "hidden" : "shown");
+                        logger::warn("DovahMenu: hotkey \"{}\" stays {}: it couldn't be saved in DovahHub-Menu.ini", id, was ? "hidden" : "shown");
                         g_message.Set("error.write");  // DMN-52: the line under the list says so
                     }
                 }
                 Push();
             } else if (a_call->name == "pin") {
-                // DMN-59: "<mod|hotkey>:<id>\n1" pins a row to the top, "...\n0" unpins it ([Pinned] in DovahMenu.ini).
+                // DMN-59: "<mod|hotkey>:<id>\n1" pins a row to the top, "...\n0" unpins it ([Pinned] in DovahHub-Menu.ini).
                 const auto newline = a_call->argument.rfind('\n');
                 if (newline != std::string::npos) {
                     const auto key = a_call->argument.substr(0, newline);
                     const bool pin = a_call->argument.substr(newline + 1) == "1";
                     switch (Settings::SetPinned(key, pin)) {
                     case Settings::PinResult::Saved:
-                        logger::info("DovahMenu: {} {} ([Pinned] in DovahMenu.ini, {} pinned)", pin ? "pinned" : "unpinned", key, Settings::Get().pinned.size());
+                        logger::info("DovahMenu: {} {} ([Pinned] in DovahHub-Menu.ini, {} pinned)", pin ? "pinned" : "unpinned", key, Settings::Get().pinned.size());
                         break;
                     case Settings::PinResult::Full:
                         logger::info("DovahMenu: {} not pinned: {} are pinned already, the most", key, DovahMenu::Core::Lists::kMaxPins);
                         g_message.Set("error.pinsFull");
                         break;
                     default:
-                        logger::warn("DovahMenu: {} stays {}: it couldn't be saved in DovahMenu.ini", key, pin ? "unpinned" : "pinned");
+                        logger::warn("DovahMenu: {} stays {}: it couldn't be saved in DovahHub-Menu.ini", key, pin ? "unpinned" : "pinned");
                         g_message.Set("error.write");
                         break;
                     }
                 }
                 Push();
             } else if (a_call->name == "hidemod") {
-                // DMN-60: "<id>\n1" hides a mod from the list, "<id>\n0" shows it again ([HiddenMods] in DovahMenu.ini).
+                // DMN-60: "<id>\n1" hides a mod from the list, "<id>\n0" shows it again ([HiddenMods] in DovahHub-Menu.ini).
                 const auto newline = a_call->argument.rfind('\n');
                 if (newline != std::string::npos) {
                     const auto id = a_call->argument.substr(0, newline);
                     const bool hide = a_call->argument.substr(newline + 1) == "1";
                     const bool was = Settings::Get().hiddenMods.contains(DovahMenu::Core::ToLower(id));
                     if (Settings::SetModHidden(id, hide)) {
-                        logger::info("DovahMenu: mod \"{}\": {} -> {} ([HiddenMods] in DovahMenu.ini)", id, was ? "hidden" : "shown", hide ? "hidden" : "shown");
+                        logger::info("DovahMenu: mod \"{}\": {} -> {} ([HiddenMods] in DovahHub-Menu.ini)", id, was ? "hidden" : "shown", hide ? "hidden" : "shown");
                     } else {
-                        logger::warn("DovahMenu: mod \"{}\" stays {}: it couldn't be saved in DovahMenu.ini", id, was ? "hidden" : "shown");
+                        logger::warn("DovahMenu: mod \"{}\" stays {}: it couldn't be saved in DovahHub-Menu.ini", id, was ? "hidden" : "shown");
                         g_message.Set("error.write");
                     }
                 }
@@ -565,6 +615,7 @@ namespace DovahMenu::Hub
         void OnPageInput(ML::ViewId, const char* a_argument, void*) { Forward("input", a_argument); }
         void OnPagePin(ML::ViewId, const char* a_argument, void*) { Forward("pin", a_argument); }
         void OnPageHideMod(ML::ViewId, const char* a_argument, void*) { Forward("hidemod", a_argument); }
+        void OnPageSettings(ML::ViewId, const char* a_argument, void*) { Forward("settings", a_argument); }
     }
 
     void Rebuild(const char* a_why)
@@ -776,14 +827,15 @@ namespace DovahMenu::Hub
     bool Available() { return g_api && g_view && !g_dead.load(); }
 
     bool PageReady() { return g_ready.load() && !g_dead.load(); }
-    bool OwnsUIMode() { return g_api && g_mod && g_api->GetUIModeOwner() == g_mod; }
+    // DHUB-214: the list shares DovahHub's mod, so "DovahMenu holds UI mode" is the list's view holding it, and DovahHub's
+    // own page holding it counts as another page.
+    bool OwnsUIMode() { return g_api && g_mod && DovahHub::MagelightShared::ListHoldsMode(); }
     bool OtherOwnsUIMode()
     {
         if (!g_api) {
             return false;
         }
-        const auto owner = g_api->GetUIModeOwner();
-        return owner != 0 && owner != g_mod;
+        return g_api->GetUIModeOwner() != 0 && !DovahHub::MagelightShared::ListHoldsMode();
     }
 
     std::vector<Entry> Listed()
@@ -936,7 +988,7 @@ namespace DovahMenu::Hub
             Rebuild("the opening");
         }
         g_api->ShowView(g_view, true);
-        switch (g_api->RequestUIMode(g_view, ML::kUIModeFlagPause)) {
+        switch (DovahHub::MagelightShared::RequestUIMode(g_view, ML::kUIModeFlagPause)) {
         case ML::Result::Ok:
             return API::Result::Ok;  // UIModeEntered confirms
         case ML::Result::Busy:
@@ -955,15 +1007,17 @@ namespace DovahMenu::Hub
         if (!g_api || !g_view) {
             return API::Result::NotReady;
         }
-        // A request the host has not run yet is withdrawn; otherwise the mode is given back.
-        if (g_api->CancelUIModeRequest(g_mod) == ML::Result::Ok) {
+        // A request the host has not run yet is withdrawn; otherwise the mode is given back. DHUB-214: only the list's own,
+        // never DovahHub's page's (the same mod).
+        const bool listHolds = DovahHub::MagelightShared::ListHoldsMode();
+        if (!listHolds && !DovahHub::MagelightShared::PageHoldsMode() && g_api->CancelUIModeRequest(g_mod) == ML::Result::Ok) {
             g_open = false;
             g_message.Closed();  // DMN-53: as UIModeExited, before RunPending
             Hide();
             RunPending();
             return API::Result::Ok;
         }
-        if (g_api->GetUIModeOwner() == g_mod) {
+        if (listHolds) {
             g_api->ReleaseUIMode(g_mod);  // UIModeExited follows and runs any pending launch
         } else {
             g_open = false;
@@ -976,39 +1030,21 @@ namespace DovahMenu::Hub
 
     void Init()
     {
-        const auto* v4 = ML::RequestApi4();
-        if (!v4) {
-            logger::warn("DovahMenu: Magelight UI is not installed, so there is no panel. The DovahMenu API still accepts registrations.");
+        // DHUB-214: the list is the second view of DovahHub's own Magelight mod ("DovahHub"), not a mod of its own
+        // (MERGE-DESIGN P2-M1); host/MagelightView.cpp sends it its view's events and its UI-mode events.
+        const auto* api = DovahHub::MagelightShared::Api();
+        const auto mod = DovahHub::MagelightShared::Mod();
+        if (!api || !mod) {
+            logger::warn("DovahMenu: DovahHub isn't on Magelight UI (1.5 or later), so there is no list. The DovahMenu API still accepts registrations.");
             return;
         }
-        if (v4->hostVersionNumber < kMinHost) {
-            logger::error("DovahMenu: Magelight {} found, but 1.1.0 or newer is needed", v4->hostVersion ? v4->hostVersion : "?");
-            return;
-        }
-
-        ML::ModDesc desc{};
-        desc.size = sizeof(desc);
-        desc.modId = "DovahMenu";
-        desc.displayName = "DovahMenu";
-        desc.modVersion = Plugin::VERSION_NUMBER;
-        desc.minHostVersion = kMinHost;
-        desc.callbackThread = ML::CallbackThread::GameThread;
-        desc.onEvent = &OnEvent;
-        desc.onLog = &OnLog;
-        desc.user = nullptr;
-        desc.sessionName = nullptr;
-        ML::ModId mod = 0;
-        if (const auto result = v4->RegisterMod(&desc, &mod); result != ML::Result::Ok || !mod) {
-            logger::error("DovahMenu: Magelight RegisterMod failed ({})", static_cast<int>(result));
-            return;
-        }
-        g_api = v4;
+        g_api = api;
         g_mod = mod;
 
         const std::string page = PagePath();
         ML::ViewDesc view{};
         view.size = sizeof(view);
-        view.name = "hub";
+        view.name = "list";
         view.htmlPath = page.c_str();
         view.anchor = ML::Anchor::TopLeft;
         view.fullscreen = true;
@@ -1023,6 +1059,7 @@ namespace DovahMenu::Hub
             return;
         }
         g_view = id;
+        DovahHub::MagelightShared::SetListView(g_view, &OnListEvent);
         g_api->SetEscapeCapture(g_view, true);
         if (g_api->QueryCapability("sound") == 1) {
             g_api->SetViewSounds(g_view, "open", "close");
@@ -1039,6 +1076,7 @@ namespace DovahMenu::Hub
         g_api->RegisterJSListenerEx(g_view, "dovahmenu_input", &OnPageInput, nullptr);
         g_api->RegisterJSListenerEx(g_view, "dovahmenu_pin", &OnPagePin, nullptr);
         g_api->RegisterJSListenerEx(g_view, "dovahmenu_hidemod", &OnPageHideMod, nullptr);
+        g_api->RegisterJSListenerEx(g_view, "dovahmenu_settings", &OnPageSettings, nullptr);
 
         // Magelight 1.6.0+ hands the pad to the page while it holds UI mode, typed as keys: the d-pad and left
         // stick are the arrows, A is Enter, B is Escape, the right stick scrolls.
@@ -1064,7 +1102,7 @@ namespace DovahMenu::Hub
             logger::info("DovahMenu: {} opens DovahMenu (Magelight {}, view {}, page {})", DovahMenu::Core::Keys::ToName(hotkey),
                          g_api->hostVersion ? g_api->hostVersion : "?", g_view, page);
         } else {
-            logger::error("DovahMenu: could not bind {} ({}): {}. Change Hotkey= in DovahMenu.ini.", DovahMenu::Core::Keys::ToName(hotkey),
+            logger::error("DovahMenu: could not bind {} ({}): {}. Change Hotkey= in DovahHub-Menu.ini.", DovahMenu::Core::Keys::ToName(hotkey),
                           static_cast<int>(bound), g_api->GetLastErrorMessage(g_mod));
         }
     }

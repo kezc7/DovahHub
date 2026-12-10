@@ -18,6 +18,8 @@ const allowed = {
   'src/hub/Notes.inc': 1,          // the portrait file dialog: a modal COM dialog needs its own apartment thread
   'src/SelfTestChecks.cpp': 2,     // the self-test proves work from other threads reaches the game thread
   'src/WebAccess.cpp': 5,          // the web server, its dispatcher and its shutdown (DHUB-184 left these by design)
+  'src/features/menu/Input.cpp': 1, // DHUB-214: the list's input clock, as DovahMenu shipped it (DMN-54): sleeps until woken, queues one
+                                    // game-thread tick at a time, and stops once a tick finds nothing pending
 };
 for (const file of fs.readdirSync('src', { recursive: true }).map(f => 'src/' + f.replace(/\\/g, '/'))) {
   if (!/\.(cpp|h|inc)$/.test(file) || file.includes('third_party') || file.startsWith('src/api/')) continue;

@@ -1,25 +1,20 @@
-"""Source check: no DovahMenu code reads a field that sits somewhere else on SE than on AE.
+"""Source check: the list of mod menus (src/features/menu) reads no game field at the wrong place.
 
-One DovahMenu.dll runs on Skyrim SE and AE, built with ENABLE_SKYRIM_SE and ENABLE_SKYRIM_AE (and not VR), so
-CommonLibSSE-NG defines EXCLUSIVE_SKYRIM_FLAT and ENABLE_SKYRIM_AE. In this library six types have members that
-moved between SE and AE:
-  - ControlMap declares its direct members at AE's offsets in this build, which are wrong on SE;
-  - UserEvents' input-context numbers are AE's (kMarketplace is inserted), so every context after kLockpicking is
-    one off on SE, and ControlMap's InputContextID is the same enum;
-  - TES, BGSSaveLoadManager, CombatController and InterfaceStrings keep their moved members in RUNTIME_DATA
-    blocks, reached through accessors that pick the offset for the running game.
-So for those six types DovahMenu may only call GetSingleton and the runtime accessors (GetRuntimeData,
-GetRuntimeData2, GetAERuntimeData, GetVRRuntimeData), and may not name an input-context number. Anything else
-fails here. DovahMenu uses none of the six today (12 Nov 2026). The same rule as DovahWorks'
-tests/layout-source.cjs, for this library's way of splitting layouts.
+DovahMenu.dll ran on SE and AE from one build, so this check kept it to the members that sit at the same place on both
+(six CommonLibSSE-NG types move members between them). DHUB-214: built into DovahHub, the list is built AE-only, as
+DovahHub is (xmake f --skyrim_ae=y --skyrim_se=n --skyrim_vr=n, in scripts/release.ps1): every layout it is compiled
+against is the running game's, so a direct member read is right. This check now holds that premise: the release build
+is AE-only, the list asks for nothing SE- or VR-only, and the scanner below still works on planted cases, so the list's
+uses of the six types are shown and the SE/AE rule can be turned back on (STRICT) the day an SE build comes back.
 
-Run: python tests/layout_source.py
+Run: python tools/menu/layout_source.py (DovahHub's scripts/release.ps1 runs it)
 """
 from pathlib import Path
 import re
 import sys
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[2]
+STRICT = False  # True for an SE and AE build: then a direct read of a moving member fails
 problems = []
 
 TYPES = {
@@ -68,27 +63,14 @@ def scan(name, text):
     return found
 
 
-# 1. The build: one DLL for SE and AE, without VR. If that changes, so do the layouts this check assumes.
-build_line = '--skyrim_se=y --skyrim_ae=y --skyrim_vr=n'
-for file in ('xmake.lua', 'scripts/deploy.ps1'):
-    if build_line not in (root / file).read_text(encoding='utf-8'):
-        problems.append(f'{file}: no longer configures "{build_line}"; check which layouts the six types use in the new build')
+# 1. The build: AE only, no SE and no VR. If that changes, set STRICT and check the layouts again.
+build_line = '--skyrim_ae=y --skyrim_se=n --skyrim_vr=n'
+if build_line not in (root / 'scripts/release.ps1').read_text(encoding='utf-8'):
+    problems.append(f'scripts/release.ps1: no longer configures "{build_line}"; set STRICT and see which layouts the six types use')
+if not re.search(r"set_policy\('package.requires_lock', true\)", (root / 'xmake.lua').read_text(encoding='utf-8')):
+    problems.append('xmake.lua: CommonLibSSE-NG must come from the locked package (xmake-requires.lock)')
 
-# 2. The library: each header still splits its layout by build flag or by runtime accessor.
-include = root / 'lib/commonlibsse-ng/include/RE'
-if not include.is_dir():
-    problems.append('lib/commonlibsse-ng is needed (git submodule update --init): the check reads its headers')
-else:
-    for type_name, header in TYPES.items():
-        path = include / header
-        if not path.is_file():
-            problems.append(f'lib/commonlibsse-ng/include/RE/{header} is missing: see what changed for {type_name}')
-            continue
-        text = path.read_text(encoding='utf-8', errors='replace')
-        if not re.search(r'#\s*if(?:n?def)?\b[^\n]*\b(?:ENABLE_SKYRIM_AE|EXCLUSIVE_SKYRIM_\w+|SKYRIM_CROSS_VR|ENABLE_SKYRIM_VR)\b', text) and \
-                not re.search(r'RelocateMember|RUNTIME_\w*ACCESSOR\w*|POINTER_ACCESSOR\w*', text):
-            problems.append(f'{header} no longer splits {type_name} by runtime: take it off this list, or see what changed')
-
+# 2. Nothing SE- or VR-only in the list's code: an AE-only build has no such runtime to ask about.
 # 3. The scanner catches what it should (planted cases), and lets the safe forms through.
 planted_bad = {
     'direct ControlMap member': 'void F() { RE::ControlMap::GetSingleton()->enabledControls.set(x); }',
@@ -115,21 +97,25 @@ for label, code in planted_good.items():
     else:
         passed += 1
 
-# 4. DovahMenu's own sources (third_party is other teams' code, checked there).
-sources = sorted(p for d in ('src', 'include') for p in (root / d).rglob('*') if p.suffix in ('.cpp', '.h'))
+# 4. The list's sources.
+sources = sorted(p for p in (root / 'src/features/menu').rglob('*') if p.suffix in ('.cpp', '.h'))
 if len(sources) < 30:
     problems.append(f'the source walk found only {len(sources)} files')
 uses = []
 for path in sources:
     text = path.read_text(encoding='utf-8', errors='replace')
     name = path.relative_to(root).as_posix()
-    problems += scan(name, text)
+    found = scan(name, text)
+    if STRICT:
+        problems += found
+    if re.search(r'\bREL::Module::(IsSE|IsVR)\b|\bSKYRIM_SUPPORT_VR\b|\bENABLE_SKYRIM_(SE|VR)\b', stripped(text)):
+        problems.append(f'{name}: asks about SE or VR, which the AE-only build never runs on')
     uses += [f'{t} ({name})' for t in TYPES if re.search(rf'\bRE::{t}\b', stripped(text))]
-# Today DovahMenu uses none of the six; a new use is fine through the accessors, and shows here.
+# Today the list uses none of the six; a use shows here.
 for problem in problems:
     print(problem)
 summary = ', '.join(uses) if uses else 'none of them'
-print(f'layout source check: {"failed, " + str(len(problems)) + " finding(s)" if problems else "passed"}; '
-      f'{len(sources)} source files; of the six types whose members move between SE and AE, DovahMenu uses {summary}; '
+print(f'layout source check: {"failed, " + str(len(problems)) + " finding(s)" if problems else "passed"}; AE-only build; '
+      f'{len(sources)} source files; of the six types whose members move between SE and AE, the list uses {summary}; '
       f'{caught} of {len(planted_bad)} planted bad cases caught, {passed} of {len(planted_good)} safe forms let through')
 sys.exit(1 if problems else 0)

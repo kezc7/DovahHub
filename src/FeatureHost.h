@@ -2,7 +2,8 @@
 // DHUB-213 (merge cut 1): the features built into DovahHub, at run time. Their switches are read once, at kPostLoad,
 // from DovahHub.ini [Features] (src/Features.h); a feature that is off installs nothing: no hooks, no event sinks, no
 // per-frame work, no tab and no API. Its co-save records still load and save as data, so turning it back on finds them
-// where they were. Today: Damage (src/features/damage), with its "Show damage numbers" sub-switch.
+// where they were. Today: Damage (src/features/damage), with its "Show damage numbers" sub-switch, and (DHUB-214) the list
+// of mod menus (src/features/menu, DovahMenu).
 
 #include "Features.h"
 #include "api/DovahDamage_API.h"
@@ -17,6 +18,8 @@ namespace DovahHub::FeatureHost
     void OnPostLoad();
     // kDataLoaded: starts the features that run this session.
     void OnDataLoaded();
+    // DHUB-214: the list of mod menus (src/features/menu), started by OnDataLoaded: after Magelight is known.
+    void StartMenu();
 
     // kPreLoadGame's message, before its phase runs: the save's name, as SKSE passes it.
     void NotePreLoadSave(const void* a_data, std::uint32_t a_length);
@@ -40,6 +43,6 @@ namespace DovahHub::FeatureHost
     // DLL's; else nullptr.
     const DOVAHDAMAGE_API::DovahDamageApi2* DamageApi2();
 
-    // Settings > Features, for the page: {"damage":..,"damageNumbers":..,"running":{..},"note":".."}.
+    // Settings > Features, for the page: {"damage":..,"damageNumbers":..,"menu":..,"running":{..},"note":"..","menuNote":".."}.
     std::string PageJson(const Features::Switches& a_chosen);
 }

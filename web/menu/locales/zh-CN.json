@@ -5,7 +5,7 @@
   "close": "关闭",
   "empty": "暂无可打开的模组。",
   "error.launch": "该模组的菜单未能打开。请检查其按键后重试。",
-  "error.notOpened": "{name} 未能打开；请查看 DovahMenu.log。",
+  "error.notOpened": "{name} 未能打开；请查看 DovahHub.log。",
   "settings.hotkey": "DovahMenu 打开按键",
   "settings.keyNote": "更改立即生效。Escape 和 PageUp 为保留按键。",
   "settings.controller": "手柄打开快捷键",
@@ -14,7 +14,7 @@
   "error.key": "此按键未知或已被保留，请选择其他按键。",
   "error.value": "设置无效，已保留原值。",
   "error.bind": "宿主拒绝了此按键，将尽可能恢复原快捷键。",
-  "error.write": "无法保存设置，请检查 DovahMenu.ini 的写入权限。",
+  "error.write": "无法保存设置，请检查 DovahHub-Menu.ini 的写入权限。",
   "error.rollback": "无法恢复原快捷键，请重启游戏后再更改。",
   "notice.notOpened": "{name} 未能打开。",
   "hotkeys": "快捷键",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name}（DovahMenu 按下此键来打开它）",
   "pin": "置顶",
   "unpin": "取消置顶",
+  "modSettings": "设置",
   "pinned": "已置顶",
   "mods": "模组",
   "error.pinsFull": "请先取消一个置顶：最多 6 个。",
@@ -37,6 +38,6 @@
   "overview.below": "下方还有 {count} 个快捷键",
   "overview.jump": "跳转",
   "more.below": "更多",
-  "custom.from": "来自 DovahMenu.ini",
+  "custom.from": "来自 DovahHub-Menu.ini",
   "error.hotkey": "未能按下该键。请在没有其他界面打开时重试。"
 }

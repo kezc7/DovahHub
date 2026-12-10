@@ -1,5 +1,5 @@
 #pragma once
-#include "core/Json.h"
+#include "features/menu/core/Json.h"
 #include <array>
 
 namespace DovahMenu::Core::Locale

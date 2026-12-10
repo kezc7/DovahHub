@@ -1,8 +1,8 @@
 #pragma once
 // DovahMenu's panel: a Magelight page listing the mods it can open, opened by one key or the pad combo.
 
-#include "DovahMenu_API.h"
-#include "core/Catalog.h"
+#include "api/DovahMenu_API.h"
+#include "features/menu/core/Catalog.h"
 
 #include <cstdint>
 #include <functional>
@@ -63,7 +63,7 @@ namespace DovahMenu::Hub
         std::string opened;     // the menu that came up, "" for none (always "" for a HUD view)
         int openedMs = -1;      // after the launcher's answer
         int waitedMs = 0;       // how long DovahMenu watched for it
-        std::string why;        // DMN-36: why it failed, as DovahMenu.log says it ("" when it didn't)
+        std::string why;        // DMN-36: why it failed, as DovahHub.log says it ("" when it didn't)
     };
 
     // Opens a_id as if it were picked on the page (DovahMenu must be open): DovahMenu closes and the launch

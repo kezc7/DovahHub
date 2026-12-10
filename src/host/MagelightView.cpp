@@ -1,7 +1,11 @@
 #include "pch.h"
 
 #include "host/HostView.h"
+#include "host/MagelightRoute.h"
+#include "host/MagelightShared.h"
 #include "host/magelight/MagelightUI_API.h"
+#include "Boundary.h"
+#include "ModuleHost.h"
 #include "api/DovahGameThread.h"
 #include "ScriptChunks.h"
 
@@ -44,6 +48,40 @@ namespace Host::View
         // again belongs to the earlier close, not to the open that followed it.
         std::atomic<int> g_releasesPending{ 0 };
         std::atomic<bool> g_dead{ false };
+
+        // DHUB-214: the built-in list is a second view of this mod; which view each UI-mode event is for
+        // (host/MagelightRoute.h), and where the list's go.
+        std::mutex g_routeLock;
+        Route::State g_route;
+        DovahHub::MagelightShared::EventFn g_listEvents = nullptr;
+
+        Route::Kind KindOf(ML::Event a_type)
+        {
+            switch (a_type) {
+            case ML::Event::UIModeEntered: return Route::Kind::Entered;
+            case ML::Event::UIModeExited: return Route::Kind::Exited;
+            case ML::Event::UIModeRefused: return Route::Kind::Refused;
+            case ML::Event::ViewDomReady:
+            case ML::Event::ViewLoadFailed:
+            case ML::Event::ViewReloaded:
+            case ML::Event::ViewDestroyed:
+            case ML::Event::ConsoleMessage: return Route::Kind::ViewEvent;
+            case ML::Event::RenderDead: return Route::Kind::Everyone;
+            default: return Route::Kind::Other;
+            }
+        }
+
+        bool ListHoldsMode()
+        {
+            const std::lock_guard lock{ g_routeLock };
+            return g_route.list && g_route.mode == g_route.list;
+        }
+
+        // Q11: DovahHub's own entry in Magelight 1.11's mod list (PageUp) opens it as its key does
+        void OnLauncherPicked(ML::ViewId, void*)
+        {
+            DovahHub::Boundary::Run("opening DovahHub from Magelight's mod list", []() { DovahHub::Core::OpenHub(); });
+        }
 
         struct Listener
         {
@@ -103,6 +141,38 @@ namespace Host::View
                 default:
                     break;
                 }
+                return;
+            }
+            // DHUB-214: the list's events go to the list; a mode switched from one view to the other closes the first.
+            Route::Step step;
+            DovahHub::MagelightShared::EventFn list = nullptr;
+            ML::ViewId listView = 0;
+            {
+                const std::lock_guard lock{ g_routeLock };
+                step = Route::Decide(g_route, KindOf(a_event->type), a_event->view);
+                list = g_listEvents;
+                listView = g_route.list;
+            }
+            if (step.pageLost) {
+                const bool was = g_focused.exchange(false);
+                FocusLostCallback lost = nullptr;
+                {
+                    const std::lock_guard lock{ g_mutex };
+                    lost = g_focusLost;
+                }
+                logger::info("DovahHub: Magelight's UI mode went from DovahHub's page to the mod list");
+                if (was && lost) {
+                    lost(g_view);
+                }
+            }
+            if (step.listLost && list) {
+                const ML::EventData exited{ ML::Event::UIModeExited, listView, 0, 0, "switched" };
+                list(&exited);
+            }
+            if (step.toList && list) {
+                list(a_event);
+            }
+            if (!step.toPage) {
                 return;
             }
             switch (a_event->type) {
@@ -257,6 +327,20 @@ namespace Host::View
                 if (g_api->QueryCapability("sound") == 1) {
                     g_api->SetViewSounds(view, "open", "close");
                 }
+                // Q11 (the player, 10 Dec): one entry for DovahHub in Magelight 1.11's own mod list, for players who press
+                // PageUp. Its key (and the suite's list) still open it; the entry only adds a way in.
+                if (g_api->hostVersionNumber >= ML::PackVersion(1, 11, 0)) {
+                    ML::LauncherEntryDesc entry{};
+                    entry.size = sizeof(entry);
+                    entry.flags = 0;
+                    entry.title = "DovahHub";
+                    entry.iconPath = nullptr;  // a drawn letter
+                    entry.open = &OnLauncherPicked;
+                    entry.user = nullptr;
+                    const auto listed = g_api->SetViewLauncherEntry(view, &entry);
+                    logger::info("DovahHub: Magelight's mod list (PageUp): {}", listed == ML::Result::Ok ? "DovahHub has an entry" :
+                                                                                     std::string("no entry: ") + g_api->GetLastErrorMessage(g_mod));
+                }
                 logger::info("DovahHub: Magelight view {} created for {}", view, page);
                 return view;
             }
@@ -381,6 +465,10 @@ namespace Host::View
                     return FocusResult::AlreadyFocused;
                 }
                 const auto flags = a_mode == FocusMode::PauseGame ? ML::kUIModeFlagPause : ML::kUIModeFlagNone;
+                {
+                    const std::lock_guard lock{ g_routeLock };
+                    g_route.asked = a_view;
+                }
                 switch (g_api->RequestUIMode(a_view, flags)) {
                 case ML::Result::Ok:
                     g_focused = true;
@@ -404,6 +492,10 @@ namespace Host::View
                     return;
                 }
                 g_focused = false;
+                // DHUB-214: the list holds the mod's UI mode, not DovahHub's page: nothing of the page's to give back
+                if (ListHoldsMode()) {
+                    return;
+                }
                 // An entry that hasn't run yet is withdrawn; otherwise the mode is given back.
                 if (g_api->hostVersionNumber >= ML::PackVersion(1, 1, 0) && g_api->CancelUIModeRequest(g_mod) == ML::Result::Ok) {
                     return;
@@ -413,7 +505,7 @@ namespace Host::View
 
             bool HasFocus(ViewHandle a_view) const override
             {
-                return IsValid(a_view) && g_api->GetUIModeOwner() == g_mod;
+                return IsValid(a_view) && g_api->GetUIModeOwner() == g_mod && !ListHoldsMode();
             }
 
             bool HasAnyFocus() const override
@@ -500,5 +592,53 @@ namespace Host::View
         api = new MagelightViewAPI();
         logger::info("DovahHub: UI host is {} (GPU {})", g_hostName, v4->IsGpuAccelerated() ? "on" : "off");
         return api;
+    }
+}
+
+// DHUB-214: the shared mod, for the built-in list (host/MagelightShared.h)
+namespace DovahHub::MagelightShared
+{
+    const MAGELIGHT_API::MagelightApi4* Api()
+    {
+        Host::View::QueryMagelight();
+        return Host::View::g_api;
+    }
+
+    MAGELIGHT_API::ModId Mod()
+    {
+        Host::View::QueryMagelight();
+        return Host::View::g_mod;
+    }
+
+    void SetListView(MAGELIGHT_API::ViewId a_view, EventFn a_events)
+    {
+        const std::lock_guard lock{ Host::View::g_routeLock };
+        Host::View::g_route.list = a_view;
+        Host::View::g_listEvents = a_view ? a_events : nullptr;
+    }
+
+    MAGELIGHT_API::Result RequestUIMode(MAGELIGHT_API::ViewId a_view, std::uint32_t a_flags)
+    {
+        if (!Host::View::g_api) {
+            return MAGELIGHT_API::Result::NotReady;
+        }
+        {
+            const std::lock_guard lock{ Host::View::g_routeLock };
+            Host::View::g_route.asked = a_view;
+        }
+        return Host::View::g_api->RequestUIMode(a_view, a_flags);
+    }
+
+    bool ListHoldsMode()
+    {
+        return Host::View::ListHoldsMode();
+    }
+
+    bool PageHoldsMode()
+    {
+        if (!Host::View::g_api || Host::View::g_api->GetUIModeOwner() != Host::View::g_mod) {
+            return false;
+        }
+        return !Host::View::ListHoldsMode();
     }
 }

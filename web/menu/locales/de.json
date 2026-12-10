@@ -5,7 +5,7 @@
   "close": "Schließen",
   "empty": "Noch keine Mods zum Öffnen.",
   "error.launch": "Das Menü dieser Mod hat sich nicht geöffnet. Prüfe ihre Taste und versuche es erneut.",
-  "error.notOpened": "{name} wurde nicht geöffnet; siehe DovahMenu.log.",
+  "error.notOpened": "{name} wurde nicht geöffnet; siehe DovahHub.log.",
   "settings.hotkey": "Taste zum Öffnen von DovahMenu",
   "settings.keyNote": "Änderungen gelten sofort. Escape und PageUp sind reserviert.",
   "settings.controller": "Controller-Kürzel zum Öffnen",
@@ -14,7 +14,7 @@
   "error.key": "Diese Taste ist unbekannt oder reserviert. Wähle eine andere.",
   "error.value": "Ungültige Einstellung. Der bisherige Wert wurde beibehalten.",
   "error.bind": "Der Host hat die Taste abgelehnt. Die bisherige Belegung wird nach Möglichkeit wiederhergestellt.",
-  "error.write": "Einstellungen konnten nicht gespeichert werden. Prüfe die Rechte für DovahMenu.ini.",
+  "error.write": "Einstellungen konnten nicht gespeichert werden. Prüfe die Rechte für DovahHub-Menu.ini.",
   "error.rollback": "Die alte Taste konnte nicht wiederhergestellt werden. Starte das Spiel vor weiteren Änderungen neu.",
   "notice.notOpened": "{name} wurde nicht geöffnet.",
   "hotkeys": "Tastenkürzel",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name} (DovahMenu drückt diese Taste, um es zu öffnen)",
   "pin": "Anheften",
   "unpin": "Lösen",
+  "modSettings": "Einstellungen",
   "pinned": "Angeheftet",
   "mods": "Mods",
   "error.pinsFull": "Löse zuerst eines: höchstens 6.",
@@ -37,6 +38,6 @@
   "overview.below": "{count} Tastenkürzel weiter unten",
   "overview.jump": "Springen",
   "more.below": "Weiter unten",
-  "custom.from": "aus DovahMenu.ini",
+  "custom.from": "aus DovahHub-Menu.ini",
   "error.hotkey": "Die Taste wurde nicht gedrückt. Versuche es erneut, wenn nichts anderes geöffnet ist."
 }

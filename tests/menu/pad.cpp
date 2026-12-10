@@ -1,5 +1,5 @@
-#include "core/HookSite.h"
-#include "core/PadGate.h"
+#include "features/menu/core/HookSite.h"
+#include "features/menu/core/PadGate.h"
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -269,7 +269,7 @@ int RunHookSiteTests()
     return failures;
 }
 
-#include "core/Pacer.h"
+#include "features/menu/core/Pacer.h"
 
 int RunPacerTests()
 {

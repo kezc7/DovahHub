@@ -3,11 +3,14 @@
 
 #include "CosaveFile.h"
 #include "GameThread.h"
+#include "Mcm.h"
 #include "NativeText.h"
 #include "PageFolders.h"
 #include "features/damage/Api.h"
 #include "features/damage/Feature.h"
 #include "features/damage/FightLog.h"
+#include "features/menu/Feature.h"
+#include "host/MagelightShared.h"
 #include "third_party/nlohmann/json.hpp"
 
 #include <atomic>
@@ -27,6 +30,8 @@ namespace DovahHub::FeatureHost
         std::atomic<bool> g_read{ false };
         bool g_oldDllTold = false;
         std::filesystem::path g_damageIni;
+        std::filesystem::path g_menuIni;
+        bool g_oldMenuDllTold = false;
 
         // A save from before the merge: its DovahDamage chunk, read at kPreLoadGame and taken by the load.
         struct Pending
@@ -117,26 +122,38 @@ namespace DovahHub::FeatureHost
         }
 
         // shown once a session, once a save is up: the HUD isn't there at data load
-        void TellOldDll()
+        void ShowOldDllBox(const char* a_phrase, const char* a_what)
         {
-            if (g_oldDllTold || !g_running.oldDamageDll) return;
-            g_oldDllTold = true;
-            DovahHub::GameThread::Defer([]() {
+            DovahHub::GameThread::Defer([a_phrase, a_what]() {
                 const char* ok = "OK";
                 if (auto* settings = RE::GameSettingCollection::GetSingleton()) {
                     if (auto* setting = settings->GetSetting("sOk")) {
                         if (const char* text = setting->GetString(); text && text[0] != '\0') ok = text;
                     }
                 }
-                RE::BSString message(
-                    DovahHub::NativeText::Phrase("DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.").c_str());
+                RE::BSString message(DovahHub::NativeText::Phrase(a_phrase).c_str());
                 RE::BSTArray<RE::BSString> buttons;
                 buttons.push_back(RE::BSString(ok));
                 const RE::BSTSmartPointer<RE::IMessageBoxCallback> callback;
                 const bool created = RE::MessageBoxMenu::Create(message, callback, 0, 4, 10, buttons);
-                logger::info("DovahHub: Damage: the old DovahDamage.dll notice shown in game ({})", created ? "ok" : "not created");
+                logger::info("DovahHub: {}: the old DLL's notice shown in game ({})", a_what, created ? "ok" : "not created");
             });
         }
+
+        void TellOldDll()
+        {
+            if (!g_oldDllTold && g_running.oldDamageDll) {
+                g_oldDllTold = true;
+                ShowOldDllBox("DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.", "Damage");
+            }
+            if (!g_oldMenuDllTold && g_running.oldMenuDll) {
+                g_oldMenuDllTold = true;
+                ShowOldDllBox("DovahMenu is now part of DovahHub. Untick the old DovahMenu mod in your mod manager.", "Mod menus");
+            }
+        }
+
+        // DHUB-214: the list reads the Mods tab's MCM names for its rows' "Settings"
+        void MenuNamesChanged() { DovahMenu::Feature::McmNamesChanged(); }
     }
 
     void OnPostLoad()
@@ -150,15 +167,27 @@ namespace DovahHub::FeatureHost
         const auto switches = Features::Read(text, &bad);
         for (const auto& key : bad) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using true", key);
         const bool oldDamage = ::GetModuleHandleW(L"DovahDamage.dll") != nullptr;
+        const bool oldMenu = ::GetModuleHandleW(L"DovahMenu.dll") != nullptr;
         {
             const std::lock_guard lock{ g_lock };
             g_atStart = switches;
-            g_running = Features::Decide(switches, oldDamage);
+            g_running = Features::Decide(switches, oldDamage, oldMenu);
         }
+        // DHUB-214: from here DovahMenu_RequestApi answers for the list, or nullptr while it is off (Magelight is
+        // checked at kDataLoaded, and turns it off then)
+        DovahMenu::Feature::Decide(g_running.menu);
         g_read = true;
         logger::info("DovahHub: features this session: Damage {} (DovahHub.ini [Features] Damage={}), damage numbers {} (DamageNumbers={})",
                      g_running.damage ? "on" : (oldDamage ? "off: the old DovahDamage.dll is still installed" : "off"), switches.damage,
                      g_running.damageNumbers ? "shown" : "off", switches.damageNumbers);
+        logger::info("DovahHub: features this session: the list of mod menus {} (DovahHub.ini [Features] ModMenus={})",
+                     g_running.menu ? "on, if DovahHub is on Magelight UI" : (oldMenu ? "off: the old DovahMenu.dll is still installed" : "off"),
+                     switches.menu);
+        if (oldMenu) {
+            // both would hook the same input call and answer the same API
+            logger::warn("DovahHub: DovahMenu is now part of DovahHub, and DovahMenu.dll is still loaded: the list stays off this session. "
+                         "Untick the old DovahMenu mod in your mod manager.");
+        }
         if (oldDamage) {
             // both would hook the same places: every hit counted twice and two overlays
             logger::warn("DovahHub: DovahDamage is now part of DovahHub, and DovahDamage.dll is still loaded: Damage stays off this session. "
@@ -183,15 +212,59 @@ namespace DovahHub::FeatureHost
             logger::error("DovahHub: Damage: {} could not be written ({}); Damage uses its defaults", g_damageIni.string(), detail);
             break;
         }
+
+        // DHUB-214: DovahHub-Menu.ini beside DovahHub.ini, from DovahMenu's own file once. Without one, the list writes
+        // its own defaults when it starts (Settings::Load), so nothing is written here.
+        g_menuIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Menu.ini";
+        const auto oldMenuIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahMenu.ini";
+        std::error_code error;
+        if (!std::filesystem::exists(g_menuIni, error) && std::filesystem::is_regular_file(oldMenuIni, error)) {
+            std::string menuDetail;
+            switch (Features::PrepareIni(g_menuIni, oldMenuIni, "", menuDetail)) {
+            case Features::IniStep::Copied:
+                logger::info("DovahHub: Mod menus: settings copied from {} to {} (the old file is left as it was)", oldMenuIni.string(), g_menuIni.string());
+                break;
+            case Features::IniStep::Kept: break;
+            default:
+                // an empty file: the list writes its defaults into it
+                logger::warn("DovahHub: Mod menus: {} could not be copied ({}); the list starts with its defaults", oldMenuIni.string(), menuDetail);
+                break;
+            }
+        }
     }
 
     void OnDataLoaded()
     {
+        StartMenu();
         if (!g_running.damage) {
             logger::info("DovahHub: Damage is off this session: no hooks, no tab and no API; its saved fight history still loads and saves");
             return;
         }
         dovah::feature::Start({ g_damageIni, g_running.damageNumbers });
+    }
+
+    void StartMenu()
+    {
+        if (!Running().menu) {
+            logger::info("DovahHub: the list of mod menus is off this session: no input hook, no key, no view; DovahMenu_RequestApi answers nullptr");
+            return;
+        }
+        // The list is a view of DovahHub's own Magelight mod: without Magelight UI (PrismaUI only) it stays off
+        if (!DovahHub::MagelightShared::Api() || !DovahHub::MagelightShared::Mod()) {
+            {
+                const std::lock_guard lock{ g_lock };
+                Features::NoMagelight(g_running);
+            }
+            DovahMenu::Feature::Decide(false);
+            logger::info("DovahHub: the list of mod menus needs Magelight UI 1.5 or later; it is off this session");
+            return;
+        }
+        DovahHub::Mcm::OnMcmNamesChanged(&MenuNamesChanged);
+        DovahMenu::Feature::Host host;
+        host.mcmNames = []() { return DovahHub::Mcm::McmNames(); };
+        host.readMcmNames = []() { DovahHub::Mcm::ReadMcmNames(); };
+        host.openModSettings = [](const std::string& a_name) { return DovahHub::Mcm::OpenModSettings(a_name); };
+        DovahMenu::Feature::Start(g_menuIni, std::move(host));
     }
 
     void NotePreLoadSave(const void* a_data, std::uint32_t a_length)
@@ -203,6 +276,7 @@ namespace DovahHub::FeatureHost
 
     void OnPreLoadGame()
     {
+        DovahMenu::Feature::OnPreLoadGame();
         dovah::feature::OnPreLoadGame();
         Pending pending;
         {
@@ -239,6 +313,7 @@ namespace DovahHub::FeatureHost
             g_pending = {};
         }
         dovah::feature::OnNewGame();
+        DovahMenu::Feature::OnNewGame();
         TellOldDll();
     }
 
@@ -248,6 +323,7 @@ namespace DovahHub::FeatureHost
         // Engine-dependent: SKSE's ResolveFormID still knows this save's plugin list after its load.
         TakePending(SKSE::GetSerializationInterface(), "after the load");
         dovah::feature::OnPostLoadGame();
+        DovahMenu::Feature::OnPostLoadGame();
         TellOldDll();
     }
 
@@ -301,8 +377,10 @@ namespace DovahHub::FeatureHost
         const auto running = Running();
         const nlohmann::json json{ { "damage", a_chosen.damage },
                                    { "damageNumbers", a_chosen.damageNumbers },
-                                   { "running", { { "damage", running.damage }, { "damageNumbers", running.damageNumbers } } },
-                                   { "note", std::string(Features::NoteKey(Features::RestartNote(a_chosen, running))) } };
+                                   { "menu", a_chosen.menu },
+                                   { "running", { { "damage", running.damage }, { "damageNumbers", running.damageNumbers }, { "menu", running.menu } } },
+                                   { "note", std::string(Features::NoteKey(Features::RestartNote(a_chosen, running))) },
+                                   { "menuNote", std::string(Features::NoteKey(Features::MenuNote(a_chosen, running))) } };
         return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     }
 }

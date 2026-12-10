@@ -5,7 +5,7 @@
   "close": "Zamknij",
   "empty": "Na razie brak modów do otwarcia.",
   "error.launch": "Menu tego moda się nie otworzyło. Sprawdź jego klawisz i spróbuj ponownie.",
-  "error.notOpened": "Nie otworzono: {name}. Szczegóły w DovahMenu.log.",
+  "error.notOpened": "Nie otworzono: {name}. Szczegóły w DovahHub.log.",
   "settings.hotkey": "Klawisz otwierający DovahMenu",
   "settings.keyNote": "Zmiany działają od razu. Escape i PageUp są zarezerwowane.",
   "settings.controller": "Skrót otwierania na kontrolerze",
@@ -14,7 +14,7 @@
   "error.key": "Klawisz nieznany lub zarezerwowany. Wybierz inny.",
   "error.value": "Nieprawidłowe ustawienie. Zachowano poprzednią wartość.",
   "error.bind": "Host odrzucił klawisz. Poprzedni skrót zostaje przywrócony, jeśli to możliwe.",
-  "error.write": "Nie można zapisać ustawień. Sprawdź uprawnienia DovahMenu.ini.",
+  "error.write": "Nie można zapisać ustawień. Sprawdź uprawnienia DovahHub-Menu.ini.",
   "error.rollback": "Nie można przywrócić starego klawisza. Uruchom grę ponownie przed kolejną zmianą.",
   "notice.notOpened": "{name} się nie otworzył.",
   "hotkeys": "Skróty klawiszowe",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name} (DovahMenu naciska ten klawisz, aby go otworzyć)",
   "pin": "Przypnij",
   "unpin": "Odepnij",
+  "modSettings": "Ustawienia",
   "pinned": "Przypięte",
   "mods": "Mody",
   "error.pinsFull": "Najpierw odepnij jeden: najwyżej 6.",
@@ -37,6 +38,6 @@
   "overview.below": "Skróty niżej: {count}",
   "overview.jump": "Skocz",
   "more.below": "Więcej",
-  "custom.from": "z DovahMenu.ini",
+  "custom.from": "z DovahHub-Menu.ini",
   "error.hotkey": "Klawisz nie został naciśnięty. Spróbuj ponownie, gdy nic innego nie będzie otwarte."
 }

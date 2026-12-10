@@ -18,6 +18,7 @@ namespace DovahHub::Features
     {
         bool damage = true;         // [Features] Damage: the combat record, the Damage tab and the API
         bool damageNumbers = true;  // [Features] DamageNumbers: the numbers over the people you fight (with Damage on)
+        bool menu = true;           // [Features] ModMenus: DovahMenu's list of mod menus (DHUB-214; the player's Q14: on)
 
         friend bool operator==(const Switches&, const Switches&) = default;
     };
@@ -28,12 +29,16 @@ namespace DovahHub::Features
         bool damage = false;
         bool damageNumbers = false;
         bool oldDamageDll = false;  // DovahDamage.dll was loaded at kPostLoad, so Damage stays off and says why
+        bool menu = false;
+        bool oldMenuDll = false;    // DovahMenu.dll was loaded at kPostLoad, so the list stays off and says why
+        bool menuNoMagelight = false;  // DovahHub isn't on Magelight UI: the list is a Magelight view, so it stays off
     };
 
     // The keys as DovahHub.ini spells them. DovahHub's parser is section-blind (hub/Settings.inc), so they're names no
     // other DovahHub.ini key has.
     inline constexpr std::string_view kDamageKey = "Damage";
     inline constexpr std::string_view kDamageNumbersKey = "DamageNumbers";
+    inline constexpr std::string_view kMenuKey = "ModMenus";
 
     inline std::string_view Trim(std::string_view a_text)
     {
@@ -55,7 +60,8 @@ namespace DovahHub::Features
     // when it is one but the value isn't true or false.
     inline bool ReadKey(std::string_view a_key, std::string_view a_value, Switches& a_switches, bool* a_bad = nullptr)
     {
-        bool* target = a_key == kDamageKey ? &a_switches.damage : a_key == kDamageNumbersKey ? &a_switches.damageNumbers : nullptr;
+        bool* target = a_key == kDamageKey ? &a_switches.damage : a_key == kDamageNumbersKey ? &a_switches.damageNumbers :
+                       a_key == kMenuKey ? &a_switches.menu : nullptr;
         if (!target) return false;
         if (const auto value = ParseSwitch(a_value)) {
             *target = *value;
@@ -92,17 +98,29 @@ namespace DovahHub::Features
         out += std::string(kDamageKey) + '=' + (a_switches.damage ? "true" : "false") + '\n';
         out += "; DamageNumbers: the numbers over the people you fight (with Damage on)\n";
         out += std::string(kDamageNumbersKey) + '=' + (a_switches.damageNumbers ? "true" : "false") + '\n';
+        out += "; ModMenus: the list of your mods' menus (Home, or Back and Start on a controller; needs Magelight UI)\n";
+        out += std::string(kMenuKey) + '=' + (a_switches.menu ? "true" : "false") + '\n';
         return out;
     }
 
     // At the start: what runs this session.
-    inline Running Decide(const Switches& a_switches, bool a_oldDamageDll)
+    // At the start: what runs this session. The list also needs Magelight UI, which is known later (kDataLoaded):
+    // NoMagelight turns it off then.
+    inline Running Decide(const Switches& a_switches, bool a_oldDamageDll, bool a_oldMenuDll = false)
     {
         Running running;
         running.oldDamageDll = a_oldDamageDll;
         running.damage = a_switches.damage && !a_oldDamageDll;
         running.damageNumbers = running.damage && a_switches.damageNumbers;
+        running.oldMenuDll = a_oldMenuDll;
+        running.menu = a_switches.menu && !a_oldMenuDll;
         return running;
+    }
+
+    inline void NoMagelight(Running& a_running)
+    {
+        a_running.menuNoMagelight = true;
+        a_running.menu = false;
     }
 
     // What Settings > Features says under the rows: the switch the player changed since the start, as the next start
@@ -115,6 +133,10 @@ namespace DovahHub::Features
         DamageOff,          // "Damage is turned off. Start the game again..."
         DamageNumbersOn,    // "Damage numbers are turned on. Start the game again..."
         DamageNumbersOff,   // "Damage numbers are turned off. Start the game again..."
+        OldMenuDll,         // "DovahMenu is now part of DovahHub. Untick the old DovahMenu mod..."
+        MenuNoMagelight,    // "The list of mod menus needs Magelight UI."
+        MenuOn,             // "The list of mod menus is turned on. Start the game again..."
+        MenuOff,            // "The list of mod menus is turned off. Start the game again..."
     };
 
     inline Note RestartNote(const Switches& a_chosen, const Running& a_running)
@@ -126,6 +148,15 @@ namespace DovahHub::Features
         return Note::None;
     }
 
+    // DHUB-214: the list's own note, under its row. The old DLL first, then Magelight: neither goes away with a restart.
+    inline Note MenuNote(const Switches& a_chosen, const Running& a_running)
+    {
+        if (a_running.oldMenuDll) return Note::OldMenuDll;
+        if (a_running.menuNoMagelight && a_chosen.menu) return Note::MenuNoMagelight;
+        if (a_chosen.menu != a_running.menu && !a_running.menuNoMagelight) return a_chosen.menu ? Note::MenuOn : Note::MenuOff;
+        return Note::None;
+    }
+
     inline std::string_view NoteKey(Note a_note)
     {
         switch (a_note) {
@@ -134,6 +165,10 @@ namespace DovahHub::Features
         case Note::DamageOff: return "damageOff";
         case Note::DamageNumbersOn: return "damageNumbersOn";
         case Note::DamageNumbersOff: return "damageNumbersOff";
+        case Note::OldMenuDll: return "oldMenuDll";
+        case Note::MenuNoMagelight: return "menuNoMagelight";
+        case Note::MenuOn: return "menuOn";
+        case Note::MenuOff: return "menuOff";
         default: return "";
         }
     }

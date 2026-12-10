@@ -88,6 +88,33 @@ int main(int argc, char** argv)
               "the keys the page reads");
     }
 
+    // DHUB-214: the list of mod menus (ModMenus), on by default (Q14), off with DovahMenu.dll loaded or without Magelight
+    {
+        Check(Read("").menu, "a new install has the list on");
+        Check(!Read("[Features]\nModMenus=false\n").menu && Read("[Features]\nModMenus=false\n").damage, "ModMenus=false is read on its own");
+        for (const bool on : { true, false }) {
+            Switches s;
+            s.menu = on;
+            Check(Read(Section(s)) == s, "Section and Read agree on ModMenus");
+        }
+        const auto running = Decide({}, false, false);
+        Check(running.menu && !running.oldMenuDll && MenuNote({}, running) == Note::None, "on, no note");
+        const auto old = Decide({}, false, true);
+        Check(!old.menu && old.oldMenuDll && MenuNote({}, old) == Note::OldMenuDll, "DovahMenu.dll keeps it off and says why");
+        Check(old.damage, "and Damage is not affected");
+        auto bare = Decide({}, false, false);
+        NoMagelight(bare);
+        Check(!bare.menu && MenuNote({}, bare) == Note::MenuNoMagelight, "without Magelight it is off: Needs Magelight");
+        Switches off;
+        off.menu = false;
+        Check(MenuNote(off, bare) == Note::None, "turned off without Magelight: nothing to say");
+        Check(MenuNote(off, running) == Note::MenuOff && MenuNote({}, Decide(off, false, false)) == Note::MenuOn, "restart notes");
+        Check(RestartNote({}, old) == Note::None, "the list's notes stay off Damage's row");
+        Check(NoteKey(Note::OldMenuDll) == "oldMenuDll" && NoteKey(Note::MenuNoMagelight) == "menuNoMagelight" &&
+                  NoteKey(Note::MenuOn) == "menuOn" && NoteKey(Note::MenuOff) == "menuOff",
+              "the list's keys the page reads");
+    }
+
     // the Damage settings file
     {
         const std::filesystem::path root = argc > 1 ? argv[1] : "build/features-test";
@@ -115,6 +142,6 @@ int main(int argc, char** argv)
     if (g_failed) {
         return EXIT_FAILURE;
     }
-    std::printf("PASS features: [Features] read and written, the old DLL keeps Damage off, restart notes, the settings file copied once\n");
+    std::printf("PASS features: [Features] read and written, the old DLLs keep Damage and the list off, restart notes, the settings file copied once\n");
     return EXIT_SUCCESS;
 }

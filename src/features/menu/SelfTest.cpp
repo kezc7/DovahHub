@@ -6,9 +6,9 @@
 #include "Input.h"
 #include "Launcher.h"
 #include "Settings.h"
-#include "core/Keys.h"
-#include "core/Relay.h"
-#include "core/SelfTest.h"
+#include "features/menu/core/Keys.h"
+#include "features/menu/core/Relay.h"
+#include "features/menu/core/SelfTest.h"
 
 #include <chrono>
 
@@ -472,7 +472,7 @@ namespace DovahMenu::SelfTest
         if (Settings::Get().selfTest && !g_ranFromIni) {
             g_ranFromIni = true;
             Settings::ClearSelfTest();
-            Start("[Debug] SelfTest=true in DovahMenu.ini, now set back to false", false, 5000);
+            Start("[Debug] SelfTest=true in DovahHub-Menu.ini, now set back to false", false, 5000);
         }
     }
 

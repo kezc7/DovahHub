@@ -4,11 +4,11 @@
 #include "Hub.h"
 #include "SelfTest.h"
 #include "Settings.h"
-#include "core/Json.h"
-#include "core/Keys.h"
-#include "plugin.h"
+#include "features/menu/core/Json.h"
+#include "features/menu/core/Keys.h"
+#include "MenuVersion.h"
 
-#include "dovahhub/DovahHub_API.h"
+#include "api/DovahHub_API.h"
 
 namespace DovahMenu::HubLink
 {
@@ -125,7 +125,7 @@ namespace DovahMenu::HubLink
     {
         const auto* hub = DH::RequestApi();
         if (!hub) {
-            logger::info("DovahMenu: DovahHub is not installed; settings stay in DovahMenu.ini and the language follows the game");
+            logger::info("DovahMenu: DovahHub is not installed; settings stay in DovahHub-Menu.ini and the language follows the game");
             return;
         }
         if (DH::HasLanguage(hub) && hub->GetLanguage) {
@@ -159,7 +159,7 @@ namespace DovahMenu::HubLink
                 logger::warn("DovahMenu: DovahHub refused the self-test ({})", static_cast<int>(result));
             }
         } else {
-            logger::info("DovahMenu: DovahHub {} has no self-test runner (0.98.0+); [Debug] SelfTest in DovahMenu.ini still runs it",
+            logger::info("DovahMenu: DovahHub {} has no self-test runner (0.98.0+); [Debug] SelfTest in DovahHub-Menu.ini still runs it",
                          hub->hostVersion ? hub->hostVersion : "?");
         }
         const std::string schema = SchemaJson();

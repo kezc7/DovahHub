@@ -3,11 +3,17 @@
 // DovahMenu.dll is reached by GetModuleHandle/GetProcAddress, so a mod that includes this still
 // loads when DovahMenu is not installed (RequestApi returns nullptr).
 //
-// DovahMenu is a hub: one key opens a list of every PrismaUI and Magelight UI mod it can find, and
-// opens that mod's own menu from the list. Mods it finds by scanning Data\Magelight\<mod>\manifest.json
-// and Data\PrismaUI\views\<mod>\ appear on their own; registering through this API is what makes
-// "open" work for a PrismaUI mod (whose view only its own DLL can show) and lets any mod supply its
-// display name, description, version and current hotkey.
+// DovahHub 0.99.37 and later have DovahMenu built in (its "Mod menus" feature) and export the same
+// DovahMenu_RequestApi from DovahHub.dll; it answers nullptr while the feature is turned off.
+// RequestApi asks DovahMenu.dll first, then DovahHub.dll, so this header works with either.
+// This copy (DovahHub's src/api) is the one to pin from now on; it only ever grows.
+//
+// DovahMenu: one key (or the pad combo) opens an alphabetical list of the UI mods it can open, and picking
+// one opens that mod's own menu. Magelight mods with a manifest.json, and PrismaUI or Magelight mods with a
+// dovahmenu.json key, appear on their own; registering through this API lists any mod and opens it through
+// your own callback (the only way for a PrismaUI view, which only its own DLL can show). The list shows the
+// name; DovahMenu 0.5.0 stopped showing descriptions, versions and frameworks, and the calls that set them
+// still work and are ignored.
 //
 //   #include "DovahMenu_API.h"
 //
@@ -26,6 +32,22 @@
 //       d.onOpen      = &OpenMyMenu;
 //       menu->Register(&d, &g_menuEntry);
 //   }
+//
+// The Dovah suite rule (DMN-31): every suite mod with a DLL registers here, with a callback that opens its
+// own window directly, as its own hotkey would. DovahMenu then never presses a key for it; pressing a mod's
+// key (a dovahmenu.json "hotkey" or a [RelayKeys] line) is only for mods DovahMenu can't call, and it
+// depends on timing, the game window's focus and the modifier keys held. DovahMenu.log lists, at the first
+// load, every mod it still opens by a key press.
+//   - Register with the id the scan would find (your PrismaUI view folder or Magelight modId), so your entry
+//     replaces the scanned one. Keep the dovahmenu.json "hotkey": FindKeyOwner still uses it.
+//   - The callback opens your own window. A mod whose only page is a DovahHub tab doesn't register: DovahHub's
+//     own entry leads there.
+//   - The callback runs as DovahMenu closes, and Magelight's focus menu can still be open for a few frames
+//     (DMN-28). If your mod refuses to open while a menu is in front of the game, keep the request and open
+//     as soon as that menu has gone (within about 2 s), rather than dropping it.
+//   - DovahMenu checks that a window actually came up (a new menu, or a Magelight page taking UI mode) and
+//     tells the player when nothing did (DMN-30), so open something the game can see as a menu, or focus your
+//     PrismaUI view.
 //
 // C++17. Depends only on <windows.h> (for the loader; define DOVAHMENU_API_NO_LOADER to drop it)
 // and the standard library. Include CommonLib (or your precompiled header) before this header.
@@ -59,8 +81,7 @@ namespace DOVAHMENU_API
         Busy = 6,             // Open while another mod holds Magelight's UI mode
     };
 
-    // Which framework draws the mod's menu. Shown as a badge; Other is fine for anything else
-    // (Scaleform, ImGui, a Papyrus-driven Magelight page...).
+    // Which framework draws the mod's menu. Accepted and ignored since 0.5.0.
     enum class Framework : std::uint8_t
     {
         Other = 0,
@@ -79,9 +100,9 @@ namespace DOVAHMENU_API
                                   // Magelight modId: the entry then replaces the one the scan found, instead of
                                   // appearing twice.
         const char* name;         // display name; nullptr = id
-        const char* description;  // one line; optional
-        const char* version;      // "1.2.3"; optional
-        const char* hotkey;       // the key that opens your menu, for display ("F3", "N", "Ctrl+M"); optional
+        const char* description;  // optional; ignored since 0.5.0
+        const char* version;      // optional; ignored since 0.5.0
+        const char* hotkey;       // the key that opens your menu ("F3", "N", "Ctrl+M"), for FindKeyOwner; optional
         Framework framework;
         OpenFn onOpen;            // required
         void* user;               // handed back to onOpen
@@ -97,15 +118,17 @@ namespace DOVAHMENU_API
         // same id again returns Duplicate and leaves the first entry.
         Result (*Register)(const EntryDesc* desc, EntryId* outEntry);
         Result (*Unregister)(EntryId entry);
-        // A disabled entry stays listed but greyed ("not available now"): e.g. your menu needs a loaded save.
+        // A disabled entry is left out of the list until enabled again: e.g. your menu needs a loaded save.
         Result (*SetEnabled)(EntryId entry, bool enabled);
-        // Update the displayed hotkey when the player rebinds yours.
+        // Update your hotkey when the player rebinds it (FindKeyOwner uses it).
         Result (*SetHotkey)(EntryId entry, const char* hotkey);
-        // Update name/description/version (nullptr = keep).
+        // Update the name (nullptr = keep). The description and version are ignored since 0.5.0.
         Result (*SetText)(EntryId entry, const char* name, const char* description, const char* version);
 
         bool (*IsOpen)();
-        Result (*Open)();   // open the hub as its hotkey would
+        // Open the hub as its hotkey would, and close it. Call from the game thread to get the real
+        // result; from another thread the request is queued to the game thread and answers Ok.
+        Result (*Open)();
         Result (*Close)();
 
         // ---- appended in 0.2.3: gate on hostVersionNumber >= 203 ------------------------------------
@@ -129,15 +152,21 @@ namespace DOVAHMENU_API
 
 #ifndef DOVAHMENU_API_NO_LOADER
     // nullptr when DovahMenu is not installed or does not serve this version.
+    // The old DLL first, then DovahHub.dll (DovahHub 0.99.37 and later have DovahMenu built in).
     inline const void* RequestApiRaw(std::uint32_t version)
     {
-        const HMODULE mod = GetModuleHandleW(L"DovahMenu.dll");
-        if (!mod) {
-            return nullptr;
-        }
         using RequestFn = const void* (*)(std::uint32_t);
-        const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahMenu_RequestApi"));
-        return request ? request(version) : nullptr;
+        for (const wchar_t* name : { L"DovahMenu.dll", L"DovahHub.dll" }) {
+            const HMODULE mod = GetModuleHandleW(name);
+            if (!mod) {
+                continue;
+            }
+            const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahMenu_RequestApi"));
+            if (const void* api = request ? request(version) : nullptr) {
+                return api;
+            }
+        }
+        return nullptr;
     }
 
     inline const DovahMenuApi1* RequestApi()

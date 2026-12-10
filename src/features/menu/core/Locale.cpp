@@ -1,5 +1,5 @@
-#include "core/Locale.h"
-#include "core/Catalog.h"
+#include "features/menu/core/Locale.h"
+#include "features/menu/core/Catalog.h"
 #include <algorithm>
 
 namespace DovahMenu::Core::Locale

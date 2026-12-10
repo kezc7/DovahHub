@@ -5,7 +5,7 @@
   "close": "Close",
   "empty": "No mods to open yet.",
   "error.launch": "That mod's menu didn't open. Check its key, then try again.",
-  "error.notOpened": "{name} didn't open; see DovahMenu.log.",
+  "error.notOpened": "{name} didn't open; see DovahHub.log.",
   "settings.hotkey": "Key that opens DovahMenu",
   "settings.keyNote": "Changes apply immediately. Escape and PageUp are reserved.",
   "settings.controller": "Controller opening shortcut",
@@ -14,7 +14,7 @@
   "error.key": "That key is unknown or reserved. Choose another.",
   "error.value": "Invalid setting. The previous value was kept.",
   "error.bind": "The host refused that key. The previous binding is restored when possible.",
-  "error.write": "Could not save settings. Check DovahMenu.ini permissions.",
+  "error.write": "Could not save settings. Check DovahHub-Menu.ini permissions.",
   "error.rollback": "Could not restore the old hotkey. Restart the game before changing it again.",
   "notice.notOpened": "{name} didn't open.",
   "hotkeys": "Hotkeys",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name} (DovahMenu presses this key to open it)",
   "pin": "Pin",
   "unpin": "Unpin",
+  "modSettings": "Settings",
   "pinned": "Pinned",
   "mods": "Mods",
   "error.pinsFull": "Unpin one first: 6 is the most.",
@@ -37,6 +38,6 @@
   "overview.below": "{count} hotkeys below",
   "overview.jump": "Jump",
   "more.below": "More",
-  "custom.from": "from DovahMenu.ini",
+  "custom.from": "from DovahHub-Menu.ini",
   "error.hotkey": "That key wasn't pressed. Try again once nothing else is open."
 }

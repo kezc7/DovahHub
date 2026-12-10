@@ -1,10 +1,10 @@
 #pragma once
-// DMN-59 and DMN-60: the player's own list, kept in DovahMenu.ini. [Pinned] holds the rows pinned to the top, one
+// DMN-59 and DMN-60: the player's own list, kept in DovahHub-Menu.ini. [Pinned] holds the rows pinned to the top, one
 // line each in pin order ("mod:<id>=1", "hotkey:<id>=2"); [HiddenMods] holds the mods hidden from the list
 // ("<id>=true"), as [HiddenHotkeys] does for hotkeys. Game-independent, so the tests reach it.
 
-#include "core/Catalog.h"
-#include "core/Ini.h"
+#include "features/menu/core/Catalog.h"
+#include "features/menu/core/Ini.h"
 
 #include <algorithm>
 #include <cstdlib>

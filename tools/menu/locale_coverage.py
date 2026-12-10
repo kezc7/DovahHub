@@ -16,7 +16,7 @@ language: those entries show untranslated in the hub (DMN-17). --suite-strict ma
 
   python tests/locale_coverage.py            the per-language counts, then every finding
   python tests/locale_coverage.py --counts   the counts only
-scripts/deploy.ps1 runs it before building.
+DovahHub's scripts/release.ps1 runs it (DHUB-214).
 """
 from html.parser import HTMLParser
 from pathlib import Path
@@ -24,15 +24,16 @@ import json
 import re
 import sys
 
-root = Path(__file__).resolve().parents[1]
-locales = root / 'Data/Magelight/DovahMenu/locales'
-page = root / 'Data/Magelight/DovahMenu/views/hub'
+# DHUB-214: inside DovahHub: the list's page is web/menu, its code src/features/menu
+root = Path(__file__).resolve().parents[2]
+locales = root / 'web/menu/locales'
+page = root / 'web/menu'
 languages = ['fr', 'de', 'it', 'es', 'pl', 'tr', 'zh-CN', 'ja', 'ko']
 
 # Proper names and key or button names: they stay as written in every language. Key names match what
 # the game prints for keyboard keys and controller buttons, and the text-field syntax ("Shift+B") that
 # DovahMenu.ini and the plugin parse.
-NAMES = {'DovahMenu', 'DovahHub', 'Magelight', 'PrismaUI', 'Skyrim', 'DovahMenu.ini', 'DovahMenu.log',
+NAMES = {'DovahMenu', 'DovahHub', 'Magelight', 'PrismaUI', 'Skyrim', 'DovahMenu.ini', 'DovahMenu.log', 'DovahHub-Menu.ini', 'DovahHub.log',
          'Escape', 'PageUp', 'Enter', 'Esc', 'Ctrl', 'Alt', 'Shift', 'Back', 'Start', 'R3', 'A', 'B', 'Y'}
 
 # Words that are the usual word in that language as well as in English (each checked by hand). HUD is
@@ -172,7 +173,7 @@ def bypass_findings():
                         found.append(f'hub.js:{number} key "{literal}" not in en.json')
 
     # Native code: literal labels in the settings JSON, and every catalogue key it uses.
-    sources = {p: p.read_text(encoding='utf-8') for p in (root / 'src').rglob('*.cpp')}
+    sources = {p: p.read_text(encoding='utf-8') for p in (root / 'src/features/menu').rglob('*.cpp')}
     for path, text in sources.items():
         where = path.relative_to(root).as_posix()
         for match in re.finditer(r'\{\s*"(label|note|error|text|message|description)"\s*,\s*"([^"]*)"\s*\}', text):

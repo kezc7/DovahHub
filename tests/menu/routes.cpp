@@ -1,6 +1,6 @@
 // DMN-57: direct routes from JSON files. The built-in routes stay as they are with no file; a file's route takes the
 // place of the built-in one with its id, later files win, and a route that breaks a rule is left out with a reason.
-#include "core/Catalog.h"
+#include "features/menu/core/Catalog.h"
 
 #include <cstdio>
 #include <fstream>

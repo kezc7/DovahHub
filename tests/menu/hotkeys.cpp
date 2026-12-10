@@ -1,5 +1,5 @@
-// DMN-35: reading other mods' MCM Helper hotkeys (tests/fixtures/Data/MCM).
-#include "core/Hotkeys.h"
+// DMN-35: reading other mods' MCM Helper hotkeys (tests/menu/fixtures/Data/MCM).
+#include "features/menu/core/Hotkeys.h"
 
 #include <cstdio>
 #include <string>
@@ -55,7 +55,7 @@ int RunHotkeyTests()
           "Esc, the wheel, controller buttons and codes that aren't keys can't, each with its reason");
 
     // ---- the fixture mods ----
-    const auto data = std::filesystem::path("tests") / "fixtures" / "Data";
+    const auto data = std::filesystem::path("tests") / "menu" / "fixtures" / "Data";
     std::vector<std::string> skipped;
     auto keys = HK::Scan(data, "ENGLISH", &skipped);
     std::string order;

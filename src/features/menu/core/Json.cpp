@@ -1,4 +1,4 @@
-#include "core/Json.h"
+#include "features/menu/core/Json.h"
 
 #include <cmath>
 #include <cstdio>
@@ -286,6 +286,38 @@ namespace DovahMenu::Core
             }
         };
 
+        // DHUB-214 (DovahHub's DHUB-140 rule): the length of the well-formed UTF-8 sequence at a_at, or 0 when the byte
+        // there doesn't start one (a cp1252 or cp1251 name from a plugin), so the writer puts U+FFFD in its place.
+        std::size_t Utf8Length(const std::string& a_in, std::size_t a_at)
+        {
+            const auto byte = [&](std::size_t k) { return static_cast<unsigned char>(a_in[a_at + k]); };
+            const unsigned char c = byte(0);
+            std::size_t length = 0;
+            unsigned char low = 0x80, high = 0xBF;  // the second byte's range
+            if (c >= 0xC2 && c <= 0xDF) {
+                length = 2;
+            } else if (c >= 0xE0 && c <= 0xEF) {
+                length = 3;
+                low = c == 0xE0 ? 0xA0 : 0x80;   // no overlong forms
+                high = c == 0xED ? 0x9F : 0xBF;  // no surrogates
+            } else if (c >= 0xF0 && c <= 0xF4) {
+                length = 4;
+                low = c == 0xF0 ? 0x90 : 0x80;
+                high = c == 0xF4 ? 0x8F : 0xBF;  // nothing past U+10FFFF
+            } else {
+                return 0;
+            }
+            if (a_at + length > a_in.size() || byte(1) < low || byte(1) > high) {
+                return 0;
+            }
+            for (std::size_t k = 2; k < length; ++k) {
+                if (byte(k) < 0x80 || byte(k) > 0xBF) {
+                    return 0;
+                }
+            }
+            return length;
+        }
+
         void escapeString(std::string& a_out, const std::string& a_in)
         {
             a_out.push_back('"');
@@ -309,8 +341,13 @@ namespace DovahMenu::Core
                                (static_cast<unsigned char>(a_in[i + 2]) == 0xA8 || static_cast<unsigned char>(a_in[i + 2]) == 0xA9)) {
                         a_out += static_cast<unsigned char>(a_in[i + 2]) == 0xA8 ? "\\u2028" : "\\u2029";
                         i += 2;
-                    } else {
+                    } else if (c < 0x80) {
                         a_out.push_back(static_cast<char>(c));
+                    } else if (const auto length = Utf8Length(a_in, i); length) {
+                        a_out.append(a_in, i, length);
+                        i += length - 1;
+                    } else {
+                        a_out += "\\ufffd";  // a byte that isn't UTF-8
                     }
                 }
             }

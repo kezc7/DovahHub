@@ -1,7 +1,7 @@
-#include "core/Hotkeys.h"
+#include "features/menu/core/Hotkeys.h"
 
-#include "core/Catalog.h"
-#include "core/Ini.h"
+#include "features/menu/core/Catalog.h"
+#include "features/menu/core/Ini.h"
 
 #include <algorithm>
 #include <cctype>
@@ -149,8 +149,9 @@ namespace DovahMenu::Core::Hotkeys
         std::optional<long long> ToKeyInteger(double a_value)
         {
             // The upper bound is exclusive because double rounds LLONG_MAX up to 2^63.
-            constexpr auto min = static_cast<double>(std::numeric_limits<long long>::min());
-            if (!std::isfinite(a_value) || a_value < min || a_value >= -min) {
+            // DHUB-214: parenthesised, and not called min: DovahHub's precompiled header has windows.h's min macro
+            constexpr auto lowest = static_cast<double>((std::numeric_limits<long long>::min)());
+            if (!std::isfinite(a_value) || a_value < lowest || a_value >= -lowest) {
                 return std::nullopt;
             }
             return static_cast<long long>(a_value);
@@ -481,7 +482,7 @@ namespace DovahMenu::Core::Hotkeys
             hotkey.label = label;
             hotkey.code = chord->key;
             hotkey.modifiers = chord->modifiers;
-            hotkey.from = "DovahMenu.ini";
+            hotkey.from = "DovahHub-Menu.ini";
             hotkey.custom = true;
             out.push_back(std::move(hotkey));
         }
@@ -530,7 +531,7 @@ namespace DovahMenu::Core::Hotkeys
             o["label"] = hotkey.label;
             o["key"] = KeyText(hotkey);
             if (hotkey.custom) {
-                o["custom"] = true;  // DMN-61: the page notes "from DovahMenu.ini" on its group
+                o["custom"] = true;  // DMN-61: the page notes "from DovahHub-Menu.ini" on its group
             }
             if (a_hidden.contains(ToLower(hotkey.id))) {
                 o["hidden"] = true;

@@ -5,7 +5,7 @@
   "close": "Chiudi",
   "empty": "Ancora nessuna mod da aprire.",
   "error.launch": "Il menu di questa mod non si è aperto. Controlla il suo tasto e riprova.",
-  "error.notOpened": "{name} non si è aperto; vedi DovahMenu.log.",
+  "error.notOpened": "{name} non si è aperto; vedi DovahHub.log.",
   "settings.hotkey": "Tasto per aprire DovahMenu",
   "settings.keyNote": "Le modifiche si applicano subito. Escape e PageUp sono riservati.",
   "settings.controller": "Scorciatoia di apertura del controller",
@@ -14,7 +14,7 @@
   "error.key": "Tasto sconosciuto o riservato. Scegline un altro.",
   "error.value": "Impostazione non valida. Il valore precedente è stato mantenuto.",
   "error.bind": "L'host ha rifiutato il tasto. L'assegnazione precedente viene ripristinata se possibile.",
-  "error.write": "Impossibile salvare. Controlla i permessi di DovahMenu.ini.",
+  "error.write": "Impossibile salvare. Controlla i permessi di DovahHub-Menu.ini.",
   "error.rollback": "Impossibile ripristinare il vecchio tasto. Riavvia il gioco prima di modificarlo ancora.",
   "notice.notOpened": "{name} non si è aperto.",
   "hotkeys": "Tasti rapidi",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name} (DovahMenu preme questo tasto per aprirlo)",
   "pin": "Fissa",
   "unpin": "Sblocca",
+  "modSettings": "Impostazioni",
   "pinned": "Fissati",
   "mods": "Mod",
   "error.pinsFull": "Sblocca prima un elemento: al massimo 6.",
@@ -37,6 +38,6 @@
   "overview.below": "{count} tasti rapidi più in basso",
   "overview.jump": "Salta",
   "more.below": "Altro",
-  "custom.from": "da DovahMenu.ini",
+  "custom.from": "da DovahHub-Menu.ini",
   "error.hotkey": "Il tasto non è stato premuto. Riprova quando non c'è nient'altro aperto."
 }

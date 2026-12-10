@@ -1,5 +1,5 @@
 // DMN-30: did the mod's menu open? The comparison of the menus before and after a launch, and the watch.
-#include "core/OpenCheck.h"
+#include "features/menu/core/OpenCheck.h"
 
 #include <cstdio>
 

@@ -1,9 +1,9 @@
-#include "core/Catalog.h"
-#include "core/File.h"
-#include "core/Ini.h"
-#include "core/Locale.h"
-#include "core/Relay.h"
-#include "core/Transaction.h"
+#include "features/menu/core/Catalog.h"
+#include "features/menu/core/File.h"
+#include "features/menu/core/Ini.h"
+#include "features/menu/core/Locale.h"
+#include "features/menu/core/Relay.h"
+#include "features/menu/core/Transaction.h"
 #include <cstdio>
 #include <fstream>
 #include <set>
@@ -334,7 +334,7 @@ int RunRegressionTests()
 
         skipped.clear();
         std::vector<std::string> scanLog;
-        ScanPrisma(std::filesystem::path("tests") / "fixtures" / "Data" / "PrismaUI" / "views", &scanLog, &skipped);
+        ScanPrisma(std::filesystem::path("tests") / "menu" / "fixtures" / "Data" / "PrismaUI" / "views", &scanLog, &skipped);
         check(skipped.size() == 1 && skipped[0] == "PrismaUI view Secret: its dovahmenu.json says hidden",
               "a folder its own dovahmenu.json hides is named too");
     }

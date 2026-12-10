@@ -116,8 +116,9 @@ for (const { f, s } of all) {
     let body = s.slice(j, close(s, j, '{', '}'));
     // Calls made from a timer are fine: strip After(...) and std::thread(...) before looking.
     for (let a; (a = body.search(/GameThread::After\(|std::thread\(/)) >= 0;) body = body.slice(0, a) + body.slice(close(body, body.indexOf('(', a), '(', ')') + 1);
-    // Not a member of something else (messaging->Dispatch is SKSE's).
-    if (new RegExp('(?<![.>\\w])' + fn.name + '\\(').test(body)) selfQueued.push(f + ' ' + fn.name);
+    // Not a member of something else (messaging->Dispatch is SKSE's), nor another namespace's function of the same name
+    // (DHUB-214: the list's API Open queues Hub::Open).
+    if (new RegExp('(?<![.>\\w:])' + fn.name + '\\(').test(body)) selfQueued.push(f + ' ' + fn.name);
   }
 }
 assert.deepEqual(selfQueued, [], 'tasks that queue themselves again in the same pass');

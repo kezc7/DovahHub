@@ -1,11 +1,11 @@
 #pragma once
 // The mods DovahMenu can open: the ones plugins registered through DovahMenu_API.h, Magelight mods with a
 // manifest.json, PrismaUI or Magelight folders that ship a dovahmenu.json with a key or have a [RelayKeys]
-// line in DovahMenu.ini, and folders of a mod with a built-in direct route (KnownRoutes). Nothing else is
+// line in DovahHub-Menu.ini, and folders of a mod with a built-in direct route (KnownRoutes). Nothing else is
 // listed; Merge says why for every folder it leaves out.
 
-#include "core/Json.h"
-#include "core/Keys.h"
+#include "features/menu/core/Json.h"
+#include "features/menu/core/Keys.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -139,7 +139,7 @@ namespace DovahMenu::Core
 
     struct MergeOptions
     {
-        std::map<std::string, Keys::Chord> relayKeys;      // lower-case id -> the key to press (DovahMenu.ini)
+        std::map<std::string, Keys::Chord> relayKeys;      // lower-case id -> the key to press (DovahHub-Menu.ini)
         std::string selfId = "DovahMenu";                  // never listed
         std::uint32_t hubKey = 0;                          // the hub's own key (a scancode)
         // DMN-33: lower-case ids of the KnownRoutes whose plugin is loaded (the plugin checks at each Rebuild).

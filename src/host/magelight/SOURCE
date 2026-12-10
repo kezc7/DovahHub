@@ -1,0 +1,5 @@
+# Where the files in this folder come from (DHUB-214, merge cut 2; the player approved the fetch, Q12).
+# MagelightUI_API.h   Severause/MagelightUI, tag v1.11.0 (tag object 5e3a25674e51e6c0301295d946dfec45dd29a1cb), file api/MagelightUI_API.h,
+#                     unchanged: SHA-256 b7668dd81c2bab3ef0cfdf278cdc15d66e2ef595524c1e3a096d6b74e57c77c8 (as published, LF line ends).
+#                     tests/magelight-header-source.cjs checks it.
+# LICENSE             the same repository's MIT licence, unchanged.

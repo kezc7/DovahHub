@@ -1,10 +1,11 @@
 #include "Registry.h"
+#include "Feature.h"
 
 #include "GameThread.h"
 #include "Hub.h"
 #include "Settings.h"
-#include "core/Keys.h"
-#include "plugin.h"
+#include "features/menu/core/Keys.h"
+#include "MenuVersion.h"
 
 namespace DovahMenu::Registry
 {
@@ -232,8 +233,13 @@ namespace DovahMenu::Registry
     }
 }
 
-extern "C" DLLEXPORT const void* DovahMenu_RequestApi(std::uint32_t a_version)
+// DHUB-214: exported from DovahHub.dll. Once FeatureHost has decided (kPostLoad), it answers nullptr while the list is off
+// this session, so other mods see "DovahMenu not installed", as they did without DovahMenu.dll.
+extern "C" __declspec(dllexport) const void* DovahMenu_RequestApi(std::uint32_t a_version)
 {
+    if (DovahMenu::Feature::Decided() && !DovahMenu::Feature::On()) {
+        return nullptr;
+    }
     if (a_version == DOVAHMENU_API::kApiVersion1) {
         return DovahMenu::Registry::Api1();
     }

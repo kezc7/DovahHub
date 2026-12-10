@@ -5,7 +5,7 @@
   "close": "Kapat",
   "empty": "Henüz açılacak mod yok.",
   "error.launch": "Bu modun menüsü açılmadı. Tuşunu kontrol edip yeniden deneyin.",
-  "error.notOpened": "{name} açılmadı; DovahMenu.log dosyasına bakın.",
+  "error.notOpened": "{name} açılmadı; DovahHub.log dosyasına bakın.",
   "settings.hotkey": "DovahMenu açma tuşu",
   "settings.keyNote": "Değişiklikler hemen uygulanır. Escape ve PageUp ayrılmıştır.",
   "settings.controller": "Kumanda açma kısayolu",
@@ -14,7 +14,7 @@
   "error.key": "Bu tuş bilinmiyor veya ayrılmış. Başka bir tuş seçin.",
   "error.value": "Geçersiz ayar. Önceki değer korundu.",
   "error.bind": "Arayüz bu tuşu reddetti. Mümkünse önceki atama geri yüklenir.",
-  "error.write": "Ayarlar kaydedilemedi. DovahMenu.ini izinlerini kontrol edin.",
+  "error.write": "Ayarlar kaydedilemedi. DovahHub-Menu.ini izinlerini kontrol edin.",
   "error.rollback": "Eski tuş geri yüklenemedi. Yeniden değiştirmeden önce oyunu yeniden başlatın.",
   "notice.notOpened": "{name} açılmadı.",
   "hotkeys": "Kısayol tuşları",
@@ -29,6 +29,7 @@
   "hotkeys.sharedRelay": "{name} (DovahMenu onu açmak için bu tuşa basar)",
   "pin": "Sabitle",
   "unpin": "Sabitlemeyi kaldır",
+  "modSettings": "Ayarlar",
   "pinned": "Sabitlenenler",
   "mods": "Modlar",
   "error.pinsFull": "Önce birinin sabitlemesini kaldırın: en fazla 6.",
@@ -37,6 +38,6 @@
   "overview.below": "{count} kısayol aşağıda",
   "overview.jump": "Atla",
   "more.below": "Daha fazla",
-  "custom.from": "DovahMenu.ini dosyasından",
+  "custom.from": "DovahHub-Menu.ini dosyasından",
   "error.hotkey": "Tuşa basılmadı. Başka hiçbir şey açık değilken yeniden deneyin."
 }

@@ -1,8 +1,7 @@
 #pragma once
 // Game work runs on the game's main thread: the thread the game's frame update runs on. Neither of SKSE's
 // task queues can be trusted to get there (in some load orders AddTask and AddUITask both run on worker
-// threads), so this wraps the Dovah suite's shared pump, third_party/dovahhub/DovahGameThread.h: DovahHub's
-// pump when DovahHub 0.97.4+ is installed, otherwise its own hook on the main loop's call to Main::Update.
+// threads), so this wraps the Dovah suite's shared pump, DovahHub's own (src/api/DovahGameThread.h, DHUB-214).
 // Places that expect to be on the game thread already call Check, which logs once per place when not.
 
 #include <functional>

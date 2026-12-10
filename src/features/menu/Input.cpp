@@ -4,10 +4,10 @@
 #include "Launcher.h"
 #include "SelfTest.h"
 #include "Settings.h"
-#include "core/HookSite.h"
-#include "core/Pacer.h"
-#include "core/PadGate.h"
-#include "core/Relay.h"
+#include "features/menu/core/HookSite.h"
+#include "features/menu/core/Pacer.h"
+#include "features/menu/core/PadGate.h"
+#include "features/menu/core/Relay.h"
 #include <Windows.h>
 #include <Xinput.h>
 #include <algorithm>
@@ -480,8 +480,15 @@ namespace DovahMenu::Input
             } else {
                 g_innerTarget = 0;  // straight into the game
             }
-            SKSE::AllocTrampoline(32);
-            g_dispatch = SKSE::GetTrampoline().write_call<5>(call, DispatchInput);
+            // DHUB-214: a trampoline of its own from SKSE's branch pool. SKSE::GetTrampoline() is DovahHub's, shared with
+            // its lock tracer (FreezeProbes.cpp); allocating it again would replace that one's buffer.
+            static auto* trampoline = new SKSE::Trampoline("DovahHub menu input");
+            if (const auto* pool = SKSE::GetTrampolineInterface(); void* memory = pool ? pool->AllocateFromBranchPool(32) : nullptr) {
+                trampoline->set_trampoline(memory, 32);
+            } else {
+                trampoline->create(32);
+            }
+            g_dispatch = trampoline->write_call<5>(call, DispatchInput);
             g_callSite = call;
             g_ourTarget = Core::Hook::CallTarget(call, bytes);  // the bytes now hold DovahMenu's own call
             g_controllerAvailable = true;

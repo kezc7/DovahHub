@@ -1,14 +1,14 @@
 #include "GameThread.h"
 #include <Windows.h>
 
-// The suite's shared pump, copied unchanged from DovahHub (src/api/DovahGameThread.h).
-#include "dovahhub/DovahGameThread.h"
+// DHUB-214: DovahHub's own pump (src/api/DovahGameThread.h), installed by DovahHub.
+#include "api/DovahGameThread.h"
 
 namespace DovahMenu::GameThread
 {
     void Install()
     {
-        DovahGameThread::Install("DovahMenu");
+        // DHUB-214: inside DovahHub there is one pump, DovahHub's, installed at its own load; nothing to install here
     }
 
     bool On()

@@ -1070,18 +1070,18 @@
         });
     }
 
-    // DHUB-213: Settings > Features: a built-in feature's switch, {name: "damage" | "damageNumbers", on}. Saved to DovahHub.ini
+    // DHUB-213: Settings > Features: a built-in feature's switch, {name: "damage" | "damageNumbers" | "menu" (DHUB-214), on}. Saved to DovahHub.ini
     // [Features]; it applies at the next start (FeatureHost.h), and the page says so.
     void OnWebSetFeature(const char* a_payload)
     {
         const auto name = ExtractJsonStringField(a_payload, "name");
         const bool on = ExtractJsonBoolField(a_payload, "on", true);
-        if (name != "damage" && name != "damageNumbers") {
+        if (name != "damage" && name != "damageNumbers" && name != "menu") {
             logger::warn("DovahHub: Settings > Features: no feature called {}", name);
             return;
         }
         DovahHub::GameThread::Defer([name, on]() {
-            bool& value = name == "damage" ? g_settings.features.damage : g_settings.features.damageNumbers;
+            bool& value = name == "damage" ? g_settings.features.damage : name == "menu" ? g_settings.features.menu : g_settings.features.damageNumbers;
             const bool before = value;
             value = on;
             const bool saved = SaveSettings();

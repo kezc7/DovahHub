@@ -1,6 +1,6 @@
 // DMN-29: the self-test's step list, its verdict on one mod's launch, and its lines in the shared format.
-#include "core/Json.h"
-#include "core/SelfTest.h"
+#include "features/menu/core/Json.h"
+#include "features/menu/core/SelfTest.h"
 
 #include <cstdio>
 #include <string>

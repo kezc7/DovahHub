@@ -12,6 +12,8 @@
   const catalogues = window.DovahMenuLocales || { en: {} };
   let entries = [], hotkeys = [], pinned = [], hiddenMods = new Set(), locale = 'en', selected = 0, message = '', messageValues = null;
   let showHidden = false, showHiddenMods = false;
+  // DHUB-214: the mods whose settings DovahHub's Mods tab reads (lower-case entry ids): their rows get "Settings"
+  let settingsFor = new Set();
   let action = null;  // the focused button of the selected row (an index into its actions), or null for the row itself
 
   const t = (key, values) => {
@@ -69,9 +71,11 @@
     return list;
   }
   const current = () => items()[selected];
-  // The buttons a row has, in Right order: Pin (Unpin on a pinned row), then Hide (Unhide on a hidden one).
+  // The buttons a row has, in Right order: Settings (DHUB-214, a mod DovahHub's Mods tab has settings for), Pin (Unpin
+  // on a pinned row), then Hide (Unhide on a hidden one).
   const actionsOf = item => !item || (item.kind !== 'mod' && item.kind !== 'key') ? [] :
-    [item.pinned ? 'unpin' : 'pin', item.hidden ? 'unhide' : 'hide'];
+    (item.kind === 'mod' && settingsFor.has(lower(item.entry.id)) ? ['modSettings'] : [])
+      .concat([item.pinned ? 'unpin' : 'pin', item.hidden ? 'unhide' : 'hide']);
 
   function setPad(pad) {
     document.documentElement.dataset.meridianInput = pad ? 'gamepad' : 'keyboard';  // the kit's ring follows it
@@ -182,7 +186,7 @@
             group = item.key.mod;
             const name = el('div', 'group', group);
             name.setAttribute('role', 'presentation');
-            // DMN-61: a group the player wrote in DovahMenu.ini says so.
+            // DMN-61: a group the player wrote in DovahHub-Menu.ini says so.
             if (hotkeys.some(k => k.mod === group && k.custom)) name.append(el('span', 'from', t('custom.from')));
             list.append(name);
           }
@@ -265,7 +269,9 @@
     const item = current();
     const name = actionsOf(item)[action];
     if (!name) return;
-    if (name === 'pin' || name === 'unpin') {
+    if (name === 'modSettings') {
+      send('dovahmenu_settings', item.entry.id);
+    } else if (name === 'pin' || name === 'unpin') {
       send('dovahmenu_pin', pinKey(item) + '\n' + (name === 'pin' ? '1' : '0'));
     } else if (item.kind === 'mod') {
       send('dovahmenu_hidemod', item.entry.id + '\n' + (name === 'hide' ? '1' : '0'));
@@ -363,6 +369,7 @@
       if (Array.isArray(next.entries)) entries = next.entries.filter(e => e && e.id);
       if (Array.isArray(next.hotkeys)) hotkeys = next.hotkeys.filter(k => k && k.id && k.key);
       if (Array.isArray(next.pinned)) pinned = next.pinned.filter(k => typeof k === 'string').map(lower);
+      if (Array.isArray(next.settings)) settingsFor = new Set(next.settings.filter(s => s && typeof s.id === 'string').map(s => lower(s.id)));
       if (Array.isArray(next.hiddenMods)) hiddenMods = new Set(next.hiddenMods.filter(k => typeof k === 'string').map(lower));
       if (typeof next.locale === 'string') locale = catalogues[next.locale] ? next.locale : 'en';
       if (typeof next.pad === 'boolean') setPad(next.pad);

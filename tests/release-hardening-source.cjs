@@ -18,14 +18,21 @@ const sources = [];
   }
 })('src');
 let replaced = 0;
+let menuDumps = 0;
 for (const file of sources) {
   const text = read(file);
   for (const match of text.matchAll(/\.dump\(([^)]*)\)/g)) {
+    // DHUB-214: the list of mod menus writes JSON with its own small writer (src/features/menu/core/Json.cpp), which never
+    // throws and puts U+FFFD for a byte that isn't UTF-8 (checked below and in tests/menu/main.cpp)
+    if (file.split(path.sep).join('/').startsWith('src/features/menu/') && match[1] === '') { menuDumps += 1; continue; }
     assert(/error_handler_t::replace/.test(match[1]), file + ': dump(' + match[1] + ') replaces bytes that aren\'t UTF-8');
     replaced += 1;
   }
 }
 assert(replaced >= 50, 'the dumps were found (' + replaced + ')');
+const menuJson = read('src/features/menu/core/Json.cpp');
+assert(menuDumps > 0 && /a_out \+= "\\\\ufffd";/.test(menuJson) && !/throw\b/.test(menuJson.slice(menuJson.indexOf('void Json::dumpTo'))),
+  'the list\'s JSON writer puts U+FFFD for a byte that isn\'t UTF-8 and never throws');
 
 const magelight = read('src/host/MagelightView.cpp');
 assert(/void RunOnGameThread\(void\* a_user\)\s*\{[^}]*try \{\s*call->callback\(call->argument\.c_str\(\)\);\s*\} catch \(const std::exception& e\)/.test(magelight), 'Magelight: a page call is caught');

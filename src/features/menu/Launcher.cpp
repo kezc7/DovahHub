@@ -4,7 +4,7 @@
 #include "Papyrus.h"
 #include "Registry.h"
 #include "Settings.h"
-#include "core/Hotkeys.h"
+#include "features/menu/core/Hotkeys.h"
 #include <chrono>
 #include <optional>
 #include <string>
@@ -58,7 +58,7 @@ namespace DovahMenu::Launcher
             r->waiting.clear();
             r->recheckAt.reset();
             if (r->entry.relay.empty()) {
-                // DMN-36: a direct route says the screen didn't open, and DovahMenu.log has why.
+                // DMN-36: a direct route says the screen didn't open, and DovahHub.log has why.
                 Finish(r, false, r->entry.method == OpenMethod::PapyrusRoute ? "error.notOpened" : "error.launch");
                 return;
             }

@@ -1,8 +1,8 @@
 // DMN-59, DMN-60, DMN-61: the player's own list in DovahMenu.ini. [Pinned] keeps pin order and a cap; [HiddenMods]
 // reads like [HiddenHotkeys]; [CustomHotkeys] lines become hotkeys, with chords kept apart from plain keys.
-#include "core/Hotkeys.h"
-#include "core/Ini.h"
-#include "core/Lists.h"
+#include "features/menu/core/Hotkeys.h"
+#include "features/menu/core/Ini.h"
+#include "features/menu/core/Lists.h"
 
 #include <cstdio>
 

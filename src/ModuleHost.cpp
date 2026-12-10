@@ -8,6 +8,7 @@
 #include "SelfTestHost.h"
 #include "UiText.h"
 #include "api/DovahMenu_API.h"
+#include "features/menu/Feature.h"
 #include "FeatureHost.h"
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
@@ -930,6 +931,14 @@ namespace DovahHub::ModuleHost
                 if (registered) row["version"] = registered->version;
                 row["state"] = "builtin";
                 row["status"] = DovahHub::FeatureHost::DamageRunning() ? "Built in" : "Built in, turned off";
+                return row;
+            }
+            // DHUB-214: so is DovahMenu (the list of mod menus), unless the old DovahMenu.dll is still what's loaded.
+            if (!module && std::string_view(a_mod.name) == "DovahMenu") {
+                row["dll"] = "DovahHub.dll";
+                row["version"] = DOVAHMENU_VERSION_STRING;
+                row["state"] = "builtin";
+                row["status"] = DovahMenu::Feature::Started() ? "Built in" : "Built in, turned off";
                 return row;
             }
             if (!module && !registered) {

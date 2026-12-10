@@ -1,11 +1,11 @@
 #include "Settings.h"
 
-#include "core/Ini.h"
-#include "core/Keys.h"
-#include "core/Lists.h"
-#include "core/File.h"
-#include "core/Locale.h"
-#include "core/Transaction.h"
+#include "features/menu/core/Ini.h"
+#include "features/menu/core/Keys.h"
+#include "features/menu/core/Lists.h"
+#include "features/menu/core/File.h"
+#include "features/menu/core/Locale.h"
+#include "features/menu/core/Transaction.h"
 #include "GameThread.h"
 #include "Hub.h"
 #include "HubLink.h"
@@ -65,9 +65,18 @@ namespace DovahMenu::Settings
             "; this back to false. It opens every mod in the list in turn: use a save you can throw away.\r\n"
             "SelfTest=false\r\n";
 
+        // DHUB-214: DovahHub-Menu.ini beside DovahHub.ini (FeatureHost copies DovahMenu.ini there once and sets it here)
+        std::filesystem::path g_iniPath;
+
         std::filesystem::path IniPath()
         {
-            return DataPath() / L"SKSE" / L"Plugins" / L"DovahMenu.ini";
+            return g_iniPath.empty() ? DataPath() / L"SKSE" / L"Plugins" / L"DovahHub-Menu.ini" : g_iniPath;
+        }
+
+        // The list's locales, beside its page in DovahHub's views (web/menu)
+        std::filesystem::path Locales()
+        {
+            return DataPath() / L"PrismaUI" / L"views" / L"DovahHub" / L"menu" / L"locales";
         }
 
         std::string ReadFile(const std::filesystem::path& a_path)
@@ -104,7 +113,7 @@ namespace DovahMenu::Settings
 
         void LoadCatalogue(const std::string& a_locale)
         {
-            const auto locales = DataPath() / L"Magelight" / L"DovahMenu" / L"locales";
+            const auto locales = Locales();
             g_english = Json::Parse(kDovahMenuEnglish).value_or(Json{});
             if (const auto english = Json::Parse(ReadFile(locales / "en.json")); english && english->isObject()) {
                 for (const auto& [key, value] : english->asObject()) {
@@ -116,7 +125,7 @@ namespace DovahMenu::Settings
             g_selected = Json::Parse(ReadFile(locales / (a_locale + ".json"))).value_or(Json{});
         }
 
-        // Rewrite one line of DovahMenu.ini, keeping the rest of the file.
+        // Rewrite one line of DovahHub-Menu.ini, keeping the rest of the file.
         bool WriteValue(std::string_view a_section, std::string_view a_key, std::string_view a_value)
         {
             const auto path = IniPath();
@@ -140,6 +149,11 @@ namespace DovahMenu::Settings
         wchar_t exe[MAX_PATH]{};
         GetModuleFileNameW(nullptr, exe, MAX_PATH);
         return std::filesystem::path(exe).parent_path();
+    }
+
+    void SetIniPath(std::filesystem::path a_path)
+    {
+        g_iniPath = std::move(a_path);
     }
 
     std::filesystem::path DataPath()
@@ -248,7 +262,7 @@ namespace DovahMenu::Settings
     std::string GameText(std::string_view a_key)
     {
         // Loaded once: the game's language doesn't change while it runs.
-        static const Json catalogue = Json::Parse(ReadFile(DataPath() / L"Magelight" / L"DovahMenu" / L"locales" / (GameLocale() + ".json"))).value_or(Json{});
+        static const Json catalogue = Json::Parse(ReadFile(Locales() / (GameLocale() + ".json"))).value_or(Json{});
         return DovahMenu::Core::Locale::Text(g_english, catalogue, a_key);
     }
 

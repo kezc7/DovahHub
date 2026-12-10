@@ -5,8 +5,8 @@
 //   SELFTEST DovahMenu DONE pass=N fail=N skip=N ms=N
 // The plugin (src/plugin/SelfTest.cpp) drives the game and feeds what it saw into these.
 
-#include "core/Catalog.h"
-#include "core/OpenCheck.h"
+#include "features/menu/core/Catalog.h"
+#include "features/menu/core/OpenCheck.h"
 
 #include <cstddef>
 #include <cstdint>

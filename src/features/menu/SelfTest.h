@@ -1,9 +1,9 @@
 #pragma once
 // DMN-29: the in-game self-test. It opens DovahMenu, opens each listed mod from it in turn and closes it
 // again, closes DovahMenu, and checks the controller combo holds nothing. Each step is one line in
-// DovahMenu.log (SELFTEST DovahMenu <step> PASS|FAIL|SKIP <detail>, then a DONE line), and goes to DovahHub
+// DovahHub.log (SELFTEST DovahMenu <step> PASS|FAIL|SKIP <detail>, then a DONE line), and goes to DovahHub
 // too when DovahHub's Diagnostics started the run. It starts only when asked: [Debug] SelfTest=true in
-// DovahMenu.ini (once, after the next load), or DovahHub 0.98.0's Run self-test.
+// DovahHub-Menu.ini (once, after the next load), or DovahHub 0.98.0's Run self-test.
 
 #include <string>
 
