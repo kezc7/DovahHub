@@ -21,6 +21,9 @@ Built for Skyrim AE 1.6.1170.
   journey log.
 - **Loot**, **Bestiary** and **Library**: what you've picked up this session, what you've
   killed, and every book you've read.
+- **Damage** (on Journey): the numbers over the people you fight, and a record of your fights, your
+  records, your followers', your foes and your weapons. This was DovahDamage; it's built in now, and
+  Settings > Features turns it off, or just its numbers.
 
 Optional modules add Inventory, Magic, Map, Quests, Skills and crafting-station screens. Each one
 drops a marker file into `PrismaUI/views/DovahHub/modules/`; without it the game's own menu is
@@ -62,6 +65,10 @@ DovahHub.esp
 SKSE\Plugins\DovahHub.dll (and its .pdb, licence and notices)
 PrismaUI\views\DovahHub\...
 ```
+
+**Coming from DovahDamage:** untick (or remove) the old DovahDamage mod in your mod manager. DovahHub
+copies your DovahDamage.ini once and reads your saves' fight history on their first load. While the old
+DovahDamage.dll is still installed, DovahHub leaves Damage off and says so once.
 
 To uninstall, remove the mod and make a new save. DovahHub keeps its own records in the SKSE co-save,
 which the game ignores without it.
