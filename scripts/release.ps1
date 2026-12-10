@@ -220,6 +220,17 @@ try {
             }
         }
         "Source tests: $($sourceTests.Count) of $($sourceTests.Count) passed"
+        # DHUB-213 (merge cut 1): the Damage feature's own source gates, as DovahDamage's release ran them: the game-thread
+        # rule and its overlay render path (and the proof the guard catches a planted breach), its ten languages and the
+        # fonts that draw them, and the suite theme on its tab.
+        foreach ($gate in @('check_threads.py', 'test_render_guard.py', 'check_translations.py', 'check_theme.py')) {
+            $output = & python -I -X utf8 (Join-Path $root "tools\damage\$gate") 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $output | ForEach-Object { "$_" }
+                throw "the Damage feature's $gate failed ($LASTEXITCODE)"
+            }
+            $output | Select-Object -Last 1 | ForEach-Object { "Damage $($gate): $_" }
+        }
         $browserChecks = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*-browser-check.js' -File | Sort-Object Name)
         foreach ($check in $browserChecks) {
             # Built up, never returned from an if: PowerShell unrolls a one-item array to a string, and splatting a string

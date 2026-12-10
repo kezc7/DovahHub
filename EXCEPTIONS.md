@@ -2,6 +2,8 @@
 
 DovahHub is licensed under the GNU General Public License, version 3 or (at your option) any later version (see LICENSE), with the following additional permissions under section 7 of that licence. They are the same exceptions CommonLibSSE-NG, which this plugin is built with, grants for its own code.
 
+They cover the whole of DovahHub, including the code that came from DovahDamage (its Damage feature, built in since 0.99.36), which has the same author.
+
 This Program is intended to be used with and modify existing code (the "Modded Code") and to build a robust modding community with open source principles. The purpose of this exception is to address issues when an open source modding community interacts with potentially proprietary code. In addition, the modding community often uses libraries (the "Modding Libraries") under licenses that may be incompatible with the GPL ("Modding Library Licenses").
 
 ===

@@ -31,13 +31,16 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+# DHUB-213: in DovahHub the feature is src/features/damage and its page web/modules/damage; the manifest keeps
+# DovahDamage's own paths for the page fonts (tools/damage/check_translations.py maps them)
+REPO = Path(__file__).resolve().parent.parent.parent
+ROOT = REPO / 'src' / 'features' / 'damage'
 LOCALES = ROOT / 'locales'
 OVERLAY = ROOT / 'scaleform' / 'fonts'
 SWFML = ROOT / 'scaleform' / 'movie' / 'DovahDamage.swfml'
-PAGE = ROOT / 'Data' / 'PrismaUI' / 'views' / 'DovahHub' / 'modules' / 'damage' / 'fonts'
+PAGE = REPO / 'web' / 'modules' / 'damage' / 'fonts'
 CJK_SOURCES = Path(os.environ.get('DOVAH_CJK_FONTS', r'K:\Development\_fonts\NotoSansCJK-2.004'))
-LATIN_SOURCE = Path(os.environ.get('DOVAH_LATIN_FONT', str(ROOT / 'Data' / 'PrismaUI' / 'views' / 'DovahHub' / 'modules' / 'damage' / 'theme' / 'fonts' / 'BarlowCondensed-SemiBold.ttf')))
+LATIN_SOURCE = Path(os.environ.get('DOVAH_LATIN_FONT', str(REPO / 'web' / 'theme' / 'fonts' / 'BarlowCondensed-SemiBold.ttf')))
 
 SOURCES = {
     'sc': (CJK_SOURCES / 'NotoSansCJKsc-Regular.otf', '2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b'),
@@ -173,12 +176,13 @@ def main() -> int:
                                   'language': code, 'characters': chars, 'sha256': hashlib.sha256(data).hexdigest()}
     planned[SWFML] = write_swfml(glyphs).encode('utf-8')
     planned[OVERLAY / 'manifest.json'] = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode('utf-8')
-    # the licences as the repository already has them: Noto's with the overlay's fonts, Barlow's in the
-    # theme kit beside its source
+    # the licences as the repository already has them: Noto's with the overlay's fonts and the page's, Barlow's
+    # with the overlay's (DHUB-213: in DovahHub it ships with the theme kit, web/theme/fonts, not beside the page)
     for licence, source in (('OFL-NotoSansCJK.txt', OVERLAY), ('OFL-BarlowCondensed.txt', LATIN_SOURCE.parent)):
         text = (source / licence).read_bytes()
         planned[OVERLAY / licence] = text
-        planned[PAGE / licence] = text
+        if licence == 'OFL-NotoSansCJK.txt':
+            planned[PAGE / licence] = text
     def same(path: Path, data: bytes) -> bool:
         if not path.is_file():
             return False
@@ -190,7 +194,7 @@ def main() -> int:
 
     changed = [path for path, data in planned.items() if not same(path, data)]
     for path in changed:
-        print(('would write ' if check else 'wrote ') + path.relative_to(ROOT).as_posix())
+        print(('would write ' if check else 'wrote ') + path.relative_to(REPO).as_posix())
         if not check:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(planned[path])

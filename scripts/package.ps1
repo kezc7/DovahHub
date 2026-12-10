@@ -88,6 +88,15 @@ foreach ($asset in @('loadouts.js', 'loadouts.css', 'ledger.js', 'ledger.css', '
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\modules\story.module') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\story.module') -Force
+# DHUB-213 (merge cut 1): the Damage feature's page (Journey > Damage; DovahDamage's own page, pages only: the suite's
+# theme it carried is DovahHub's own here), with its Noto Sans CJK subsets, and the overlay the numbers are drawn with,
+# at the path and menu name DovahDamage used (MERGE-DESIGN.md section 3).
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\damage\fonts'), (Join-Path $outputRoot 'Interface') | Out-Null
+foreach ($asset in @('index.html', 'damage.css', 'damage.js')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\modules\damage\' + $asset)) -Destination (Join-Path $outputRoot ('PrismaUI\views\DovahHub\modules\damage\' + $asset)) -Force
+}
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\modules\damage\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\damage\fonts') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\src\features\damage\scaleform\build\Interface\DovahDamage.swf') -Destination (Join-Path $outputRoot 'Interface\DovahDamage.swf') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
 # The suite's theme kit (web/theme): DovahHub's own pages load it first.

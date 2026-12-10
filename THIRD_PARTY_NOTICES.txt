@@ -5,6 +5,12 @@ DovahHub-LICENSE.txt, beside this file). It includes the code below, each under 
 in full. The fonts on DovahHub's page are under the SIL Open Font License; their licences are in
 PrismaUI/views/DovahHub/fonts/ (OFL-*.txt).
 
+The Damage feature (DovahDamage's code, built into DovahHub since 0.99.36) brings fonts of its own, also under the
+SIL Open Font License 1.1: subsets of Noto Sans CJK for its tab (PrismaUI/views/DovahHub/modules/damage/fonts/, with
+OFL-NotoSansCJK.txt beside them), and subsets of Barlow Condensed and Noto Sans CJK embedded in the overlay its numbers
+are drawn with (Interface/DovahDamage.swf), whose licences are the OFL-BarlowCondensed.txt and OFL-NotoSansCJK.txt in
+PrismaUI/views/DovahHub/fonts/.
+
 - CommonLibSSE-NG, commit 8b032fa: GPL-3.0-or-later with the Modding Exception and the GPL-3.0 Linking Exception
   (with Corresponding Source).
 - nlohmann/json: MIT.

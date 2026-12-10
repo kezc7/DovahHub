@@ -8,6 +8,7 @@ function Assert-NoWorktree {
     if (-not (Test-Path -LiteralPath $Path)) { return }
     $target = [IO.Path]::GetFullPath($Path).TrimEnd('\') + '\'
     $root = [IO.Path]::GetFullPath($Repo).TrimEnd('\') + '\'
+    $inOwn = $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)
     $lines = @(git -C $Repo worktree list --porcelain 2>$null)
     if ($LASTEXITCODE -ne 0) { throw "git worktree list failed in $Repo; nothing was deleted" }
     foreach ($line in $lines) {
@@ -17,6 +18,10 @@ function Assert-NoWorktree {
             throw "Refusing to delete ${Path}: it holds the git worktree $tree"
         }
         if ($tree -ne $root -and $target.StartsWith($tree, [StringComparison]::OrdinalIgnoreCase)) {
+            # DHUB-213: this repository may itself be a worktree nested in another one's folder (output\merge in the main
+            # checkout). A folder inside this worktree is this worktree's, so the one around it doesn't refuse it; anything
+            # holding a worktree, inside a different one or holding a .git is still refused.
+            if ($inOwn -and $root.StartsWith($tree, [StringComparison]::OrdinalIgnoreCase)) { continue }
             throw "Refusing to delete ${Path}: it is inside the git worktree $tree"
         }
     }

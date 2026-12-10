@@ -8,8 +8,11 @@ the tab's Chinese, Japanese or Korean font lacks (scaleform/fonts/manifest.json)
 scans the tab page, the DLL sources and the overlay script for user-facing text written outside
 the catalogue.
 
-    python tools/check_translations.py           findings and a count per language
-    python tools/check_translations.py --counts  the count table only
+    python tools/damage/check_translations.py           findings and a count per language
+    python tools/damage/check_translations.py --counts  the count table only
+
+DHUB-213 (merge cut 1): the feature is DovahHub's src/features/damage, its page web/modules/damage. The font
+manifest keeps DovahDamage's own paths (its hashes are checked); located() maps them into DovahHub.
 """
 from __future__ import annotations
 
@@ -18,8 +21,16 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parent.parent.parent
+ROOT = REPO / 'src' / 'features' / 'damage'
 LOCALES = ROOT / 'locales'
+PAGE = REPO / 'web' / 'modules' / 'damage'
+
+
+def located(file: str) -> Path:
+    """A path as DovahDamage's repository had it, where it is in DovahHub."""
+    page = 'Data/PrismaUI/views/DovahHub/modules/damage/'
+    return PAGE / file[len(page):] if file.startswith(page) else ROOT / file
 LANGUAGES = ['en', 'fr', 'de', 'it', 'es', 'pl', 'tr', 'zh-CN', 'ja', 'ko']
 CJK = {'zh-CN', 'ja', 'ko'}
 
@@ -74,7 +85,10 @@ CODE_NOT_SHOWN = {
     # INI sections and values, also the catalogue's keys
     'General', 'Display', 'HitMarker', 'Float', 'Arc', 'Pop', 'Fade', 'Minimal', 'Off',
     # proper names: the mod, the tab, the language names DovahHub lists in each language's own spelling
-    'DovahDamage', 'English', 'Français', 'Deutsch', 'Italiano', 'Español', 'Polski', 'Türkçe', '简体中文', '日本語', '한국어',
+    'DovahDamage', 'English',
+    # DHUB-213: the tab's and its settings' title inside DovahHub, which DovahHub's page translates with its own
+    # catalogue (web/locales, "Damage")
+    'Damage', 'Français', 'Deutsch', 'Italiano', 'Español', 'Polski', 'Türkçe', '简体中文', '日本語', '한국어',
     # older stored language names, read and written back as codes
     'simplified chinese', 'French', 'German', 'Italian', 'Spanish', 'Polish', 'Turkish', 'Chinese', 'Simplified Chinese', 'Japanese', 'Korean',
     # the date as it is stored in the save
@@ -233,7 +247,7 @@ def check_page_fonts(findings: list[str]) -> None:
     import hashlib
     manifest = json.loads((ROOT / 'scaleform' / 'fonts' / 'manifest.json').read_text(encoding='utf-8'))
     for stem, entry in manifest.get('page', {}).items():
-        path = ROOT / entry['file']
+        path = located(entry['file'])
         if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
             findings.append(f'{entry["file"]} is not the font tools/subset_fonts.py made; run it again')
             continue
@@ -287,16 +301,15 @@ def strip_comment(line: str, marker: str) -> str:
 
 # Sources whose strings reach the screen: the tab page, the settings, the labels, the dates and the
 # overlay. Every other source is checked for game messages only.
-SHOWN_SOURCES = ['src/core/HubSettings.cpp', 'src/core/Localization.cpp', 'src/core/Formatting.cpp', 'src/core/History.cpp',
-                 'src/FightLog.cpp', 'src/Hub.cpp', 'src/Renderer.cpp', 'src/DamageMenu.cpp', 'scaleform/movie/DovahDamage.as']
+SHOWN_SOURCES = ['core/HubSettings.cpp', 'core/Localization.cpp', 'core/Formatting.cpp', 'core/History.cpp',
+                 'FightLog.cpp', 'Hub.cpp', 'Renderer.cpp', 'DamageMenu.cpp', 'scaleform/movie/DovahDamage.as']
 GAME_MESSAGE = re.compile(r'DebugNotification|DebugMessageBox|CreateMessage|ConsoleLog::|PrintConsole|ShowMessageBox')
 
 
 def scan_code(findings: list[str]) -> int:
     count = 0
-    page = ROOT / 'Data' / 'PrismaUI' / 'views' / 'DovahHub' / 'modules' / 'damage'
-    shown = [p for p in sorted(page.glob('*.js'))] + [ROOT / p for p in SHOWN_SOURCES]
-    others = [p for p in sorted((ROOT / 'src').rglob('*.cpp')) if 'third_party' not in p.parts and p not in shown]
+    shown = [p for p in sorted(PAGE.glob('*.js'))] + [ROOT / p for p in SHOWN_SOURCES]
+    others = [p for p in sorted(ROOT.rglob('*.cpp')) if p not in shown]
     for path in shown + others:
         everything = path in shown
         block = False
@@ -322,13 +335,13 @@ def scan_code(findings: list[str]) -> int:
                 if literal in CODE_NOT_SHOWN or not is_prose(literal):
                     continue
                 count += 1
-                findings.append(f'text outside the catalogue: {path.relative_to(ROOT).as_posix()}:{number}: "{literal}"')
-    for path in sorted(page.glob('*.html')):
+                findings.append(f'text outside the catalogue: {path.relative_to(REPO).as_posix()}:{number}: "{literal}"')
+    for path in sorted(PAGE.glob("*.html")):
         source = re.sub(r'<!--.*?-->', '', path.read_text(encoding='utf-8'), flags=re.S)
         for m in re.finditer(r'<([a-zA-Z0-9]+)([^>]*)>([^<]+)(?=<)', source):
             if re.search(r'[^\W\d_]', m.group(3)) and 'data-i18n' not in m.group(2):
                 count += 1
-                findings.append(f'text outside the catalogue: {path.relative_to(ROOT).as_posix()}: "{m.group(3).strip()}"')
+                findings.append(f'text outside the catalogue: {path.relative_to(REPO).as_posix()}: "{m.group(3).strip()}"')
     return count
 
 

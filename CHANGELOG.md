@@ -1,3 +1,13 @@
+# 0.99.36-beta
+Release candidate. Everything in 0.99.35-beta, and DovahDamage built in (the first step of bringing the Dovah suite's features into DovahHub):
+- Damage is now part of DovahHub: your combat record (fights, records, followers, Foes and Arsenal) is on Journey > Damage, and the numbers over the people you fight are drawn as before. It is on for a new install.
+- Settings has a new Features section at the top. Damage can be turned off there, and "Show damage numbers" on its own, to use another mod's numbers and keep the record. A change takes effect the next time you start the game; turning Damage off keeps what it has saved.
+- Your DovahDamage settings come with you: DovahHub copies DovahDamage.ini once, to DovahHub-Damage.ini beside DovahHub.ini.
+- Saves made with DovahDamage keep their fight history: DovahHub reads it from the save on the first load and saves it as its own from then on.
+- Untick the old DovahDamage mod in your mod manager. While its DLL is still installed, DovahHub leaves Damage off and says so once in game.
+- The Bestiary's race records and Now read Damage inside DovahHub. Other mods that read DovahDamage's numbers (MiniPets, Keepsakes) find them in DovahHub once their own updates for this are out; until then they show nothing from Damage.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.35-beta
 Release candidate. Everything in 0.99.34-beta, and five fixes from the pre-release code review:
 - DovahHub runs on Skyrim SE/AE 1.6.1170 only. On any other game version, Steam's 1.7.104 included, it now writes one line to DovahHub.log and stays off, instead of possibly closing the game at start.

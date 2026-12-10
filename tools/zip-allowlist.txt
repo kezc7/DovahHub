@@ -32,3 +32,11 @@ PrismaUI/views/DovahHub/translations/*.js
 
 # DovahHub's own page markers. Other mods' Hub pages (modules/<name>/) ship with those mods, never here.
 PrismaUI/views/DovahHub/modules/*.module
+
+# DHUB-213: the Damage feature, built in since 0.99.36: its page and fonts, and the overlay its numbers are drawn with.
+PrismaUI/views/DovahHub/modules/damage/index.html
+PrismaUI/views/DovahHub/modules/damage/damage.css
+PrismaUI/views/DovahHub/modules/damage/damage.js
+PrismaUI/views/DovahHub/modules/damage/fonts/*.otf
+PrismaUI/views/DovahHub/modules/damage/fonts/OFL-*.txt
+Interface/DovahDamage.swf
