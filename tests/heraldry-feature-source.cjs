@@ -81,6 +81,25 @@ for (const recipe of recipes) {
     recipe + ' needs DovahHeraldry_Enabled at 1, as its last condition');
 }
 
+// DHUB-216: every record DovahHeraldry.esp names is renamed into the player's language, with its English name exactly
+// as the plugin has it (Translate looks the English up), and no entry hides inside a comment.
+const settingsCpp = read('src/features/heraldry/HeraldSettings.cpp');
+const table = settingsCpp.slice(settingsCpp.indexOf('kItemNames[] = {'), settingsCpp.indexOf('};', settingsCpp.indexOf('kItemNames[] = {')));
+assert(table.length > 20, 'kItemNames is found');
+const code = table.split('\n').map(line => line.replace(/\/\/.*$/, '')).join('\n');
+const entries = Object.fromEntries([...code.matchAll(/\{ 0x([0-9A-F]{3}), "([^"]+)" \}/g)].map(m => [m[1].padStart(6, '0'), m[2]]));
+assert(!/\/\/[^\n]*\{ 0x/.test(table), 'no item entry inside a comment');
+const named = {};
+for (const f of yamls) {
+  const text = read(f);
+  const name = text.match(/^Name:\n  TargetLanguage: English\n  Value: (.+)$/m);
+  if (name) named[text.match(/^FormKey: ([0-9A-F]{6}):/m)[1]] = name[1];
+}
+assert.equal(Object.keys(named).length, 8, 'DovahHeraldry.esp names eight records');
+assert.deepEqual(entries, named, 'kItemNames is every named record of DovahHeraldry.esp, with its English name');
+const catalog = read('tools/heraldry/localization/catalog.txt');
+for (const english of new Set(Object.values(named))) assert(catalog.split('\n').some(line => line.startsWith(english + '|')), english + ' is in Heraldry\'s catalogue');
+
 // The release: Heraldry's assets made and checked, its own gates run, and only the kinds that ship are staged.
 assert(release.includes("& (Join-Path $PSScriptRoot 'heraldry-assets.ps1')"), 'release.ps1 makes Heraldry\'s meshes and textures');
 for (const gate of ["'build_catalog.py', '--check'", "@('coverage.py')", "tests\\heraldry\\localization", "gen-charges.cjs') --check", "node --test @heraldryPageTests"])

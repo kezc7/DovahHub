@@ -61,7 +61,10 @@ namespace dovah::Herald::detail
     // base forms change. Game thread: the names live on the forms. DHR-49: the standing banner's "Take down" prompt (the
     // activator's text override) follows too, through StandingBanners' hook.
     constexpr std::pair<RE::FormID, std::string_view> kItemNames[] = {
-        { 0x801, "Standing Banner" }, { 0x811, "Standing Banner" }, { 0x812, "Banner" },  // DHR-107: a home's movable wall banner { 0x802, "Standing Banner (packed)" }, { 0x804, "Heraldic Shield" }, { 0x808, "Heraldic Cape" }, { 0x80B, "Heraldic Barding" },
+        { 0x801, "Standing Banner" }, { 0x811, "Standing Banner" },
+        { 0x812, "Banner" },  // DHR-107: a home's movable wall banner
+        // DHUB-216: these four were inside the comment above, so they kept the plugin's English names in every language
+        { 0x802, "Standing Banner (packed)" }, { 0x804, "Heraldic Shield" }, { 0x808, "Heraldic Cape" }, { 0x80B, "Heraldic Barding" },
         { 0x80D, "Heraldic Tabard" },  // DHR-23
     };
 
