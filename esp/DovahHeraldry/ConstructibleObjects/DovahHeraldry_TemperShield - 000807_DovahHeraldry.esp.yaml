@@ -17,6 +17,11 @@ Conditions:
     MutagenObjectType: HasPerkConditionData
     Perk: 05218E:Skyrim.esm
   ComparisonValue: 1
+- MutagenObjectType: ConditionFloat
+  Data:
+    MutagenObjectType: GetGlobalValueConditionData
+    Global: 000813:DovahHeraldry.esp
+  ComparisonValue: 1
 CreatedObject: 000804:DovahHeraldry.esp
 WorkbenchKeyword: 0ADB78:Skyrim.esm
 CreatedObjectCount: 1
