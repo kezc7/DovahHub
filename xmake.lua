@@ -88,7 +88,7 @@ target('DovahHub')
         target:set('configvar', 'COMMONLIB_PLUGIN_VERSION', format('%d.%d.%d', version:major(), version:minor(), version:patch()))
     end)
 
-    add_files('src/**.cpp|WebAccess.cpp|features/damage/core/Localization.cpp')
+    add_files('src/**.cpp|WebAccess.cpp|features/damage/core/Localization.cpp|features/heraldry/**.cpp')
     -- DHUB-213: the Damage feature. Its language table (build/generated/damage/Catalogue.h) is UTF-8 text in ten
     -- languages, so the one file that includes it is compiled as UTF-8, on its own, as DovahDamage built it.
     add_files('src/features/damage/core/Localization.cpp', {cxxflags = {'/Y-', '/utf-8'}})

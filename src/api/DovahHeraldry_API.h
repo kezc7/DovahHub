@@ -44,8 +44,12 @@ namespace DOVAHHERALDRY_API
 
         // Any thread; pure (a string from the stored arms, no game calls), behind DovahHeraldry's own lock. The actor's
         // arms as a standalone SVG document (viewBox 0 0 200 240, no text, no scripts, no outside references), or
-        // nullptr when the actor has none yet. view: "shield" (nullptr means the same); "impaled" and "achievement"
-        // return nullptr until those views exist (docs/DESIGN.md §10, §4). The pointer is valid until the next call
+        // nullptr when the actor has none yet. view: "shield" (nullptr means the same); from 0.4.13, "impaled" for the
+        // player or their spouse: the married couple's arms on one shield, the player's on the left (nullptr when the
+        // player isn't married or has no arms yet); from 0.4.16, "achievement": the full achievement round the shield
+        // (helm, mantling, torse and crest, supporters, and the motto's scroll), viewBox 0 0 600 560. Its motto is
+        // never drawn: write it on the scroll yourself, from GetArmsJson's "achievement" (the scroll's middle is
+        // x 300, y 500). The pointer is valid until the next call
         // on the same thread. When the player shows a banner instead of the arms (DHR-27, 0.2.0), this is the banner,
         // in the same document shape.
         const char* (*GetArmsSvg)(const char* actorKey, const char* view);
@@ -57,6 +61,10 @@ namespace DOVAHHERALDRY_API
         // Later versions add keys as the arms model grows; unknown keys are to be ignored. nullptr when the actor has none.
         // From 0.2.0 a "kind" key says "arms" or "banner"; a banner (shown instead of the arms) has "shape", "field",
         // "colours", "layers" and "code" and no blazon.
+        // From 0.4.39 (DHR-69) arms painted by hand in Custom carry "paint": 768 hex digits, a 32 x 32 grid at three bits a
+        // cell (0 the field, 1 to 7 or, argent, gules, azure, vert, sable, purpure), eight cells to a little-endian 24-bit
+        // word, row by row from the top left, drawn over the plain field inside the shield's outline; their blazon begins
+        // "Hand-drawn arms". A mod that draws arms itself should draw it, or use GetArmsSvg or GetArmsTexture.
         const char* (*GetArmsJson)(const char* actorKey);
 
         // Any thread. The actor's current in-world texture as the game names it, under Data
@@ -86,7 +94,10 @@ namespace DOVAHHERALDRY_API
         std::uint32_t hostVersionNumber;
         const char* (*GetArmsSvg)(const char* actorKey, const char* view);
         const char* (*GetArmsJson)(const char* actorKey);
-        const char* (*GetArmsTexture)(const char* actorKey, const char* finish);  // also "barding" from 0.4.4
+        // also "barding" from 0.4.4, and "tabard" from 0.4.28 (DHR-23): a square holding the tabard's front panel in
+        // its left half and its back in its right, each the field with the arms as a banner of arms under the neckline,
+        // trimmed in the arms' metal (DovahHeraldry's Tabard.nif maps it)
+        const char* (*GetArmsTexture)(const char* actorKey, const char* finish);
 
         // Game thread. The barding's form, as a FormKey string: "DovahHeraldry.esp|0x80B" (biped slot 47, HorseRace).
         const char* (*GetBardingForm)();
@@ -139,7 +150,7 @@ namespace DOVAHHERALDRY_API
     // 'DHR' 2  {"actor":"player","finish":"cloth","path":"textures\\DovahHeraldry\\arms\\....dds"}: a new in-world
     // texture is written and ready to apply (the path as GetArmsTexture gives it). Sent from 0.3.0, after each change
     // to the player's design (a moment after the last edit) and after a save loads; from 0.4.0 also with "finish":
-    // "painted" for the shield's face and "cape" for the cape.
+    // "painted" for the shield's face and "cape" for the cape; from 0.4.4 "barding", from 0.4.28 "tabard".
     inline constexpr std::uint32_t kMsgTextureReady = 0x44485202;
 
     // 'DHR' 3  {"horse":"FF000ABC","actor":"player","path":"textures\\DovahHeraldry\\arms\\....dds"}: a barded horse's

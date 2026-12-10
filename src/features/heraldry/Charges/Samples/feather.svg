@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DovahHeraldry sample charge: a feather, its vane drawn with arcs, its barbs as lines. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <path fill="white" d="M60 6 C82 26 86 62 66 96 Q62 104 60 112 Q58 104 54 96 C34 62 38 26 60 6 Z"/>
+  <path fill="none" stroke="black" d="M60 14 L60 110"/>
+  <polyline fill="none" stroke="black" points="60,34 72,26"/>
+  <polyline fill="none" stroke="black" points="60,50 76,40"/>
+  <g stroke="black" fill="none">
+    <line x1="60" y1="34" x2="48" y2="26"/>
+    <line x1="60" y1="50" x2="44" y2="40"/>
+    <line x1="60" y1="66" x2="76" y2="56"/>
+    <line x1="60" y1="66" x2="44" y2="56"/>
+    <line x1="60" y1="82" x2="72" y2="74"/>
+    <line x1="60" y1="82" x2="48" y2="74"/>
+  </g>
+</svg>

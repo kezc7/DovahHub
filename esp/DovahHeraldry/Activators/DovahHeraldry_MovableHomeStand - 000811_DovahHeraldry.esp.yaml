@@ -1,0 +1,13 @@
+FormKey: 000811:DovahHeraldry.esp
+EditorID: DovahHeraldry_MovableHomeStand
+ObjectBounds:
+  First: -39, -17, 0
+  Second: 39, 17, 202
+Name:
+  TargetLanguage: English
+  Value: Standing Banner
+Model:
+  File: DovahHeraldry\StandingBanner.nif
+ActivateTextOverride:
+  TargetLanguage: English
+  Value: Take down

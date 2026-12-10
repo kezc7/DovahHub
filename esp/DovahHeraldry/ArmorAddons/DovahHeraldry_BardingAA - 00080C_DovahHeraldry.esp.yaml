@@ -1,0 +1,19 @@
+FormKey: 00080C:DovahHeraldry.esp
+EditorID: DovahHeraldry_BardingAA
+BodyTemplate:
+  FirstPersonFlags:
+  - 0x20000
+  ArmorType: Clothing
+  ActsLike44: True
+Race: 0131FD:Skyrim.esm
+Priority:
+  Male: 0
+  Female: 0
+WeightSliderEnabled:
+  Male: False
+  Female: False
+WorldModel:
+  Male:
+    File: DovahHeraldry\Barding.nif
+  Female:
+    File: DovahHeraldry\Barding.nif

@@ -1,0 +1,50 @@
+Making a charge pack for DovahHeraldry
+======================================
+
+A charge pack is a folder of SVG drawings. Put it here, in Data\SKSE\Plugins\DovahHeraldry\Charges\<your pack>\, and
+each drawing becomes a charge in the Herald tab's "From packs" row. The "Samples" folder beside this file is a small
+pack to copy from.
+
+What a drawing may use
+----------------------
+- Shapes: path, rect (rounded corners too), circle, ellipse, line, polyline and polygon.
+- Groups (g), and a transform on any of them: translate, scale, rotate, skewX, skewY or matrix.
+- Colours as attributes (fill="#fff") or in a style attribute (style="fill:#ffffff;stroke:none").
+
+Anything else is left out, and the log says what: text, images, use, style blocks, gradients, clip paths, masks and
+links. In Inkscape, turn text into paths (Path > Object to Path) and save as Plain SVG. Affinity's SVG export works as
+it is.
+
+What each part is, by its colour
+--------------------------------
+- White fill: the body, which takes the charge's tincture. Every charge needs one.
+- Black fill: dark details (eyes, nostrils).
+- Red fill: claws and teeth, which the arms can give a tincture of their own ("armed").
+- Blue fill: a tongue ("langued").
+- No fill and a black stroke: a drawn line.
+
+You can say it instead with class="body", "dark", "line", "armed" or "langued". Any other fill colour counts as the
+body. DovahHeraldry draws the outlines itself, so leave them out.
+
+Size and limits
+---------------
+Draw at any size: each drawing is fitted into the box every charge uses. A file may be up to 64 KB, with 64 shapes and
+4,000 path commands. A pack may hold 200 charges, and up to 20 packs are read. A file over a limit is skipped, and the
+log (DovahHeraldry.log, "packs: ...") says which and why.
+
+Names
+-----
+A charge is named after its file: "griffin-rampant.svg" is "griffin rampant" in the blazon. To name it in the Herald
+tab in each language, add a pack.json beside the drawings:
+
+  { "names": { "griffin-rampant": { "en": "Griffin rampant", "de": "Greif", "fr": "Griffon" } } }
+
+The keys are the file names in lower case, with anything but letters and digits as one "-". The English name is the
+blazon's too.
+
+Sharing
+-------
+Arms with a pack's charge share as usual: the code carries the pack's and the charge's names. On a game without the
+pack, the charge shows as a plain roundel, and the Herald tab names the pack that's missing.
+
+Only drawings of your own, please: packs are original art.

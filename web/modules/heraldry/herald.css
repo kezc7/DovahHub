@@ -1,0 +1,222 @@
+/* The Herald tab. Its controls are the suite kit's (theme/dovah-theme.css: dv-tab, dv-chip, dv-button, dv-select,
+   dv-toggle, dv-slider, dv-row, dv-keycap, dv-kicker, dv-rule, and the controller ring); this is the tab's layout, and the
+   parts the kit has no class for (the shield, the option grid, the banner's stage, layers and swatches).
+   THEME: every UI colour here is one of the kit's --dv-* tokens, and none is set here: DovahHub's themes.css gives them
+   the open DovahHub theme (Skyrim menus or a colour variant), so the tab follows it. Only the heraldry is coloured as
+   itself (the furs' sketches below). */
+
+/* The page fills DovahHub's panel and never scrolls it (DHR-28): the panel and its body become a column, and each view
+   takes the height that is left. Only the Herald tab's own panel is touched. Long lists scroll inside themselves. */
+[data-route-panel="module-heraldry"] .wf-module-panel { display: flex; flex-direction: column; }
+[data-route-panel="module-heraldry"] .wf-module-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+[data-route-panel="module-heraldry"] .wf-module-body[hidden] { display: none; }
+.dher { display: grid; grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr) minmax(16rem, 22rem); gap: 1.8rem; flex: 1 1 auto; min-height: 0; align-items: start; }
+.dher > section { max-height: 100%; min-height: 0; overflow-y: auto; }
+/* DovahHub's notes sit at the foot of a panel (margin-top: auto); in these columns they follow what they describe */
+.dher .hearth-detail-note, .dher-ban .hearth-detail-note { margin-top: 0; padding-top: 0; }
+.dher .dher__side, .dher .dher__info { display: flex; flex-direction: column; gap: .5rem; }
+.dher .dher__arms svg { width: 100%; max-width: 18rem; height: auto; display: block; }
+/* DHR-50: the whole achievement, wider than a shield, and its motto written on the scroll (in the drawing's frame, the
+   scroll's middle is 300 x 500 of 600 x 560); the motto is heraldry: its ink is the drawing's (set by herald.js) */
+.dher .dher__arms { position: relative; }
+.dher .dher__arms.is-achievement svg { max-width: 22rem; }
+.dher .dher__arms .dher__motto { position: absolute; left: 50%; top: 89.3%; transform: translate(-50%, -50%); margin: 0; max-width: 46%; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; font-size: .7rem; letter-spacing: .04em; pointer-events: none; }
+.dher .dher__arms.is-achievement { max-width: 22rem; }
+.dher__motto-row .dher__paste { width: 100%; }
+/* DHR-40: the charges can be dragged; the one the controller has is boxed */
+.dher .dher__stage { position: relative; touch-action: none; }
+/* DHR-23: DovahHub draws the 3D view into this frame; it takes the drawing's place while it's on */
+.dher__preview3d { width: 100%; aspect-ratio: 5 / 6; border: 1px solid var(--dv-line); }
+.dher__preview3d[hidden] { display: none; }
+.dher .dher__arms [data-spot] { cursor: grab; }
+.dher .dher__pick { position: absolute; border: 1px dashed var(--dv-accent); pointer-events: none; }
+.dher .dher__stage.is-active .dher__arms svg { outline: 1px solid var(--dv-accent); outline-offset: 2px; }
+/* 2:1 and wider (DovahHub's text follows the height there): a smaller shield leaves room for the placing buttons */
+@media (min-aspect-ratio: 2/1) { .dher .dher__arms svg { max-width: 14rem; } }
+.dher .dher__actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.dher__actions [data-dher="roll"][hidden] { display: none; }
+.dher .dher__blazon { margin: 0; color: var(--dv-ink); font-family: var(--dv-font); line-height: 1.35; }
+/* DHR-19: the blazon box grows with its text; behind it, a copy of the text, invisible, with the unplaced word underlined */
+.dher__blazon-box { position: relative; }
+/* DHR-19: saved designs, a short list that scrolls inside itself */
+.dher__designs { display: flex; flex-direction: column; gap: .3rem; max-height: 9.5rem; overflow-y: auto; }
+.dher__design { display: flex; gap: .4rem; align-items: center; }
+.dher__design-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dv-ink); }
+.dher__design .dv-button { padding: 0 .7rem; }
+.dher .dher__blazon { display: block; position: relative; width: 100%; box-sizing: border-box; height: auto; min-height: 2.4rem; padding: .45rem .6rem; resize: none;
+  overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; background: transparent; }
+.dher__blazon-box::before { content: ""; position: absolute; inset: 0; background: var(--dv-control-fill); }
+.dher__blazon-mirror { position: absolute; inset: 0; padding: .45rem .6rem; border: 1px solid transparent; font: inherit; font-family: var(--dv-font); line-height: 1.35;
+  white-space: pre-wrap; overflow-wrap: break-word; color: transparent; pointer-events: none; }
+.dher__unplaced { text-decoration: underline wavy var(--dv-bad); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.dher__code { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.dher__code code { color: var(--dv-ink-soft); word-break: break-all; }
+/* Copy and Use this code beside the code, as they were */
+.dher__code .dv-button { padding: 0 .8rem; }
+/* a 32-layer banner code is ten lines long: three show, the rest scroll inside the box (Copy still takes it all) */
+.dher-ban__share .dher__code code { flex: 1 1 100%; max-height: 4.2em; overflow-y: auto; }
+/* a share code to paste: the kit's control fill and line (it has no text field of its own) */
+.dher__paste { flex: 1 1 10rem; min-width: 0; height: 2.4rem; padding: 0 .6rem; color: var(--dv-ink); background: var(--dv-control-fill); border: 1px solid var(--dv-line); font: inherit; }
+.dher__paste:focus { outline: none; border-color: var(--dv-accent-bright); }
+.dher .dher__main { display: flex; flex-direction: column; gap: .8rem; min-width: 0; }
+/* the parts of the arms: the kit's tabs, a little narrower, so the row stays one line as it was */
+.dher__layers.dv-tabs { gap: .3rem; }
+.dher__layers .dv-tab { padding: 0 .6rem; letter-spacing: .1em; }
+.dher__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .6rem; }
+.dher__option { display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .35rem; color: var(--dv-ink-soft); background: transparent; border: 1px solid transparent; cursor: pointer; font: inherit; }
+.dher__option svg { width: 100%; height: auto; display: block; }
+.dher__option span { font-size: .8em; text-align: center; }
+.dher__option[aria-pressed="true"] { border-color: var(--dv-line-strong); background: var(--dv-select); color: var(--dv-accent-bright); }
+.dher__option:focus-visible, .dher__option:hover { border-color: var(--dv-line); color: var(--dv-ink-bright); }
+.dher__option.is-greyed svg { opacity: .45; }
+.dher__machine { flex: none; margin: .6rem 0 0; }
+@media (max-width: 40rem) { .dher { grid-template-columns: 1fr; } .dher .dher__arms svg { max-width: 12rem; } }
+
+/* DHR-49: the Family view: the couple's arms, then a card per spouse and child; the cards scroll inside the view */
+.dher-fam { display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); gap: 1.8rem; flex: 1 1 auto; min-height: 0; align-items: start; }
+.dher-fam[hidden] { display: none; }
+.dher-fam__couple { display: flex; flex-direction: column; gap: .5rem; }
+.dher-fam__impaled svg { width: 100%; height: auto; display: block; }
+.dher-fam__members { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; max-height: 100%; overflow-y: auto; }
+.dher-fam__card { display: flex; flex-direction: column; gap: .35rem; align-items: flex-start; }
+.dher-fam__shield { width: 100%; }
+.dher-fam__shield svg { width: 100%; max-width: 8rem; height: auto; display: block; }
+.dher-fam__name { margin: 0; color: var(--dv-ink); }
+/* DHR-23: the gallery runs under the couple and the cards, across both columns */
+.dher-fam__gallery { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .5rem; }
+.dher-fam__gallery[hidden] { display: none; }
+@media (max-width: 40rem) { .dher-fam { grid-template-columns: 1fr; } }
+
+/* Heraldic arms or a banner (DHR-27) */
+.dher__mode { display: flex; flex: none; gap: .4rem; align-items: center; flex-wrap: wrap; margin-bottom: .9rem; }
+/* DHR-41: whose arms (the player and their party), and how a follower bears them */
+.dher__who { display: inline-flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.dher__owners { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .8rem; align-items: start; flex: none; padding-right: 8rem; margin-bottom: .7rem; }
+.dher__owners > .hearth-detail-label { padding-top: .4rem; white-space: nowrap; }
+.dher__owners .dher__who { max-height: 6.6rem; overflow-y: auto; padding: .15rem; scrollbar-width: thin; }
+.dher__difference { display: flex; flex: none; flex-wrap: wrap; gap: .4rem; margin-bottom: .9rem; }
+.dher__owners[hidden], .dher__difference[hidden] { display: none; }
+/* DHR-23: the drawing grid, 32 x 32 cells, square, in one block across the options grid */
+.dher__draw-wrap { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .6rem; align-items: flex-start; }
+.dher__draw { display: grid; grid-template-columns: repeat(32, 1fr); width: min(100%, 24rem); aspect-ratio: 1; border: 1px solid var(--dv-line-strong); background: var(--dv-control-fill); touch-action: none; user-select: none; }
+.dher__draw:focus-visible, .dher__draw.is-active { outline: 1px solid var(--dv-accent-bright); }
+.dher__draw-cell { box-shadow: inset 0 0 0 .5px var(--dv-line); }
+.dher__draw-cell.is-on { background: var(--dv-ink); }
+.dher__draw-cell.is-cursor { box-shadow: inset 0 0 0 1px var(--dv-accent-bright); }
+.dher__draw-acts { display: flex; gap: .4rem; }
+.dher__paint-tools, .dher__draw-wrap .dher__draw-acts { display: flex; flex-wrap: wrap; gap: .4rem; }
+/* DHR-69: the shape, background and colour rows */
+.dher__paint-row { display: grid; gap: .25rem; }
+.dher__paint-tools .dher__paint-swatch { width: 2.3rem; padding: 0; justify-content: center; }
+.dher__paint-swatch::before { content: ""; display: block; width: 1.1rem; height: 1.1rem; background: var(--dher-paint-colour); border: 1px solid var(--dv-line-strong); }
+.dher__paint-board { display: block; width: min(100%, 19rem); aspect-ratio: 5 / 6; touch-action: none; user-select: none; }
+.dher__paint-board:focus-visible { outline: 1px solid var(--dv-accent-bright); }
+.dher__paint-outline { stroke: var(--dv-ink-soft); stroke-width: 1.5; cursor: crosshair; }
+.dher__paint-cursor { stroke: var(--dv-accent-bright); stroke-width: .18; visibility: hidden; }
+.dher__paint-board:focus-visible .dher__paint-cursor { visibility: visible; }
+/* DHR-69: while the controller paints, the shield is outlined and the cursor shows */
+.dher__paint-board.is-active { outline: 1px solid var(--dv-accent-bright); }
+.dher__paint-board.is-active .dher__paint-cursor { visibility: visible; }
+.dher__code code { max-height: 4.2em; overflow-y: auto; }
+/* DHR-20: the offered canton, above the arms */
+.dher__offer { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .9rem; }
+.dher__offer[hidden] { display: none; }
+@media (max-width: 60rem) { .dher__owners { padding-right: 0; } }
+/* the banner: layers, the banner itself, the chosen layer, then the background with the share code under it; on screens
+   2:1 and wider (where DovahHub's text follows the height, so there is less of it) the share code gets a column of its own.
+   A picker covers everything right of the banner. */
+.dher-ban { display: grid; grid-template-columns: minmax(15rem, max-content) minmax(16rem, 1fr) minmax(17rem, 21rem) minmax(16rem, 20rem); grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "list centre props bg" "list centre props share"; gap: 0 1.6rem; flex: 1 1 auto; min-height: 0; }
+@media (min-aspect-ratio: 16/10) {
+  .dher-ban { grid-template-columns: minmax(15rem, max-content) minmax(16rem, 1fr) minmax(17rem, 21rem) minmax(16rem, 20rem) minmax(16rem, 20rem); grid-template-rows: minmax(0, 1fr); grid-template-areas: "list centre props bg share"; }
+  .dher-ban__share > .dv-rule { display: none; }
+}
+.dher-ban > section { min-height: 0; }
+.dher-ban__list { grid-area: list; } .dher-ban__centre { grid-area: centre; } .dher-ban__props { grid-area: props; } .dher-ban__bg { grid-area: bg; } .dher-ban__share { grid-area: share; }
+.dher-ban__props, .dher-ban__bg, .dher-ban__share { max-height: 100%; overflow-y: auto; }
+.dher-ban.is-picking .dher-ban__props, .dher-ban.is-picking .dher-ban__bg, .dher-ban.is-picking .dher-ban__share { display: none; }
+/* tighter than DovahHub's panels, so the background, guides and share code fit one column in every language */
+.dher-ban .dv-rule { margin: .3rem 0; }
+.dher-ban .dv-kicker { margin-bottom: .15rem; }
+.dher-ban__head { display: flex; gap: .6rem; align-items: center; justify-content: space-between; white-space: nowrap; }
+/* the layer list's heading wraps rather than widening its column (the list column is as wide as its widest layer):
+   in French it is long enough to push the banner over the next column */
+.dher-ban__list > .dher-ban__head { white-space: normal; width: 0; min-width: 100%; }
+.dher-ban__list > .dher-ban__head > span:last-child { flex: none; white-space: nowrap; }
+.dher[hidden], .dher-ban[hidden], .dher-ban [hidden] { display: none !important; }
+.dher-ban__list, .dher-ban__props, .dher-ban__bg, .dher-ban__share { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.dher-ban__layers { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 3rem; border: 1px solid var(--dv-line); overflow-y: auto; }
+/* the kit's list rows, as tight as the list was: up to 32 of them */
+.dher-ban__item.dv-row { flex: none; gap: .5rem; min-height: 0; padding: .3rem .5rem; font-size: .9rem; white-space: nowrap; }
+.dher-ban__dot { width: .8rem; height: .8rem; flex: none; border: 1px solid var(--dv-line-strong); border-radius: 50%; }
+/* no width of their own, so the list column is as wide as its heading or its longest layer name, not its buttons */
+.dher-ban__acts { display: flex; flex: none; flex-wrap: wrap; gap: .35rem; width: 0; min-width: 100%; }
+/* the banner as tall as the column allows, at the drawing's own 5:6, so the selection box (in per cent) stays on it */
+.dher-ban__centre { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .5rem; min-width: 0; }
+.dher-ban__notes { display: flex; flex-direction: column; gap: .4rem; }
+.dher-ban__stage { position: relative; display: block; height: 100%; max-width: 100%; aspect-ratio: 5 / 6; justify-self: center; box-sizing: border-box; padding: 0; background: transparent; border: 1px solid transparent; touch-action: none; cursor: default; }
+.dher-ban__stage.is-active, .dher-ban__stage:focus-visible { border-color: var(--dv-accent); }
+.dher-ban__art, .dher-ban__art svg { display: block; width: 100%; height: 100%; }
+.dher-ban__guide { position: absolute; display: none; background: var(--dv-accent); opacity: .35; pointer-events: none; }
+.dher-ban__stage.is-guides .dher-ban__guide { display: block; }
+.dher-ban__guide.is-v { left: 50%; top: 0; bottom: 0; width: 1px; }
+.dher-ban__guide.is-h { top: 50%; left: 0; right: 0; height: 1px; }
+.dher-ban__sel { position: absolute; border: 1px dashed var(--dv-accent); pointer-events: none; transform-origin: 50% 50%; }
+.dher-ban__sel i, .dher-ban__turn { position: absolute; width: .7rem; height: .7rem; border: 1px solid var(--dv-accent); background: var(--dv-control-fill); pointer-events: auto; cursor: nwse-resize; }
+.dher-ban__sel .is-nw { left: -.4rem; top: -.4rem; } .dher-ban__sel .is-ne { right: -.4rem; top: -.4rem; cursor: nesw-resize; }
+.dher-ban__sel .is-sw { left: -.4rem; bottom: -.4rem; cursor: nesw-resize; } .dher-ban__sel .is-se { right: -.4rem; bottom: -.4rem; }
+.dher-ban__turn { left: calc(50% - .4rem); top: -1.6rem; border-radius: 50%; cursor: grab; }
+.dher-ban__status { text-align: center; }
+/* the controller's keys: the kit's keycaps, a little smaller beside a line of notes */
+.dher-ban__pad { display: flex; flex-wrap: wrap; gap: .3rem 1rem; color: var(--dv-ink-soft); font-size: .85em; }
+.dher-ban__pad .dv-keycap { min-width: 1.6rem; height: 1.45rem; margin-right: .35rem; }
+.dher-ban__pad .dv-keycap::before { content: attr(data-key); }
+.dher-ban__form { display: grid; grid-template-columns: auto 1fr; gap: .35rem .7rem; align-items: center; }
+.dher-ban__form > button { justify-self: start; }
+.dher-ban__form > .dv-select { min-width: 0; text-align: left; }
+.dher-ban__swatches { display: flex; flex-wrap: wrap; gap: .3rem; }
+.dher-ban__swatch { width: 1.5rem; height: 1.5rem; padding: 0; border: 1px solid var(--dv-line-strong); color: var(--dv-ink); font: inherit; line-height: 1; cursor: pointer; }
+.dher-ban__swatch[aria-pressed="true"] { outline: 2px solid var(--dv-accent-bright); outline-offset: 1px; }
+.dher-ban__swatch.is-add { background: transparent; }
+/* the furs, sketched: ermine's black spots on white, vair's blue and white (DHR-33) */
+.dher-ban__swatch.is-ermine { background: radial-gradient(circle at 50% 45%, #1d1a17 0 22%, transparent 26%) 0 0 / 50% 50%, #ebe6d8; }
+.dher-ban__swatch.is-vair { background: repeating-linear-gradient(90deg, #204d8c 0 25%, #ebe6d8 25% 50%); }
+/* potent (DHR-17): a blue crutch on white, top and turned over below */
+.dher-ban__swatch.is-potent { background: linear-gradient(#204d8c 0 22%, transparent 22%) 0 0 / 100% 50% no-repeat, linear-gradient(90deg, transparent 38%, #204d8c 38% 62%, transparent 62%) 0 0 / 100% 50% no-repeat,
+  linear-gradient(0deg, #204d8c 0 22%, transparent 22%) 0 100% / 100% 50% no-repeat, linear-gradient(90deg, transparent 38%, #204d8c 38% 62%, transparent 62%) 0 100% / 100% 50% no-repeat, #ebe6d8; }
+.dher-ban__custom { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .35rem; padding: .5rem; border: 1px solid var(--dv-line); }
+.dher-ban__custom label, .dher-ban__range { display: flex; gap: .5rem; align-items: center; }
+.dher-ban__range .dv-slider, .dher-ban__custom .dv-slider { flex: 1; width: auto; min-width: 0; }
+.dher-ban__hex { width: 6rem; flex: none; }
+.dher-ban__picker { grid-column: 3 / -1; grid-row: 1 / -1; display: flex; flex-direction: column; gap: .5rem; max-height: 100%; overflow-y: auto; }
+.dher-ban__picker .dher__grid { grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); }
+@media (max-width: 60rem) { .dher-ban { grid-template-columns: 1fr; } }
+
+/* DHR-100: the house livery and who wears what, under the party */
+.dher__livery { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .8rem; align-items: start; flex: none; margin-bottom: .7rem; }
+.dher__livery[hidden] { display: none; }
+.dher__livery > .hearth-detail-label { padding-top: .4rem; white-space: nowrap; }
+.dher__livery > .dher__difference { margin-bottom: 0; }
+.dher__livery > .hearth-detail-note { grid-column: 2; margin: 0; }
+.dher__wearing { list-style: none; margin: 0; padding: .3rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; }
+.dher__wearing li { display: inline-flex; gap: .45rem; align-items: baseline; }
+.dher__wearing-who { color: var(--dv-ink); }
+.dher__wearing-livery { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--dv-accent); border: 1px solid var(--dv-line); padding: 0 .3rem; }
+/* DHR-98: "How it wears", under the tab's buttons */
+.dher .dher__wears { display: flex; flex-direction: column; gap: .4rem; }
+.dher .dher__wears > .dv-chip { align-self: flex-start; }
+.dher .dher__wears-row { display: flex; flex-wrap: wrap; gap: .5rem .6rem; align-items: flex-end; }
+.dher .dher__wears-item { margin: 0; display: flex; flex-direction: column; align-items: center; gap: .2rem; }
+.dher .dher__wears-art { height: 5rem; }
+/* the barding's two flanks are wide: a line of their own, the column's width */
+.dher .dher__wears-item--barding { flex-basis: 100%; }
+.dher .dher__wears-item--barding .dher__wears-art { height: auto; width: 100%; }
+.dher .dher__wears-item--barding .dher__wears-art svg { width: 100%; height: auto; }
+.dher .dher__wears-art svg { height: 100%; width: auto; display: block; }
+.dher .dher__wears-item--painted .dher__wears-art svg { aspect-ratio: 180 / 224; }
+.dher .dher__wears-item--cape .dher__wears-art svg { aspect-ratio: 200 / 480; }
+.dher .dher__wears-item--tabard .dher__wears-art svg { aspect-ratio: 1; }
+.dher .dher__wears-item--barding .dher__wears-art svg { aspect-ratio: 680 / 200; }
+.dher .dher__wears-item--cloth .dher__wears-art svg { aspect-ratio: 180 / 220; }
+.dher .dher__wears-item figcaption { font-size: .75rem; color: var(--dv-muted, inherit); }

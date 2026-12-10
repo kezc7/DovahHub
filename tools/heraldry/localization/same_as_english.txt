@@ -1,0 +1,91 @@
+# Text a translation may keep as it is in English. Lines are "code|text": a language code, or * for every language.
+# A whole value equal to its English key passes when the key is listed here; inside a longer translation the listed
+# text is ignored when looking for English words left behind. Keep this to names and words that are native in the
+# language: anything else is a missing translation.
+
+# names
+*|DovahHeraldry
+
+# words that are the same in the language
+fr|Dragon  # the game's own French word
+fr|Chevron  # the French heraldic term, borrowed by English
+fr|Bordure  # the French heraldic term, borrowed by English
+fr|Triangle  # the same word in French (DHR-45)
+de|Banner  # German for banner
+de|Wolf  # German for wolf
+de|Gold  # German for gold
+de|Hand  # German for hand
+fr|Tabard  # French for tabard (the word came to English from French)
+fr|moment  # French for moment
+fr|page  # French for page
+fr|place  # French for a spot or available room
+pl|Tabard  # the Polish word for the garment
+fr|Cape  # the French word for a cape (DHR-98)
+es|Imperial  # Spanish, as the game's Spanish uses it
+fr|code  # French for code
+fr|options  # French for options
+fr|corrections  # French for corrections
+fr|Or  # French (and heraldic) for gold
+fr|sabre  # French for sabre
+de|Code  # German for code
+es|no  # Spanish for no
+es|metal  # Spanish for metal
+pl|metal  # Polish for metal
+pl|to  # Polish for "this"
+tr|metal  # Turkish for metal
+*|DovahHub  # the hub's name, shown as is in every language
+
+# words native in the language, inside the finish note
+fr|grain
+es|original
+fr|rampant
+
+# key and button names, written as on the keyboard and the controller
+*|Shift
+*|LT
+*|LB
+*|RB
+fr|stick  # the controller's stick: the usual word in French game menus
+es|stick  # the same in Spanish
+de|Stick  # and in German
+de|Controller  # the usual German word for a game controller
+it|controller  # and the usual Italian one
+
+# words native in the language, in the banner editor
+de|Ring
+it|Mouse
+fr|Vair  # the heraldic fur: the same word in French
+fr|partition  # "ligne de partition": the same word in French
+fr|cape  # the cloak: the same word in French
+*|Sovngarde  # DHR-20: the hall of the dead, named so in the game's own French, German, Italian, Spanish and Polish
+de|Helm  # DHR-50: the German word for a helm is the same
+# DHR-20, thanes: hold names kept as in English where the machine translation keeps them, and the title Thane
+*|Haafingar  # hold names kept as in English (machine translation, to check against the game's own)
+*|Falkreath
+*|Hjaalmarch
+it|Whiterun
+it|Eastmarch
+it|Winterhold
+it|Reach
+it|Rift
+it|Pale
+pl|Whiterun
+pl|Eastmarch
+pl|Winterhold
+pl|Reach
+pl|Rift
+pl|Pale
+tr|Whiterun  # no Turkish release of the game
+tr|Eastmarch
+tr|Winterhold
+tr|Reach
+tr|Rift
+tr|Pale
+de|Reach
+de|Rift
+de|Pale
+*|thane  # the title, kept as the game says it
+*|Thane
+*|DovahStable  # DHR-20, sibling deeds: the mod's name, shown as is in every language
+*|DovahWorks  # the same
+de|Person  # DHR-23: the German word for person is the same

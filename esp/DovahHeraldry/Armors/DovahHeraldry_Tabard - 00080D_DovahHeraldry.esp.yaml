@@ -1,0 +1,25 @@
+FormKey: 00080D:DovahHeraldry.esp
+EditorID: DovahHeraldry_Tabard
+ObjectBounds:
+  First: -14, -10, 0
+  Second: 14, 10, 4
+Name:
+  TargetLanguage: English
+  Value: Heraldic Tabard
+WorldModel:
+  Male:
+    Model:
+      File: DovahHeraldry\TabardFolded.nif
+BodyTemplate:
+  FirstPersonFlags:
+  - 0x10000
+  ArmorType: Clothing
+  ActsLike44: True
+Race: 000019:Skyrim.esm
+Keywords:
+- 06BBE8:Skyrim.esm
+- 08F95B:Skyrim.esm
+Armature:
+- 00080E:DovahHeraldry.esp
+Value: 40
+Weight: 2

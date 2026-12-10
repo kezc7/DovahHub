@@ -1,0 +1,15 @@
+SpriggitSource:
+  PackageName: Spriggit.Yaml.Skyrim
+  Version: 0.41
+ModKey: DovahHeraldry.esp
+GameRelease: SkyrimSE
+ModHeader:
+  Flags:
+  - Small
+  Stats:
+    Version: 1.7
+  Author: KezC7
+  Description: DovahHeraldry - your banner in your homes, a standing banner of your own
+  MasterReferences:
+  - Master: Skyrim.esm
+    FileSize: 0

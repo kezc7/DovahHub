@@ -1,0 +1,12 @@
+FormKey: 000802:DovahHeraldry.esp
+EditorID: DovahHeraldry_BannerPacked
+ObjectBounds:
+  First: -57, -6, -3
+  Second: 58, 6, 11
+Name:
+  TargetLanguage: English
+  Value: Standing Banner (packed)
+Model:
+  File: DovahHeraldry\BannerPacked.nif
+Value: 30
+Weight: 5

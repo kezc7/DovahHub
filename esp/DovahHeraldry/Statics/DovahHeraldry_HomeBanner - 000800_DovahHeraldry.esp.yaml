@@ -1,0 +1,8 @@
+FormKey: 000800:DovahHeraldry.esp
+EditorID: DovahHeraldry_HomeBanner
+ObjectBounds:
+  First: -39, 0, -74
+  Second: 39, 10, 3
+Model:
+  File: DovahHeraldry\Banner.nif
+Unused: 0x000000

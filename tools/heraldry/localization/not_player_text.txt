@@ -1,0 +1,64 @@
+# Source text the coverage check skips because the player never reads it as written. Lines are "*|text" for one
+# string, or "file|path" for a whole file whose strings are all of that kind. Say why after " #". Anything the player
+# can read belongs in catalog.txt instead.
+
+# whole files
+file|src/core/heraldry/Arms.cpp  # validation reasons: log and request errors only; the page words its own messages
+file|src/core/heraldry/Banner.cpp  # the same for banners
+file|src/core/heraldry/Blazon.cpp  # the blazon: English heraldic terms by decision until DHR-24
+file|src/core/heraldry/Render.cpp  # SVG markup
+file|src/core/heraldry/Charges.inc  # path data
+file|src/plugin/main.cpp  # the SKSE plugin declaration (name and author) and the log
+file|src/api/DovahHeraldry_API.h  # the API header's usage example
+file|src/core/texture/Dds.cpp  # DDS decoding errors (copied from DovahStable): tests and the log only
+file|src/plugin/Textures.cpp  # the texture folder's path and the log
+file|src/plugin/HomeBanners.cpp  # the plugin and shape names, and the log
+file|src/plugin/StandingBanners.cpp  # the plugin name and the log
+file|src/plugin/Cloth.cpp  # reasons for the log only
+file|src/plugin/Ground.cpp  # DHR-93: the pump's name for its place in the log
+file|src/plugin/Worn.cpp  # the plugin, item and shape names, and the log
+file|src/plugin/SelfTest.cpp  # DHR-47: the self-test's SELFTEST lines and its log, never shown in the game
+file|src/core/SelfTest.cpp  # DHR-47: the self-test's line format
+
+# one-off strings
+*|DovahHeraldry  # the mod's name, shown as is in every language
+*|use strict  # the JavaScript directive
+*|arms set  # why Worn dresses a horse again (DHR-42): the log only
+*|the standing stone check  # THREADS: names a place in an off-thread warning, the log only
+*|a DovahHub request  # THREADS: the same
+*|naming the items  # THREADS: a place in an off-thread warning (DHR-37), the log only
+file|src/core/Translations.inc  # the generated translation table itself
+*|English  # language names, each written in its own language in the Language setting
+*|Deutsch
+*|Italiano
+*|Polski
+*|dv-row dher-ban__item  # CSS class names for banner-layer rows
+file|src/core/Settings.cpp  # DovahHeraldry.ini's comments, for players who edit the file by hand: English, like every suite INI
+*|Enter  # a key name the blazon box listens for (DHR-19), never shown
+*|the dragon soul check  # DHR-20: a label for the game-thread pump's log, never shown
+*|a dragon soul  # DHR-20: why a grant was made, the log only
+*|the dragon soul grant  # DHR-20: a label for the game-thread pump's log, never shown
+*|a dragon soul taken  # DHR-20: why a grant was made, the log only
+*|(no form)  # DHR-47: the self-test's name check, the log only
+*|arms for {} ({} bytes), provisional, differences, banners for {}, earned  # DHR-47: the self-test's co-save line, the log only
+*|standing in Sovngarde  # DHR-20: why the sun opened, the log only
+*|Sovngarde's quest done  # the same
+*|the Sovngarde check  # THREADS: a place in an off-thread warning, the log only
+*|the thane check  # DHR-20, thanes: THREADS, a place in an off-thread warning, the log only
+*|Skyrim.esm's FavorJarlsMakeFriends isn't there  # why the Thanes' record can't be read: the log and the self-test line
+*|FavorJarlsMakeFriendsScript isn't on its quest  # the same
+*|Thane of {}  # why a hold's canton opened, the log only
+*|the guild office check  # DHR-20, guild offices: THREADS, a place in an off-thread warning, the log only
+*|the office held  # why an office's charge opened, the log only
+*|Born  # DHR-20, sibling deeds: DovahStable's bond-log word, read, never shown
+*|the sibling deeds check  # THREADS: a place in an off-thread warning, the log only
+*|a foal in DovahStable's stable  # why the horse's postures opened, the log only
+*|a Reclamator built in DovahWorks  # why the cogwheel opened, the log only
+*|a foal born in DovahStable  # the same
+*|reading the family  # THREADS: a place in an off-thread warning (DHR-49), the log only
+file|src/plugin/HeraldTesting.cpp  # DHR-47: what the self-test reads; its words go to the log only
+file|src/plugin/Packs.cpp  # DHR-51: the packs' folder and the log
+file|src/core/heraldry/Pack.cpp  # DHR-51: SVG names and why a file is left out: the log only
+*|Ok  # DHR-23: DovahHub's preview result, compared, never shown
+*|Failed  # DovahHub's preview status, compared, never shown
+*|the DovahHub notice  # DHR-63: a label for the game-thread pump's log, never shown

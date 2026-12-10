@@ -1,0 +1,229 @@
+<div class="dher__owners" data-dher="owners" hidden>
+  <span class="hearth-detail-label" data-dher="who-label" data-i18n="Whose arms" hidden>Whose arms</span>
+  <span class="dher__who" data-dher="who" hidden></span>
+</div>
+<div class="dher__mode" data-dher="mode">
+  <button type="button" class="dv-tab is-active" data-dher-mode="heraldic" aria-pressed="true"><span data-i18n="Heraldic arms">Heraldic arms</span></button>
+  <button type="button" class="dv-tab" data-dher-mode="banner" aria-pressed="false"><span data-i18n="Banner">Banner</span></button>
+  <!-- DHR-49: shown when DovahHub's Family lists anyone -->
+  <button type="button" class="dv-tab" data-dher-mode="family" aria-pressed="false" hidden><span data-i18n="Family">Family</span></button>
+  <span class="hearth-detail-note" data-dher="mode-note"></span>
+</div>
+<div class="dher__difference" data-dher="difference" hidden>
+    <button type="button" class="dv-chip" data-dher-diff="none"><span data-i18n="Their own arms">Their own arms</span></button>
+    <button type="button" class="dv-chip" data-dher-diff="bordure"><span data-i18n="Yours with a bordure">Yours with a bordure</span></button>
+    <button type="button" class="dv-chip" data-dher-diff="label"><span data-i18n="Yours with a label">Yours with a label</span></button>
+    <button type="button" class="dv-chip" data-dher-diff="crescent"><span data-i18n="Yours with a crescent">Yours with a crescent</span></button>
+    <button type="button" class="dv-chip" data-dher-diff="mullet"><span data-i18n="Yours with a mullet">Yours with a mullet</span></button>
+    <button type="button" class="dv-chip" data-dher-diff="copy"><span data-i18n="A copy of yours">A copy of yours</span></button>
+</div>
+<!-- DHR-49: a child of the family given arms of their own can have the family's back -->
+<div class="dher__difference" data-dher="family-back" hidden>
+    <button type="button" class="dv-chip" data-dher="family-back-button"><span data-i18n="Use the family arms">Use the family arms</span></button>
+</div>
+<!-- DHR-20: a canton earned in play, offered once; yes puts it on, and either answer is kept -->
+<div class="dher__offer" data-dher="offer" hidden>
+  <span class="hearth-detail-note" data-dher="offer-text"></span>
+  <button type="button" class="dv-button" data-dher-act="offer-yes"><span data-i18n="Add">Add</span></button>
+  <button type="button" class="dv-button" data-dher-act="offer-no"><span data-i18n="Not now">Not now</span></button>
+</div>
+<div class="dher" data-dher="heraldic">
+  <section class="dher__side">
+    <p class="dv-kicker" data-dher="kicker" data-i18n="Your arms">Your arms</p>
+    <div class="dher__stage" data-dher="stage">
+      <div class="dher__arms" data-dher="arms"><p class="hearth-detail-note" data-i18n="Loading…">Loading…</p></div>
+      <span class="dher__pick" data-dher="pick" hidden></span>
+      <!-- DHR-23: DovahHub's 3D view of the shield and cape, in place of the drawing while it's on -->
+      <div class="dher__preview3d" data-dher="preview3d" hidden></div>
+    </div>
+    <div class="dher__actions" data-dher="actions">
+      <button type="button" class="dv-button" data-dher-act="roll" data-dher="roll"><span data-i18n="Roll">Roll</span></button>
+      <button type="button" class="dv-button" data-dher-act="undo"><span data-i18n="Undo">Undo</span></button>
+      <button type="button" class="dv-button" data-dher-act="place" data-dher="place"><span data-i18n="Move the charges">Move the charges</span></button>
+      <button type="button" class="dv-button" data-dher-act="unplace" data-dher="unplace" hidden><span data-i18n="Put the charges back">Put the charges back</span></button>
+      <!-- DHR-21: my arms impaled with my spouse's, to look at -->
+      <button type="button" class="dv-button" data-dher-act="impaled" data-dher="impaled" aria-pressed="false" hidden><span data-i18n="With my spouse">With my spouse</span></button>
+      <!-- DHR-23: the shield and cape in 3D, through DovahHub's preview (0.97.7 and later) -->
+      <button type="button" class="dv-button" data-dher-act="preview3d" data-dher="preview3d-button" aria-pressed="false" hidden><span data-i18n="See it in 3D">See it in 3D</span></button>
+      <!-- DHR-23: the barded horse in 3D too -->
+      <button type="button" class="dv-button" data-dher-act="preview3d-horse" data-dher="preview3d-horse" aria-pressed="false" hidden><span data-i18n="See the barding in 3D">See the barding in 3D</span></button>
+    </div>
+    <!-- DHR-50: the motto, written on the achievement's scroll by the page (never in the drawing) -->
+    <div class="dher__motto-row" data-dher="motto-row" hidden>
+      <input type="text" class="dher__paste" data-dher="motto" maxlength="40" spellcheck="false" placeholder="My motto" data-i18n-placeholder="My motto" data-i18n-label="My motto">
+    </div>
+    <p class="hearth-detail-note" data-dher="place-note" data-i18n="Drag a charge to move it and use the wheel to size it.">Drag a charge to move it and use the wheel to size it.</p>
+    <p class="hearth-detail-note" data-dher="place-pad" hidden data-i18n="Left stick: move. Right stick: size. LB and RB: another charge. X: put it back. B: done.">Left stick: move. Right stick: size. LB and RB: another charge. X: put it back. B: done.</p>
+  </section>
+  <section class="dher__main">
+    <div class="dher__layers dv-tabs" data-dher="layers"></div>
+    <div class="dher__keep">
+      <button type="button" class="dv-toggle" role="switch" aria-checked="false" data-dher="keep"><span class="dv-toggle__track"><i></i></span><span data-i18n="Keep when rolling">Keep when rolling</span></button>
+    </div>
+    <div class="dher__grid" data-dher="grid"></div>
+    <p class="hearth-detail-note" data-dher="greyed" hidden data-i18n="Greyed options would put metal on metal or colour on colour.">Greyed options would put metal on metal or colour on colour.</p>
+    <!-- DHR-20: how to earn what is greyed for now -->
+    <p class="hearth-detail-note" data-dher="earn" hidden></p>
+  </section>
+  <section class="dher__info">
+    <p class="dv-kicker" data-i18n="Blazon">Blazon</p>
+    <!-- DHR-19: type a blazon and the shield follows; the first word that can't be placed is underlined from behind -->
+    <div class="dher__blazon-box">
+      <div class="dher__blazon-mirror" data-dher="blazon-mirror" aria-hidden="true"></div>
+      <textarea class="dher__paste dher__blazon" data-dher="blazon" rows="1" maxlength="600" spellcheck="false" data-i18n-label="Type a blazon"></textarea>
+    </div>
+    <p class="hearth-detail-note" data-dher="problems"></p>
+    <hr class="dv-rule">
+    <p class="dv-kicker" data-i18n="Share">Share</p>
+    <div class="dher__code">
+      <span class="hearth-detail-label" data-i18n="Share code">Share code</span>
+      <code data-dher="code"></code>
+      <button type="button" class="dv-button" data-dher-act="copy"><span data-i18n="Copy">Copy</span></button>
+    </div>
+    <div class="dher__code">
+      <input type="text" class="dher__paste" data-dher="paste" maxlength="1024" spellcheck="false" placeholder="Paste a share code" data-i18n-placeholder="Paste a share code">
+      <button type="button" class="dv-button" data-dher-act="import"><span data-i18n="Use this code">Use this code</span></button>
+    </div>
+    <!-- DHR-19: the armory, named designs kept across every save -->
+    <hr class="dv-rule">
+    <p class="dv-kicker" data-i18n="Saved designs">Saved designs</p>
+    <div class="dher__code">
+      <input type="text" class="dher__paste" data-dher="design-name" maxlength="40" spellcheck="false" placeholder="Name this design" data-i18n-placeholder="Name this design">
+      <button type="button" class="dv-button" data-dher-act="design-save"><span data-i18n="Save">Save</span></button>
+    </div>
+    <div class="dher__designs" data-dher="designs"></div>
+    <p class="hearth-detail-note" data-dher="message" role="status" aria-live="polite"></p>
+  </section>
+</div>
+<!-- DHR-49: the family, from DovahHub's Family tab: the couple's arms, then each spouse and child -->
+<div class="dher-fam" data-dher="family" hidden>
+  <section class="dher-fam__couple" data-dher="fam-couple" hidden>
+    <p class="dv-kicker" data-i18n="Our arms">Our arms</p>
+    <div class="dher-fam__impaled" data-dher="fam-impaled"></div>
+    <p class="hearth-detail-note" data-dher="fam-impaled-blazon"></p>
+  </section>
+  <section class="dher-fam__members" data-dher="fam-members"></section>
+  <p class="hearth-detail-note" data-dher="fam-empty" data-i18n="Nobody is in DovahHub's Family yet." hidden>Nobody is in DovahHub's Family yet.</p>
+  <!-- DHR-23: with DovahHub 0.98.7 the family's arms are on its own Family page; the gallery stays here -->
+  <p class="hearth-detail-note" data-dher="fam-onhub" data-i18n="My family's arms are on DovahHub's Family page." hidden>My family's arms are on DovahHub's Family page.</p>
+  <!-- DHR-53: with DovahHub 0.99.0 the gallery is on its own Family page too -->
+  <p class="hearth-detail-note" data-dher="fam-galonhub" data-i18n="Everyone else's arms are on DovahHub's Family page." hidden>Everyone else's arms are on DovahHub's Family page.</p>
+  <!-- DHR-53: both on DovahHub's Family page: this view is only the pointer there -->
+  <p class="hearth-detail-note" data-dher="fam-allonhub" data-i18n="My family's arms and everyone else's are on DovahHub's Family page." hidden>My family's arms and everyone else's are on DovahHub's Family page.</p>
+  <!-- DHR-23: the gallery, everyone else's arms in this save: me, the followers with me, anyone given arms -->
+  <section class="dher-fam__gallery" data-dher="fam-gallery-box" hidden>
+    <p class="dv-kicker" data-i18n="Everyone's arms">Everyone's arms</p>
+    <div class="dher-fam__members" data-dher="fam-gallery"></div>
+  </section>
+</div>
+<div class="dher-ban" data-dher="banner" hidden>
+  <section class="dher-ban__list">
+    <p class="dv-kicker dher-ban__head"><span data-i18n="Layers, front first">Layers, front first</span> <span data-dher="ban-count"></span></p>
+    <div class="dher-ban__layers" data-dher="ban-layers"></div>
+    <p class="hearth-detail-note" data-dher="ban-full" hidden data-i18n="32 layers is the most a banner can have.">32 layers is the most a banner can have.</p>
+    <div class="dher-ban__acts">
+      <button type="button" class="dv-button" data-ban-act="add" data-dher="ban-add"><span data-i18n="Add">Add</span></button>
+      <button type="button" class="dv-button" data-ban-act="duplicate" data-dher="ban-duplicate"><span data-i18n="Duplicate">Duplicate</span></button>
+      <button type="button" class="dv-button" data-ban-act="mirror-copy" data-dher="ban-mirror-copy"><span data-i18n="Mirrored copy">Mirrored copy</span></button>
+      <button type="button" class="dv-button" data-ban-act="up" data-dher="ban-up"><span data-i18n="Forward">Forward</span></button>
+      <button type="button" class="dv-button" data-ban-act="down" data-dher="ban-down"><span data-i18n="Back">Back</span></button>
+      <button type="button" class="dv-button dv-button--danger" data-ban-act="delete" data-dher="ban-delete"><span data-i18n="Delete">Delete</span></button>
+    </div>
+    <div class="dher-ban__acts">
+      <button type="button" class="dv-button" data-ban-act="undo"><span data-i18n="Undo">Undo</span></button>
+      <button type="button" class="dv-button" data-ban-act="roll"><span data-i18n="Roll colours">Roll colours</span></button>
+      <button type="button" class="dv-button" data-ban-act="from-arms"><span data-i18n="Start from my arms">Start from my arms</span></button>
+    </div>
+  </section>
+  <section class="dher-ban__centre">
+    <button type="button" class="dher-ban__stage" data-dher="ban-stage" aria-label="Your banner" data-i18n-label="Your banner">
+      <span class="dher-ban__art" data-dher="ban-art"></span>
+      <span class="dher-ban__guide is-v"></span><span class="dher-ban__guide is-h"></span>
+      <span class="dher-ban__sel" data-dher="ban-sel" hidden><span class="dher-ban__turn" data-handle="turn"></span><i data-handle="size" class="is-nw"></i><i data-handle="size" class="is-ne"></i><i data-handle="size" class="is-sw"></i><i data-handle="size" class="is-se"></i></span>
+    </button>
+    <div class="dher-ban__notes">
+      <p class="hearth-detail-note dher-ban__status" data-dher="ban-status"></p>
+      <p class="hearth-detail-note" data-dher="ban-message" role="status" aria-live="polite"></p>
+      <div class="dher-ban__pad">
+        <span><b class="dv-keycap" data-key="LS"></b><span data-i18n="move (hold LT: fine steps)">move (hold LT: fine steps)</span></span>
+        <span><b class="dv-keycap" data-key="RS"></b><span data-i18n="turn and size">turn and size</span></span>
+        <span><b class="dv-keycap" data-key="LB RB"></b><span data-i18n="previous or next layer">previous or next layer</span></span>
+        <span><b class="dv-keycap" data-key="A"></b><span data-i18n="choose the art">choose the art</span></span>
+        <span><b class="dv-keycap" data-key="X"></b><span data-i18n="duplicate">duplicate</span></span>
+        <span><b class="dv-keycap" data-key="Y"></b><span data-i18n="add a layer">add a layer</span></span>
+        <span><b class="dv-keycap" data-key="B"></b><span data-i18n="back to the layers">back to the layers</span></span>
+      </div>
+      <p class="hearth-detail-note" data-i18n="Mouse: drag to move, a corner to size, the ring to turn, the wheel to size (with Shift, to turn). Touch: drag, pinch and twist.">Mouse: drag to move, a corner to size, the ring to turn, the wheel to size (with Shift, to turn). Touch: drag, pinch and twist.</p>
+    </div>
+  </section>
+  <section class="dher-ban__props">
+    <p class="dv-kicker" data-i18n="Layer">Layer</p>
+    <p class="hearth-detail-note" data-dher="ban-none" data-i18n="Pick a layer in the list or on the banner, or add one.">Pick a layer in the list or on the banner, or add one.</p>
+    <div class="dher-ban__form" data-dher="ban-layer" hidden>
+      <span class="hearth-detail-label" data-i18n="Art">Art</span>
+      <button type="button" class="dv-select" data-ban-act="art" data-dher="ban-art-button"><span data-dher="ban-art-name"></span></button>
+      <span class="hearth-detail-label" data-dher="ban-layer-line-label" data-i18n="Line of partition">Line of partition</span>
+      <button type="button" class="dv-select" data-ban-act="layer-line" data-dher="ban-layer-line-row"><span data-dher="ban-layer-line-name"></span></button>
+      <span class="hearth-detail-label" data-i18n="Colour">Colour</span>
+      <div class="dher-ban__swatches" data-dher="ban-colours"></div>
+      <div class="dher-ban__custom" data-dher="ban-custom" hidden>
+        <div class="dher-ban__swatches" data-dher="ban-presets"></div>
+        <label><span data-i18n="Red">Red</span> <input type="range" class="dv-slider" min="0" max="255" step="1" data-dher="ban-red"> <span data-dher="ban-red-value"></span></label>
+        <label><span data-i18n="Green">Green</span> <input type="range" class="dv-slider" min="0" max="255" step="1" data-dher="ban-green"> <span data-dher="ban-green-value"></span></label>
+        <label><span data-i18n="Blue">Blue</span> <input type="range" class="dv-slider" min="0" max="255" step="1" data-dher="ban-blue"> <span data-dher="ban-blue-value"></span></label>
+        <span><input type="text" class="dher__paste dher-ban__hex" data-dher="ban-hex" maxlength="7" spellcheck="false"> <button type="button" class="dv-button" data-ban-act="hex-apply"><span data-i18n="Use this colour">Use this colour</span></button></span>
+        <p class="hearth-detail-note" data-i18n="A banner can have up to 8 custom colours.">A banner can have up to 8 custom colours.</p>
+      </div>
+      <span class="hearth-detail-label" data-i18n="Outline">Outline</span>
+      <button type="button" class="dv-toggle" role="switch" data-ban-act="outline" data-dher="ban-outline"><span class="dv-toggle__track"><i></i></span><span></span></button>
+      <span class="hearth-detail-label" data-i18n="Size">Size</span>
+      <label class="dher-ban__range"><input type="range" class="dv-slider" min="2" max="256" step="1" data-dher="ban-size"> <span data-dher="ban-size-value"></span></label>
+      <span class="hearth-detail-label" data-dher="ban-turn-row-label" data-i18n="Turn">Turn</span>
+      <label class="dher-ban__range" data-dher="ban-turn-row"><input type="range" class="dv-slider" min="0" max="359" step="1" data-dher="ban-turn"> <span data-dher="ban-turn-value"></span></label>
+      <span class="hearth-detail-label" data-dher="ban-stretch-label" data-i18n="Stretch">Stretch</span>
+      <label class="dher-ban__range" data-dher="ban-stretch-row"><input type="range" class="dv-slider" min="2" max="510" step="2" data-dher="ban-stretch"> <span data-dher="ban-stretch-value"></span></label>
+      <span class="hearth-detail-label" data-i18n="Mirror">Mirror</span>
+      <button type="button" class="dv-toggle" role="switch" data-ban-act="mirror" data-dher="ban-mirror"><span class="dv-toggle__track"><i></i></span><span></span></button>
+    </div>
+  </section>
+  <section class="dher-ban__bg">
+    <p class="dv-kicker" data-i18n="Background">Background</p>
+    <div class="dher-ban__form">
+      <span class="hearth-detail-label" data-i18n="Shape">Shape</span>
+      <button type="button" class="dv-select" data-ban-act="shape"><span data-dher="ban-shape-name"></span></button>
+      <span class="hearth-detail-label" data-i18n="Field">Field</span>
+      <button type="button" class="dv-select" data-ban-act="field"><span data-dher="ban-field-name"></span></button>
+      <span class="hearth-detail-label" data-dher="ban-line-label" data-i18n="Line of partition">Line of partition</span>
+      <button type="button" class="dv-select" data-ban-act="line" data-dher="ban-line-row"><span data-dher="ban-line-name"></span></button>
+      <span class="hearth-detail-label" data-i18n="First colour">First colour</span>
+      <div class="dher-ban__swatches" data-dher="ban-field1"></div>
+      <span class="hearth-detail-label" data-dher="ban-field2-label" data-i18n="Second colour">Second colour</span>
+      <div class="dher-ban__swatches" data-dher="ban-field2-row"><div class="dher-ban__swatches" data-dher="ban-field2"></div></div>
+    </div>
+    <hr class="dv-rule">
+    <p class="dv-kicker" data-i18n="Guides">Guides</p>
+    <div class="dher-ban__form">
+      <span class="hearth-detail-label" data-i18n="Snap to the centre lines and 15° turns">Snap to the centre lines and 15° turns</span>
+      <button type="button" class="dv-toggle" role="switch" data-ban-act="snap" data-dher="ban-snap"><span class="dv-toggle__track"><i></i></span><span></span></button>
+      <span class="hearth-detail-label" data-i18n="Show the centre lines">Show the centre lines</span>
+      <button type="button" class="dv-toggle" role="switch" data-ban-act="guides" data-dher="ban-guides"><span class="dv-toggle__track"><i></i></span><span></span></button>
+    </div>
+  </section>
+  <section class="dher-ban__share">
+    <hr class="dv-rule">
+    <p class="dv-kicker" data-i18n="Share">Share</p>
+    <div class="dher__code">
+      <code data-dher="ban-code"></code>
+      <button type="button" class="dv-button" data-ban-act="copy"><span data-i18n="Copy">Copy</span></button>
+    </div>
+    <div class="dher__code">
+      <input type="text" class="dher__paste" data-dher="ban-paste" maxlength="1024" spellcheck="false" placeholder="Paste a share code" data-i18n-placeholder="Paste a share code">
+      <button type="button" class="dv-button" data-dher-act="import" data-dher-from="ban-paste"><span data-i18n="Use this code">Use this code</span></button>
+    </div>
+  </section>
+  <section class="dher-ban__picker" data-dher="ban-picker" hidden>
+    <p class="dv-kicker dher-ban__head"><span data-dher="ban-picker-title"></span> <button type="button" class="dv-button" data-ban-act="close"><span data-i18n="Close">Close</span></button></p>
+    <div class="dher__grid" data-dher="ban-grid"></div>
+  </section>
+</div>
+<p class="hearth-detail-note dher__machine" data-dher="machine" hidden data-i18n="Translations other than English are machine translations; corrections welcome.">Translations other than English are machine translations; corrections welcome.</p>

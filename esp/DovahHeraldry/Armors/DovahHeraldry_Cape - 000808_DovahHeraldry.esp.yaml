@@ -1,0 +1,25 @@
+FormKey: 000808:DovahHeraldry.esp
+EditorID: DovahHeraldry_Cape
+ObjectBounds:
+  First: -17, -13, 0
+  Second: 17, 13, 6
+Name:
+  TargetLanguage: English
+  Value: Heraldic Cape
+WorldModel:
+  Male:
+    Model:
+      File: DovahHeraldry\CapeFolded.nif
+BodyTemplate:
+  FirstPersonFlags:
+  - 0x10000
+  ArmorType: Clothing
+  ActsLike44: True
+Race: 000019:Skyrim.esm
+Keywords:
+- 06BBE8:Skyrim.esm
+- 08F95B:Skyrim.esm
+Armature:
+- 000809:DovahHeraldry.esp
+Value: 40
+Weight: 2

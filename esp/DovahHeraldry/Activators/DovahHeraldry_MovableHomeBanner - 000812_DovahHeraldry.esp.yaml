@@ -1,0 +1,13 @@
+FormKey: 000812:DovahHeraldry.esp
+EditorID: DovahHeraldry_MovableHomeBanner
+ObjectBounds:
+  First: -39, 0, -74
+  Second: 39, 10, 3
+Name:
+  TargetLanguage: English
+  Value: Banner
+Model:
+  File: DovahHeraldry\Banner.nif
+ActivateTextOverride:
+  TargetLanguage: English
+  Value: Take down

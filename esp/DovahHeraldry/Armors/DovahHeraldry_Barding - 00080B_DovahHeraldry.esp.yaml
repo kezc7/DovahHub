@@ -1,0 +1,13 @@
+FormKey: 00080B:DovahHeraldry.esp
+EditorID: DovahHeraldry_Barding
+Name:
+  TargetLanguage: English
+  Value: Heraldic Barding
+BodyTemplate:
+  FirstPersonFlags:
+  - 0x20000
+  ArmorType: Clothing
+  ActsLike44: True
+Race: 0131FD:Skyrim.esm
+Armature:
+- 00080C:DovahHeraldry.esp

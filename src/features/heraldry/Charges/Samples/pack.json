@@ -1,0 +1,7 @@
+{
+  "names": {
+    "lantern": { "en": "Lantern", "fr": "Lanterne", "de": "Laterne", "it": "Lanterna", "es": "Farol", "pl": "Latarnia", "tr": "Fener", "zh-CN": "提灯", "ja": "ランタン", "ko": "등불" },
+    "key": { "en": "Key", "fr": "Clé", "de": "Schlüssel", "it": "Chiave", "es": "Llave", "pl": "Klucz", "tr": "Anahtar", "zh-CN": "钥匙", "ja": "鍵", "ko": "열쇠" },
+    "feather": { "en": "Feather", "fr": "Plume", "de": "Feder", "it": "Piuma", "es": "Pluma", "pl": "Pióro", "tr": "Tüy", "zh-CN": "羽毛", "ja": "羽根", "ko": "깃털" }
+  }
+}
