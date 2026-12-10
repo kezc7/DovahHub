@@ -2867,5 +2867,18 @@
   "s_e0721ce02302": "Suivi : {0}",
   "s_82c7aa549f13": "Afficher l’ATH des compagnons",
   "s_979264b9385f": "Affiche les portraits et les jauges des compagnons à proximité pendant le jeu.",
-  "s_817625d5606b": "Impossible d’enregistrer le réglage de l’ATH des compagnons."
+  "s_817625d5606b": "Impossible d’enregistrer le réglage de l’ATH des compagnons.",
+  "s_fc338f87a058": "Fonctionnalités",
+  "s_a778df083b2d": "Des parties de DovahHub que vous pouvez désactiver. Un changement prend effet au prochain lancement du jeu ; en désactiver une conserve ce qu’elle a enregistré, et la réactiver retrouve tout là où vous l’aviez laissé.",
+  "s_bdfdbbb49d65": "Votre bilan de combat : combats, records, compagnons, Ennemis et Arsenal, dans Voyage > Dommages.",
+  "s_47347606ff8c": "Afficher les chiffres de dégâts",
+  "s_3e91b336769e": "Des chiffres au-dessus des personnes que vous combattez. Désactivez-les pour utiliser les chiffres d’un autre mod tout en gardant le bilan.",
+  "s_a085dd390f7f": "Dommages est désactivé. Relancez le jeu pour que le changement prenne effet.",
+  "s_5acd53b38fd7": "Dommages est activé. Relancez le jeu pour que le changement prenne effet.",
+  "s_6e9666cd3d1a": "Les chiffres de dégâts sont désactivés. Relancez le jeu pour que le changement prenne effet.",
+  "s_af3b3f7e8445": "Les chiffres de dégâts sont activés. Relancez le jeu pour que le changement prenne effet.",
+  "s_bd8f2f9bbfd6": "DovahDamage fait désormais partie de DovahHub. Décochez l’ancien mod DovahDamage dans votre gestionnaire de mods.",
+  "s_fd561fa26d2a": "Fonctionnalités enregistrées.",
+  "s_6b0c36de2782": "Intégré",
+  "s_cf488f2b7b10": "Intégré, désactivé"
 }

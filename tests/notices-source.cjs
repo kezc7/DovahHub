@@ -32,5 +32,12 @@ for (const font of fs.readdirSync('web/fonts').filter(f => /\.(ttf|otf)$/.test(f
   const family = /^(BarlowCondensed|NotoSansCJK)/.exec(font);
   assert(family && fs.existsSync('web/fonts/OFL-' + family[1] + '.txt'), font + ': its OFL licence beside it');
 }
+// DHUB-213: the Damage feature's fonts (its tab's, and those in its overlay SWF) with their OFL, shipped and named.
+for (const font of fs.readdirSync('web/modules/damage/fonts').filter(f => /\.(ttf|otf)$/.test(f))) {
+  assert(/^DovahDamage-(JP|KR|SC)\.otf$/.test(font) && fs.existsSync('web/modules/damage/fonts/OFL-NotoSansCJK.txt'), font + ': a Noto Sans CJK subset with its OFL beside it');
+}
+assert(fs.existsSync('web/theme/fonts/OFL-BarlowCondensed.txt') && fs.existsSync('web/fonts/OFL-NotoSansCJK.txt'), 'the overlay\'s fonts\' licences ship in fonts/');
+assert(notices.includes('subsets of Barlow Condensed and Noto Sans CJK embedded in the overlay') && notices.includes('Interface/DovahDamage.swf'), 'the Damage feature\'s fonts are named');
+assert(read('EXCEPTIONS.md').includes('including the code that came from DovahDamage'), 'DovahHub\'s exceptions cover the DovahDamage code (the player\'s Q7)');
 assert(/DovahHub-THIRD_PARTY_NOTICES\.txt/.test(pack), 'packaged');
 console.log('PASS notices: every bundled library and API header named, licence files in full, CommonLibSSE-NG at the commit built, fonts with their OFL');

@@ -2867,5 +2867,18 @@
   "s_e0721ce02302": "Verfolgt: {0}",
   "s_82c7aa549f13": "Begleiter-HUD anzeigen",
   "s_979264b9385f": "Zeigt beim Spielen Porträts und Statusleisten von Begleitern in der Nähe an.",
-  "s_817625d5606b": "Die Begleiter-HUD-Einstellung konnte nicht gespeichert werden."
+  "s_817625d5606b": "Die Begleiter-HUD-Einstellung konnte nicht gespeichert werden.",
+  "s_fc338f87a058": "Funktionen",
+  "s_a778df083b2d": "Teile von DovahHub, die Sie ausschalten können. Eine Änderung wirkt beim nächsten Spielstart; was ein ausgeschalteter Teil gespeichert hat, bleibt erhalten, und nach dem Wiedereinschalten ist alles so, wie Sie es verlassen haben.",
+  "s_bdfdbbb49d65": "Ihre Kampfbilanz: Kämpfe, Rekorde, Gefolgsleute, Gegner und Arsenal, unter Reise > Schaden.",
+  "s_47347606ff8c": "Schadenszahlen anzeigen",
+  "s_3e91b336769e": "Zahlen über den Personen, gegen die Sie kämpfen. Schalten Sie sie aus, um die Zahlen einer anderen Mod zu nutzen und die Bilanz zu behalten.",
+  "s_a085dd390f7f": "Schaden ist ausgeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt.",
+  "s_5acd53b38fd7": "Schaden ist eingeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt.",
+  "s_6e9666cd3d1a": "Schadenszahlen sind ausgeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt.",
+  "s_af3b3f7e8445": "Schadenszahlen sind eingeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt.",
+  "s_bd8f2f9bbfd6": "DovahDamage ist jetzt Teil von DovahHub. Deaktivieren Sie die alte DovahDamage-Mod in Ihrem Mod-Manager.",
+  "s_fd561fa26d2a": "Funktionen gespeichert.",
+  "s_6b0c36de2782": "Integriert",
+  "s_cf488f2b7b10": "Integriert, ausgeschaltet"
 }

@@ -22,7 +22,8 @@ assert(server.includes('SO_EXCLUSIVEADDRUSE') && server.includes('wait_until_rea
 assert(page.includes('id="setting-web-enabled"') && page.includes('id="setting-web-port"') && page.includes('id="setting-web-network"'));
 assert(page.includes('applyWebAccess(payload.web);'));
 assert(pack.includes("web-bridge.js"));
-assert(build.includes("add_files('src/**.cpp|WebAccess.cpp')"));
+// WebAccess.cpp is left out of the glob, built on its own without the pch (DHUB-213 leaves out one more file after it)
+assert(/add_files\('src\/\*\*\.cpp\|WebAccess\.cpp[|']/.test(build) && build.includes("add_files('src/WebAccess.cpp', {cxxflags = '/Y-'"));
 console.log('PASS web access: view API wrapped, replies reach browsers, settings in the ini and on Settings, bridge packaged');
 // In a browser the pad only drives DovahHub while its window is the active one (the game reads it too).
 require('node:assert/strict')(require('node:fs').readFileSync('web/controller.js', 'utf8').includes("classList.contains('is-web') && !document.hasFocus()"));

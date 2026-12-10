@@ -15,7 +15,9 @@ async page => {
     containerTest: false, barterTest: false, improveTest: false, alchemyScreen: false, enchantTest: false, giftTest: false,
     museumMarkers: false, museumTab: true, museumAvailable: true, museumListsFound: true, ostimEncounters: true, hideEncounterCounts: false,
     autoPortraits: true, peopleInventories: false, companionHudAvailable: true, companionHud: false, web: { enabled: false, port: 8710, network: false, code: '' }, nativeItem3D: true,
-    modules: [], selfTest: false, ostimFound: true
+    modules: [], selfTest: false, ostimFound: true,
+    // DHUB-213: Settings > Features ([Features] in DovahHub.ini)
+    features: { damage: true, damageNumbers: true }
   };
   // The stand-in native: which call saves which setting, as the plugin's handlers do (src/hub/Settings.inc).
   const install = ini => page.evaluate(ini => {
@@ -23,6 +25,7 @@ async page => {
     window.__saves = [];
     const on = (field) => (p, i) => { i[field] = p.on === true; };
     const savers = {
+      dovahhubSetFeature: (p, i) => { i.features = Object.assign({}, i.features, { [p.name]: p.on === true }); },
       dovahhubSaveSettings: (p, i) => { i.controllerEnabled = p.controllerEnabled; i.openModifier = p.openModifier; i.openButton = p.openButton; i.openKey = p.openKey; },
       dovahhubSetTheme: (p, i) => { i.theme = p.theme; },
       dovahhubSetLanguage: (p, i) => { i.language = p.language; },

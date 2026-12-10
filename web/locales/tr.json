@@ -2867,5 +2867,18 @@
   "s_e0721ce02302": "Takip ediliyor: {0}",
   "s_82c7aa549f13": "Yoldaş göstergesini göster",
   "s_979264b9385f": "Oynarken yakındaki yoldaşların portrelerini ve durum çubuklarını gösterir.",
-  "s_817625d5606b": "Yoldaş göstergesi ayarı kaydedilemedi."
+  "s_817625d5606b": "Yoldaş göstergesi ayarı kaydedilemedi.",
+  "s_fc338f87a058": "Özellikler",
+  "s_a778df083b2d": "DovahHub’ın kapatabileceğiniz bölümleri. Bir değişiklik oyunu bir sonraki başlatışınızda geçerli olur; bir bölümü kapatmak kaydettiklerini korur, yeniden açtığınızda her şeyi bıraktığınız yerde bulursunuz.",
+  "s_bdfdbbb49d65": "Savaş kaydınız: dövüşler, rekorlar, yoldaşlar, Düşmanlar ve Cephanelik, Yolculuk > Hasar’da.",
+  "s_47347606ff8c": "Hasar sayılarını göster",
+  "s_3e91b336769e": "Dövüştüğünüz kişilerin üzerinde sayılar. Başka bir modun sayılarını kullanıp kaydı korumak için kapatın.",
+  "s_a085dd390f7f": "Hasar kapatıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın.",
+  "s_5acd53b38fd7": "Hasar açıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın.",
+  "s_6e9666cd3d1a": "Hasar sayıları kapatıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın.",
+  "s_af3b3f7e8445": "Hasar sayıları açıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın.",
+  "s_bd8f2f9bbfd6": "DovahDamage artık DovahHub’ın bir parçası. Mod yöneticinizde eski DovahDamage modunun işaretini kaldırın.",
+  "s_fd561fa26d2a": "Özellikler kaydedildi.",
+  "s_6b0c36de2782": "Yerleşik",
+  "s_cf488f2b7b10": "Yerleşik, kapalı"
 }

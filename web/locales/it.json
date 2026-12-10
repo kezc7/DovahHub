@@ -2867,5 +2867,18 @@
   "s_e0721ce02302": "Tracciato: {0}",
   "s_82c7aa549f13": "Mostra l’interfaccia dei compagni",
   "s_979264b9385f": "Mostra i ritratti e le barre dei compagni vicini durante il gioco.",
-  "s_817625d5606b": "Impossibile salvare l’impostazione dell’interfaccia dei compagni."
+  "s_817625d5606b": "Impossibile salvare l’impostazione dell’interfaccia dei compagni.",
+  "s_fc338f87a058": "Funzionalità",
+  "s_a778df083b2d": "Parti di DovahHub che puoi disattivare. Una modifica ha effetto al prossimo avvio del gioco; disattivarne una conserva ciò che ha salvato, così riattivandola ritrovi tutto dove l’avevi lasciato.",
+  "s_bdfdbbb49d65": "Il tuo registro di combattimento: scontri, record, seguaci, Nemici e Arsenale, in Viaggio > Danno.",
+  "s_47347606ff8c": "Mostra i numeri del danno",
+  "s_3e91b336769e": "Numeri sopra le persone che combatti. Disattivali per usare i numeri di un’altra mod e mantenere il registro.",
+  "s_a085dd390f7f": "Danno è disattivato. Riavvia il gioco perché la modifica abbia effetto.",
+  "s_5acd53b38fd7": "Danno è attivato. Riavvia il gioco perché la modifica abbia effetto.",
+  "s_6e9666cd3d1a": "I numeri del danno sono disattivati. Riavvia il gioco perché la modifica abbia effetto.",
+  "s_af3b3f7e8445": "I numeri del danno sono attivati. Riavvia il gioco perché la modifica abbia effetto.",
+  "s_bd8f2f9bbfd6": "DovahDamage ora fa parte di DovahHub. Togli la spunta alla vecchia mod DovahDamage nel tuo gestore di mod.",
+  "s_fd561fa26d2a": "Funzionalità salvate.",
+  "s_6b0c36de2782": "Integrato",
+  "s_cf488f2b7b10": "Integrato, disattivato"
 }

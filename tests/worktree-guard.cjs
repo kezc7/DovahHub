@@ -44,6 +44,7 @@ const dir = fs.mkdtempSync(path.join('build', 'worktree-guard-test-'));
 try {
   fs.mkdirSync(path.join(dir, 'plain', 'deep'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'plain', 'deep', 'file.txt'), 'x');
+  // DHUB-213: also when this checkout is a worktree nested in another's folder (output\merge in the main checkout).
   assert.equal(ask(path.join(dir, 'plain')), 'OK', 'a folder with no worktree may be deleted');
   fs.mkdirSync(path.join(dir, 'other', 'Repo'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'other', 'Repo', '.git'), 'gitdir: X:/Somewhere/.git/worktrees/Repo\n');

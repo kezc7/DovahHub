@@ -69,7 +69,13 @@ for (const [code, [family, file]] of Object.entries(fonts)) {
 // The full fonts are the tool's sources only, outside git (48 MB); the licence ships beside the subsets.
 for (const variant of ['sc', 'jp', 'kr']) assert(!fs.existsSync(`web/fonts/NotoSansCJK${variant}-Regular.otf`), 'the full font is not shipped');
 const tracked = require('node:child_process').execFileSync('git', ['ls-files', '--', '*.otf'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
-assert(tracked.length === 3 && tracked.every(file => /-subset\.otf$/.test(file)), 'only the subsets are in git: ' + tracked.join(', '));
+// DHUB-213: the Damage feature brings DovahDamage's own subsets (tools/damage/subset_fonts.py): its page's three, and
+// the three its overlay (Interface/DovahDamage.swf) is built with. Subsets too; nothing else.
+const damageFonts = ['src/features/damage/scaleform/fonts/DovahDamageJP.otf', 'src/features/damage/scaleform/fonts/DovahDamageKR.otf',
+  'src/features/damage/scaleform/fonts/DovahDamageSC.otf', 'web/modules/damage/fonts/DovahDamage-JP.otf', 'web/modules/damage/fonts/DovahDamage-KR.otf',
+  'web/modules/damage/fonts/DovahDamage-SC.otf'];
+const own = tracked.filter(file => !damageFonts.includes(file));
+assert(own.length === 3 && own.every(file => /-subset\.otf$/.test(file)) && tracked.length === 9, 'only the subsets are in git: ' + tracked.join(', '));
 assert(fs.readFileSync('.gitignore', 'utf8').split(/\r?\n/).includes('tools/fonts/'), 'tools/fonts is ignored');
 assert(fs.readFileSync('web/fonts/OFL-NotoSansCJK.txt', 'utf8').includes('SIL OPEN FONT LICENSE'), 'the OFL text ships beside the fonts');
 const tool = fs.readFileSync('tools/subset_cjk.py', 'utf8');

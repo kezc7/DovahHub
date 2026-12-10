@@ -891,6 +891,8 @@ html .hearth-carousel__button:not(:disabled):active { border-color: var(--accent
 .hearth-setting-status { margin: .8rem 0 0; color: var(--muted); font-size: .88rem; line-height: 1.5; }
 .hearth-setting-status.is-ok, .hearth-setting-outcome.is-ok { color: var(--green); }
 .hearth-setting-status.is-warning, .hearth-setting-outcome.is-warning { color: #e3a05b; }
+/* DHUB-213: a switch that belongs to the one above it (Settings > Features: Show damage numbers under Damage) */
+.hearth-setting-row.dv-setting-row--sub { padding-left: 2.2em; }
 .hearth-setting-outcome { min-height: 1.4rem; margin: 1.2rem 0 0; color: var(--muted); font-size: .88rem; }
 .hearth-keycap { display: inline-flex; align-items: center; justify-content: center; min-width: 2.15rem; height: 1.95rem; padding: 0 .55rem; border: 1px solid var(--line-strong); background: rgba(0, 0, 0, .4); color: var(--ink); font: 400 .78rem var(--font-body); letter-spacing: .06em; white-space: nowrap; }
 .hearth-controller-guide .hearth-stat { grid-template-columns: 9.5rem minmax(0, 1fr); }

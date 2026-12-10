@@ -304,6 +304,9 @@
   // (DovahMenu) gets one named after its settings that shows them straight away; one whose page is
   // DovahHub's own tab (DovahWheel's wheels) gets the Settings button on that tab instead.
   const HOSTED = { wheel: 'wheels' };
+  // DHUB-213 (merge cut 1): a feature built into DovahHub registers as a module like any other, but its tab sits in its
+  // own group, after that group's tabs, with its own icon (DHUB-210's design): Damage at the end of Journey.
+  const BUILT_IN = { damage: { group: 'journey', icon: '#st-weapon' } };
   function tabTitle(entry) {
     if (entry.info.tab) return String(entry.info.tab);
     return hasSettings(entry) ? String(entry.info.settings.title || entry.id) : '';
@@ -316,21 +319,28 @@
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.className = 'hearth-route-tab';
-    tab.dataset.group = GROUP;
+    const builtIn = BUILT_IN[entry.id];
+    tab.dataset.group = builtIn ? builtIn.group : GROUP;
     tab.dataset.route = route;
     tab.dataset.module = entry.id;
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', 'false');
     DovahHubI18n.setHTML(tab, "<svg class=\"hearth-route-tab__icon\" aria-hidden=\"true\"><use href=\"#nav-mods\"/></svg><span></span>");
-    DovahHubI18n.setText(tab.querySelector('span'), title);
+    if (builtIn) tab.querySelector('use').setAttribute('href', builtIn.icon);
+    DovahHubI18n.setText(tab.querySelector('span'), builtIn ? DovahHubI18n.ui(title) : title);
+    const routes = document.querySelector('.hearth-routes');
+    if (builtIn) {
+      const own = routes.querySelectorAll('.hearth-route-tab[data-group="' + builtIn.group + '"]');
+      const last = own[own.length - 1];
+      routes.insertBefore(tab, last ? last.nextSibling : routes.querySelector('.hearth-route-tab[data-group="settings"]'));
+    }
     // In title order, so the tabs don't move with the order the plugins happen to load in; before
     // Settings' tabs.
-    const routes = document.querySelector('.hearth-routes');
     const order = title.toLowerCase();
     const next = Array.from(routes.querySelectorAll('.hearth-route-tab[data-group="' + GROUP + '"]')).find(function (other) {
       return other.textContent.toLowerCase() > order;
     });
-    routes.insertBefore(tab, next || routes.querySelector('.hearth-route-tab[data-group="settings"]'));
+    if (!builtIn) routes.insertBefore(tab, next || routes.querySelector('.hearth-route-tab[data-group="settings"]'));
     tab.addEventListener('click', function () { routeTabClicked(tab); });
     if (typeof navTabs !== 'undefined') {
       navTabs.length = 0;
@@ -346,7 +356,7 @@
     DovahHubI18n.setHTML(panel, ((("<div class=\"hearth-workspace hearth-workspace--module\"><section class=\"hearth-panel wf-module-panel\">" + "<button type=\"button\" class=\"hearth-proof-button wf-module-cog\" aria-pressed=\"false\" hidden><svg aria-hidden=\"true\"><use href=\"#nav-settings\"/></svg><span><span data-i18n=\"s_c7f73bb54d92\">Settings</span></span></button>") + "<div class=\"wf-module-body\"><p class=\"hearth-detail-note\"><span data-i18n=\"s_33ce417454bf\">Loading…</span></p></div>") + "<div class=\"wf-module-settings\" hidden></div></section></div>"));
     document.querySelector('.hearth-routes-content').appendChild(panel);
     entry.tab = tab;
-    if (rememberedIntegration === route && typeof navLastTab !== 'undefined') navLastTab.integrations = tab;
+    if (!builtIn && rememberedIntegration === route && typeof navLastTab !== 'undefined') navLastTab.integrations = tab;
     entry.panel = panel;
     entry.body = panel.querySelector('.wf-module-body');
     entry.settingsBox = panel.querySelector('.wf-module-settings');

@@ -3,7 +3,8 @@
 // new game as on a load; the player's card picture is named per playthrough; the last logged home verdicts
 // and the player's last outfit change are cleared with their save.
 const fs = require('node:fs'), assert = require('node:assert/strict');
-const main = require('./lib/source.cjs').readSource('src/main.cpp'), story = fs.readFileSync('web/story.js', 'utf8');
+// LF throughout: body() ends a function at "\n    }\n", which a CRLF checkout never has (it read to the file's end)
+const main = require('./lib/source.cjs').readSource('src/main.cpp').replace(/\r\n/g, '\n'), story = fs.readFileSync('web/story.js', 'utf8');
 const homes = fs.readFileSync('src/Homes.cpp', 'utf8'), outfits = fs.readFileSync('src/PlayerOutfits.cpp', 'utf8');
 const scrap = fs.readFileSync('src/Scrapbook.cpp', 'utf8'), page = fs.readFileSync('web/index.html', 'utf8');
 const body = (src, head) => { const a = src.indexOf(head); assert(a >= 0, head); return src.slice(a, src.indexOf('\n    }\n', a)); };
@@ -20,7 +21,9 @@ assert(body(main, 'void OnCosaveRevert(SKSE::SerializationInterface*)').includes
 const pairs = { 'SaveBestiary(': 'g_bestiary.clear();', 'SaveJourney(': 'g_journey.clear();', 'SaveModuleLibrary(': 'g_moduleLibrary.clear();',
   'SaveEncounters(': 'g_encounters.clear();', 'SaveSeenPeople(': 'g_seenPeople.clear();', 'Family::Save(': 'Family::Revert();',
   'PlayerOutfits::Save(': 'PlayerOutfits::Revert();', 'Biography::Save(': 'Biography::Revert();', 'Together::Save(': 'Together::Revert();',
-  'Scrapbook::Save(': 'Scrapbook::Revert();', 'Talk::Save(': 'Talk::Revert();', 'Homes::Save(': 'Homes::Revert();', 'LoadoutsImpl::Save(': 'LoadoutsImpl::Revert();', 'LedgerImpl::Save(': 'LedgerImpl::Revert();', 'AtlasImpl::Save(': 'AtlasImpl::Revert();', 'SaveTrack(': 'RevertTrack();', 'kChoicesRecord': 'g_saveRanks.clear();' };
+  'Scrapbook::Save(': 'Scrapbook::Revert();', 'Talk::Save(': 'Talk::Revert();', 'Homes::Save(': 'Homes::Revert();', 'LoadoutsImpl::Save(': 'LoadoutsImpl::Revert();', 'LedgerImpl::Save(': 'LedgerImpl::Revert();', 'AtlasImpl::Save(': 'AtlasImpl::Revert();', 'SaveTrack(': 'RevertTrack();',
+  'FeatureHost::Save(': 'FeatureHost::Revert();',  // DHUB-213: the Damage feature's HIST, saved and emptied whether Damage runs or not
+  'kChoicesRecord': 'g_saveRanks.clear();' };
 for (const [written, cleared] of Object.entries(pairs)) {
   assert(save.includes(written), 'saved: ' + written);
   assert(revert.includes(cleared), written + ' is cleared on Revert by ' + cleared);

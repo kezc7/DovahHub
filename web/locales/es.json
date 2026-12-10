@@ -2867,5 +2867,18 @@
   "s_e0721ce02302": "Siguiendo: {0}",
   "s_82c7aa549f13": "Mostrar el HUD de compañeros",
   "s_979264b9385f": "Muestra los retratos y las barras de los compañeros cercanos durante la partida.",
-  "s_817625d5606b": "No se pudo guardar el ajuste del HUD de compañeros."
+  "s_817625d5606b": "No se pudo guardar el ajuste del HUD de compañeros.",
+  "s_fc338f87a058": "Funciones",
+  "s_a778df083b2d": "Partes de DovahHub que puedes desactivar. Un cambio surte efecto la próxima vez que inicies el juego; desactivar una conserva lo que ha guardado, así que al reactivarla encontrarás todo donde lo dejaste.",
+  "s_bdfdbbb49d65": "Tu historial de combate: peleas, récords, seguidores, Enemigos y Arsenal, en Viaje > Daño.",
+  "s_47347606ff8c": "Mostrar números de daño",
+  "s_3e91b336769e": "Números sobre las personas con las que luchas. Desactívalos para usar los números de otro mod y conservar el historial.",
+  "s_a085dd390f7f": "Daño está desactivado. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_5acd53b38fd7": "Daño está activado. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_6e9666cd3d1a": "Los números de daño están desactivados. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_af3b3f7e8445": "Los números de daño están activados. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_bd8f2f9bbfd6": "DovahDamage ahora forma parte de DovahHub. Desmarca el antiguo mod DovahDamage en tu gestor de mods.",
+  "s_fd561fa26d2a": "Funciones guardadas.",
+  "s_6b0c36de2782": "Integrado",
+  "s_cf488f2b7b10": "Integrado, desactivado"
 }

@@ -2867,5 +2867,18 @@
   "s_e0721ce02302": "Tracking: {0}",
   "s_82c7aa549f13": "Show Companion HUD",
   "s_979264b9385f": "Show nearby followers’ portraits and vitals while playing.",
-  "s_817625d5606b": "Could not save the Companion HUD setting."
+  "s_817625d5606b": "Could not save the Companion HUD setting.",
+  "s_fc338f87a058": "Features",
+  "s_a778df083b2d": "Parts of DovahHub you can turn off. A change takes effect the next time you start the game; turning one off keeps what it has saved, so turning it back on finds everything where you left it.",
+  "s_bdfdbbb49d65": "Your combat record: fights, records, followers, Foes and Arsenal, on Journey > Damage.",
+  "s_47347606ff8c": "Show damage numbers",
+  "s_3e91b336769e": "Numbers over the people you fight. Turn them off to use another mod's numbers and keep the record.",
+  "s_a085dd390f7f": "Damage is turned off. Start the game again for the change to take effect.",
+  "s_5acd53b38fd7": "Damage is turned on. Start the game again for the change to take effect.",
+  "s_6e9666cd3d1a": "Damage numbers are turned off. Start the game again for the change to take effect.",
+  "s_af3b3f7e8445": "Damage numbers are turned on. Start the game again for the change to take effect.",
+  "s_bd8f2f9bbfd6": "DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.",
+  "s_fd561fa26d2a": "Features saved.",
+  "s_6b0c36de2782": "Built in",
+  "s_cf488f2b7b10": "Built in, turned off"
 }

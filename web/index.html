@@ -309,7 +309,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i><b id="topbar-version">DovahHub v0.99.35-beta</b><span></span></div>
+      <div class="hearth-topbar-version"><i></i><b id="topbar-version">DovahHub v0.99.36-beta</b><span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -2130,6 +2130,28 @@
             </div>
 
             <div class="hearth-settings-body">
+              <!-- DHUB-213 (merge cut 1, DHUB-210's design): the features built into DovahHub, each a switch that applies at
+                   the next start. Damage is the first; Heraldry, Mod menus and Keepsakes join with their own cuts. -->
+              <div id="settings-features">
+              <div class="hearth-detail-kicker"><span data-i18n="s_fc338f87a058">Features</span></div>
+              <p class="hearth-detail-note hearth-detail-note--top"><span data-i18n="s_a778df083b2d">Parts of DovahHub you can turn off. A change takes effect the next time you start the game; turning one off keeps what it has saved, so turning it back on finds everything where you left it.</span></p>
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_7bf6d1d3a58a">Damage</span></b>
+                  <small><span data-i18n="s_bdfdbbb49d65">Your combat record: fights, records, followers, Foes and Arsenal, on Journey &gt; Damage.</span></small>
+                </div>
+                <button type="button" class="wf-check wf-check--solo" id="feature-damage" role="checkbox" aria-checked="true" aria-label="Damage" data-i18n-aria-label="s_7bf6d1d3a58a"></button>
+              </div>
+              <div class="hearth-setting-row dv-setting-row dv-setting-row--sub">
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_47347606ff8c">Show damage numbers</span></b>
+                  <small><span data-i18n="s_3e91b336769e">Numbers over the people you fight. Turn them off to use another mod&#39;s numbers and keep the record.</span></small>
+                </div>
+                <button type="button" class="wf-check wf-check--solo" id="feature-damage-numbers" role="checkbox" aria-checked="true" aria-label="Show damage numbers" data-i18n-aria-label="s_47347606ff8c"></button>
+              </div>
+              <p class="hearth-setting-status is-warning" id="feature-restart" aria-live="polite" hidden></p>
+              <div class="hearth-rule"></div>
+              </div>
               <div class="hearth-detail-kicker"><span data-i18n="s_89b86ab0e66f">Language</span></div>
               <div class="hearth-setting-row dv-setting-row">
                 <div class="hearth-setting-label dv-setting-row__label"><b><span data-i18n="s_9407e9ca65ce">Interface language</span></b><small><span data-i18n="s_a2ff0ff67dc5">Applies immediately. Game and mod text keeps its own language.</span></small><small id="setting-language-machine"><span data-i18n="s_d37eceb525ea">Translations other than English are machine translations; corrections welcome.</span></small></div>
@@ -9863,6 +9885,7 @@
       autoPortraitsSaved: [P('Portrait setting saved.'), 'is-ok'],
       companionHudSaveFailed: [P('Could not save the Companion HUD setting.'), 'is-warning'],
       peopleInventoriesSaved: [P('People inventories setting saved.'), 'is-ok'],
+      featureSaved: [P('Features saved.'), 'is-ok'],
       webSaved: [P('Web access saved.'), 'is-ok'],
       museumTabSaved: [P('Museum tab setting saved.'), 'is-ok'],
       nativeItem3DSaved: [P('Item preview setting saved.'), 'is-ok'],
@@ -10655,6 +10678,48 @@
       }
     });
 
+    // DHUB-213: Settings > Features. Native sends what DovahHub.ini says (damage, damageNumbers), what runs this session
+    // (running) and the note to show under the rows (note). A change is saved at once and applies at the next start.
+    const featureDamage = document.getElementById('feature-damage');
+    const featureDamageNumbers = document.getElementById('feature-damage-numbers');
+    const featureRestart = document.getElementById('feature-restart');
+    const FEATURE_NOTES = {
+      oldDamageDll: P('DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.'),
+      damageOn: P('Damage is turned on. Start the game again for the change to take effect.'),
+      damageOff: P('Damage is turned off. Start the game again for the change to take effect.'),
+      damageNumbersOn: P('Damage numbers are turned on. Start the game again for the change to take effect.'),
+      damageNumbersOff: P('Damage numbers are turned off. Start the game again for the change to take effect.')
+    };
+    function applyFeatures(features) {
+      if (!features || typeof features !== 'object') return;
+      const damage = features.damage !== false;
+      setTick(featureDamage, damage);
+      setTick(featureDamageNumbers, damage && features.damageNumbers !== false);
+      // The numbers are part of Damage: with Damage off there are none to show.
+      featureDamageNumbers.disabled = !damage;
+      const note = FEATURE_NOTES[features.note];
+      featureRestart.hidden = !note;
+      DovahHubI18n.setText(featureRestart, note || '');
+    }
+    function setFeature(name, on) {
+      if (typeof window.dovahhubSetFeature !== 'function') return;
+      settingsSaving = true;
+      window.dovahhubSetFeature(JSON.stringify({ name: name, on: on }));
+    }
+    featureDamage.addEventListener('click', function () {
+      const on = featureDamage.getAttribute('aria-checked') !== 'true';
+      setTick(featureDamage, on);
+      setTick(featureDamageNumbers, on && featureDamageNumbers.getAttribute('aria-checked') === 'true');
+      featureDamageNumbers.disabled = !on;
+      setFeature('damage', on);
+    });
+    featureDamageNumbers.addEventListener('click', function () {
+      if (featureDamageNumbers.disabled) return;
+      const on = featureDamageNumbers.getAttribute('aria-checked') !== 'true';
+      setTick(featureDamageNumbers, on);
+      setFeature('damageNumbers', on);
+    });
+
     // DHUB-125: people's own inventories, look only, on People and in Find item.
     const settingPeopleInventories = document.getElementById('setting-people-inventories');
     function applyPeopleInventories(on) {
@@ -10879,6 +10944,7 @@
       setTick(settingCompanionHud, payload.companionHud === true);
       applyAutoPortraits(payload.autoPortraits !== false);
       applyPeopleInventories(payload.peopleInventories === true);
+      applyFeatures(payload.features);
       DovahHubI18n.setText(controllerFactHost, (typeof payload.host === 'string' && payload.host ? payload.host : '—'));
       applyWebAccess(payload.web);
       applyNativeItem3D(payload.nativeItem3D === true);
