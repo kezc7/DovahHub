@@ -2880,5 +2880,11 @@
   "s_bd8f2f9bbfd6": "DovahDamage ahora forma parte de DovahHub. Desmarca el antiguo mod DovahDamage en tu gestor de mods.",
   "s_fd561fa26d2a": "Funciones guardadas.",
   "s_6b0c36de2782": "Integrado",
-  "s_cf488f2b7b10": "Integrado, desactivado"
+  "s_cf488f2b7b10": "Integrado, desactivado",
+  "s_fd05a776371e": "Menús de mods",
+  "s_9f5bff9c6441": "Una lista de los menús que añaden tus mods, que se abre con Inicio, o Back y Start en el mando. Necesita Magelight UI.",
+  "s_899d9634ade7": "DovahMenu ahora forma parte de DovahHub. Desmarca el antiguo mod DovahMenu en tu gestor de mods.",
+  "s_deaa739a2647": "Necesita Magelight UI. DovahHub funciona con PrismaUI, así que la lista de menús de mods sigue desactivada.",
+  "s_5df19d3ca501": "Los menús de mods están activados. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_a981fa6fa135": "Los menús de mods están desactivados. Vuelve a iniciar el juego para que el cambio surta efecto."
 }

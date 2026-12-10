@@ -2880,5 +2880,11 @@
   "s_bd8f2f9bbfd6": "DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.",
   "s_fd561fa26d2a": "Features saved.",
   "s_6b0c36de2782": "Built in",
-  "s_cf488f2b7b10": "Built in, turned off"
+  "s_cf488f2b7b10": "Built in, turned off",
+  "s_fd05a776371e": "Mod menus",
+  "s_9f5bff9c6441": "A list of the menus your mods add, opened with Home, or Back and Start on a controller. It needs Magelight UI.",
+  "s_899d9634ade7": "DovahMenu is now part of DovahHub. Untick the old DovahMenu mod in your mod manager.",
+  "s_deaa739a2647": "Needs Magelight UI. DovahHub is running on PrismaUI, so the list of mod menus stays off.",
+  "s_5df19d3ca501": "Mod menus are turned on. Start the game again for the change to take effect.",
+  "s_a981fa6fa135": "Mod menus are turned off. Start the game again for the change to take effect."
 }

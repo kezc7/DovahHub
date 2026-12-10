@@ -309,7 +309,7 @@
         </nav>
       </div>
 
-      <div class="hearth-topbar-version"><i></i><b id="topbar-version">DovahHub v0.99.36-beta</b><span></span></div>
+      <div class="hearth-topbar-version"><i></i><b id="topbar-version">DovahHub v0.99.37-beta</b><span></span></div>
     </header>
 
     <!-- Character card (card.js). -->
@@ -2131,7 +2131,7 @@
 
             <div class="hearth-settings-body">
               <!-- DHUB-213 (merge cut 1, DHUB-210's design): the features built into DovahHub, each a switch that applies at
-                   the next start. Damage is the first; Heraldry, Mod menus and Keepsakes join with their own cuts. -->
+                   the next start. Damage is the first, Mod menus the second (DHUB-214); Heraldry and Keepsakes join with their own cuts. -->
               <div id="settings-features">
               <div class="hearth-detail-kicker"><span data-i18n="s_fc338f87a058">Features</span></div>
               <p class="hearth-detail-note hearth-detail-note--top"><span data-i18n="s_a778df083b2d">Parts of DovahHub you can turn off. A change takes effect the next time you start the game; turning one off keeps what it has saved, so turning it back on finds everything where you left it.</span></p>
@@ -2150,6 +2150,15 @@
                 <button type="button" class="wf-check wf-check--solo" id="feature-damage-numbers" role="checkbox" aria-checked="true" aria-label="Show damage numbers" data-i18n-aria-label="s_47347606ff8c"></button>
               </div>
               <p class="hearth-setting-status is-warning" id="feature-restart" aria-live="polite" hidden></p>
+              <!-- DHUB-214 (merge cut 2): DovahMenu's list, built in -->
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_fd05a776371e">Mod menus</span></b>
+                  <small><span data-i18n="s_9f5bff9c6441">A list of the menus your mods add, opened with Home, or Back and Start on a controller. It needs Magelight UI.</span></small>
+                </div>
+                <button type="button" class="wf-check wf-check--solo" id="feature-menu" role="checkbox" aria-checked="true" aria-label="Mod menus" data-i18n-aria-label="s_fd05a776371e"></button>
+              </div>
+              <p class="hearth-setting-status is-warning" id="feature-menu-note" aria-live="polite" hidden></p>
               <div class="hearth-rule"></div>
               </div>
               <div class="hearth-detail-kicker"><span data-i18n="s_89b86ab0e66f">Language</span></div>
@@ -10683,6 +10692,15 @@
     const featureDamage = document.getElementById('feature-damage');
     const featureDamageNumbers = document.getElementById('feature-damage-numbers');
     const featureRestart = document.getElementById('feature-restart');
+    // DHUB-214: the list of mod menus (DovahMenu, built in) and its own note (menuNote): its old DLL, Magelight, a restart
+    const featureMenu = document.getElementById('feature-menu');
+    const featureMenuNote = document.getElementById('feature-menu-note');
+    const MENU_NOTES = {
+      oldMenuDll: P('DovahMenu is now part of DovahHub. Untick the old DovahMenu mod in your mod manager.'),
+      menuNoMagelight: P('Needs Magelight UI. DovahHub is running on PrismaUI, so the list of mod menus stays off.'),
+      menuOn: P('Mod menus are turned on. Start the game again for the change to take effect.'),
+      menuOff: P('Mod menus are turned off. Start the game again for the change to take effect.')
+    };
     const FEATURE_NOTES = {
       oldDamageDll: P('DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.'),
       damageOn: P('Damage is turned on. Start the game again for the change to take effect.'),
@@ -10700,6 +10718,10 @@
       const note = FEATURE_NOTES[features.note];
       featureRestart.hidden = !note;
       DovahHubI18n.setText(featureRestart, note || '');
+      setTick(featureMenu, features.menu !== false);
+      const menuNote = MENU_NOTES[features.menuNote];
+      featureMenuNote.hidden = !menuNote;
+      DovahHubI18n.setText(featureMenuNote, menuNote || '');
     }
     function setFeature(name, on) {
       if (typeof window.dovahhubSetFeature !== 'function') return;
@@ -10712,6 +10734,11 @@
       setTick(featureDamageNumbers, on && featureDamageNumbers.getAttribute('aria-checked') === 'true');
       featureDamageNumbers.disabled = !on;
       setFeature('damage', on);
+    });
+    featureMenu.addEventListener('click', function () {
+      const on = featureMenu.getAttribute('aria-checked') !== 'true';
+      setTick(featureMenu, on);
+      setFeature('menu', on);
     });
     featureDamageNumbers.addEventListener('click', function () {
       if (featureDamageNumbers.disabled) return;

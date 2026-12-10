@@ -374,6 +374,15 @@ window.DovahHubPageMods = function (page) {
       if (previous && activeRoute() === 'mods' && !modPage) openMod(previous);
     };
 
+    // DHUB-214: the built-in list's "Settings" on a mod: DovahHub comes up on this tab with that mod open. The tab
+    // reopens lastModName when its list arrives (dovahhubSetMods); when the list is here already, it opens now.
+    window.dovahhubShowModNamed = function (name) {
+      if (typeof name !== 'string' || !name) return;
+      lastModName = mcmPlain(name);
+      const found = activeRoute() === 'mods' && !modsWaiting && latestMods.find(function (m) { return m.name === lastModName; });
+      if (found && (!modPage || modPage.id !== found.id)) openMod(found);
+    };
+
     window.dovahhubSetModPage = function (payload) {
       if (!payload || !modPage || payload.id !== modPage.id) return;
       if (modsStatus.textContent === 'Working…') setModsStatus('');

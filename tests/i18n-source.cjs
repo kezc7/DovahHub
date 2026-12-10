@@ -37,7 +37,8 @@ assert(page.indexOf('<script src="translations/en.js"></script>') < page.indexOf
 assert.equal((page.match(/translations\/[a-zA-Z-]+\.js/g) || []).length, 1, 'index.html names no other language');
 const runtime = read('web/i18n.js');
 assert(runtime.includes("const scriptFor = code => 'translations/' + code + '.js';") && runtime.includes('loadLanguage(wanted)'));
-assert(pack.includes("'..\\web\\translations\\*.js'") && !/locales/.test(pack.split('\n').filter(line => !line.trim().startsWith('#')).join('\n')), 'packaged once, sources not shipped');
+// DHUB-214: the list of mod menus ships its own catalogues (web\menu\locales), which its page reads as they are
+assert(pack.includes("'..\\web\\translations\\*.js'") && !/(?<!menu\\)locales/.test(pack.split('\n').filter(line => !line.trim().startsWith('#')).join('\n')), 'packaged once, sources not shipped');
 assert(page.indexOf('src="i18n.js"') < page.indexOf('src="controller.js"'));
 assert(read('web/modules.js').includes("script.textContent = String(file.text || '') + '\\n//# sourceURL="), 'module scripts remain executable source, outside translation');
 assert(!page.includes('DovahHubI18n.textNode(alchemy ? cell('), 'crafting table cells stay DOM nodes');

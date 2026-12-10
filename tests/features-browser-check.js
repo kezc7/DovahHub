@@ -65,6 +65,28 @@ module.exports = async function () {
   await wait(30);
   verify(restart.textContent === 'DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.', 'the old DLL\'s note');
 
+  // DHUB-214: Mod menus (the list of mod menus), its own switch and its own note under it
+  const menu = document.getElementById('feature-menu'), menuNote = document.getElementById('feature-menu-note');
+  window.dovahhubSetSettings(Object.assign({ features: Object.assign(features(true, true), { menu: true, menuNote: '' }) }, base));
+  await wait(30);
+  verify(menu && menu.getAttribute('role') === 'checkbox' && menu.getAttribute('aria-checked') === 'true' && menuNote.hidden, 'Mod menus: on, no note');
+  menu.click();
+  await wait(30);
+  const menuSent = sent[sent.length - 1];
+  verify(menuSent.name === 'menu' && menuSent.on === false && menu.getAttribute('aria-checked') === 'false', 'it sends its own switch');
+  window.dovahhubSetSettings(Object.assign({ features: Object.assign(features(true, true), { menu: false, menuNote: 'menuOff' }) }, base));
+  await wait(30);
+  verify(!menuNote.hidden && menuNote.textContent.startsWith('Mod menus are turned off.'), 'its restart note, under its own row');
+  verify(restart.hidden, 'Damage\'s note stays empty');
+  window.dovahhubSetSettings(Object.assign({ features: Object.assign(features(true, true), { menu: true, menuNote: 'menuNoMagelight' }) }, base));
+  await wait(30);
+  verify(menuNote.textContent.startsWith('Needs Magelight UI.'), 'on PrismaUI: Needs Magelight');
+  window.dovahhubSetSettings(Object.assign({ features: Object.assign(features(true, true), { menu: true, menuNote: 'oldMenuDll' }) }, base));
+  await wait(30);
+  verify(menuNote.textContent === 'DovahMenu is now part of DovahHub. Untick the old DovahMenu mod in your mod manager.', 'the old DovahMenu.dll\'s note');
+  window.dovahhubSetSettings(Object.assign({ features: features(true, true, { damage: false, damageNumbers: false, oldDamageDll: true }, 'oldDamageDll') }, base));
+  await wait(30);
+
   // a settings send without features (an older native) leaves the rows as they are
   window.dovahhubSetSettings(base);
   await wait(30);

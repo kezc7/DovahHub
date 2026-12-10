@@ -2880,5 +2880,11 @@
   "s_bd8f2f9bbfd6": "DovahDamage jest teraz częścią DovahHub. Odznacz stary mod DovahDamage w menedżerze modów.",
   "s_fd561fa26d2a": "Zapisano funkcje.",
   "s_6b0c36de2782": "Wbudowany",
-  "s_cf488f2b7b10": "Wbudowany, wyłączony"
+  "s_cf488f2b7b10": "Wbudowany, wyłączony",
+  "s_fd05a776371e": "Menu modów",
+  "s_9f5bff9c6441": "Lista menu dodanych przez twoje mody, otwierana klawiszem Home albo Back i Start na kontrolerze. Wymaga Magelight UI.",
+  "s_899d9634ade7": "DovahMenu jest teraz częścią DovahHub. Odznacz stary mod DovahMenu w menedżerze modów.",
+  "s_deaa739a2647": "Wymaga Magelight UI. DovahHub działa na PrismaUI, więc lista menu modów pozostaje wyłączona.",
+  "s_5df19d3ca501": "Menu modów są włączone. Uruchom grę ponownie, aby zmiana zadziałała.",
+  "s_a981fa6fa135": "Menu modów są wyłączone. Uruchom grę ponownie, aby zmiana zadziałała."
 }

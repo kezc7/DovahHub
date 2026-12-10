@@ -2880,5 +2880,11 @@
   "s_bd8f2f9bbfd6": "DovahDamage artık DovahHub’ın bir parçası. Mod yöneticinizde eski DovahDamage modunun işaretini kaldırın.",
   "s_fd561fa26d2a": "Özellikler kaydedildi.",
   "s_6b0c36de2782": "Yerleşik",
-  "s_cf488f2b7b10": "Yerleşik, kapalı"
+  "s_cf488f2b7b10": "Yerleşik, kapalı",
+  "s_fd05a776371e": "Mod menüleri",
+  "s_9f5bff9c6441": "Modlarının eklediği menülerin listesi; Home ile ya da kumandada Back ve Start ile açılır. Magelight UI gerektirir.",
+  "s_899d9634ade7": "DovahMenu artık DovahHub’ın bir parçası. Mod yöneticinizde eski DovahMenu modunun işaretini kaldırın.",
+  "s_deaa739a2647": "Magelight UI gerektirir. DovahHub PrismaUI üzerinde çalıştığı için mod menüleri listesi kapalı kalır.",
+  "s_5df19d3ca501": "Mod menüleri açıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın.",
+  "s_a981fa6fa135": "Mod menüleri kapatıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın."
 }

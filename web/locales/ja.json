@@ -2880,5 +2880,11 @@
   "s_bd8f2f9bbfd6": "DovahDamage は DovahHub の一部になりました。MOD マネージャーで古い DovahDamage のチェックを外してください。",
   "s_fd561fa26d2a": "機能を保存しました。",
   "s_6b0c36de2782": "内蔵",
-  "s_cf488f2b7b10": "内蔵、オフ"
+  "s_cf488f2b7b10": "内蔵、オフ",
+  "s_fd05a776371e": "MOD メニュー",
+  "s_9f5bff9c6441": "MOD が追加したメニューの一覧です。Home キー、またはコントローラーの Back と Start で開きます。Magelight UI が必要です。",
+  "s_899d9634ade7": "DovahMenu は DovahHub の一部になりました。MOD マネージャーで古い DovahMenu のチェックを外してください。",
+  "s_deaa739a2647": "Magelight UI が必要です。DovahHub は PrismaUI で動作しているため、MOD メニューの一覧はオフのままです。",
+  "s_5df19d3ca501": "MOD メニューをオンにしました。変更を反映するにはゲームを再起動してください。",
+  "s_a981fa6fa135": "MOD メニューをオフにしました。変更を反映するにはゲームを再起動してください。"
 }

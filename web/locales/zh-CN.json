@@ -2880,5 +2880,11 @@
   "s_bd8f2f9bbfd6": "DovahDamage 现已成为 DovahHub 的一部分。请在模组管理器中取消勾选旧的 DovahDamage 模组。",
   "s_fd561fa26d2a": "功能已保存。",
   "s_6b0c36de2782": "内置",
-  "s_cf488f2b7b10": "内置，已关闭"
+  "s_cf488f2b7b10": "内置，已关闭",
+  "s_fd05a776371e": "模组菜单",
+  "s_9f5bff9c6441": "你的模组添加的菜单列表，按 Home 打开，或在手柄上按 Back 和 Start。需要 Magelight UI。",
+  "s_899d9634ade7": "DovahMenu 现已成为 DovahHub 的一部分。请在模组管理器中取消勾选旧的 DovahMenu 模组。",
+  "s_deaa739a2647": "需要 Magelight UI。DovahHub 正在 PrismaUI 上运行，因此模组菜单列表保持关闭。",
+  "s_5df19d3ca501": "模组菜单已开启。请重新启动游戏以使更改生效。",
+  "s_a981fa6fa135": "模组菜单已关闭。请重新启动游戏以使更改生效。"
 }

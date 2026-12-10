@@ -2880,5 +2880,11 @@
   "s_bd8f2f9bbfd6": "DovahDamage ist jetzt Teil von DovahHub. Deaktivieren Sie die alte DovahDamage-Mod in Ihrem Mod-Manager.",
   "s_fd561fa26d2a": "Funktionen gespeichert.",
   "s_6b0c36de2782": "Integriert",
-  "s_cf488f2b7b10": "Integriert, ausgeschaltet"
+  "s_cf488f2b7b10": "Integriert, ausgeschaltet",
+  "s_fd05a776371e": "Mod-Menüs",
+  "s_9f5bff9c6441": "Eine Liste der Menüs, die deine Mods hinzufügen, geöffnet mit Pos1 oder mit Back und Start am Controller. Benötigt Magelight UI.",
+  "s_899d9634ade7": "DovahMenu ist jetzt Teil von DovahHub. Deaktivieren Sie die alte DovahMenu-Mod in Ihrem Mod-Manager.",
+  "s_deaa739a2647": "Benötigt Magelight UI. DovahHub läuft auf PrismaUI, daher bleibt die Liste der Mod-Menüs aus.",
+  "s_5df19d3ca501": "Mod-Menüs sind eingeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt.",
+  "s_a981fa6fa135": "Mod-Menüs sind ausgeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt."
 }
