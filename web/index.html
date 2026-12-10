@@ -2131,7 +2131,8 @@
 
             <div class="hearth-settings-body">
               <!-- DHUB-213 (merge cut 1, DHUB-210's design): the features built into DovahHub, each a switch that applies at
-                   the next start. Damage is the first, Mod menus the second (DHUB-214); Heraldry and Keepsakes join with their own cuts. -->
+                   the next start. Damage is the first, Mod menus the second (DHUB-214), Heraldry the third (DHUB-215); Keepsakes
+                   joins with its own cut. -->
               <div id="settings-features">
               <div class="hearth-detail-kicker"><span data-i18n="s_fc338f87a058">Features</span></div>
               <p class="hearth-detail-note hearth-detail-note--top"><span data-i18n="s_a778df083b2d">Parts of DovahHub you can turn off. A change takes effect the next time you start the game; turning one off keeps what it has saved, so turning it back on finds everything where you left it.</span></p>
@@ -2150,6 +2151,15 @@
                 <button type="button" class="wf-check wf-check--solo" id="feature-damage-numbers" role="checkbox" aria-checked="true" aria-label="Show damage numbers" data-i18n-aria-label="s_47347606ff8c"></button>
               </div>
               <p class="hearth-setting-status is-warning" id="feature-restart" aria-live="polite" hidden></p>
+              <!-- DHUB-215 (merge cut 3): DovahHeraldry, built in -->
+              <div class="hearth-setting-row dv-setting-row">
+                <div class="hearth-setting-label dv-setting-row__label">
+                  <b><span data-i18n="s_f7e2734335e3">Heraldry</span></b>
+                  <small><span data-i18n="s_9e0b727862ea">Your coat of arms on shields, capes, tabards, barding and banners, edited on Character &gt; Herald.</span></small>
+                </div>
+                <button type="button" class="wf-check wf-check--solo" id="feature-heraldry" role="checkbox" aria-checked="true" aria-label="Heraldry" data-i18n-aria-label="s_f7e2734335e3"></button>
+              </div>
+              <p class="hearth-setting-status is-warning" id="feature-heraldry-note" aria-live="polite" hidden></p>
               <!-- DHUB-214 (merge cut 2): DovahMenu's list, built in -->
               <div class="hearth-setting-row dv-setting-row">
                 <div class="hearth-setting-label dv-setting-row__label">
@@ -10701,6 +10711,14 @@
       menuOn: P('Mod menus are turned on. Start the game again for the change to take effect.'),
       menuOff: P('Mod menus are turned off. Start the game again for the change to take effect.')
     };
+    // DHUB-215: Heraldry (DovahHeraldry, built in) and its own note (heraldryNote): its old DLL, or a restart
+    const featureHeraldry = document.getElementById('feature-heraldry');
+    const featureHeraldryNote = document.getElementById('feature-heraldry-note');
+    const HERALDRY_NOTES = {
+      oldHeraldryDll: P('DovahHeraldry is now part of DovahHub. Untick the old DovahHeraldry mod in your mod manager, and keep DovahHeraldry.esp ticked.'),
+      heraldryOn: P('Heraldry is turned on. Start the game again for the change to take effect.'),
+      heraldryOff: P('Heraldry is turned off. Start the game again for the change to take effect.')
+    };
     const FEATURE_NOTES = {
       oldDamageDll: P('DovahDamage is now part of DovahHub. Untick the old DovahDamage mod in your mod manager.'),
       damageOn: P('Damage is turned on. Start the game again for the change to take effect.'),
@@ -10718,6 +10736,10 @@
       const note = FEATURE_NOTES[features.note];
       featureRestart.hidden = !note;
       DovahHubI18n.setText(featureRestart, note || '');
+      setTick(featureHeraldry, features.heraldry !== false);
+      const heraldryNote = HERALDRY_NOTES[features.heraldryNote];
+      featureHeraldryNote.hidden = !heraldryNote;
+      DovahHubI18n.setText(featureHeraldryNote, heraldryNote || '');
       setTick(featureMenu, features.menu !== false);
       const menuNote = MENU_NOTES[features.menuNote];
       featureMenuNote.hidden = !menuNote;
@@ -10734,6 +10756,11 @@
       setTick(featureDamageNumbers, on && featureDamageNumbers.getAttribute('aria-checked') === 'true');
       featureDamageNumbers.disabled = !on;
       setFeature('damage', on);
+    });
+    featureHeraldry.addEventListener('click', function () {
+      const on = featureHeraldry.getAttribute('aria-checked') !== 'true';
+      setTick(featureHeraldry, on);
+      setFeature('heraldry', on);
     });
     featureMenu.addEventListener('click', function () {
       const on = featureMenu.getAttribute('aria-checked') !== 'true';

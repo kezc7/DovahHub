@@ -305,8 +305,9 @@
   // DovahHub's own tab (DovahWheel's wheels) gets the Settings button on that tab instead.
   const HOSTED = { wheel: 'wheels' };
   // DHUB-213 (merge cut 1): a feature built into DovahHub registers as a module like any other, but its tab sits in its
-  // own group, after that group's tabs, with its own icon (DHUB-210's design): Damage at the end of Journey.
-  const BUILT_IN = { damage: { group: 'journey', icon: '#st-weapon' } };
+  // own group, after that group's tabs, with its own icon (DHUB-210's design): Damage at the end of Journey, and (DHUB-215)
+  // Herald at the end of Character.
+  const BUILT_IN = { damage: { group: 'journey', icon: '#st-weapon' }, heraldry: { group: 'character', icon: '#loc-shield' } };
   function tabTitle(entry) {
     if (entry.info.tab) return String(entry.info.tab);
     return hasSettings(entry) ? String(entry.info.settings.title || entry.id) : '';

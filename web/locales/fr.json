@@ -2886,5 +2886,11 @@
   "s_899d9634ade7": "DovahMenu fait désormais partie de DovahHub. Décochez l’ancien mod DovahMenu dans votre gestionnaire de mods.",
   "s_deaa739a2647": "Nécessite Magelight UI. DovahHub fonctionne sur PrismaUI, la liste des menus des mods reste donc désactivée.",
   "s_5df19d3ca501": "Les menus des mods sont activés. Relancez le jeu pour que le changement prenne effet.",
-  "s_a981fa6fa135": "Les menus des mods sont désactivés. Relancez le jeu pour que le changement prenne effet."
+  "s_a981fa6fa135": "Les menus des mods sont désactivés. Relancez le jeu pour que le changement prenne effet.",
+  "s_f7e2734335e3": "Héraldique",
+  "s_9e0b727862ea": "Vos armoiries sur les boucliers, capes, tabards, caparaçons et bannières, à modifier dans Personnage > Héraut.",
+  "s_87e3cac4c91b": "DovahHeraldry fait désormais partie de DovahHub. Décochez l’ancien mod DovahHeraldry dans votre gestionnaire de mods, et laissez DovahHeraldry.esp coché.",
+  "s_fce70816e6b7": "Héraldique est activée. Relancez le jeu pour que le changement prenne effet.",
+  "s_25fef030a57b": "Héraldique est désactivée. Relancez le jeu pour que le changement prenne effet.",
+  "s_4ac077c23313": "Héraut"
 }

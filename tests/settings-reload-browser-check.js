@@ -17,7 +17,7 @@ async page => {
     autoPortraits: true, peopleInventories: false, companionHudAvailable: true, companionHud: false, web: { enabled: false, port: 8710, network: false, code: '' }, nativeItem3D: true,
     modules: [], selfTest: false, ostimFound: true,
     // DHUB-213: Settings > Features ([Features] in DovahHub.ini)
-    features: { damage: true, damageNumbers: true, menu: true }
+    features: { damage: true, damageNumbers: true, menu: true, heraldry: true }
   };
   // The stand-in native: which call saves which setting, as the plugin's handlers do (src/hub/Settings.inc).
   const install = ini => page.evaluate(ini => {

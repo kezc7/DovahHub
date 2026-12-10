@@ -2886,5 +2886,11 @@
   "s_899d9634ade7": "DovahMenu is now part of DovahHub. Untick the old DovahMenu mod in your mod manager.",
   "s_deaa739a2647": "Needs Magelight UI. DovahHub is running on PrismaUI, so the list of mod menus stays off.",
   "s_5df19d3ca501": "Mod menus are turned on. Start the game again for the change to take effect.",
-  "s_a981fa6fa135": "Mod menus are turned off. Start the game again for the change to take effect."
+  "s_a981fa6fa135": "Mod menus are turned off. Start the game again for the change to take effect.",
+  "s_f7e2734335e3": "Heraldry",
+  "s_9e0b727862ea": "Your coat of arms on shields, capes, tabards, barding and banners, edited on Character > Herald.",
+  "s_87e3cac4c91b": "DovahHeraldry is now part of DovahHub. Untick the old DovahHeraldry mod in your mod manager, and keep DovahHeraldry.esp ticked.",
+  "s_fce70816e6b7": "Heraldry is turned on. Start the game again for the change to take effect.",
+  "s_25fef030a57b": "Heraldry is turned off. Start the game again for the change to take effect.",
+  "s_4ac077c23313": "Herald"
 }

@@ -2886,5 +2886,11 @@
   "s_899d9634ade7": "DovahMenu ahora forma parte de DovahHub. Desmarca el antiguo mod DovahMenu en tu gestor de mods.",
   "s_deaa739a2647": "Necesita Magelight UI. DovahHub funciona con PrismaUI, así que la lista de menús de mods sigue desactivada.",
   "s_5df19d3ca501": "Los menús de mods están activados. Vuelve a iniciar el juego para que el cambio surta efecto.",
-  "s_a981fa6fa135": "Los menús de mods están desactivados. Vuelve a iniciar el juego para que el cambio surta efecto."
+  "s_a981fa6fa135": "Los menús de mods están desactivados. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_f7e2734335e3": "Heráldica",
+  "s_9e0b727862ea": "Tu escudo de armas en escudos, capas, tabardos, bardas y estandartes, que se edita en Personaje > Heraldo.",
+  "s_87e3cac4c91b": "DovahHeraldry ahora forma parte de DovahHub. Desmarca el antiguo mod DovahHeraldry en tu gestor de mods y deja marcado DovahHeraldry.esp.",
+  "s_fce70816e6b7": "Heráldica está activada. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_25fef030a57b": "Heráldica está desactivada. Vuelve a iniciar el juego para que el cambio surta efecto.",
+  "s_4ac077c23313": "Heraldo"
 }

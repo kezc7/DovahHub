@@ -2886,5 +2886,11 @@
   "s_899d9634ade7": "DovahMenu ora fa parte di DovahHub. Togli la spunta alla vecchia mod DovahMenu nel tuo gestore di mod.",
   "s_deaa739a2647": "Richiede Magelight UI. DovahHub funziona su PrismaUI, quindi l’elenco dei menu delle mod resta disattivato.",
   "s_5df19d3ca501": "I menu delle mod sono attivati. Riavvia il gioco perché la modifica abbia effetto.",
-  "s_a981fa6fa135": "I menu delle mod sono disattivati. Riavvia il gioco perché la modifica abbia effetto."
+  "s_a981fa6fa135": "I menu delle mod sono disattivati. Riavvia il gioco perché la modifica abbia effetto.",
+  "s_f7e2734335e3": "Araldica",
+  "s_9e0b727862ea": "Il tuo stemma su scudi, mantelli, tabarri, bardature e stendardi, da modificare in Personaggio > Araldo.",
+  "s_87e3cac4c91b": "DovahHeraldry ora fa parte di DovahHub. Togli la spunta alla vecchia mod DovahHeraldry nel tuo gestore di mod e lascia spuntato DovahHeraldry.esp.",
+  "s_fce70816e6b7": "Araldica è attivata. Riavvia il gioco perché la modifica abbia effetto.",
+  "s_25fef030a57b": "Araldica è disattivata. Riavvia il gioco perché la modifica abbia effetto.",
+  "s_4ac077c23313": "Araldo"
 }
