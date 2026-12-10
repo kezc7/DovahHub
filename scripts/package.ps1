@@ -97,6 +97,15 @@ foreach ($asset in @('index.html', 'damage.css', 'damage.js')) {
 }
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\modules\damage\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\damage\fonts') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\src\features\damage\scaleform\build\Interface\DovahDamage.swf') -Destination (Join-Path $outputRoot 'Interface\DovahDamage.swf') -Force
+# DHUB-214 (merge cut 2): the list of mod menus (DovahMenu's page, pages only: DovahHub's theme kit serves it), with its
+# ten languages and its Noto Sans CJK subsets. DovahMenu's own routes folder (Data\SKSE\Plugins\DovahMenu\routes) is
+# other mods' to ship, so nothing goes there.
+New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\menu\locales'), (Join-Path $outputRoot 'PrismaUI\views\DovahHub\menu\fonts') | Out-Null
+foreach ($asset in @('index.html', 'hub.css', 'hub.js')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\menu\' + $asset)) -Destination (Join-Path $outputRoot ('PrismaUI\views\DovahHub\menu\' + $asset)) -Force
+}
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\menu\locales\*.json'), (Join-Path $PSScriptRoot '..\web\menu\locales\catalogs.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\menu\locales') -Force
+Copy-Item -Path (Join-Path $PSScriptRoot '..\web\menu\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\menu\fonts') -Force
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
 # The suite's theme kit (web/theme): DovahHub's own pages load it first.

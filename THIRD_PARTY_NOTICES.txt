@@ -11,12 +11,16 @@ OFL-NotoSansCJK.txt beside them), and subsets of Barlow Condensed and Noto Sans 
 are drawn with (Interface/DovahDamage.swf), whose licences are the OFL-BarlowCondensed.txt and OFL-NotoSansCJK.txt in
 PrismaUI/views/DovahHub/fonts/.
 
+The list of mod menus (DovahMenu's code, built into DovahHub since 0.99.37) brings its own subsets of Noto Sans CJK, also
+under the SIL Open Font License 1.1, for its page (PrismaUI/views/DovahHub/menu/fonts/, with OFL-NotoSansCJK.txt beside
+them).
+
 - CommonLibSSE-NG, commit 8b032fa: GPL-3.0-or-later with the Modding Exception and the GPL-3.0 Linking Exception
   (with Corresponding Source).
 - nlohmann/json: MIT.
 - miniz: MIT.
 - cpp-httplib: MIT.
-- Magelight UI API header: MIT.
+- Magelight UI API header (Magelight UI v1.11.0, unchanged): MIT.
 - Meridian UI API headers (render layer, NIF view and NIF scene): MIT.
 - PrismaUI API header (PrismaUI_API.h): no licence stated; its author asks modders to copy it into their own
   projects to use the API.

@@ -231,6 +231,28 @@ try {
             }
             $output | Select-Object -Last 1 | ForEach-Object { "Damage $($gate): $_" }
         }
+        # DHUB-214 (merge cut 2): the list of mod menus' own gates, as DovahMenu's release ran them: its ten languages
+        # (rebuilt and validated; the bundle and the native fallback must come out unchanged) and the fonts that draw them,
+        # its translation coverage, the game-thread rule, DovahHub's theme kit on its page and the AE-only layouts; then
+        # its page test in a small DOM (node --test).
+        foreach ($gate in @('build-locales.py', 'font_coverage.py', 'locale_coverage.py', 'thread_source.py', 'theme_kit.py', 'layout_source.py')) {
+            $output = & python -I -X utf8 (Join-Path $root "tools\menu\$gate") 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $output | ForEach-Object { "$_" }
+                throw "the list of mod menus' $gate failed ($LASTEXITCODE)"
+            }
+            $output | Select-Object -Last 1 | ForEach-Object { "Mod menus $($gate): $_" }
+        }
+        git -C $root diff --quiet -- web/menu/locales/catalogs.js src/features/menu/English.h
+        if ($LASTEXITCODE -ne 0) {
+            throw "web/menu/locales/catalogs.js or src/features/menu/English.h is not what tools\menu\build-locales.py writes: commit the rebuilt files"
+        }
+        $output = & node --test (Join-Path $root 'tests\menu\page-reload.test.cjs') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $output | ForEach-Object { "$_" }
+            throw "the list of mod menus' page test (tests\menu\page-reload.test.cjs) failed ($LASTEXITCODE)"
+        }
+        $output | Where-Object { "$_" -match '^# (pass|fail) ' } | ForEach-Object { "Mod menus page test: $_" }
         $browserChecks = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*-browser-check.js' -File | Sort-Object Name)
         foreach ($check in $browserChecks) {
             # Built up, never returned from an if: PowerShell unrolls a one-item array to a string, and splatting a string

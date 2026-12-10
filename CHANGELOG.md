@@ -1,3 +1,13 @@
+# 0.99.37-beta
+Release candidate. Everything in 0.99.36-beta, and DovahMenu built in (the second step of bringing the Dovah suite's features into DovahHub):
+- DovahMenu's list of mod menus is now part of DovahHub. Home (or Back and Start on a controller) opens it, as before: pick a mod to open its menu, press one of its hotkeys, pin or hide rows. It is on for a new install and needs Magelight UI; on PrismaUI, Settings > Features says it needs Magelight and it stays off.
+- A mod whose menu is on DovahHub's Mods tab now has a Settings button on its row in the list, which opens DovahHub on the Mods tab at that mod.
+- Settings > Features has a new switch, Mod menus. A change takes effect the next time you start the game.
+- Your DovahMenu settings come with you: DovahHub copies DovahMenu.ini once, to DovahHub-Menu.ini beside DovahHub.ini. Other mods' dovahmenu.json files, the routes in Data\SKSE\Plugins\DovahMenu\routes and the built-in Devotion and Crown's Ledger routes work as before, and mods that use DovahMenu's API find it in DovahHub.
+- Untick the old DovahMenu mod in your mod manager. While its DLL is still installed, DovahHub leaves the list off and says so once in game.
+- With Magelight UI 1.11, DovahHub has its own entry in Magelight's mod list (PageUp). A mod page that is only in that list, with no key of its own, isn't in DovahMenu's list: Magelight gives other mods no way to open it yet, so DovahHub.log names it and you open it from PageUp.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.36-beta
 Release candidate. Everything in 0.99.35-beta, and DovahDamage built in (the first step of bringing the Dovah suite's features into DovahHub):
 - Damage is now part of DovahHub: your combat record (fights, records, followers, Foes and Arsenal) is on Journey > Damage, and the numbers over the people you fight are drawn as before. It is on for a new install.

@@ -24,6 +24,10 @@ Built for Skyrim AE 1.6.1170.
 - **Damage** (on Journey): the numbers over the people you fight, and a record of your fights, your
   records, your followers', your foes and your weapons. This was DovahDamage; it's built in now, and
   Settings > Features turns it off, or just its numbers.
+- **Mod menus**: one list of every mod menu you have, opened with Home (or Back and Start on a
+  controller): pick a mod to open its menu, press one of its hotkeys, pin or hide rows, or go to its
+  settings on DovahHub's Mods tab. This was DovahMenu; it's built in now, needs Magelight UI, and
+  Settings > Features turns it off.
 
 Optional modules add Inventory, Magic, Map, Quests, Skills and crafting-station screens. Each one
 drops a marker file into `PrismaUI/views/DovahHub/modules/`; without it the game's own menu is
@@ -69,6 +73,11 @@ PrismaUI\views\DovahHub\...
 **Coming from DovahDamage:** untick (or remove) the old DovahDamage mod in your mod manager. DovahHub
 copies your DovahDamage.ini once and reads your saves' fight history on their first load. While the old
 DovahDamage.dll is still installed, DovahHub leaves Damage off and says so once.
+
+**Coming from DovahMenu:** untick (or remove) the old DovahMenu mod in your mod manager. DovahHub copies
+your DovahMenu.ini once, to DovahHub-Menu.ini, so your key, pins and hidden rows come with you. Other mods'
+`dovahmenu.json` files and routes still work. While the old DovahMenu.dll is still installed, DovahHub
+leaves its list off and says so once.
 
 To uninstall, remove the mod and make a new save. DovahHub keeps its own records in the SKSE co-save,
 which the game ignores without it.

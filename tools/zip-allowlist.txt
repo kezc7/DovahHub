@@ -40,3 +40,12 @@ PrismaUI/views/DovahHub/modules/damage/damage.js
 PrismaUI/views/DovahHub/modules/damage/fonts/*.otf
 PrismaUI/views/DovahHub/modules/damage/fonts/OFL-*.txt
 Interface/DovahDamage.swf
+
+# DHUB-214: the list of mod menus (DovahMenu), built in since 0.99.37: its page, its ten languages and its fonts.
+PrismaUI/views/DovahHub/menu/index.html
+PrismaUI/views/DovahHub/menu/hub.css
+PrismaUI/views/DovahHub/menu/hub.js
+PrismaUI/views/DovahHub/menu/locales/*.json
+PrismaUI/views/DovahHub/menu/locales/catalogs.js
+PrismaUI/views/DovahHub/menu/fonts/*.otf
+PrismaUI/views/DovahHub/menu/fonts/OFL-*.txt
