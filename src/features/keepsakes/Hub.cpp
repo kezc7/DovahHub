@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Hub.h"
 #include "GameThread.h"
@@ -14,6 +15,9 @@
 #include "Records.h"
 #include "Saves.h"
 #include "Util.h"
+
+// DHUB-217: DovahHub's own table, in-process (ModuleHost.cpp)
+extern "C" __declspec(dllexport) const void* DovahHub_RequestApi(std::uint32_t a_version);
 
 namespace keepsakes::hub
 {
@@ -48,8 +52,9 @@ namespace keepsakes::hub
             }
         }
 
-        // Data/SKSE/Plugins under the game folder; under MO2 the file lands in Overwrite, so updates never replace it
-        std::filesystem::path IniPath() { return std::filesystem::current_path() / "Data/SKSE/Plugins/DovahHubKeepsakes.ini"; }
+        // DHUB-217: DovahHub-Keepsakes.ini beside DovahHub.ini (FeatureHost copies DovahHubKeepsakes.ini there once)
+        std::filesystem::path g_iniPath;
+        std::filesystem::path IniPath() { return g_iniPath; }
 
         bool WriteIni(const Settings& a_settings)
         {
@@ -158,6 +163,8 @@ namespace keepsakes::hub
         }
     }
 
+    void SetIniPath(const std::filesystem::path& a_path) { g_iniPath = a_path; }
+
     void LoadSettings()
     {
         const auto  path = IniPath();
@@ -190,7 +197,7 @@ namespace keepsakes::hub
                 logger::info("DovahHub: told the player once that the Keepsakes tab, writing letters and mounting trophies need DovahHub");
             });
         });
-        g_hub = DOVAHHUB_API::RequestApi();
+        g_hub = static_cast<const DOVAHHUB_API::DovahHubApi1*>(DovahHub_RequestApi(DOVAHHUB_API::kApiVersion1));
         if (!g_hub) {
             g_link = {};
             logger::warn("{}", hublink::AbsentLog(g_link));

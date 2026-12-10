@@ -18,6 +18,7 @@ namespace dovah::Herald::Feature
         std::atomic<bool> g_on{ false };
         std::atomic<bool> g_started{ false };
         std::atomic<void (*)()> g_armsChanged{ nullptr };
+        std::atomic<void (*)(const std::string&)> g_textureReady{ nullptr };  // DHUB-217
 
         constexpr RE::FormID kForgeGlobal = 0x813;  // DovahHeraldry_Enabled (GLOB)
     }
@@ -64,6 +65,13 @@ namespace dovah::Herald::Feature
     void ArmsChanged()
     {
         if (auto* callback = g_armsChanged.load()) callback();
+    }
+
+    void OnTextureReady(void (*a_callback)(const std::string&)) { g_textureReady = a_callback; }
+
+    void TextureReady(const std::string& a_json)
+    {
+        if (auto* callback = g_textureReady.load()) callback(a_json);
     }
 
     void FamilyChanged()

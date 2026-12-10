@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Trophies.h"
 #include "GameThread.h"
@@ -6,8 +7,8 @@
 #include <chrono>
 #include <map>
 
-#include "DovahDamage_API.h"
-#include "DovahHeraldry_API.h"
+#include "api/DovahDamage_API.h"
+#include "api/DovahHeraldry_API.h"
 #include "Dress.h"
 #include "Hub.h"
 #include "Placement.h"
@@ -20,6 +21,7 @@
 #include "core/Gates.h"
 #include "core/Localization.h"
 #include "core/Trophy.h"
+#include "Feature.h"
 
 namespace keepsakes::trophies
 {
@@ -135,7 +137,7 @@ namespace keepsakes::trophies
         {
             const auto* base = a_ref ? a_ref->GetBaseObject() : nullptr;
             if (!base || !(base->Is(RE::FormType::Armor) || base->Is(RE::FormType::Weapon))) return;
-            a_ref->SetMotionType(RE::TESObjectREFR::MotionType::kFixed, false);
+            a_ref->SetMotionType(RE::hkpMotion::MotionType::kFixed, false);  // DHUB-217: 8b032fa names it from hkpMotion
             a_ref->SetActivationBlocked(true);
             if (const auto* placed = saves::Placed().FindRef(a_ref->GetFormID()); placed && placed->kind == cosave::Kind::Trophy) {
                 const RE::NiPoint3 hung{ placed->x, placed->y, placed->z };
@@ -607,12 +609,21 @@ namespace keepsakes::trophies
             return rows;
         }
 
+        void TextureReady(std::string a_json);
+
+        // the old DovahHeraldry.dll's kMsgTextureReady, while it is what's installed (DovahHub's own Heraldry tells
+        // HeraldryTextureReady in-process)
         void OnHeraldry(SKSE::MessagingInterface::Message* a_message)
         {
             if (!a_message || a_message->type != DOVAHHERALDRY_API::kMsgTextureReady || !a_message->data) return;
+            TextureReady(static_cast<const char*>(a_message->data));
+        }
+
+        void TextureReady(std::string a_json)
+        {
             // DKS-47: DovahHeraldry sends this on the game thread; the plaques' 3D is touched only there whatever thread it
-            // comes on (as Letters' OnDovahHub)
-            gamethread::Run("heraldry texture ready", [text = std::string(static_cast<const char*>(a_message->data))] {
+            // comes on (as Letters' StoryEvent)
+            gamethread::Run("heraldry texture ready", [text = std::move(a_json)] {
                 const auto message = json::Parse(text);
                 if (!message || (*message)["actor"].AsString() != "player" || (*message)["finish"].AsString() != "painted") return;
                 for (const auto& r : g_table.All()) DressPlaque(PlacedRef(r.plaque));
@@ -786,6 +797,8 @@ namespace keepsakes::trophies
         });
     }
 
+    void HeraldryTextureReady(std::string a_json) { TextureReady(std::move(a_json)); }
+
     void Install()
     {
         static Sinks sinks;
@@ -795,7 +808,7 @@ namespace keepsakes::trophies
             events->AddEventSink<RE::TESObjectLoadedEvent>(&sinks);
             events->AddEventSink<RE::TESHitEvent>(&sinks);
         }
-        g_heraldry = DOVAHHERALDRY_API::RequestApi();
+        g_heraldry = feature::HeraldryApi();  // DHUB-217: DovahHub's own Heraldry, in-process
         if (auto* messaging = SKSE::GetMessagingInterface()) messaging->RegisterListener("DovahHeraldry", OnHeraldry);
         logger::info("Trophy: DovahHeraldry {}", g_heraldry ? "found: plaques bear the player's arms" : "not found: plaques are plain carved boards");
         const auto id = [](const json::Value& a_payload) {
@@ -864,7 +877,7 @@ namespace keepsakes::trophies
             const auto* placed = saves::Placed().FindRef(a_ref->GetFormID());
             if (const auto* record = placed ? g_table.Find(placed->owner) : nullptr) hub::Open("trophies", std::format("trophy:{}", record->id));
         });
-        g_damage = DOVAHDAMAGE_API::RequestApi();
+        g_damage = feature::DamageApi();  // DHUB-217: DovahHub's own Damage, in-process
         logger::info("Trophy: DovahDamage {}", g_damage ? std::string(g_damage->hostVersion) + " found: fights have their numbers" : "not found: trophies have no fight numbers");
         hub::SetItems("trophies", Items);
     }

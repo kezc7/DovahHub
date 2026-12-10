@@ -14,6 +14,9 @@ namespace keepsakes::letters
     void Register();
     void Install();
 
+    // DHUB-217: DovahHub's story message (kMsgStoryEvent's JSON), told in-process by DovahHub. Any thread.
+    void StoryEvent(std::string a_json);
+
     // game thread: a line for Chronicle's /keepsakes letters
     std::string Report();
 

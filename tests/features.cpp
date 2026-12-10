@@ -59,6 +59,23 @@ int main(int argc, char** argv)
     }
     Check(Section({}).rfind("[Features]\n", 0) == 0, "the section starts with its header");
 
+    // DHUB-217: Keepsakes is off by default and has no row, so its key is in DovahHub.ini only once set by hand
+    {
+        Check(!Switches{}.keepsakes && !Read("").keepsakes, "Keepsakes is off on a new install");
+        Check(Section({}).find("Keepsakes") == std::string::npos, "nor is its key written while it's off");
+        Switches on;
+        on.keepsakes = true;
+        Check(Read("[Features]\nKeepsakes=true\n") == on, "Keepsakes=true is read");
+        Check(Section(on).find("\nKeepsakes=true\n") != std::string::npos && Read(Section(on)) == on, "and written back, so a re-save keeps it");
+        std::vector<std::string> bad;
+        Check(!Read("Keepsakes=maybe\n", &bad).keepsakes && bad.size() == 1 && bad[0] == "Keepsakes", "a bad value keeps it off, and is named");
+        Check(Decide(on, false).keepsakes && !Decide({}, false).keepsakes, "it runs only when turned on");
+        const auto old = Decide(on, false, false, false, true);
+        Check(!old.keepsakes && old.oldKeepsakesDll, "the old DovahHubKeepsakes.dll keeps it off, and is remembered");
+        const auto oldOff = Decide({}, false, false, false, true);
+        Check(!oldOff.keepsakes && oldOff.oldKeepsakesDll, "while it's off, the old DLL is only noted");
+    }
+
     // the start
     {
         const auto r = Decide({ true, true }, false);

@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Letters.h"
 #include "LettersShared.h"
@@ -266,7 +267,7 @@ namespace keepsakes::letters
         // the reader's own entry (BookMenu::OpenBookMenu, the function the note hook wraps)
         RE::BSString description;
         book->GetDescription(description, book);
-        RE::BookMenu::OpenBookMenu(description, nullptr, nullptr, book, RE::NiPoint3{}, RE::NiMatrix3{}, 1.0f, true);
+        port::OpenBookMenu(description, nullptr, nullptr, book, RE::NiPoint3{}, RE::NiMatrix3{}, 1.0f, true);  // DHUB-217
         return {};
     }
 }

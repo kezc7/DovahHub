@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "Plugin.h"
+
+#include "Timer.h"  // DHUB-217: DovahHub's one timer thread (src/Timer.h)
 
 #include "Bounties.h"
 #include "GameThread.h"
@@ -48,7 +51,7 @@ namespace keepsakes::bounties
         {
             if (a_faction && !a_faction->UsesCrimeGoldDefaults() && a_faction->crimeData.crimevalues.murderCrimeGold > 0) return a_faction->crimeData.crimevalues.murderCrimeGold;
             if (auto* settings = RE::GameSettingCollection::GetSingleton())
-                if (const auto* s = settings->GetSetting("iCrimeGoldMurder")) return s->GetSInt();
+                if (const auto* s = settings->GetSetting("iCrimeGoldMurder")) return s->GetInteger();  // DHUB-217: 8b032fa names it GetInteger
             return 1000;
         }
 
@@ -74,13 +77,10 @@ namespace keepsakes::bounties
             }
         };
 
+        // DHUB-217: one beat of DovahHub's shared timer (src/Timer.h, DHUB-193), in place of a sleeping thread of its own
         void Timer()
         {
-            for (;;) {
-                std::this_thread::sleep_for(std::chrono::seconds(10));
-                if (!g_ready) continue;
-                gamethread::Run("bounty poll", [] { Poll("timer"); });
-            }
+            if (g_ready) gamethread::Run("bounty poll", [] { Poll("timer"); });
         }
     }
 
@@ -162,7 +162,7 @@ namespace keepsakes::bounties
         hub::OnSettingsChanged([](const Settings& a_before, const Settings& a_after) {
             if (a_before.posterWanted != a_after.posterWanted || a_before.posterDeadOrAlive != a_after.posterDeadOrAlive) Reapply();
         });
-        std::thread(Timer).detach();
+        DovahHub::Timer::Shared().Every(std::chrono::seconds(10), Timer, DovahHub::Timer::LogName("Keepsakes: the bounty poll"));
         std::size_t found = 0;
         for (const auto& hold : kHolds) found += Faction(hold) != nullptr;
         logger::info("Bounty: watching {} of {} holds' crime gold", found, kHolds.size());

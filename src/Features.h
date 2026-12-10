@@ -20,6 +20,9 @@ namespace DovahHub::Features
         bool damageNumbers = true;  // [Features] DamageNumbers: the numbers over the people you fight (with Damage on)
         bool menu = true;           // [Features] ModMenus: DovahMenu's list of mod menus (DHUB-214; the player's Q14: on)
         bool heraldry = true;       // [Features] Heraldry: your coat of arms, the Herald tab and the API (DHUB-215; Q3: on)
+        // [Features] Keepsakes: wanted posters, trophies and letters (DHUB-217). Off, with no row on Settings > Features
+        // (the player's decision 10): only Keepsakes=true in DovahHub.ini turns it on.
+        bool keepsakes = false;
 
         friend bool operator==(const Switches&, const Switches&) = default;
     };
@@ -35,6 +38,8 @@ namespace DovahHub::Features
         bool menuNoMagelight = false;  // DovahHub isn't on Magelight UI: the list is a Magelight view, so it stays off
         bool heraldry = false;
         bool oldHeraldryDll = false;   // DovahHeraldry.dll was loaded at kPostLoad, so Heraldry stays off and says why
+        bool keepsakes = false;
+        bool oldKeepsakesDll = false;  // DovahHubKeepsakes.dll was loaded at kPostLoad: Keepsakes stays off (and says why when on)
     };
 
     // The keys as DovahHub.ini spells them. DovahHub's parser is section-blind (hub/Settings.inc), so they're names no
@@ -43,6 +48,7 @@ namespace DovahHub::Features
     inline constexpr std::string_view kDamageNumbersKey = "DamageNumbers";
     inline constexpr std::string_view kMenuKey = "ModMenus";
     inline constexpr std::string_view kHeraldryKey = "Heraldry";
+    inline constexpr std::string_view kKeepsakesKey = "Keepsakes";
 
     inline std::string_view Trim(std::string_view a_text)
     {
@@ -65,7 +71,8 @@ namespace DovahHub::Features
     inline bool ReadKey(std::string_view a_key, std::string_view a_value, Switches& a_switches, bool* a_bad = nullptr)
     {
         bool* target = a_key == kDamageKey ? &a_switches.damage : a_key == kDamageNumbersKey ? &a_switches.damageNumbers :
-                       a_key == kMenuKey ? &a_switches.menu : a_key == kHeraldryKey ? &a_switches.heraldry : nullptr;
+                       a_key == kMenuKey ? &a_switches.menu : a_key == kHeraldryKey ? &a_switches.heraldry :
+                       a_key == kKeepsakesKey ? &a_switches.keepsakes : nullptr;
         if (!target) return false;
         if (const auto value = ParseSwitch(a_value)) {
             *target = *value;
@@ -106,13 +113,19 @@ namespace DovahHub::Features
         out += std::string(kHeraldryKey) + '=' + (a_switches.heraldry ? "true" : "false") + '\n';
         out += "; ModMenus: the list of your mods' menus (Home, or Back and Start on a controller; needs Magelight UI)\n";
         out += std::string(kMenuKey) + '=' + (a_switches.menu ? "true" : "false") + '\n';
+        // DHUB-217: Keepsakes has no row yet, so its key is written only once it has been turned on by hand
+        if (a_switches.keepsakes) {
+            out += "; Keepsakes: wanted posters, trophies and letters, on Integrations > DovahHub Keepsakes\n";
+            out += std::string(kKeepsakesKey) + "=true\n";
+        }
         return out;
     }
 
     // At the start: what runs this session.
     // At the start: what runs this session. The list also needs Magelight UI, which is known later (kDataLoaded):
     // NoMagelight turns it off then.
-    inline Running Decide(const Switches& a_switches, bool a_oldDamageDll, bool a_oldMenuDll = false, bool a_oldHeraldryDll = false)
+    inline Running Decide(const Switches& a_switches, bool a_oldDamageDll, bool a_oldMenuDll = false, bool a_oldHeraldryDll = false,
+                          bool a_oldKeepsakesDll = false)
     {
         Running running;
         running.oldDamageDll = a_oldDamageDll;
@@ -122,6 +135,8 @@ namespace DovahHub::Features
         running.menu = a_switches.menu && !a_oldMenuDll;
         running.oldHeraldryDll = a_oldHeraldryDll;
         running.heraldry = a_switches.heraldry && !a_oldHeraldryDll;
+        running.oldKeepsakesDll = a_oldKeepsakesDll;
+        running.keepsakes = a_switches.keepsakes && !a_oldKeepsakesDll;
         return running;
     }
 

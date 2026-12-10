@@ -1,4 +1,5 @@
 # Where each sibling mod's header in this folder was copied from, unchanged: the file, the commit, the repository.
 # DovahHub_API.h and DovahGameThread.h are DovahHub's own. tests/api-headers-source.cjs pins each copy by SHA-256.
 DovahWheel_API.h      c36f651   DovahWheel
+DovahStable_API.h     3452553   DovahStable (DHUB-217: Heraldry's horses and Keepsakes' charters read it)
 IconKey.h             c36f651   DovahWheel (ported from src/icons/IconKey.cpp and Sha1.h; same ids, its tests copied)

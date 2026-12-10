@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Frames.h"
 #include "GameThread.h"
@@ -7,9 +8,10 @@
 #include <fstream>
 #include <thread>
 
-#include "DovahHeraldry_API.h"
-#include "DovahStable_API.h"
+#include "api/DovahHeraldry_API.h"
+#include "api/DovahStable_API.h"
 #include "Dress.h"
+#include "Feature.h"
 #include "Hub.h"
 #include "Placement.h"
 #include "Posters.h"
@@ -534,7 +536,7 @@ namespace keepsakes::walls
     {
         static Sinks sinks;
         if (auto* events = RE::ScriptEventSourceHolder::GetSingleton()) events->AddEventSink<RE::TESObjectLoadedEvent>(&sinks);
-        g_heraldry = DOVAHHERALDRY_API::RequestApi();
+        g_heraldry = feature::HeraldryApi();  // DHUB-217: DovahHub's own Heraldry, in-process
         g_stable = DOVAHSTABLE_API::RequestApi();
         textures::OnReady([](const std::string& a_slot, const std::string&) {
             if (a_slot.starts_with("portrait:") || a_slot.starts_with("charter:")) WantAndDress();

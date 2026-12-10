@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "Plugin.h"
+
+#include "Timer.h"  // DHUB-217: DovahHub's one timer thread (src/Timer.h)
 
 #include "PosterWalls.h"
 #include "GameThread.h"
@@ -611,12 +614,10 @@ namespace keepsakes::posterwalls
             }
         };
 
+        // DHUB-217: one beat of DovahHub's shared timer (src/Timer.h, DHUB-193), in place of a sleeping thread of its own
         void Timer()
         {
-            for (;;) {
-                std::this_thread::sleep_for(std::chrono::seconds(5));
-                if (g_ready) gamethread::Run("posters", [] { Update("timer"); });
-            }
+            if (g_ready) gamethread::Run("posters", [] { Update("timer"); });
         }
     }
 
@@ -809,6 +810,6 @@ namespace keepsakes::posterwalls
             else if (key.starts_with("letter:")) hub::Open("letters", key);
             return std::nullopt;
         });
-        std::thread(Timer).detach();
+        DovahHub::Timer::Shared().Every(std::chrono::seconds(5), Timer, DovahHub::Timer::LogName("Keepsakes: the poster walls"));
     }
 }

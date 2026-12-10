@@ -1,6 +1,7 @@
 // Copied from DovahStable (src/core/coat/Image.cpp at d0b6ffa): MipChain, without its alpha-coverage option.
 // Keep the two in step; a fix there belongs here too.
-#include "core/texture/Image.h"
+// DHUB-217: one copy for DovahHub's features (Heraldry's arms and Keepsakes' pictures), built as texture-shared.
+#include "shared/texture/Image.h"
 
 #include <algorithm>
 

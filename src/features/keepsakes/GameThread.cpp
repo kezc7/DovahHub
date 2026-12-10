@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "Plugin.h"
+
+#include "Timer.h"  // DHUB-217: DovahHub's one timer thread (src/Timer.h)
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -9,7 +12,7 @@
 #include <set>
 #include <thread>
 
-#include "DovahGameThread.h"
+#include "api/DovahGameThread.h"
 
 // The suite's game-thread pump (PUMP-RULE.md, 8 Nov 2026). SKSE's AddTask and AddUITask can't be trusted to reach the
 // game's main thread: in some load orders either one runs its tasks on worker threads. DovahGameThread.h (copied
@@ -53,7 +56,8 @@ namespace keepsakes::gamethread
         }
     }
 
-    void Install() { DovahGameThread::Install("DovahHubKeepsakes"); }
+    // DHUB-217: inside DovahHub the pump is DovahHub's own, installed by its SKSEPlugin_Load; Keepsakes adds none
+    void Install() {}
 
     bool On() { return DovahGameThread::IsGameThread(); }
 
@@ -87,11 +91,10 @@ namespace keepsakes::gamethread
 
     void After(std::chrono::milliseconds a_delay, std::string a_what, std::function<void()> a_run)
     {
-        // the save's generation is taken now, before the wait, not when it ends
-        std::thread([a_delay, where = Label(a_what), run = ThisSave(std::move(a_run))]() mutable {
-            std::this_thread::sleep_for(a_delay);
-            DovahGameThread::Post(where, std::move(run));
-        }).detach();
+        // the save's generation is taken now, before the wait, not when it ends. DHUB-217: the wait is on DovahHub's shared
+        // timer (src/Timer.h), not a sleeping thread of its own
+        DovahHub::Timer::Shared().After(a_delay, [where = Label(a_what), run = ThisSave(std::move(a_run))]() mutable { DovahGameThread::Post(where, std::move(run)); },
+                                        DovahHub::Timer::LogName("Keepsakes: a wait"));
     }
 
     void Forget()

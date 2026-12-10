@@ -14,6 +14,9 @@ set_toolset('msvc', 'ninja')
 -- FreeType's code under the FTL). THIRD_PARTY_NOTICES.txt names both. Pinned in xmake-requires.lock, as DovahHeraldry
 -- pinned them.
 add_requires('lunasvg v2.4.0')
+-- DHUB-217: Keepsakes' one hook, on the game's book menu (Reading.cpp), is MinHook's (BSD-2-Clause; THIRD_PARTY_NOTICES.txt
+-- has its licence), linked in, as DovahHub Keepsakes built it.
+add_requires('minhook v1.3.4', { configs = { shared = false } })
 
 add_rules('mode.debug', 'mode.releasedbg', 'mode.release')
 
@@ -29,6 +32,11 @@ local menu_version = { major = 0, minor = 6, patch = 0 }
 local heraldry_version = { major = 0, minor = 5, patch = 0 }
 local heraldry_defines = { 'DOVAH_HERALDRY_VERSION_MAJOR=' .. heraldry_version.major, 'DOVAH_HERALDRY_VERSION_MINOR=' .. heraldry_version.minor,
                            'DOVAH_HERALDRY_VERSION_PATCH=' .. heraldry_version.patch }
+-- DHUB-217: Keepsakes (src/features/keepsakes, DovahHub Keepsakes 35d1ccb). Its API reports this version as its own
+-- (DovahHubKeepsakes.dll was 0.1.32), so consumers can tell the built-in feature apart.
+local keepsakes_version = { major = 0, minor = 2, patch = 0 }
+local keepsakes_defines = { 'DOVAH_KEEPSAKES_VERSION_MAJOR=' .. keepsakes_version.major, 'DOVAH_KEEPSAKES_VERSION_MINOR=' .. keepsakes_version.minor,
+                            'DOVAH_KEEPSAKES_VERSION_PATCH=' .. keepsakes_version.patch }
 
 local menu_defines = { 'DOVAHMENU_VERSION_MAJOR=' .. menu_version.major, 'DOVAHMENU_VERSION_MINOR=' .. menu_version.minor,
                        'DOVAHMENU_VERSION_PATCH=' .. menu_version.patch,
@@ -76,20 +84,41 @@ rule('dovahhub.damage.generated')
     end)
 rule_end()
 
+-- DHUB-217: the suite's BC3 encoder and mip chain (src/features/shared/texture), one copy for Heraldry and Keepsakes,
+-- which each had their own. Named as "shared/texture/...".
+target('texture-shared')
+    set_kind('static')
+    add_files('src/features/shared/texture/*.cpp')
+    add_includedirs('src/features', { public = true })
+    add_cxxflags('/utf-8', { tools = 'cl', public = true })
+
 -- DHUB-215: Heraldry's game-independent core (the arms, the co-save formats, the renderer and the textures), as
 -- DovahHeraldry's dovahheraldry-core: no CommonLib, so its tests run without Skyrim. Its sources name each other as
 -- "core/...", so it has its own include folder, apart from Damage's core.
 target('heraldry-core')
     set_kind('static')
+    add_deps('texture-shared')
     add_files('src/features/heraldry/core/**.cpp')
     add_includedirs('src/features/heraldry', { public = true })
     add_cxxflags('/utf-8', { tools = 'cl', public = true })
     add_packages('lunasvg', { public = true })
 
+-- DHUB-217: Keepsakes' game-independent core (the posters, trophies, letters and their co-save formats, the parchment
+-- and its text), as DovahHub Keepsakes' keepsakes-core: no CommonLib, so its tests run without Skyrim. Its own include
+-- folder, as Heraldry's; stb's single headers (src/third_party/stb) draw the text.
+target('keepsakes-core')
+    set_kind('static')
+    add_deps('texture-shared')
+    add_files('src/features/keepsakes/core/**.cpp')
+    add_includedirs('src/features/keepsakes', 'src/third_party/stb', { public = true })
+    add_cxxflags('/utf-8', { tools = 'cl', public = true })
+
 -- SE/AE only; VR isn't supported.
 target('DovahHub')
     add_deps('commonlibsse-ng')
     add_deps('heraldry-core')
+    add_deps('keepsakes-core', 'texture-shared')
+    add_packages('minhook')
 
     add_rules('commonlib.plugin')
     on_load(function(target)
@@ -110,7 +139,7 @@ target('DovahHub')
         target:set('configvar', 'COMMONLIB_PLUGIN_VERSION', format('%d.%d.%d', version:major(), version:minor(), version:patch()))
     end)
 
-    add_files('src/**.cpp|WebAccess.cpp|features/damage/core/Localization.cpp|features/heraldry/core/**.cpp|features/keepsakes/**.cpp')
+    add_files('src/**.cpp|WebAccess.cpp|features/damage/core/Localization.cpp|features/heraldry/core/**.cpp|features/keepsakes/core/**.cpp|features/shared/**.cpp')
     -- DHUB-213: the Damage feature. Its language table (build/generated/damage/Catalogue.h) is UTF-8 text in ten
     -- languages, so the one file that includes it is compiled as UTF-8, on its own, as DovahDamage built it.
     add_files('src/features/damage/core/Localization.cpp', {cxxflags = {'/Y-', '/utf-8'}})
@@ -122,6 +151,8 @@ target('DovahHub')
     add_defines(table.unpack(menu_defines))
     -- DHUB-215: Heraldry (src/features/heraldry), with its version; its core is heraldry-core
     add_defines(table.unpack(heraldry_defines))
+    -- DHUB-217: Keepsakes (src/features/keepsakes), with its version; its core is keepsakes-core
+    add_defines(table.unpack(keepsakes_defines))
     -- Web access uses Winsock 2, which clashes with the windows.h the precompiled header brings in,
     -- so it's compiled on its own with the lean Windows headers.
     add_files('src/WebAccess.cpp', {cxxflags = '/Y-', defines = {'WIN32_LEAN_AND_MEAN', 'NOMINMAX'}})
@@ -203,6 +234,27 @@ target('dhub-heraldry-tests')
     after_build(function(target)
         os.execv(target:targetfile(), {}, { curdir = os.projectdir() })
     end)
+
+-- DHUB-217: DovahHub Keepsakes' core tests (tests/keepsakes/core, its tests/core at 35d1ccb): no game needed. Its poster
+-- text is drawn with the fonts Keepsakes ships (src/features/keepsakes/data/fonts). Run from the project folder after
+-- every build: a failed check fails the build.
+target('dhub-keepsakes-tests')
+    set_kind('binary')
+    add_deps('keepsakes-core')
+    add_files('tests/keepsakes/core/**.cpp')
+    add_defines('KEEPSAKES_FONT_DIR="' .. path.unix(path.join(os.projectdir(), 'src/features/keepsakes/data/fonts')) .. '"')
+    set_rundir('$(projectdir)')
+    after_build(function(target)
+        os.execv(target:targetfile(), {}, { curdir = os.projectdir() })
+    end)
+
+-- DHUB-217: Keepsakes' texture preview (tools/keepsakes/texture/preview.cpp), a developer's tool: a poster, a plaque or
+-- a letter drawn to a PNG outside the game. Built so it keeps building; not shipped.
+target('keepsakes-preview')
+    set_kind('binary')
+    add_deps('keepsakes-core')
+    add_files('tools/keepsakes/texture/preview.cpp')
+    set_rundir('$(projectdir)')
 
 -- DHUB-215: the Herald page's requests answered outside the game, for its page tests (tests/heraldry/page), which
 -- release.ps1 runs: built with DovahHub so those tests never skip.

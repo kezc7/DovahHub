@@ -1,6 +1,7 @@
 #pragma once
 // Copied from DovahStable (src/core/coat/Dds.h at d0b6ffa): the suite's shared BC3 encoder (docs/DESIGN.md §13).
 // Keep the two in step; a fix there belongs here too.
+// DHUB-217: one copy for DovahHub's features (Heraldry's arms and Keepsakes' pictures), built as texture-shared.
 
 #include <cstdint>
 #include <optional>
@@ -8,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "core/texture/Image.h"
+#include "shared/texture/Image.h"
 
 namespace dovah::texture
 {

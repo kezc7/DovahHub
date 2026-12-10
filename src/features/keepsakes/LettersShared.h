@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "DovahHub_API.h"
+#include "api/DovahHub_API.h"
 #include "core/Json.h"
 #include "core/Mail.h"
 #include "core/Outbox.h"

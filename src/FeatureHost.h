@@ -3,7 +3,8 @@
 // from DovahHub.ini [Features] (src/Features.h); a feature that is off installs nothing: no hooks, no event sinks, no
 // per-frame work, no tab and no API. Its co-save records still load and save as data, so turning it back on finds them
 // where they were. Today: Damage (src/features/damage), with its "Show damage numbers" sub-switch, and (DHUB-214) the list
-// of mod menus (src/features/menu, DovahMenu), and (DHUB-215) Heraldry (src/features/heraldry, DovahHeraldry).
+// of mod menus (src/features/menu, DovahMenu), and (DHUB-215) Heraldry (src/features/heraldry, DovahHeraldry), and
+// (DHUB-217) Keepsakes (src/features/keepsakes, DovahHub Keepsakes), off by default.
 
 #include "Features.h"
 #include "api/DovahDamage_API.h"
@@ -22,6 +23,8 @@ namespace DovahHub::FeatureHost
     void StartMenu();
     // DHUB-215: Heraldry (src/features/heraldry), started by OnDataLoaded
     void StartHeraldry();
+    // DHUB-217: Keepsakes (src/features/keepsakes), started by OnDataLoaded
+    void StartKeepsakes();
 
     // kPreLoadGame's message, before its phase runs: the save's name, as SKSE passes it.
     void NotePreLoadSave(const void* a_data, std::uint32_t a_length);
@@ -33,8 +36,8 @@ namespace DovahHub::FeatureHost
     // DovahHub's co-save callbacks: the features' records under 'WYFR'. Load answers true for a record it took.
     void Save(SKSE::SerializationInterface* a_intfc);
     bool Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type, std::uint32_t a_version, std::uint32_t a_length);
-    // After DovahHub's load loop: a save from before the merge has its old chunks (DDMG, DHER) read now, if 'WYFR' had
-    // no record of that feature.
+    // After DovahHub's load loop: a save from before the merge has its old chunks (DDMG, DHER, DKSK) read now, if 'WYFR'
+    // had no record of that feature.
     void FinishLoad(SKSE::SerializationInterface* a_intfc);
     void Revert();
 

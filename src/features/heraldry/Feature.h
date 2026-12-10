@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 
 // DHUB-215: the Heraldry feature's start and its save messages, called by DovahHub (src/FeatureHost.cpp) in place of
 // DovahHeraldry's own SKSEPlugin_Load and message listener. Its co-save records are in Herald.h (OnSave, LoadRecord,
@@ -26,6 +27,11 @@ namespace dovah::Herald::Feature
     // DovahHub's listener on "DovahHeraldry" was. Game thread.
     void OnArmsChanged(void (*a_callback)());
     void ArmsChanged();
+
+    // DHUB-217: Keepsakes' plaques, told in-process when a texture of arms is ready (kMsgTextureReady's JSON), as its
+    // listener on "DovahHeraldry" was. The thread the texture finished on.
+    void OnTextureReady(void (*a_callback)(const std::string&));
+    void TextureReady(const std::string& a_json);
 
     // DovahHub's family changed (kMsgFamilyChanged), told in-process: DovahHeraldry listened to "DovahHub" for it.
     void FamilyChanged();

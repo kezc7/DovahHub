@@ -1,6 +1,7 @@
 #pragma once
 // Copied from DovahStable (src/core/coat/Image.h at d0b6ffa), trimmed to the image and its mip chain.
 // Keep the two in step; a fix there belongs here too.
+// DHUB-217: one copy for DovahHub's features (Heraldry's arms and Keepsakes' pictures), built as texture-shared.
 
 #include <cstdint>
 #include <vector>

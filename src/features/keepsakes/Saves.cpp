@@ -1,20 +1,22 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Saves.h"
 
+#include "Feature.h"
 #include "core/SaveCycle.h"
 
 namespace keepsakes::saves
 {
     namespace
     {
-        constexpr std::uint32_t kUniqueId = 'DKSK';
         constexpr std::uint32_t kPlacedRecord = 'PLCD';
         constexpr std::uint32_t kLargestRecord = 256u << 20;  // 256 MiB
 
         std::vector<Section>&               Sections() { static std::vector<Section> s; return s; }
         savecycle::Cycle&                   Cycle() { static savecycle::Cycle c; return c; }
         cosave::PlacedTable                 g_placed;
+        bool                                g_readAny = false;  // DHUB-217: a record of ours was read since the last revert
 
         std::string Tag(std::uint32_t a_type)
         {
@@ -23,26 +25,13 @@ namespace keepsakes::saves
             return t;
         }
 
-        void OnSave(SKSE::SerializationInterface* a_intfc)
-        {
-            for (const auto& section : Sections()) {
-                if (!section.write) continue;  // a retired record (DKS-70: MLBX): read from old saves, never written
-                const auto bytes = section.write();
-                if (!a_intfc->OpenRecord(section.type, section.version) ||
-                    !a_intfc->WriteRecordData(bytes.data(), static_cast<std::uint32_t>(bytes.size())))
-                    logger::error("Co-save: could not write {}", Tag(section.type));
-            }
-        }
-
-        void Revert(SKSE::SerializationInterface*) { Cycle().Forget(); }
-
         // a placed reference that no longer exists (deleted by the player with the console, or another mod) leaves
         // the table; a moved form ID (a plugin's load order changed) follows
-        void CheckPlaced(SKSE::SerializationInterface* a_intfc)
+        void CheckPlaced(const SKSE::SerializationInterface* a_intfc)
         {
             std::vector<std::uint32_t> gone;
             for (auto& item : g_placed.items) {
-                std::uint32_t now = 0;
+                RE::FormID now = 0;
                 if (!a_intfc->ResolveFormID(item.ref, now) || !RE::TESForm::LookupByID<RE::TESObjectREFR>(now)) {
                     gone.push_back(item.id);
                     continue;
@@ -52,50 +41,77 @@ namespace keepsakes::saves
             for (const auto id : gone) g_placed.Remove(id);
             if (!gone.empty()) logger::warn("Co-save: {} placed object{} no longer in the world, forgotten", gone.size(), gone.size() == 1 ? "" : "s");
         }
-
-        void OnLoad(SKSE::SerializationInterface* a_intfc)
-        {
-            std::uint32_t type, version, length;
-            while (a_intfc->GetNextRecordInfo(type, version, length)) {
-                // DKS-39: a broken header could ask for gigabytes; no record Keepsakes writes comes near this
-                if (length > kLargestRecord) {
-                    logger::error("Co-save: {} says it holds {} bytes, more than Keepsakes ever writes; skipped", Tag(type), length);
-                    continue;
-                }
-                std::vector<std::uint8_t> bytes(length);
-                if (length && a_intfc->ReadRecordData(bytes.data(), length) != length) {
-                    logger::error("Co-save: {} is cut short", Tag(type));
-                    continue;
-                }
-                const auto it = std::ranges::find(Sections(), type, &Section::type);
-                if (it == Sections().end()) {
-                    logger::warn("Co-save: skipped a record this version doesn't know ({} v{}): a newer Keepsakes wrote it", Tag(type), version);
-                    continue;
-                }
-                if (version > it->version) {
-                    logger::warn("Co-save: skipped {} v{}: this Keepsakes reads up to v{} (a newer one wrote it)", Tag(type), version, it->version);
-                    continue;
-                }
-                if (!it->read(bytes, version)) logger::error("Co-save: {} v{} could not be read; that feature starts empty in this save", Tag(type), version);
-            }
-            CheckPlaced(a_intfc);
-            Cycle().CoSaveRead();
-            logger::info("Co-save: loaded, {} placed object{}", g_placed.items.size(), g_placed.items.size() == 1 ? "" : "s");
-        }
     }
 
     void Register(Section a_section) { Sections().push_back(std::move(a_section)); }
 
     cosave::PlacedTable& Placed() { return g_placed; }
 
-    void OnLoaded(std::function<void()> a_listener) { Cycle().OnReady(std::move(a_listener)); }
+    void OnLoaded(std::function<void()> a_listener)
+    {
+        if (feature::On()) Cycle().OnReady(std::move(a_listener));
+    }
 
-    void OnForget(std::function<void()> a_forget) { Cycle().OnForget(std::move(a_forget)); }
+    void OnForget(std::function<void()> a_forget)
+    {
+        if (feature::On()) Cycle().OnForget(std::move(a_forget));
+    }
+
+    bool Owns(std::uint32_t a_type) { return std::ranges::find(Sections(), a_type, &Section::type) != Sections().end(); }
+
+    void Save(SKSE::SerializationInterface* a_intfc)
+    {
+        if (!feature::On() && !g_readAny) return;
+        for (const auto& section : Sections()) {
+            if (!section.write) continue;  // a retired record (DKS-70: MLBX): read from old saves, never written
+            const auto bytes = section.write();
+            if (!a_intfc->OpenRecord(section.type, section.version) || !a_intfc->WriteRecordData(bytes.data(), static_cast<std::uint32_t>(bytes.size())))
+                logger::error("Co-save: could not write {}", Tag(section.type));
+        }
+    }
+
+    bool ReadRecord(std::uint32_t a_type, std::uint32_t a_version, const std::vector<std::uint8_t>& a_bytes)
+    {
+        const auto it = std::ranges::find(Sections(), a_type, &Section::type);
+        if (it == Sections().end()) return false;
+        g_readAny = true;  // ours, even when it can't be read: this save had Keepsakes' records
+        // DKS-39: a broken header could ask for gigabytes; no record Keepsakes writes comes near this
+        if (a_bytes.size() > kLargestRecord) {
+            logger::error("Co-save: {} holds {} bytes, more than Keepsakes ever writes; skipped", Tag(a_type), a_bytes.size());
+            return false;
+        }
+        if (a_version > it->version) {
+            logger::warn("Co-save: skipped {} v{}: this Keepsakes reads up to v{} (a newer one wrote it)", Tag(a_type), a_version, it->version);
+            return false;
+        }
+        if (!it->read(a_bytes, a_version)) {
+            logger::error("Co-save: {} v{} could not be read; that feature starts empty in this save", Tag(a_type), a_version);
+            return false;
+        }
+        return true;
+    }
+
+    void FinishLoad(const SKSE::SerializationInterface* a_intfc)
+    {
+        if (!g_readAny) return;
+        if (a_intfc) CheckPlaced(a_intfc);
+        Cycle().CoSaveRead();
+        logger::info("Co-save: loaded, {} placed object{}", g_placed.items.size(), g_placed.items.size() == 1 ? "" : "s");
+    }
+
+    bool ReadAny() { return g_readAny; }
+
+    void Revert()
+    {
+        Cycle().Forget();
+        g_readAny = false;
+    }
 
     void BeforeLoad()
     {
         logger::info("Co-save: another save is loading; everything of the last one forgotten");
         Cycle().Forget();
+        g_readAny = false;
     }
 
     void AfterLoad(bool a_ok)
@@ -131,10 +147,12 @@ namespace keepsakes::saves
     {
         logger::info("Co-save: a new game; starting empty");
         Cycle().NewGame();
+        g_readAny = false;
     }
 
     void Install()
     {
+        // the sections' own forgetting is data: registered whether Keepsakes runs or not
         Cycle().OnForget([] {
             for (const auto& section : Sections()) section.revert();
         });
@@ -146,11 +164,5 @@ namespace keepsakes::saves
                 return true;
             },
             [] { g_placed = {}; } });
-        if (auto* serialization = SKSE::GetSerializationInterface()) {
-            serialization->SetUniqueID(kUniqueId);
-            serialization->SetSaveCallback(OnSave);
-            serialization->SetLoadCallback(OnLoad);
-            serialization->SetRevertCallback(Revert);
-        }
     }
 }

@@ -3,6 +3,7 @@
 
 #include "Textures.h"
 #include "GameThread.h"
+#include "Feature.h"
 
 #include <atomic>
 #include <chrono>
@@ -151,6 +152,7 @@ namespace dovah::Textures
             json += "\"}";
             if (auto* messaging = SKSE::GetMessagingInterface())
                 messaging->Dispatch(DOVAHHERALDRY_API::kMsgTextureReady, json.data(), static_cast<std::uint32_t>(json.size() + 1), nullptr);
+            dovah::Herald::Feature::TextureReady(json);  // DHUB-217: Keepsakes, in this DLL, doesn't hear the message above
             for (const auto& listener : s.listeners) listener(actor, kind, path);
         }
 

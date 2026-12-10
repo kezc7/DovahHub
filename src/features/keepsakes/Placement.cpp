@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "Plugin.h"
+
+#include "Timer.h"  // DHUB-217: DovahHub's one timer thread (src/Timer.h)
 
 #include "Placement.h"
 #include "GameThread.h"
@@ -166,9 +169,9 @@ namespace keepsakes::placement
                     const RE::NiPoint3 across{ std::cos(where->heading), -std::sin(where->heading), 0.0f };
                     auto p = RE::NiPoint3{ where->position.x, where->position.y, where->position.z } + across * wanted[i].across + out * wanted[i].out;
                     if (wanted[i].onFloor) {
-                        std::uint32_t info = 0;
+                        RE::CFilter info{};  // DHUB-217: CommonLibSSE-NG 8b032fa hands the same 32 bits back as a CFilter
                         player->GetCollisionFilterInfo(info);
-                        const auto floor = Ray(player->GetParentCell(), p + RE::NiPoint3{ 0, 0, 40 }, p - RE::NiPoint3{ 0, 0, 600 }, info & 0xFFFF0000u);
+                        const auto floor = Ray(player->GetParentCell(), p + RE::NiPoint3{ 0, 0, 40 }, p - RE::NiPoint3{ 0, 0, 600 }, info.filter & 0xFFFF0000u);
                         p.z = floor ? floor->point.z : player->GetPositionZ();
                     }
                     PutAt(extra.get(), wall::Placement{ { p.x, p.y, p.z }, where->heading }, 0, wanted[i].up);
@@ -176,13 +179,10 @@ namespace keepsakes::placement
             }
         }
 
+        // DHUB-217: one beat of DovahHub's shared timer (src/Timer.h, DHUB-193), in place of a sleeping thread of its own
         void Ticker()
         {
-            for (;;) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                if (!g_active) continue;
-                gamethread::Run("placing", [] { Tick(); });
-            }
+            if (g_active) gamethread::Run("placing", [] { Tick(); });
         }
 
         // DKS-54: a step up or down for the preview's height: Page Up and Page Down, the mouse wheel, or the pad's d-pad (the
@@ -292,9 +292,9 @@ namespace keepsakes::placement
         const auto  from = frame.translate;
         const auto  to = from + Forward(frame.rotate) * a_reach;
         // in the player's collision group, so the player's own body never stops the ray
-        std::uint32_t info = 0;
+        RE::CFilter info{};  // DHUB-217: CommonLibSSE-NG 8b032fa hands the same 32 bits back as a CFilter
         player->GetCollisionFilterInfo(info);
-        const auto hit = Ray(cell, from, to, info & 0xFFFF0000u);
+        const auto hit = Ray(cell, from, to, info.filter & 0xFFFF0000u);
         if (!hit) {
             a_why = "nothing within reach";
             return std::nullopt;
@@ -309,7 +309,7 @@ namespace keepsakes::placement
         const auto at = wall::Corners(*where, a_rules);
         for (std::size_t i = 0; i < at.size(); ++i) {
             const RE::NiPoint3 c{ at[i].x, at[i].y, at[i].z };
-            corners[i] = Ray(cell, c + out * 24.0f, c - out * 24.0f, info & 0xFFFF0000u);
+            corners[i] = Ray(cell, c + out * 24.0f, c - out * 24.0f, info.filter & 0xFFFF0000u);
         }
         if (!wall::Flush(*hit, corners, a_rules, &a_why)) return std::nullopt;
         return where;
@@ -328,7 +328,8 @@ namespace keepsakes::placement
             RE::bhkPickData pick;
             pick.rayInput.from = RE::hkVector4(from * scale);
             pick.rayInput.to = RE::hkVector4(a_to * scale);
-            pick.rayInput.filterInfo = a_filter | static_cast<std::uint32_t>(RE::COL_LAYER::kLOS);  // line of sight: walls, not actors
+            // line of sight: walls, not actors. DHUB-217: CommonLibSSE-NG 8b032fa wraps the same 32 bits in a CFilter
+            pick.rayInput.filterInfo.filter = a_filter | static_cast<std::uint32_t>(RE::COL_LAYER::kLOS);
             world->PickObject(pick);
             if (!pick.rayOutput.HasHit()) return std::nullopt;
             const auto point = from + (a_to - from) * pick.rayOutput.hitFraction;
@@ -458,7 +459,7 @@ namespace keepsakes::placement
         if (auto* input = RE::BSInputDeviceManager::GetSingleton()) input->AddEventSink<RE::InputEvent*>(&sinks);
         if (auto* ui = RE::UI::GetSingleton()) ui->AddEventSink<RE::MenuOpenCloseEvent>(&sinks);
         if (auto* events = RE::ScriptEventSourceHolder::GetSingleton()) events->AddEventSink<RE::TESActivateEvent>(&sinks);
-        std::thread(Ticker).detach();
+        DovahHub::Timer::Shared().Every(std::chrono::milliseconds(100), Ticker, DovahHub::Timer::LogName("Keepsakes: placing"));
         logger::info("Placing: listening for Activate and Sneak while placing, and for activations of our objects");
     }
 }

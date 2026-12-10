@@ -11,7 +11,7 @@
 // Every event, timer and DovahHub message that leads to a DovahHub read, or to Keepsakes' own tables, goes through Run.
 namespace keepsakes::gamethread
 {
-    // kPostLoad, once every plugin is loaded: the pump (DovahHub's, or this DLL's own hook without it)
+    // kPostLoad: nothing since DHUB-217 (DovahHub's own pump runs Keepsakes' work; there is no second one)
     void Install();
 
     // the calling thread is the game thread (the frame update's, as the pump saw it)

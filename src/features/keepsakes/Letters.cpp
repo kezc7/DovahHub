@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "Plugin.h"
+
+#include "Timer.h"  // DHUB-217: DovahHub's one timer thread (src/Timer.h)
 
 #include "Letters.h"
 #include "LettersShared.h"
@@ -214,12 +217,13 @@ namespace keepsakes::letters::detail
         if (dropped) logger::info("Letters: {} waiting letters dropped on load (DKS-71)", dropped);
     }
 
-    void OnDovahHub(SKSE::MessagingInterface::Message* a_message)
+    // DHUB-217: DovahHub's kMsgStoryEvent, told in-process by DovahHub (ModuleHost::Dispatch), not through a listener
+    void OnStoryEvent(std::string a_json)
     {
-        if (!a_message || a_message->type != DOVAHHUB_API::kMsgStoryEvent || !a_message->data || !g_ready) return;
+        if (!g_ready) return;
         // DovahHub's story messages didn't always come on the game thread (DKS-16: four other threads in some load
         // orders), and OnStory reads People: copied, and run there
-        gamethread::Run("story event", [text = std::string(static_cast<const char*>(a_message->data))] {
+        gamethread::Run("story event", [text = std::move(a_json)] {
             if (!g_ready) return;
             if (const auto event = json::Parse(text)) {
                 if ((*event)["source"].AsString() == "keepsakes") return;  // our own moments
@@ -438,24 +442,24 @@ namespace keepsakes::letters::detail
         }
     };
 
+    // DHUB-217: one beat of DovahHub's shared timer (src/Timer.h, DHUB-193), in place of a sleeping thread of its own
     void Timer()
     {
-        for (;;) {
-            std::this_thread::sleep_for(std::chrono::seconds(10));
-            if (g_ready) gamethread::Run("letters day", [] {
-                // nothing is sent or delivered while the self-test runs: what it queues is put back when it ends
-                if (!g_ready || selftest::Running()) return;
-                Daily();
-                Deliver();
-                TrySend();
-                Visits();
-            });
-        }
+        if (g_ready) gamethread::Run("letters day", [] {
+            // nothing is sent or delivered while the self-test runs: what it queues is put back when it ends
+            if (!g_ready || selftest::Running()) return;
+            Daily();
+            Deliver();
+            TrySend();
+            Visits();
+        });
     }
 }
 
 namespace keepsakes::letters
 {
+    void StoryEvent(std::string a_json) { detail::OnStoryEvent(std::move(a_json)); }
+
     using namespace detail;
 
     // ---- the self-test (DKS-23) ----
@@ -520,7 +524,6 @@ namespace keepsakes::letters
         if (auto* ui = RE::UI::GetSingleton()) {
             ui->AddEventSink<RE::MenuOpenCloseEvent>(&sinks);
         }
-        if (auto* messaging = SKSE::GetMessagingInterface()) messaging->RegisterListener("DovahHub", OnDovahHub);
         bounties::OnChange(OnBounty);
         reading::OnOpen(forms::kLetterFirst, forms::kLetterCount, Read, true);
         // DKS-24: the player's own sealed letters read as notes too (their words, as written)
@@ -535,6 +538,6 @@ namespace keepsakes::letters
         hub::OnSettingsChanged([](const Settings& a_before, const Settings& a_after) {
             if (a_before.Effective() != a_after.Effective()) NameBooks();
         });
-        std::thread(Timer).detach();
+        DovahHub::Timer::Shared().Every(std::chrono::seconds(10), detail::Timer, DovahHub::Timer::LogName("Keepsakes: the letters' day"));
     }
 }

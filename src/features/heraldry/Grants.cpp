@@ -10,7 +10,7 @@
 #include "core/ArmsStore.h"
 #include "core/Json.h"
 #include "core/Localization.h"
-#include "dovah-api/DovahStable_API.h"
+#include "api/DovahStable_API.h"  // DHUB-217: one copy, in src/api
 #include "dovah-api/DovahWorks_API.h"
 
 namespace dovah::Herald::detail

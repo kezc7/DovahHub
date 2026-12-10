@@ -21,7 +21,7 @@ namespace
 
     poster::Fonts Fonts(std::string_view a_language)
     {
-        const std::filesystem::path dir = "Data/SKSE/Plugins/DovahHubKeepsakes/fonts";
+        const std::filesystem::path dir = KEEPSAKES_FONT_DIR;  // DHUB-217: src/features/keepsakes/data/fonts
         const auto [heading, body] = poster::FontFiles(a_language);
         poster::Fonts fonts;
         fonts.heading.Load(ReadFile(dir / heading));

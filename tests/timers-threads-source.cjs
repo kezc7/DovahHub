@@ -24,12 +24,27 @@ const allowed = {
   'src/features/heraldry/Textures.cpp': 1, // the texture worker: draws and writes each DDS off the game thread, one at a time,
                                            // for the life of the session (DovahHub's WorkQueue would share its disk workers)
   'src/features/heraldry/Packs.cpp': 1,    // the pack reader: reads the Charges folder once at the start, then ends
+  // DHUB-217: Keepsakes', as DovahHub Keepsakes shipped them; started only while it runs. Its sleeping loops and its
+  // waits went to the shared timer (below); these are its picture work, one job each, as the player asks for it
+  'src/features/keepsakes/Textures.cpp': 1,    // the texture worker: draws and writes each DDS off the game thread, as Heraldry's
+  'src/features/keepsakes/Frames.cpp': 1,      // a portrait ordered: reads and inks DovahHub's picture of the sitter, then ends
+  'src/features/keepsakes/Posters.cpp': 1,     // a poster made: reads and inks DovahHub's picture of the face, then ends
+  'src/features/keepsakes/PosterWalls.cpp': 1, // a poster kept: draws it again as the tab's PNG and writes it, then ends
 };
 for (const file of fs.readdirSync('src', { recursive: true }).map(f => 'src/' + f.replace(/\\/g, '/'))) {
   if (!/\.(cpp|h|inc)$/.test(file) || file.includes('third_party') || file.startsWith('src/api/')) continue;
   const count = (read(file).match(/std::thread\(/g) || []).length;
   assert.strictEqual(count, allowed[file] || 0, file + ' starts ' + count + ' thread(s); use GameThread::After, Timer::Shared() or a WorkQueue, or say here why not');
 }
+
+// DHUB-217: Keepsakes' polls and waits are on the shared timer, not threads of their own
+for (const [file, period, what] of [['Bounties', 'seconds(10)', 'the bounty poll'], ['Notice', 'seconds(5)', 'the notice'], ['PosterWalls', 'seconds(5)', 'the poster walls'],
+  ['Placement', 'milliseconds(100)', 'placing']])
+  assert(read('src/features/keepsakes/' + file + '.cpp').includes(`DovahHub::Timer::Shared().Every(std::chrono::${period}, `) &&
+         read('src/features/keepsakes/' + file + '.cpp').includes(`LogName("Keepsakes: ${what}")`), 'Keepsakes\' ' + what + ' beats on the timer');
+assert(read('src/features/keepsakes/Letters.cpp').includes('DovahHub::Timer::Shared().Every(std::chrono::seconds(10), detail::Timer'), 'and the letters\' day');
+assert(read('src/features/keepsakes/GameThread.cpp').includes('DovahHub::Timer::Shared().After(a_delay, '), 'Keepsakes\' waits are the timer\'s');
+assert(!/sleep_for/.test(read('src/features/keepsakes/SelfTest.cpp')), 'the self-test waits with them');
 
 // The sleeps that became timers.
 const wardrobe = read('src/hub/Wardrobe.inc');

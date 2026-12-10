@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Commands.h"
 
@@ -6,7 +7,7 @@
 
 #include "Bounties.h"
 #include "Letters.h"
-#include "Chronicle_API.h"
+#include "api/Chronicle_API.h"
 #include "PosterWalls.h"
 #include "SelfTest.h"
 #include "Trophies.h"

@@ -1,6 +1,7 @@
 // Copied from DovahStable (src/core/coat/Dds.cpp at d0b6ffa): the suite's shared BC3 encoder (docs/DESIGN.md §13).
 // Keep the two in step; a fix there belongs here too.
-#include "core/texture/Dds.h"
+// DHUB-217: one copy for DovahHub's features (Heraldry's arms and Keepsakes' pictures), built as texture-shared.
+#include "shared/texture/Dds.h"
 
 #include <algorithm>
 #include <cmath>

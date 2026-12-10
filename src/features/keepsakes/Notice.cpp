@@ -1,4 +1,7 @@
 #include "pch.h"
+#include "Plugin.h"
+
+#include "Timer.h"  // DHUB-217: DovahHub's one timer thread (src/Timer.h)
 
 #include "Notice.h"
 #include "GameThread.h"
@@ -72,7 +75,7 @@ namespace keepsakes::notice
         {
             const auto lang = util::Language();
             const auto text = Format(kSaid, lang, { Name(a_actor), std::string(a_line) });
-            RE::DebugNotification(text.c_str());
+            port::DebugNotification(text.c_str());  // DHUB-217
             logger::info("Notice: {} remarked on {}: {}", Name(a_actor), a_what, text);
         }
 
@@ -128,12 +131,10 @@ namespace keepsakes::notice
             if (Trophies(nullptr).empty()) Guards();
         }
 
+        // DHUB-217: one beat of DovahHub's shared timer (src/Timer.h, DHUB-193), in place of a sleeping thread of its own
         void Timer()
         {
-            for (;;) {
-                std::this_thread::sleep_for(std::chrono::seconds(5));
-                if (g_ready) gamethread::Run("notice", Tick);
-            }
+            if (g_ready) gamethread::Run("notice", Tick);
         }
     }
 
@@ -144,7 +145,7 @@ namespace keepsakes::notice
             g_cooldowns.Clear();  // another save's remarks aren't this one's
         });
         saves::OnLoaded([] { g_ready = true; });
-        std::thread(Timer).detach();
+        DovahHub::Timer::Shared().Every(std::chrono::seconds(5), Timer, DovahHub::Timer::LogName("Keepsakes: the notice"));
         logger::info("Notice: people remark on mounted trophies and your arms, and guards on your posters (one remark every {:.0f} s at most)", kGapSeconds);
     }
 

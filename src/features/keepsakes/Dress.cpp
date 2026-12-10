@@ -1,6 +1,7 @@
 // From DovahHeraldry (src/plugin/Cloth.cpp, DHR-41), same author and licence: a shape gets its own shader property
 // and its own material copy before its diffuse changes, so two of our objects from one model never change together.
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Dress.h"
 
@@ -51,8 +52,10 @@ namespace keepsakes::dress
         bool             changed = false;
         RE::BSVisit::TraverseScenegraphGeometries(a_root, [&](RE::BSGeometry* a_geometry) {
             if (!a_geometry || std::string_view(a_geometry->name.c_str()) != a_shape) return RE::BSVisit::BSVisitControl::kContinue;
-            auto& properties = a_geometry->GetGeometryRuntimeData().properties;
-            auto* shader = netimmerse_cast<RE::BSLightingShaderProperty*>(properties[RE::BSGeometry::States::kEffect].get());
+            // DHUB-217: CommonLibSSE-NG 8b032fa names the effect property slot (0x08) shaderProperty; b93280e had
+            // properties[kEffect] (as Heraldry's Cloth.cpp, DHUB-215)
+            auto& shaderProperty = a_geometry->GetGeometryRuntimeData().shaderProperty;
+            auto* shader = netimmerse_cast<RE::BSLightingShaderProperty*>(shaderProperty.get());
             auto* material = shader ? static_cast<RE::BSLightingShaderMaterialBase*>(shader->material) : nullptr;
             if (!material) {
                 result = "its shape has no lighting material";
@@ -66,7 +69,7 @@ namespace keepsakes::dress
                 shader->CreateDeepCopy(copy);
                 if (auto* own = netimmerse_cast<RE::BSLightingShaderProperty*>(copy.get())) {
                     own->name = kOwnProperty;
-                    properties[RE::BSGeometry::States::kEffect] = RE::NiPointer<RE::NiProperty>(own);
+                    shaderProperty = RE::NiPointer<RE::BSShaderProperty>(own);
                     own->SetupGeometry(a_geometry);
                     own->FinishSetupGeometry(a_geometry);
                     shader = own;

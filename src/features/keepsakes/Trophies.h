@@ -13,6 +13,10 @@ namespace keepsakes::trophies
     void Register();
     void Install();
 
+    // DHUB-217: DovahHub's own Heraldry finished a texture (kMsgTextureReady's JSON), told in-process by DovahHub; the
+    // plaques take the player's painted arms when it's theirs. Any thread.
+    void HeraldryTextureReady(std::string a_json);
+
     // game thread: a line for Chronicle's /keepsakes trophies
     std::string Report();
 

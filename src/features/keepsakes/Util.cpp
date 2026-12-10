@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "Util.h"
 
@@ -43,7 +44,7 @@ namespace keepsakes::util
     void Notify(std::string_view a_key, std::initializer_list<std::string_view> a_args)
     {
         const auto text = Format(a_key, Language(), a_args);
-        RE::DebugNotification(text.c_str());
+        port::DebugNotification(text.c_str());  // DHUB-217
     }
 
     double Now()

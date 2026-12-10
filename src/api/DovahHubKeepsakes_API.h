@@ -1,7 +1,8 @@
 #pragma once
 // DovahHubKeepsakes_API.h — DovahHub Keepsakes (wanted posters, trophies, letters) for other SKSE plugins.
-// Header-only, no import library: DovahHubKeepsakes.dll is reached by GetModuleHandle/GetProcAddress, so a mod that
-// includes this still loads when Keepsakes is not installed (RequestApi returns nullptr).
+// Header-only, no import library: DovahHubKeepsakes.dll, or DovahHub.dll with Keepsakes built in (DovahHub 0.99.39), is
+// reached by GetModuleHandle/GetProcAddress, so a mod that includes this still loads when Keepsakes is not installed
+// (RequestApi returns nullptr).
 //
 //   #include "DovahHubKeepsakes_API.h"
 //
@@ -48,14 +49,18 @@ namespace DOVAHKEEPSAKES_API
     }
 
 #ifndef DOVAHKEEPSAKES_API_NO_LOADER
-    // nullptr when Keepsakes is not installed or does not serve this version.
+    // nullptr when Keepsakes is not installed (on its own, or in DovahHub and turned on) or does not serve this version.
+    // The old DLL first, then DovahHub.dll.
     inline const DovahKeepsakesApi1* RequestApi()
     {
-        const HMODULE mod = GetModuleHandleW(L"DovahHubKeepsakes.dll");
-        if (!mod) return nullptr;
         using RequestFn = const void* (*)(std::uint32_t);
-        const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahHubKeepsakes_RequestApi"));
-        return request ? static_cast<const DovahKeepsakesApi1*>(request(kApiVersion1)) : nullptr;
+        for (const wchar_t* name : { L"DovahHubKeepsakes.dll", L"DovahHub.dll" }) {
+            const HMODULE mod = GetModuleHandleW(name);
+            if (!mod) continue;
+            const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahHubKeepsakes_RequestApi"));
+            if (const void* api = request ? request(kApiVersion1) : nullptr) return static_cast<const DovahKeepsakesApi1*>(api);
+        }
+        return nullptr;
     }
 #endif
 }

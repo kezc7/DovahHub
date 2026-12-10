@@ -2,7 +2,7 @@
 
 #include <functional>
 
-#include "DovahHub_API.h"
+#include "api/DovahHub_API.h"
 #include "core/Json.h"
 #include "core/Settings.h"
 
@@ -10,7 +10,10 @@
 // Settings, and the page's requests. Also owns DovahHubKeepsakes.ini.
 namespace keepsakes::hub
 {
-    // SKSEPlugin_Load: read the INI, and write it back so a first run (or an older file) gets every key with its note
+    // DHUB-217: the settings file, DovahHub-Keepsakes.ini beside DovahHub.ini; before LoadSettings
+    void SetIniPath(const std::filesystem::path& a_path);
+    // kPostLoad, when Keepsakes runs: read the INI, and write it back so a first run (or an older file) gets every key
+    // with its note
     void LoadSettings();
 
     // kDataLoaded: find DovahHub, register the module and add the settings. Logs the outcome either way.

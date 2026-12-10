@@ -10,6 +10,7 @@
 #include "api/DovahMenu_API.h"
 #include "features/menu/Feature.h"
 #include "features/heraldry/Feature.h"
+#include "features/keepsakes/Feature.h"
 #include "FeatureHost.h"
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
@@ -1582,6 +1583,8 @@ namespace DovahHub::ModuleHost
         GameThread::Run([a_type, json = a_json]() {
             // DHUB-215: Heraldry listened to "DovahHub" for its family; it is inside DovahHub now, so it is told in-process
             if (a_type == DOVAHHUB_API::kMsgFamilyChanged) dovah::Herald::Feature::FamilyChanged();
+            // DHUB-217: and Keepsakes' letters listened to it for its story messages
+            if (a_type == DOVAHHUB_API::kMsgStoryEvent) keepsakes::feature::StoryEvent(json);
             if (auto* messaging = SKSE::GetMessagingInterface()) {
                 messaging->Dispatch(a_type, const_cast<char*>(json.c_str()), static_cast<std::uint32_t>(json.size() + 1), nullptr);
             }

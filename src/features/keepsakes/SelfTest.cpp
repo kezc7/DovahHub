@@ -1,4 +1,5 @@
 #include "pch.h"
+#include "Plugin.h"
 
 #include "SelfTest.h"
 #include "GameThread.h"
@@ -821,17 +822,15 @@ namespace keepsakes::selftest
             saves::OnLoaded([] {
                 if (g_iniStarted) return;
                 g_iniStarted = true;
-                std::thread([] {
-                    std::this_thread::sleep_for(std::chrono::seconds(10));
-                    gamethread::Run("self-test (INI)", [] {
-                        std::string why;
-                        if (!Start("DovahHubKeepsakes.ini [Debug] bSelfTest=1", why)) {
-                            logger::info("Self-test: not started: {}", why);
-                            return;
-                        }
-                        hub::ClearSelfTestFlag();  // one run per setting of the flag (the suite's rule)
-                    });
-                }).detach();
+                // DHUB-217: the wait is on DovahHub's shared timer (gamethread::After), not a thread of its own
+                gamethread::After(std::chrono::seconds(10), "self-test (INI)", [] {
+                    std::string why;
+                    if (!Start("DovahHub-Keepsakes.ini [Debug] bSelfTest=1", why)) {
+                        logger::info("Self-test: not started: {}", why);
+                        return;
+                    }
+                    hub::ClearSelfTestFlag();  // one run per setting of the flag (the suite's rule)
+                });
             });
         }
     }
