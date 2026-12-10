@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tools/subset_fonts.py writes this: the label fonts the game's $EverywhereBoldFont can't stand in for -->
+<movie width="1280" height="720" framerate="60">
+  <background color="#000000" alpha="0" />
+  <frame>
+    <library>
+      <font id="DovahDamageLatin" import="../fonts/DovahDamageLatin.ttf" glyphs="ABCDEFGIKLNOPRSTUVWYZÓÖĘİŁ" />
+      <font id="DovahDamageSC" import="../fonts/DovahDamageSC.otf" glyphs="DPS击头干手挡攻暴格潜腿臂行躯部" />
+      <font id="DovahDamageJP" import="../fonts/DovahDamageJP.otf" glyphs="DPSィカガクテドリルー密撃攻胴脚腕隠頭" />
+      <font id="DovahDamageKR" import="../fonts/DovahDamageKR.otf" glyphs="DPS격공다리머명몸방신어은치타통팔" />
+    </library>
+  </frame>
+</movie>

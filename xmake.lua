@@ -35,7 +35,7 @@ target('DovahHub')
         target:set('configvar', 'COMMONLIB_PLUGIN_VERSION', format('%d.%d.%d', version:major(), version:minor(), version:patch()))
     end)
 
-    add_files('src/**.cpp|WebAccess.cpp')
+    add_files('src/**.cpp|WebAccess.cpp|features/**.cpp')
     -- Web access uses Winsock 2, which clashes with the windows.h the precompiled header brings in,
     -- so it's compiled on its own with the lean Windows headers.
     add_files('src/WebAccess.cpp', {cxxflags = '/Y-', defines = {'WIN32_LEAN_AND_MEAN', 'NOMINMAX'}})

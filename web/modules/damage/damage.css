@@ -1,0 +1,46 @@
+/* DovahDamage's tab in DovahHub, in the suite's kit (theme/dovah-theme.css, DovahHub's own copy on its
+   page). The kit's classes do the look: .dv-tabs and .dv-tab for the pages, .dv-kicker for the headings,
+   .dv-stat for the figures, .dv-setting-row for the lists. DovahHub's theme sets the --dv-* tokens, so this
+   file has no colour of its own and sets none of them; only layout lives here, scoped under .ddmg. */
+
+/* tools/subset_fonts.py: Noto Sans CJK cut down to the catalogue (SIL OFL 1.1, fonts/OFL-NotoSansCJK.txt).
+   The page's CSS is read from DovahHub's own folder, hence the module path. damage.js marks this tab's
+   panel with its language, so the faces reach the tab and its settings: the kit's own hook for a mod's
+   subset (--dv-font-zh/-ja/-ko) for the kit's classes, DovahHub's --font-body for its settings rows. */
+@font-face { font-family: "DovahDamage SC"; src: url("modules/damage/fonts/DovahDamage-SC.otf") format("opentype"); font-display: swap; }
+@font-face { font-family: "DovahDamage JP"; src: url("modules/damage/fonts/DovahDamage-JP.otf") format("opentype"); font-display: swap; }
+@font-face { font-family: "DovahDamage KR"; src: url("modules/damage/fonts/DovahDamage-KR.otf") format("opentype"); font-display: swap; }
+.wf-module-panel[data-ddmg-lang="zh-CN"] { --dv-font-zh: "DovahDamage SC"; --font-body: "DovahDamage SC", "DovahHub Chinese", sans-serif; --font-carve: var(--font-body); --font-display: var(--font-body); font-family: var(--font-body); }
+.wf-module-panel[data-ddmg-lang="ja"] { --dv-font-ja: "DovahDamage JP"; --font-body: "DovahDamage JP", "DovahHub Japanese", sans-serif; --font-carve: var(--font-body); --font-display: var(--font-body); font-family: var(--font-body); }
+.wf-module-panel[data-ddmg-lang="ko"] { --dv-font-ko: "DovahDamage KR"; --font-body: "DovahDamage KR", "DovahHub Korean", sans-serif; --font-carve: var(--font-body); --font-display: var(--font-body); font-family: var(--font-body); }
+
+.ddmg { display: flex; flex-direction: column; gap: 1.1rem; height: 100%; min-height: 0; max-width: 64rem; }
+.ddmg .ddmg__page[hidden] { display: none; }
+.ddmg .ddmg__page { display: flex; flex-direction: column; gap: 1.4rem; min-height: 0; padding-right: .4rem; }
+.ddmg .ddmg__group { display: flex; flex-direction: column; gap: .55rem; }
+.ddmg .ddmg__note { margin: 0; color: var(--dv-muted); font-size: .95rem; overflow-wrap: anywhere; }
+
+/* The figures: the kit's stat, in a row of equal columns, each over a hairline. */
+.ddmg .ddmg__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); column-gap: 1.2rem; }
+.ddmg .dv-stat { align-content: start; padding: .55rem 0 .7rem; border-bottom: 1px solid var(--dv-line-soft); }
+.ddmg .dv-stat__label { min-width: 0; overflow-wrap: anywhere; }
+.ddmg .dv-stat__value { font-size: 1.35rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ddmg .dv-stat .ddmg__note { grid-column: 1 / 3; font-size: .85rem; }
+
+/* The lists: the kit's setting row, read-only. */
+.ddmg .dv-setting-row { padding: .7rem 0; gap: 1.5rem; }
+.ddmg .dv-setting-row:last-child { border-bottom: 0; }
+.ddmg .dv-setting-row__label { max-width: none; }
+.ddmg .dv-setting-row__label b, .ddmg .dv-setting-row__label small { overflow-wrap: anywhere; }
+.ddmg .dv-setting-row__value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Settings: the kit's setting rows with their controls. The swatch shows the setting's own colour, set
+   from its value by damage.js; the status line says when a change was refused or not saved. */
+.ddmg .dv-setting-row__control { flex-wrap: wrap; justify-content: flex-end; }
+.ddmg .dv-setting-row__control .dv-setting-row__value { min-width: 4.5rem; }
+.ddmg .ddmg__swatch { display: inline-block; width: 1.4rem; height: 1.4rem; border: 1px solid var(--dv-line); }
+.ddmg .ddmg__status { color: var(--dv-warn); }
+.ddmg .ddmg__status[hidden] { display: none; }
+/* DDA-46: the Arsenal page's share of damage, under each name */
+.ddmg .ddmg__rowbar { display: block; margin-top: .45rem; width: 32rem; max-width: 100%; }
+/* the fight still going */
+.ddmg .ddmg__live b { color: var(--dv-accent-bright); }
