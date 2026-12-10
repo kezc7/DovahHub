@@ -8,6 +8,7 @@
 #include "SelfTestHost.h"
 #include "UiText.h"
 #include "api/DovahMenu_API.h"
+#include "FeatureHost.h"
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
@@ -922,6 +923,15 @@ namespace DovahHub::ModuleHost
             }
             Json row{ { "name", a_mod.name }, { "dll", Narrow(dll) }, { "suite", a_mod.suite }, { "version", "" } };
             const auto registered = a_mod.moduleId ? Modules::Modules().Find(a_mod.moduleId) : std::nullopt;
+            // DHUB-213: DovahDamage is built into DovahHub (its Damage feature). Without the old DLL its row says so, on or
+            // turned off in Settings > Features, never "Not installed".
+            if (!module && std::string_view(a_mod.name) == "DovahDamage") {
+                row["dll"] = "DovahHub.dll";
+                if (registered) row["version"] = registered->version;
+                row["state"] = "builtin";
+                row["status"] = DovahHub::FeatureHost::DamageRunning() ? "Built in" : "Built in, turned off";
+                return row;
+            }
             if (!module && !registered) {
                 row["state"] = "absent";
                 row["status"] = "Not installed";

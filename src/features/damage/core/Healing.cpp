@@ -9,7 +9,7 @@ namespace dovah::core
     {
         if (!std::isfinite(healthBefore) || !std::isfinite(healthNow) || !std::isfinite(maxBefore) || !std::isfinite(maxNow)) return 0.0F;
         const float rise = healthNow - healthBefore;
-        const float maxRise = std::max(maxNow - maxBefore, 0.0F);
+        const float maxRise = (std::max)(maxNow - maxBefore, 0.0F);
         const float gain = rise - maxRise;
         return gain > 0.01F ? gain : 0.0F;
     }

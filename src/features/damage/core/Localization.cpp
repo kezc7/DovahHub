@@ -162,7 +162,7 @@ namespace dovah::core
         for (const auto& [key, value] : Strings().text[0]) {
             if (key.starts_with(prefix)) text[key] = std::string(Text(language, key));
         }
-        return text.dump();
+        return text.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     }
 
     bool CatalogueLoaded() noexcept

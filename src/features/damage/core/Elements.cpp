@@ -27,7 +27,7 @@ namespace dovah::core
     {
         float seconds = 0.0F;
         for (const auto& effect : effects) {
-            if (effect.damagesHealth) seconds = std::max(seconds, effect.seconds);
+            if (effect.damagesHealth) seconds = (std::max)(seconds, effect.seconds);
         }
         return seconds;
     }
@@ -56,13 +56,13 @@ namespace dovah::core
         const TimePoint own = seconds > 0.0F
             ? now + std::chrono::duration_cast<Duration>(std::chrono::duration<float>(seconds + 0.5F))
             : now;
-        const TimePoint until = std::max(own, now + kElementLinger);
-        const TimePoint limit = std::max(own, now + kElementLingerCap);
+        const TimePoint until = (std::max)(own, now + kElementLinger);
+        const TimePoint limit = (std::max)(own, now + kElementLingerCap);
         // the same element again from the same attacker on the same target just runs longer
         for (auto& record : _records) {
             if (record.target == target && record.attacker == attacker && record.type == type) {
-                record.until = std::max(record.until, until);
-                record.limit = std::max(record.limit, limit);
+                record.until = (std::max)(record.until, until);
+                record.limit = (std::max)(record.limit, limit);
                 return;
             }
         }
@@ -81,7 +81,7 @@ namespace dovah::core
         // a burn that keeps ticking keeps its colour, up to the cap
         for (auto& record : _records) {
             if (record.target == target && record.attacker == attacker && record.type == *found) {
-                record.until = std::min(record.limit, std::max(record.until, now + kElementLinger));
+                record.until = (std::min)(record.limit, (std::max)(record.until, now + kElementLinger));
             }
         }
         return *found;

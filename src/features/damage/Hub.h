@@ -5,7 +5,7 @@
 
 namespace dovah::hub
 {
-    // kDataLoaded, after the config is loaded. Does nothing without DovahHub.
+    // kDataLoaded, after the config is loaded: the tab, its settings and its self-test, with DovahHub's registry in-process.
     void Register(const std::filesystem::path& iniPath);
     // DovahHub on Magelight can say NotReady at kDataLoaded, so loads try again
     void Retry(std::string_view when);

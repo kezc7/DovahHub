@@ -73,7 +73,7 @@ namespace dovah::core::overlay
     template <std::size_t N>
     void SetText(std::array<char, N>& field, std::string_view text) noexcept
     {
-        const auto count = std::min(text.size(), N - 1);
+        const auto count = (std::min)(text.size(), N - 1);
         for (std::size_t i = 0; i < count; ++i) field[i] = text[i];
         field[count] = '\0';
     }

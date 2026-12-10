@@ -10,12 +10,15 @@
 #include "core/HubSettings.h"
 #include "core/IniFile.h"
 #include "core/Localization.h"
-#include "third_party/DovahHub_API.h"
+#include "api/DovahHub_API.h"
 #include "third_party/nlohmann/json.hpp"
 
 #include "DefaultIni.h"
 
 #include <optional>
+
+// DHUB-213: DovahHub's own export (src/ModuleHost.cpp), called in-process instead of found by DLL name
+extern "C" __declspec(dllexport) const void* DovahHub_RequestApi(std::uint32_t a_version);
 
 #define DOVAH_STRINGIFY2(x) #x
 #define DOVAH_STRINGIFY(x) DOVAH_STRINGIFY2(x)
@@ -57,7 +60,7 @@ namespace dovah::hub
                 }
                 g_hub->AddSettings(g_module, core::HubSettingsSchema(config).c_str());
                 // and the tab's: damage.js asks for a new snapshot
-                const auto push = nlohmann::json{ { "language", std::string(core::LanguageCode(config.language)) } }.dump();
+                const auto push = nlohmann::json{ { "language", std::string(core::LanguageCode(config.language)) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 g_hub->PushJson(g_module, push.c_str());
             });
         }
@@ -112,7 +115,7 @@ namespace dovah::hub
                     const auto body = nlohmann::json::parse(json ? json : "{}", nullptr, false);
                     if (body.is_object() && body.contains("name") && body["name"].is_string()) preset = body["name"].get<std::string>();
                     if (std::ranges::find(core::PresetNames(), preset) == core::PresetNames().end()) {
-                        t_reply = nlohmann::json{ { "error", "unknown preset" } }.dump();
+                        t_reply = nlohmann::json{ { "error", "unknown preset" } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                         return t_reply.c_str();
                     }
                 }
@@ -125,16 +128,16 @@ namespace dovah::hub
                     const bool written = WriteSetting(change);
                     saved = saved && written;
                     SKSE::log::info("DovahDamage: setting {} changed from {} to {} by {}, {}", change.key, core::OptionValue(before, change.key),
-                                    change.iniValue, why, written ? "saved to DovahDamage.ini" : "not saved");
+                                    change.iniValue, why, written ? "saved to DovahHub-Damage.ini" : "not saved");
                 }
                 SKSE::log::info("DovahDamage: {} from DovahHub changed {} settings", why, changes.size());
-                t_reply = nlohmann::json{ { "ok", true }, { "changed", changes.size() }, { "saved", saved } }.dump();
+                t_reply = nlohmann::json{ { "ok", true }, { "changed", changes.size() }, { "saved", saved } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 return t_reply.c_str();
             }
             // DDA-47: Preview numbers: a sample burst at the next frame, nothing counted
             if (name == "preview") {
                 RequestPreview();
-                t_reply = nlohmann::json{ { "ok", true } }.dump();
+                t_reply = nlohmann::json{ { "ok", true } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 return t_reply.c_str();
             }
             // the page's part of the self-test: it opened and closed the Settings page
@@ -158,7 +161,7 @@ namespace dovah::hub
                 if (!error.empty()) {
                     SKSE::log::warn("DovahDamage: DovahHub setting {} refused: {}", json ? json : "", error);
                     // DDA-44: the reason for the log, its kind for the page's words
-                    t_reply = nlohmann::json{ { "error", error }, { "reason", core::RefusalKind(error) } }.dump();
+                    t_reply = nlohmann::json{ { "error", error }, { "reason", core::RefusalKind(error) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                     return t_reply.c_str();
                 }
                 const bool relabel = config.language != capture.GetConfig().language;
@@ -170,13 +173,13 @@ namespace dovah::hub
                 // DDA-26: one line per saved change, with the old value and the new (team rule, 17 Nov)
                 const auto old = core::OptionValue(before, change.key);
                 if (saved) {
-                    SKSE::log::info("DovahDamage: setting {} changed from {} to {} from DovahHub, saved to DovahDamage.ini", change.key, old,
+                    SKSE::log::info("DovahDamage: setting {} changed from {} to {} from DovahHub, saved to DovahHub-Damage.ini", change.key, old,
                                     change.iniValue);
                 } else {
                     SKSE::log::warn("DovahDamage: setting {} changed from {} to {} from DovahHub, applied but not saved to {}", change.key, old,
                                     change.iniValue, g_iniPath.string());
                 }
-                t_reply = nlohmann::json{ { "ok", true }, { "saved", saved }, { "value", nlohmann::json::parse(core::OptionValue(config, change.key), nullptr, false) } }.dump();
+                t_reply = nlohmann::json{ { "ok", true }, { "saved", saved }, { "value", nlohmann::json::parse(core::OptionValue(config, change.key), nullptr, false) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 return t_reply.c_str();
             }
             return nullptr;
@@ -200,7 +203,8 @@ namespace dovah::hub
             DOVAHHUB_API::ModuleDesc desc{};
             desc.size = sizeof(desc);
             desc.id = "damage";
-            desc.tab = "DovahDamage";
+            // DHUB-213: built in, so the tab is "Damage", placed at the end of the Journey group (web/modules.js)
+            desc.tab = "Damage";
             desc.pageDir = "modules/damage/";
             desc.version = DOVAH_STRINGIFY(DOVAH_DAMAGE_VERSION_MAJOR) "." DOVAH_STRINGIFY(DOVAH_DAMAGE_VERSION_MINOR) "." DOVAH_STRINGIFY(
                 DOVAH_DAMAGE_VERSION_PATCH);
@@ -229,9 +233,9 @@ namespace dovah::hub
     void Register(const std::filesystem::path& iniPath)
     {
         g_iniPath = iniPath;
-        g_hub = DOVAHHUB_API::RequestApi();
+        g_hub = static_cast<const DOVAHHUB_API::DovahHubApi1*>(DovahHub_RequestApi(DOVAHHUB_API::kApiVersion1));
         if (!g_hub) {
-            SKSE::log::info("DovahDamage: DovahHub not found, settings stay in the INI");
+            SKSE::log::warn("DovahDamage: DovahHub's own API table did not answer; the tab is not registered");
             return;
         }
         TryRegister("data loaded");

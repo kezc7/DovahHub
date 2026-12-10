@@ -7,6 +7,7 @@
 #include "api/Chronicle_API.h"
 #include "api/DFC_API.h"
 #include "api/DovahDamage_API.h"
+#include "FeatureHost.h"
 #include "JsonRead.h"
 #include "ModuleHost.h"
 #include "ModuleRegistry.h"
@@ -116,7 +117,7 @@ namespace DovahHub
         Json Fight(RE::PlayerCharacter* a_player)
         {
             Json out = { { "inCombat", a_player->IsInCombat() } };
-            const auto* damage = DOVAHDAMAGE_API::RequestApi2();
+            const auto* damage = DovahHub::FeatureHost::DamageApi2();  // DHUB-213: the Damage feature, in-process
             if (!damage || !damage->GetTotals) return out;
             DOVAHDAMAGE_API::Totals totals{};
             totals.size = sizeof(totals);

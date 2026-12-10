@@ -9,8 +9,26 @@
 
 namespace dovah::fights
 {
-    // SKSEPlugin_Load: the co-save record
-    void InstallSerialization();
+    // DHUB-213: the co-save record. DovahDamage wrote it under its own ID ('DDMG'); inside DovahHub it is written under
+    // DovahHub's ('WYFR') with the same tag, version and bytes, and read back from either (src/FeatureHost.cpp).
+    inline constexpr std::uint32_t kRecord = 'HIST';
+    inline constexpr std::uint32_t kRecordVersion = 1;
+
+    // Where a record's bytes come from: SKSE's interface during a load, or the bytes a pre-merge save's DovahDamage
+    // chunk held. Resolve maps a FormID saved under that save's load order to today's, as SKSE's ResolveFormID does.
+    struct RecordSource
+    {
+        virtual ~RecordSource() = default;
+        virtual std::uint32_t Read(void* buffer, std::uint32_t length) = 0;
+        virtual bool Resolve(std::uint32_t oldFormId, std::uint32_t& newFormId) = 0;
+    };
+
+    // The save callback. Runs with the feature on or off, so a save made with it off still has the history.
+    void SaveRecord(SKSE::SerializationInterface* intfc);
+    // One HIST record; false when it was skipped (logged). Replaces whatever history was there.
+    bool LoadRecord(std::uint32_t version, std::uint32_t length, RecordSource& source);
+    // The revert, before every load and on a new game.
+    void Revert();
     // game thread, from the stats drain: each frame starts with BeginFrame, ends with Update
     void BeginFrame() noexcept;
     void Record(const core::StatHit& hit);

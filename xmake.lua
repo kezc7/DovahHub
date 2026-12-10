@@ -2,7 +2,7 @@ set_xmakever('3.0.1')
 includes('lib/commonlibsse-ng')
 
 set_project('DovahHub')
-set_version('0.99.35-beta')
+set_version('0.99.36-beta')
 set_license('GPL-3.0-or-later')
 
 set_languages('c++23')
@@ -11,6 +11,52 @@ set_policy('package.requires_lock', true)
 set_toolset('msvc', 'ninja')
 
 add_rules('mode.debug', 'mode.releasedbg', 'mode.release')
+
+-- DHUB-213: the Damage feature (src/features/damage, DovahDamage 161c5a4). Its API reports this version as its own,
+-- as DovahDamage's did (DovahDamage_API.h hostVersion), so consumers can tell the built-in feature from 0.4.x.
+local damage_version = { major = 0, minor = 5, patch = 0 }
+
+-- DHUB-213: the Damage feature's generated headers, in build/generated/damage: its ten languages (locales/*.json) as
+-- Catalogue.h, and its default settings file as DefaultIni.h (written on the first start when there's no old
+-- DovahDamage.ini to copy). As DovahDamage's own xmake.lua made them.
+rule('dovahhub.damage.generated')
+    before_build(function(target)
+        local root = path.join(os.projectdir(), 'src', 'features', 'damage')
+        local out = path.join(os.projectdir(), 'build', 'generated', 'damage')
+        local function write(name, content)
+            local file = path.join(out, name)
+            if not os.isfile(file) or io.readfile(file) ~= content then
+                io.writefile(file, content)
+            end
+        end
+        local languages = { 'en', 'fr', 'de', 'it', 'es', 'pl', 'tr', 'zh-CN', 'ja', 'ko' }
+        local nl = string.char(10)
+        local parts = { '#pragma once', nl, '#include <array>', nl, '#include <string_view>', nl, '#include <utility>', nl,
+                        'namespace dovah::core { inline constexpr std::array<std::pair<std::string_view, std::string_view>, ',
+                        tostring(#languages), '> kCatalogueSources{ {', nl }
+        for _, code in ipairs(languages) do
+            local text = io.readfile(path.join(root, 'locales', code .. '.json'))
+            if text:find(')json"', 1, true) then raise('src/features/damage/locales/' .. code .. '.json has )json" in it') end
+            -- MSVC takes string literals of up to 16 KB each; adjacent ones are joined
+            table.insert(parts, '    { "' .. code .. '", ')
+            local rest = text
+            while #rest > 0 do
+                local cut = #rest
+                if cut > 8000 then
+                    cut = rest:sub(1, 8000):match('.*()' .. nl) or 8000
+                end
+                table.insert(parts, 'R"json(' .. rest:sub(1, cut) .. ')json" ')
+                rest = rest:sub(cut + 1)
+            end
+            table.insert(parts, '},' .. nl)
+        end
+        table.insert(parts, '} }; }' .. nl)
+        write('Catalogue.h', table.concat(parts))
+        local ini = io.readfile(path.join(root, 'DovahHub-Damage.ini'))
+        write('DefaultIni.h', '#pragma once' .. nl .. '#include <string_view>' .. nl ..
+              'namespace dovah { inline constexpr std::string_view kDefaultIni = R"ini(' .. ini .. ')ini"; }' .. nl)
+    end)
+rule_end()
 
 -- SE/AE only; VR isn't supported.
 target('DovahHub')
@@ -35,7 +81,14 @@ target('DovahHub')
         target:set('configvar', 'COMMONLIB_PLUGIN_VERSION', format('%d.%d.%d', version:major(), version:minor(), version:patch()))
     end)
 
-    add_files('src/**.cpp|WebAccess.cpp|features/**.cpp')
+    add_files('src/**.cpp|WebAccess.cpp|features/damage/core/Localization.cpp')
+    -- DHUB-213: the Damage feature. Its language table (build/generated/damage/Catalogue.h) is UTF-8 text in ten
+    -- languages, so the one file that includes it is compiled as UTF-8, on its own, as DovahDamage built it.
+    add_files('src/features/damage/core/Localization.cpp', {cxxflags = {'/Y-', '/utf-8'}})
+    add_rules('dovahhub.damage.generated')
+    add_includedirs('src/features/damage', '$(projectdir)/build/generated/damage')
+    add_defines('DOVAH_DAMAGE_VERSION_MAJOR=' .. damage_version.major, 'DOVAH_DAMAGE_VERSION_MINOR=' .. damage_version.minor,
+                'DOVAH_DAMAGE_VERSION_PATCH=' .. damage_version.patch)
     -- Web access uses Winsock 2, which clashes with the windows.h the precompiled header brings in,
     -- so it's compiled on its own with the lean Windows headers.
     add_files('src/WebAccess.cpp', {cxxflags = '/Y-', defines = {'WIN32_LEAN_AND_MEAN', 'NOMINMAX'}})
@@ -86,6 +139,25 @@ target('DovahHubPrismaProbe')
     add_files('tools/DovahHubPrismaProbe/src/**.cpp')
     add_includedirs('tools/DovahHubPrismaProbe/src')
     set_pcxxheader('tools/DovahHubPrismaProbe/src/pch.h')
+
+-- DHUB-213: DovahDamage's core tests (tests/damage-core.cpp, its tests/core_tests.cpp at 161c5a4), over the feature's
+-- core (src/features/damage/core): no game needed. Built with DovahHub and run after every build: a failed check fails
+-- the build.
+target('dhub-damage-tests')
+    set_kind('binary')
+    set_encodings('utf-8')
+    add_rules('dovahhub.damage.generated')
+    add_files('tests/damage-core.cpp')
+    add_files('src/features/damage/core/**.cpp')
+    add_includedirs('src/features/damage', 'src', '$(projectdir)/build/generated/damage')
+    add_defines('NOMINMAX', 'WIN32_LEAN_AND_MEAN')
+    add_undefines('NDEBUG')
+    after_build(function(target)
+        os.execv(target:targetfile(), {}, { curdir = os.projectdir() })
+        -- the settings page's options as the DLL answers them, for tests/damage-settings-browser-check.js
+        os.mkdir(path.join(os.projectdir(), 'build', 'damage-options'))
+        os.execv(target:targetfile(), { '--dump-options', 'build/damage-options' }, { curdir = os.projectdir() })
+    end)
 
 -- The game-thread pump's queue (src/api/DovahGameThread.h). Built with DovahHub and run after every build: a
 -- failed check fails the build.
@@ -202,6 +274,8 @@ local native_tests = {
     { 'body-armor' },
     { 'body-fade-regression', {}, {}, 'body-fade-source.cjs' },
     { 'face-tint-regression', {}, {}, 'face-tint-source.cjs' },
+    { 'features', {}, {}, nil, nil, { 'build/features-test' } },  -- DHUB-213: Settings > Features, [Features], the settings file's copy
+    { 'cosave-file' },  -- DHUB-213: a pre-merge save's DovahDamage chunk, read from its .skse file
     { 'family-facing-regression', {}, {}, 'family-facing-source.cjs' },
     { 'family-state', { 'src/FamilyState.cpp' }, { 'DOVAHHUB_FAMILY_TEST' } },
     { 'head-attachment-regression', {}, {}, 'head-attachment-source.cjs' },

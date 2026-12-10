@@ -260,12 +260,13 @@
     }
 
     // DHUB-72: DovahDamage 0.4.5+'s per-race records (its API v2), by the race's name as the Bestiary keeps it. Empty
-    // without DovahDamage, with an older one, or off the game thread (its calls are game thread only).
+    // without DovahDamage, with an older one, or off the game thread (its calls are game thread only). DHUB-213: read
+    // in-process from the Damage feature while it runs (FeatureHost.h); empty while it's off.
     std::map<std::string, DovahHub::BestiaryRaces::Record> DovahDamageRaces()
     {
         static const DOVAHDAMAGE_API::DovahDamageApi2* api = nullptr;
         static bool told = false;
-        if (!api) api = DOVAHDAMAGE_API::RequestApi2();
+        if (!api) api = DovahHub::FeatureHost::DamageApi2();
         if (!api || !api->GetRacesJson || !DovahGameThread::IsGameThread()) return {};
         const char* json = api->GetRacesJson(static_cast<std::uint32_t>(DovahHub::BestiaryRaces::kMaxRaces));
         auto races = DovahHub::BestiaryRaces::ByName(DovahHub::BestiaryRaces::Parse(json ? json : "[]"), [](std::uint32_t a_formId) {

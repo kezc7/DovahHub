@@ -10,8 +10,8 @@ namespace dovah::core
         const float t = duration > 0.0F ? std::clamp(elapsed / duration, 0.0F, 1.0F) : 1.0F;
         AnimationState result;
         result.alive = t < 1.0F;
-        const float fade = fadeDuration < 0.0F ? duration : std::min(fadeDuration, duration);
-        const float remaining = std::max(duration - elapsed, 0.0F);
+        const float fade = fadeDuration < 0.0F ? duration : (std::min)(fadeDuration, duration);
+        const float remaining = (std::max)(duration - elapsed, 0.0F);
         result.alpha = !result.alive ? 0.0F : fade > 0.0F ? std::clamp(remaining / fade, 0.0F, 1.0F) : 1.0F;
         switch (preset) {
         case AnimationPreset::Arc:

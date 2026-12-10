@@ -557,7 +557,7 @@ namespace dovah::selftest
             const auto* effect = spell->GetAVEffect();
             if (!effect || !effect->data.projectileBase) return false;
             const auto feet = target->GetPosition();
-            const float height = std::max(target->GetBoundMax().z - target->GetBoundMin().z, 20.0F);
+            const float height = (std::max)(target->GetBoundMax().z - target->GetBoundMin().z, 20.0F);
             const RE::NiPoint3 middle{ feet.x, feet.y, feet.z + height * 0.5F };
             // towards the player, so nothing behind the skeever is in the way
             const auto from = player->GetPosition();
@@ -593,7 +593,8 @@ namespace dovah::selftest
             const float before = actor->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth);
             if (kind == kHeal) {
                 // health given back, as a potion or a spell would: the healing watch should show it
-                actor->AsActorValueOwner()->RestoreActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, kHealAmount);
+                // ActorValueOwner's slot 06, which CommonLib b93280e named RestoreActorValue and 8b032fa ModActorValue
+                actor->AsActorValueOwner()->ModActorValue(RE::ACTOR_VALUE_MODIFIER::kDamage, RE::ActorValue::kHealth, kHealAmount);
                 SKSE::log::info("DovahDamage: self-test heal sent, target health {:.0f} before, {:.0f} after", before,
                                 actor->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth));
                 return;

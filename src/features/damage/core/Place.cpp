@@ -22,7 +22,7 @@ namespace dovah::core
                                         !facts.tamriel && Named(facts.world) ? std::string_view(facts.world) :
                                                                                std::string_view();
         if (Named(facts.marker)) {
-            return region.empty() ? Fill(words.nearOnly, { facts.marker }) : Fill(words.near, { facts.marker, region });
+            return region.empty() ? Fill(words.nearOnly, { facts.marker }) : Fill(words.nearBoth, { facts.marker, region });
         }
         if (Named(facts.hold)) return Fill(words.wilds, { facts.hold });
         if (!region.empty()) return std::string(region);

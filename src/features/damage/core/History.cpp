@@ -130,7 +130,7 @@ namespace dovah::core
     double FightDps(const Fight& fight) noexcept
     {
         const float seconds = fight.active > 0.0F ? fight.active : fight.seconds;
-        return fight.dealt / static_cast<double>(std::max(seconds, kMinDpsSeconds));
+        return fight.dealt / static_cast<double>((std::max)(seconds, kMinDpsSeconds));
     }
 
     void History::Record(const StatHit& hit, const GameMoment& at)
@@ -169,7 +169,7 @@ namespace dovah::core
             auto& race = Race(hit.targetRace, hit.targetRaceName, at);
             race.dealt += hit.amount;
             ++race.hits;
-            race.biggestHit = std::max(race.biggestHit, hit.amount);
+            race.biggestHit = (std::max)(race.biggestHit, hit.amount);
             if (hit.kill) {
                 ++race.kills;
                 if (race.firstKillDate.empty()) race.firstKillDate = at.date;
@@ -182,7 +182,7 @@ namespace dovah::core
             arms.dealt += hit.amount;
             ++arms.hits;
             if (hit.kill) ++arms.kills;
-            arms.biggestHit = std::max(arms.biggestHit, hit.amount);
+            arms.biggestHit = (std::max)(arms.biggestHit, hit.amount);
         }
 
         // only the player's own hits start a fight, a follower's add to one
@@ -231,7 +231,7 @@ namespace dovah::core
         // DDA-45: the frame's time counts towards the open fight unless the game is paused. A long gap (a load, a stall)
         // counts as a quarter of a second at most.
         if (_open && !paused && _lastUpdate != TimePoint{} && at.now > _lastUpdate) {
-            _openActive += std::min(std::chrono::duration<float>(at.now - _lastUpdate).count(), 0.25F);
+            _openActive += (std::min)(std::chrono::duration<float>(at.now - _lastUpdate).count(), 0.25F);
         }
         _lastUpdate = at.now;
         if (playerInCombat) {
@@ -254,7 +254,7 @@ namespace dovah::core
         // combat that never came to blows
         if (!(fight.dealt > 0.0) && !(fight.taken > 0.0)) return;
         fight.seconds = Seconds(_openStart, _lastActive);
-        fight.active = std::min(_activeAtLast, fight.seconds);
+        fight.active = (std::min)(_activeAtLast, fight.seconds);
         std::ranges::sort(fight.foes, std::ranges::greater{}, &FoeTotal::taken);
         if (fight.foes.size() > kFightFoes) fight.foes.resize(kFightFoes);
 
@@ -451,7 +451,7 @@ namespace dovah::core
         if (_open) {
             auto fight = *_open;
             fight.seconds = Seconds(_openStart, now);
-            fight.active = std::min(_openActive, fight.seconds);
+            fight.active = (std::min)(_openActive, fight.seconds);
             std::ranges::sort(fight.foes, std::ranges::greater{}, &FoeTotal::taken);
             if (fight.foes.size() > kFightFoes) fight.foes.resize(kFightFoes);
             open = FightJson(fight);

@@ -38,7 +38,7 @@ namespace dovah::core
                 if (!output || count >= capacity) break;
                 output[count++] = bucket.event;
                 bucket.active = false;
-            } else if (now - bucket.started >= std::max(staleAfter, window)) {
+            } else if (now - bucket.started >= (std::max)(staleAfter, window)) {
                 bucket.active = false;
             }
         }

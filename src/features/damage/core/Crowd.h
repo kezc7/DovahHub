@@ -19,7 +19,7 @@ namespace dovah::core::crowd
     // older numbers in a target's stack are drawn a little fainter: 1, 0.85, 0.7, ... down to the floor
     [[nodiscard]] constexpr float StackAlpha(std::size_t stackIndex) noexcept
     {
-        return std::max(kStackFadeFloor, 1.0F - 0.15F * static_cast<float>(stackIndex));
+        return (std::max)(kStackFadeFloor, 1.0F - 0.15F * static_cast<float>(stackIndex));
     }
 
     // far-off numbers shrink, to 65% at the render distance
@@ -73,7 +73,7 @@ namespace dovah::core::crowd
         const int reasons = (critical ? 1 : 0) + (sneak ? 1 : 0) + (head ? 1 : 0) + (massive ? 1 : 0);
         if (reasons == 0) return 1.0F;
         const float extra = (emphasis - 1.0F) * (reasons > 1 ? 1.5F : 1.0F);
-        return std::min(1.0F + extra, kEmphasisCap);
+        return (std::min)(1.0F + extra, kEmphasisCap);
     }
 
     [[nodiscard]] constexpr float NumberHeight(float scale, bool hasLabel) noexcept
@@ -119,7 +119,7 @@ namespace dovah::core::crowd
             auto& older = numbers[order[i]];
             const auto& newer = numbers[order[i - 1]];
             if (older.target == newer.target) {
-                older.y = std::min(older.y, newer.y - (older.height + newer.height) * 0.5F - gap);
+                older.y = (std::min)(older.y, newer.y - (older.height + newer.height) * 0.5F - gap);
             }
         }
     }
@@ -159,7 +159,7 @@ namespace dovah::core::crowd
                         float maxLift, std::array<float, N>& lift) noexcept
     {
         lift.fill(0.0F);
-        count = std::min(count, N);
+        count = (std::min)(count, N);
         for (std::size_t k = 0; k < count; ++k) {
             const std::size_t i = order[k];
             if (i >= N || !boxes[i].live) continue;
@@ -178,7 +178,7 @@ namespace dovah::core::crowd
                     // just above the other box, with a gap
                     const float wanted = me.y - (otherY - other.h * 0.5F - gap - me.h * 0.5F);
                     if (wanted > lift[i]) {
-                        lift[i] = std::min(wanted, maxLift);
+                        lift[i] = (std::min)(wanted, maxLift);
                         moved = true;
                     }
                 }
@@ -212,9 +212,9 @@ namespace dovah::core::crowd
                 left[g] = l, right[g] = r, top[g] = t, bottom[g] = b;
                 oldest[g] = rank[i];
             } else {
-                left[g] = std::min(left[g], l), right[g] = std::max(right[g], r);
-                top[g] = std::min(top[g], t), bottom[g] = std::max(bottom[g], b);
-                oldest[g] = std::min(oldest[g], rank[i]);
+                left[g] = (std::min)(left[g], l), right[g] = (std::max)(right[g], r);
+                top[g] = (std::min)(top[g], t), bottom[g] = (std::max)(bottom[g], b);
+                oldest[g] = (std::min)(oldest[g], rank[i]);
             }
             of[i] = g;
         }
@@ -236,7 +236,7 @@ namespace dovah::core::crowd
     // rather than jump
     [[nodiscard]] constexpr float EaseToward(float current, float target, float step) noexcept
     {
-        if (target > current) return std::min(target, current + step);
-        return std::max(target, current - step);
+        if (target > current) return (std::min)(target, current + step);
+        return (std::max)(target, current - step);
     }
 }

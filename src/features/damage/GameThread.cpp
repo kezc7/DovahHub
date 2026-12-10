@@ -1,17 +1,9 @@
 #include "pch.h"
 #include "GameThread.h"
-#include "core/NextFrameFallback.h"
 
-#ifndef WIN32_LEAN_AND_MEAN
-#    define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#    define NOMINMAX
-#endif
-#include <windows.h>
-
-// DovahHub's shared header, copied unchanged (it builds on this older CommonLibSSE-NG by itself)
-#include "third_party/DovahGameThread.h"
+// DovahHub's own pump (src/api/DovahGameThread.h). Inside DovahHub it is always installed, by DovahHub's
+// SKSEPlugin_Load, so the feature neither installs a second one nor keeps a fallback thread (MERGE-DESIGN section 1).
+#include "api/DovahGameThread.h"
 
 #include <atomic>
 
@@ -34,7 +26,7 @@ namespace dovah::game_thread
 
     void Install()
     {
-        DovahGameThread::Install("DovahDamage");
+        // DovahHub's SKSEPlugin_Load installed the pump before any feature was asked to start.
     }
 
     bool Pumping() noexcept
@@ -51,7 +43,7 @@ namespace dovah::game_thread
 
     std::uint32_t Current() noexcept
     {
-        return REX::W32::GetCurrentThreadId();
+        return ::GetCurrentThreadId();
     }
 
     bool OnIt() noexcept
@@ -67,7 +59,7 @@ namespace dovah::game_thread
                 DovahGameThread::Note(place);
                 return;
             }
-            // no pump: the same once-per-place line, against RE::Main's thread
+            // no frame hook: the same once-per-place line, against RE::Main's thread
             static std::mutex lock;
             static std::array<const char*, 16> told{};
             static std::size_t count = 0;
@@ -105,21 +97,9 @@ namespace dovah::game_thread
     void Next(const char* place, std::function<void()> work)
     {
         if (!work) return;
-        if (DovahGameThread::Pumping()) {
-            // the pump takes the whole queue before it runs any of it, so this runs at the next frame
-            DovahGameThread::Post(place, std::move(work));
-            return;
-        }
-        // No frame hook: the work goes to SKSE's UI tasks, which may run a task added during their own pass in that
-        // same pass. Work that posts itself again every frame would never let the pass end, so it is handed over from
-        // another thread a frame later: one worker for all of it (DDA-32), made once and never destroyed, so it can't
-        // wake into freed memory at exit.
-        static auto* const fallback = new core::NextFrameFallback(DovahGameThread::Post);
-        if (fallback->Push(place, work)) return;
-        // DDA-49: its queue is full. Nothing is dropped: the overlay's frame posts itself, and one lost post would stop
-        // it for good. This one goes straight to the pinned queue, as before DDA-32.
-        static std::atomic_flag toldFull{};
-        if (!toldFull.test_and_set()) SKSE::log::warn("DovahDamage: the next-frame fallback queue was full; work went straight to the game thread's queue (logged once)");
+        // The pump takes the whole queue before it runs any of it, so this runs at the next frame. Should DovahHub's
+        // frame hook ever fail, the pump's own fallback holds and hands the work on (DovahGameThread.h), as it does for
+        // DovahHub's own work.
         DovahGameThread::Post(place, std::move(work));
     }
 }

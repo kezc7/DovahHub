@@ -11,6 +11,7 @@
 #define DOVAHDAMAGE_API_NO_LOADER
 #include "api/DovahDamage_API.h"
 
+#include <atomic>
 #include <cstddef>
 #include <cstring>
 
@@ -295,14 +296,28 @@ namespace dovah::api
         g_stats.Clear();
     }
 
+    namespace
+    {
+        std::atomic<bool> g_serving{ false };
+    }
+
+    void SetServing(bool serving) noexcept
+    {
+        g_serving.store(serving, std::memory_order_release);
+    }
+
     const void* Request(std::uint32_t version) noexcept
     {
+        // DHUB-213: off (the switch, or the old DovahDamage.dll still loaded) answers as "not installed" did
+        if (!g_serving.load(std::memory_order_acquire)) return nullptr;
         if (version == kApiVersion1) return &kApi1;
         if (version == kApiVersion2) return &kApi2;
         return nullptr;
     }
 }
 
+// DHUB-213: exported from DovahHub.dll under DovahDamage's name, so a mod's DovahDamage_API.h that looks in
+// DovahHub.dll (after DovahDamage.dll) finds it. nullptr while the feature is off.
 extern "C" __declspec(dllexport) const void* DovahDamage_RequestApi(std::uint32_t version)
 {
     return dovah::api::Request(version);

@@ -156,13 +156,13 @@ namespace dovah
             const float textWidth = static_cast<float>(number.text.size()) * 12.0F;
             const float labelWidth = static_cast<float>(core::crowd::TextUnits(number.label)) * 7.0F;
             boxes[i] = { true, number.event.targetHandle, out.x * width + out.dx, out.y * height + out.dy,
-                         std::max(textWidth, labelWidth) * out.scale, core::crowd::NumberHeight(out.scale, !number.label.empty()) };
+                         (std::max)(textWidth, labelWidth) * out.scale, core::crowd::NumberHeight(out.scale, !number.label.empty()) };
             // the oldest target stays where it is
             rank[i] = number.created.time_since_epoch().count();
-            maxScale = std::max(maxScale, out.scale);
+            maxScale = (std::max)(maxScale, out.scale);
         }
         std::array<float, core::overlay::kSlots> lift{};
-        core::crowd::SeparateTargets(boxes, rank, kSeparateGap, kSeparateMaxSteps * core::crowd::kStackStep * std::max(maxScale, 1.0F), lift);
+        core::crowd::SeparateTargets(boxes, rank, kSeparateGap, kSeparateMaxSteps * core::crowd::kStackStep * (std::max)(maxScale, 1.0F), lift);
         for (std::size_t i = 0; i < _active.size(); ++i) {
             auto& number = _active[i];
             if (!boxes[i].live) {
@@ -245,7 +245,7 @@ namespace dovah
             _readoutShown = true;
             _readoutDealt = live->dealt;
             _readoutSeconds = live->seconds;
-            _readoutDps = live->dealt / static_cast<double>(std::max(live->active, core::kMinDpsSeconds));
+            _readoutDps = live->dealt / static_cast<double>((std::max)(live->active, core::kMinDpsSeconds));
             _readoutEnded = now;
         } else if (_readoutShown) {
             const float since = std::chrono::duration<float>(now - _readoutEnded).count();
@@ -272,6 +272,8 @@ namespace dovah
             api::Tick();
             DamageMenu::ReportThreads();
             if (!_enabled) {
+                // DHUB-213: no overlay, so the numbers the hit path queued for it are let go each frame
+                CombatCapture::GetSingleton().ClearQueue();
                 Publish(false);
                 return;
             }
@@ -387,7 +389,7 @@ namespace dovah
             _marker.scale = marker.scale * config.hitMarkerSize;
             // DDA-47: the preview's marker, white and fading
             if (now < _previewMarkerUntil && config.showHitMarker) {
-                const float left = std::chrono::duration<float>(_previewMarkerUntil - now).count() / std::max(config.hitMarkerDurationSeconds, 0.01F);
+                const float left = std::chrono::duration<float>(_previewMarkerUntil - now).count() / (std::max)(config.hitMarkerDurationSeconds, 0.01F);
                 _marker = { true, config.hitMarker.ToARGB() & 0x00FFFFFF, std::clamp(left, 0.0F, 1.0F) * config.opacity, config.hitMarkerSize };
             }
 

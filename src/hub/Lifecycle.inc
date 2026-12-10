@@ -38,6 +38,8 @@
         add("Scrapbook", "not ready", Phase::PreLoad, 130, []() { DovahHub::Scrapbook::SetReady(false); });
         add("Talk", "not ready", Phase::PreLoad, 140, []() { DovahHub::Talk::SetReady(false); });
         add("Homes", "not ready", Phase::PreLoad, 150, []() { DovahHub::Homes::SetReady(false); });
+        // DHUB-213: Damage's numbers cleared, and a save from before the merge has its DovahDamage chunk read from its co-save
+        add("Damage", "cleared, and an old save's DovahDamage records kept", Phase::PreLoad, 160, []() { DovahHub::FeatureHost::OnPreLoadGame(); });
 
         // The co-save revert, before every load and on a new game (any thread).
         add("save", "save not ready", Phase::Revert, 5, []() { g_saveReady = false; });
@@ -84,6 +86,7 @@
             g_seenPeople.clear();
             g_seenNew = 0;
         });
+        add("Damage", "emptied", Phase::Revert, 225, []() { DovahHub::FeatureHost::Revert(); });  // DHUB-213: the fight history (HIST)
         add("OStim encounters", "emptied", Phase::Revert, 230, []() {
             const std::lock_guard lock{ g_encounterMutex };
             g_encounters.clear();
@@ -113,6 +116,7 @@
         add("descriptions", "cache cleared", Phase::PostLoad, 180, []() { ClearDescriptionCache(); });
         add("map", "marker cache cleared", Phase::PostLoad, 190, []() { ClearMapMarkerCache(); });
         add("people", "actor cache cleared", Phase::PostLoad, 200, []() { ClearPeopleActorCache(); });
+        add("Damage", "after the load", Phase::PostLoad, 210, []() { DovahHub::FeatureHost::OnPostLoadGame(); });  // DHUB-213
 
         // A new game (kNewGame). No kPreLoadGame comes before it, so it does that phase's work too.
         add("save", "save epoch moved on", Phase::NewGame, 5, []() { ++g_characterGeneration; });
@@ -137,6 +141,7 @@
         add("descriptions", "cache cleared", Phase::NewGame, 200, []() { ClearDescriptionCache(); });
         add("map", "marker cache cleared", Phase::NewGame, 210, []() { ClearMapMarkerCache(); });
         add("people", "actor cache cleared", Phase::NewGame, 220, []() { ClearPeopleActorCache(); });
+        add("Damage", "new game", Phase::NewGame, 230, []() { DovahHub::FeatureHost::OnNewGame(); });  // DHUB-213
 
         logger::info("DovahHub: save lifecycle: {} steps (before a load {}, revert {}, after a load {}, new game {})", life.Size(),
                      life.Plan(Phase::PreLoad).size(), life.Plan(Phase::Revert).size(), life.Plan(Phase::PostLoad).size(),

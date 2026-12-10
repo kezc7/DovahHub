@@ -31,8 +31,8 @@ namespace dovah::core
         frame.kill = _kill;
         // shrink in over the first 40%, hold, then fade out
         frame.alpha = progress < 0.5F ? 1.0F : std::clamp(1.0F - (progress - 0.5F) / 0.5F, 0.0F, 1.0F);
-        const float remaining = 1.0F - std::min(progress / 0.4F, 1.0F);
-        frame.scale = 1.0F + std::max(startScale - 1.0F, 0.0F) * remaining * remaining;
+        const float remaining = 1.0F - (std::min)(progress / 0.4F, 1.0F);
+        frame.scale = 1.0F + (std::max)(startScale - 1.0F, 0.0F) * remaining * remaining;
         return frame;
     }
 }

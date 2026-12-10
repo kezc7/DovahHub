@@ -36,6 +36,9 @@ namespace dovah
         // DamageMenu loaded a new movie (DDA-31): the next draw starts from nothing, as the movie does
         void MovieLoaded() noexcept { _movies.fetch_add(1, std::memory_order_release); }
         [[nodiscard]] bool IsEnabled() const noexcept { return _enabled; }
+        // DHUB-213: DovahHub.ini [Features] DamageNumbers, at the start. Off: each frame still moves the hits into the
+        // stats and the fight record, and nothing is worked out for an overlay that isn't there.
+        void SetNumbers(bool shown) noexcept { _enabled = shown; }
         // frames prepared so far (the self-test reads it)
         [[nodiscard]] std::uint64_t Prepared() const noexcept { return _snapshots.Published(); }
 

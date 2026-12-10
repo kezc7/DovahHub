@@ -6,6 +6,11 @@
 // Served by DovahDamage 0.1.22 and later (API version 1). Same loader pattern, Result enum, size
 // field and version rules as DovahMenu_API.h.
 //
+// DovahHub 0.99.36 and later have DovahDamage built in (its Damage feature) and export the same
+// DovahDamage_RequestApi from DovahHub.dll; it answers nullptr while the feature is turned off.
+// RequestApi asks DovahDamage.dll first, then DovahHub.dll, so this header works with either.
+// This copy (DovahHub's src/api) is the one to pin from now on; it only ever grows.
+//
 // What it counts: every health-damage hit DovahDamage sees (Actor::HandleHealthDamage), per actor
 // (damage dealt and taken, hits, kills, the last hit's source) and the player's totals. Everything
 // counts from the last save load or new game; nothing is written to the save yet.
@@ -32,6 +37,7 @@
 // "[]"). A hit shows up in the counters on the frame after it lands.
 
 #include <cstdint>
+#include <initializer_list>
 
 #ifndef DOVAHDAMAGE_API_NO_LOADER
 #    ifndef WIN32_LEAN_AND_MEAN
@@ -172,16 +178,22 @@ namespace DOVAHDAMAGE_API
     }
 
 #ifndef DOVAHDAMAGE_API_NO_LOADER
-    // nullptr when DovahDamage is not installed or does not serve this version.
+    // nullptr when DovahDamage is not installed (on its own or in DovahHub, turned on) or does not serve
+    // this version. The old DLL first, then DovahHub.dll.
     inline const void* RequestApiRaw(std::uint32_t version)
     {
-        const HMODULE mod = GetModuleHandleW(L"DovahDamage.dll");
-        if (!mod) {
-            return nullptr;
-        }
         using RequestFn = const void* (*)(std::uint32_t);
-        const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahDamage_RequestApi"));
-        return request ? request(version) : nullptr;
+        for (const wchar_t* name : { L"DovahDamage.dll", L"DovahHub.dll" }) {
+            const HMODULE mod = GetModuleHandleW(name);
+            if (!mod) {
+                continue;
+            }
+            const auto request = reinterpret_cast<RequestFn>(GetProcAddress(mod, "DovahDamage_RequestApi"));
+            if (const void* api = request ? request(version) : nullptr) {
+                return api;
+            }
+        }
+        return nullptr;
     }
 
     inline const DovahDamageApi1* RequestApi()

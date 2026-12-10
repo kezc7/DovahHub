@@ -55,6 +55,8 @@ namespace DovahHub::Web
             "dovahhubClearAutoPortraits", "dovahhubDismissCompanion", "dovahhubSetCutout", "dovahhubSetCompanionHud",
             // DHUB-74: the self-test changes the save and draws in the game's 3D view.
             "dovahhubSelfTestRun", "dovahhubSelfTestPage",
+            // DHUB-213: which built-in features start with the game: the player's choice at the game, never a phone's.
+            "dovahhubSetFeature",
             // DHUB-75: a module's preview is built, drawn and captured in the game's 3D view, and counts against the
             // module's limits for the session.
             "dovahhubRequestModulePreview", "dovahhubLoadModulePreview", "dovahhubCaptureModulePreview",

@@ -37,12 +37,12 @@ namespace dovah::core::overlay
 
     std::string ReadoutValue(double dps)
     {
-        return std::format("{}", static_cast<long long>(std::llround(std::max(0.0, dps))));
+        return std::format("{}", static_cast<long long>(std::llround((std::max)(0.0, dps))));
     }
 
     std::string ReadoutDetail(double dealt, float seconds)
     {
-        const auto whole = static_cast<long long>(std::max(0.0F, seconds));
-        return std::format("{} / {}:{:02}", static_cast<long long>(std::llround(std::max(0.0, dealt))), whole / 60, whole % 60);
+        const auto whole = static_cast<long long>((std::max)(0.0F, seconds));
+        return std::format("{} / {}:{:02}", static_cast<long long>(std::llround((std::max)(0.0, dealt))), whole / 60, whole % 60);
     }
 }

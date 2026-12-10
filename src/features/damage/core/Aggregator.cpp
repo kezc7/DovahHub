@@ -20,7 +20,7 @@ namespace dovah::core
                                   std::size_t maxEvents, AggregationResult* output, std::size_t outputCapacity) noexcept
     {
         if (!output || outputCapacity == 0) return 0;
-        const auto limit = std::min({ maxEvents, outputCapacity, std::size_t{ 256 } });
+        const auto limit = (std::min)({ maxEvents, outputCapacity, std::size_t{ 256 } });
         std::array<AggregationResult, 256> pending{};
         std::size_t pendingCount = 0;
         PresentationEvent event;

@@ -290,7 +290,7 @@ namespace dovah
         } else {
             selftest::NoteQueued(target, attacker, presentation.type);
         }
-        _diagnostics.peakQueueDepth = std::max(_diagnostics.peakQueueDepth, _aggregator.QueueDepth());
+        _diagnostics.peakQueueDepth = (std::max)(_diagnostics.peakQueueDepth, _aggregator.QueueDepth());
         if (hit) hit->valid = false;
         return info;
     }
@@ -327,7 +327,7 @@ namespace dovah
                 marked = true;
                 logging = _config.debugLogging;
                 // DoT ticks and concentration slices land every frame, so they pulse it about once a second
-                continuous = streaming || amount < std::max(_config.minimumDamage, 1.0F);
+                continuous = streaming || amount < (std::max)(_config.minimumDamage, 1.0F);
                 if (kill || !continuous) {
                     _hitMarker.Trigger(kill, core::Clock::now(), _config.hitMarkerDurationSeconds);
                 } else {
@@ -360,7 +360,7 @@ namespace dovah
         std::scoped_lock lock(_lock);
         std::array<core::PresentationEvent, core::TickAccumulator::kCapacity> ticks{};
         const auto window = std::chrono::milliseconds(static_cast<std::int64_t>(_config.smallDamageWindowMs));
-        const auto released = _ticks.Collect(now, window, std::max(_config.minimumDamage, 0.5F), window * 4, ticks.data(),
+        const auto released = _ticks.Collect(now, window, (std::max)(_config.minimumDamage, 0.5F), window * 4, ticks.data(),
                                              ticks.size());
         for (std::size_t i = 0; i < released; ++i) {
             // stamp with the release time or a long window makes them look stale

@@ -361,6 +361,7 @@
         LoadoutsImpl::Save(a_intfc);
         LedgerImpl::Save(a_intfc);
         AtlasImpl::Save(a_intfc);
+        DovahHub::FeatureHost::Save(a_intfc);  // DHUB-213: the features' records (Damage's HIST), on or off
     }
 
     void OnCosaveLoad(SKSE::SerializationInterface* a_intfc)
@@ -414,8 +415,12 @@
                 LedgerImpl::Load(a_intfc, version, length);
             } else if (type == 0x41544C53) {  // ATLS: the map's layers and the trail
                 AtlasImpl::Load(a_intfc, version, length);
+            } else {
+                DovahHub::FeatureHost::Load(a_intfc, type, version, length);  // DHUB-213: a feature's record; other tags are skipped
             }
         }
+        // DHUB-213: a save from before the merge: its old DovahDamage chunk, when this co-save had no HIST of its own
+        DovahHub::FeatureHost::FinishLoad(a_intfc);
     }
 
     // Called before every load and on a new game: a save without DovahHub

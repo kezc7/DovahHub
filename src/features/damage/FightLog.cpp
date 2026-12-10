@@ -10,9 +10,6 @@ namespace dovah::fights
 {
     namespace
     {
-        constexpr std::uint32_t kUniqueId = 'DDMG';
-        constexpr std::uint32_t kRecord = 'HIST';
-        constexpr std::uint32_t kRecordVersion = 1;
         // far more than 25 fights and 30 days can take, anything bigger is damage
         constexpr std::uint32_t kMaxRecordBytes = 1024 * 1024;
 
@@ -64,8 +61,8 @@ namespace dovah::fights
         {
             Marker known;
             Marker any;
-            float knownDistance = std::numeric_limits<float>::max();
-            float anyDistance = std::numeric_limits<float>::max();
+            float knownDistance = (std::numeric_limits<float>::max)();
+            float anyDistance = (std::numeric_limits<float>::max)();
             auto* cell = world ? world->persistentCell : nullptr;
             if (!cell) return {};
             cell->ForEachReference([&](RE::TESObjectREFR* reference) {
@@ -151,74 +148,60 @@ namespace dovah::fights
             return g_moment;
         }
 
-        void Save(SKSE::SerializationInterface* intfc)
-        {
-            std::string data;
-            {
-                std::scoped_lock lock(g_lock);
-                data = g_history.Encode();
-            }
-            const auto size = static_cast<std::uint32_t>(data.size());
-            if (!intfc->OpenRecord(kRecord, kRecordVersion) || !intfc->WriteRecordData(size) ||
-                !intfc->WriteRecordData(data.data(), size)) {
-                SKSE::log::warn("DovahDamage: could not write the fight history to the co-save");
-            }
-        }
+    }
 
-        void Load(SKSE::SerializationInterface* intfc)
-        {
-            std::uint32_t type = 0;
-            std::uint32_t version = 0;
-            std::uint32_t length = 0;
-            while (intfc->GetNextRecordInfo(type, version, length)) {
-                if (type != kRecord) continue;
-                std::uint32_t size = 0;
-                if (version != kRecordVersion || !intfc->ReadRecordData(size) || size > kMaxRecordBytes || size + sizeof(size) > length) {
-                    SKSE::log::warn("DovahDamage: skipped a fight history record (version {}, {} bytes)", version, length);
-                    continue;
-                }
-                std::string data(size, '\0');
-                if (intfc->ReadRecordData(data.data(), size) != size) {
-                    SKSE::log::warn("DovahDamage: fight history record was cut short");
-                    continue;
-                }
-                std::scoped_lock lock(g_lock);
-                if (!g_history.Decode(data)) {
-                    SKSE::log::warn("DovahDamage: fight history in the co-save couldn't be read, starting a new one");
-                    g_history.Clear();
-                    continue;
-                }
-                // followers and races from a plugin that has gone or moved
-                const auto resolve = [&](std::uint32_t formId) {
-                    RE::FormID resolved = 0;
-                    return intfc->ResolveFormID(formId, resolved) ? resolved : 0U;
-                };
-                g_history.ResolveFollowers(resolve);
-                g_history.ResolveRaces(resolve);
-                g_history.ResolveArsenal(resolve);
-                SKSE::log::info("DovahDamage: fight history loaded, {} fights, {} days", g_history.Fights().size(), g_history.Days().size());
-            }
-        }
-
-        void Revert(SKSE::SerializationInterface*)
+    // DHUB-213: the record goes into DovahHub's co-save ('WYFR') under its own tag, version and bytes, as it went into
+    // DovahDamage's ('DDMG'). Called whether the feature is on or off, so turning it off never loses the history.
+    void SaveRecord(SKSE::SerializationInterface* intfc)
+    {
+        std::string data;
         {
             std::scoped_lock lock(g_lock);
-            g_history.Clear();
-            g_placeCache = {};
+            data = g_history.Encode();
+        }
+        const auto size = static_cast<std::uint32_t>(data.size());
+        if (!intfc->OpenRecord(kRecord, kRecordVersion) || !intfc->WriteRecordData(size) ||
+            !intfc->WriteRecordData(data.data(), size)) {
+            SKSE::log::warn("DovahDamage: could not write the fight history to the co-save");
         }
     }
 
-    void InstallSerialization()
+    bool LoadRecord(std::uint32_t version, std::uint32_t length, RecordSource& source)
     {
-        auto* serialization = SKSE::GetSerializationInterface();
-        if (!serialization) {
-            SKSE::log::warn("DovahDamage: no SKSE serialization, fight history won't be saved");
-            return;
+        std::uint32_t size = 0;
+        if (version != kRecordVersion || source.Read(&size, sizeof(size)) != sizeof(size) || size > kMaxRecordBytes ||
+            size + sizeof(size) > length) {
+            SKSE::log::warn("DovahDamage: skipped a fight history record (version {}, {} bytes)", version, length);
+            return false;
         }
-        serialization->SetUniqueID(kUniqueId);
-        serialization->SetSaveCallback(&Save);
-        serialization->SetLoadCallback(&Load);
-        serialization->SetRevertCallback(&Revert);
+        std::string data(size, '\0');
+        if (source.Read(data.data(), size) != size) {
+            SKSE::log::warn("DovahDamage: fight history record was cut short");
+            return false;
+        }
+        std::scoped_lock lock(g_lock);
+        if (!g_history.Decode(data)) {
+            SKSE::log::warn("DovahDamage: fight history in the co-save couldn't be read, starting a new one");
+            g_history.Clear();
+            return false;
+        }
+        // followers and races from a plugin that has gone or moved
+        const auto resolve = [&](std::uint32_t formId) {
+            std::uint32_t resolved = 0;
+            return source.Resolve(formId, resolved) ? resolved : 0U;
+        };
+        g_history.ResolveFollowers(resolve);
+        g_history.ResolveRaces(resolve);
+        g_history.ResolveArsenal(resolve);
+        SKSE::log::info("DovahDamage: fight history loaded, {} fights, {} days", g_history.Fights().size(), g_history.Days().size());
+        return true;
+    }
+
+    void Revert()
+    {
+        std::scoped_lock lock(g_lock);
+        g_history.Clear();
+        g_placeCache = {};
     }
 
     void BeginFrame() noexcept
@@ -260,7 +243,7 @@ namespace dovah::fights
         if (!open) return std::nullopt;
         const auto now = core::Clock::now();
         const float seconds = now > g_history.OpenStart() ? std::chrono::duration<float>(now - g_history.OpenStart()).count() : 0.0F;
-        return LiveFight{ open->dealt, std::min(g_history.OpenActive(), seconds), seconds };
+        return LiveFight{ open->dealt, (std::min)(g_history.OpenActive(), seconds), seconds };
     }
 
     SaveTotals Totals()

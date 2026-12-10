@@ -264,7 +264,7 @@ namespace dovah::core
         for (const auto& setting : kSettings) {
             if (setting.inHub) settings.push_back(Row(setting, config));
         }
-        return json{ { "title", "DovahDamage" }, { "settings", std::move(settings) } }.dump();
+        return json{ { "title", "Damage" }, { "settings", std::move(settings) } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     }
 
     std::string OptionsSchema(const Config& config)
@@ -286,7 +286,7 @@ namespace dovah::core
         return json{ { "language", std::string(LanguageCode(config.language)) }, { "sections", std::move(sections) },
                      { "style", MatchingPreset(config) }, { "presets", std::move(presets) },
                      { "custom", std::string(Text(config.language, "style.Custom")) } }
-            .dump();
+            .dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     }
 
     std::string HubSettingsValues(const Config& config)
@@ -295,7 +295,7 @@ namespace dovah::core
         for (const auto& setting : kSettings) {
             if (setting.inHub) values[setting.key] = Value(setting, config);
         }
-        return values.dump();
+        return values.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     }
 
     std::size_t OptionCount() noexcept
@@ -306,7 +306,7 @@ namespace dovah::core
     std::string OptionValue(const Config& config, std::string_view key)
     {
         for (const auto& setting : kSettings) {
-            if (key == setting.key) return Value(setting, config).dump();
+            if (key == setting.key) return Value(setting, config).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         }
         return "null";
     }
@@ -491,7 +491,7 @@ namespace dovah::core
         for (const auto& [key, value] : Wanted(*preset)) {
             if (Same(json::parse(OptionValue(config, key)), value)) continue;
             HubSettingChange change;
-            if (ApplyHubSetting(json{ { "key", key }, { "value", value } }.dump(), config, change).empty()) changes.push_back(std::move(change));
+            if (ApplyHubSetting(json{ { "key", key }, { "value", value } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace), config, change).empty()) changes.push_back(std::move(change));
         }
         return changes;
     }
@@ -521,7 +521,7 @@ namespace dovah::core
                 const auto wanted = Value(setting, defaults);
                 if (Value(setting, config) == wanted) continue;
                 HubSettingChange change;
-                const auto payload = json{ { "key", setting.key }, { "value", wanted } }.dump();
+                const auto payload = json{ { "key", setting.key }, { "value", wanted } }.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 if (ApplyHubSetting(payload, config, change).empty()) {
                     std::erase_if(changes, [&](const HubSettingChange& earlier) { return earlier.key == change.key; });
                     changes.push_back(std::move(change));

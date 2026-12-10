@@ -54,6 +54,9 @@
         std::string webDevices;  // DHUB-101: the paired devices (WebDevices.h), one line of JSON
         // Museum tab. Off by default.
         bool museumTab = false;
+        // DHUB-213: [Features], the built-in features' switches (src/Features.h). A change applies at the next start;
+        // what runs now is FeatureHost::Running().
+        DovahHub::Features::Switches features;
     };
 
     // Theme: the Skyrim menu look in five highlight colours.
@@ -230,7 +233,10 @@
                 }
                 const auto key = TrimSetting(text.substr(0, equals));
                 const auto value = TrimSetting(text.substr(equals + 1));
-                if (key == "ControllerEnabled") {
+                bool badFeature = false;
+                if (DovahHub::Features::ReadKey(key, value, loaded.features, &badFeature)) {
+                    if (badFeature) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using true", key);
+                } else if (key == "ControllerEnabled") {
                     loaded.controllerEnabled = value == "true" || value == "1";
                 } else if (key == "ControllerOpenModifier") {
                     modifier = ControlFromName(value);
@@ -504,6 +510,7 @@
             return false;
         }
         file << "; DovahHub settings -- edited from the Settings tab in game.\n"
+             << DovahHub::Features::Section(g_settings.features)
              << "[Controls]\n"
              << "ControllerEnabled=" << (g_settings.controllerEnabled ? "true" : "false") << '\n'
              << "ControllerOpenModifier=" << ControlToName(g_settings.openModifier) << '\n'
@@ -693,6 +700,8 @@
         script += g_settings.autoPortraits ? "true" : "false";
         script += ",\"peopleInventories\":";
         script += g_settings.peopleInventories ? "true" : "false";
+        script += ",\"features\":";  // DHUB-213
+        script += DovahHub::FeatureHost::PageJson(g_settings.features);
         script += ",\"host\":";
         script += EscapeJavaScriptString(g_viewApi ? g_viewApi->Name() : "none");
         {
@@ -1058,6 +1067,26 @@
             const bool saved = SaveSettings();
             logger::info("{}", DovahHub::SettingsLog::Line("Automatic portraits", before, on, saved));
             RefreshSettings(g_view, saved ? "autoPortraitsSaved" : "saveFailed");
+        });
+    }
+
+    // DHUB-213: Settings > Features: a built-in feature's switch, {name: "damage" | "damageNumbers", on}. Saved to DovahHub.ini
+    // [Features]; it applies at the next start (FeatureHost.h), and the page says so.
+    void OnWebSetFeature(const char* a_payload)
+    {
+        const auto name = ExtractJsonStringField(a_payload, "name");
+        const bool on = ExtractJsonBoolField(a_payload, "on", true);
+        if (name != "damage" && name != "damageNumbers") {
+            logger::warn("DovahHub: Settings > Features: no feature called {}", name);
+            return;
+        }
+        DovahHub::GameThread::Defer([name, on]() {
+            bool& value = name == "damage" ? g_settings.features.damage : g_settings.features.damageNumbers;
+            const bool before = value;
+            value = on;
+            const bool saved = SaveSettings();
+            logger::info("{}", DovahHub::SettingsLog::Line(name == "damage" ? "Damage feature (next start)" : "Damage numbers (next start)", before, on, saved));
+            RefreshSettings(g_view, saved ? "featureSaved" : "saveFailed");
         });
     }
 

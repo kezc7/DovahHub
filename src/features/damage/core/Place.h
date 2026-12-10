@@ -22,7 +22,7 @@ namespace dovah::core
     // the phrases, already in the chosen language: {0} the marker, {1} the hold (or the worldspace outside Tamriel)
     struct PlaceWords
     {
-        std::string_view near;      // "Near {0}, {1}"
+        std::string_view nearBoth;  // "Near {0}, {1}" (not "near": <windows.h> defines that as nothing, and DovahHub's pch has it)
         std::string_view nearOnly;  // "Near {0}", when nothing names the region
         std::string_view wilds;     // "Wilds of {0}"
     };

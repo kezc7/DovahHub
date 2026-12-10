@@ -68,6 +68,7 @@ using DovahHub::Ui;
 #include "HubView.h"
 #include "JsonText.h"
 #include "TabSwitches.h"
+#include "FeatureHost.h"
 #include "Pictures.h"
 #include "GameClock.h"
 #include "ItemCategories.h"
@@ -306,6 +307,7 @@ namespace
             { "dovahhubFindItem", OnWebFindItem },
             { "dovahhubTrackPerson", OnWebTrackPerson },
             { "dovahhubSetPeopleInventories", OnWebSetPeopleInventories },
+            { "dovahhubSetFeature", OnWebSetFeature },  // DHUB-213: Settings > Features
             { "dovahhubDismissCompanion", OnWebDismissCompanion },
             { "dovahhubWheelGet", OnWebWheelGet },
             { "dovahhubItemDetail", OnWebItemDetail },
@@ -533,7 +535,14 @@ namespace
 
     void SKSEMessageHandler(SKSE::MessagingInterface::Message* message)
     {
+        // DHUB-213: the save's name, for the step before a load that looks in its co-save for a feature's records from before
+        // the merge (FeatureHost.h)
+        if (message->type == SKSE::MessagingInterface::kPreLoadGame) DovahHub::FeatureHost::NotePreLoadSave(message->data, message->dataLen);
         switch (message->type) {
+        case SKSE::MessagingInterface::kPostLoad:
+            // DHUB-213: every plugin is loaded. The features' switches are read here, before kDataLoaded, where they install.
+            DovahHub::FeatureHost::OnPostLoad();
+            break;
         case SKSE::MessagingInterface::kPreLoadGame:
             RunSavePhase(DovahHub::SaveLifecycle::Phase::PreLoad);  // DHUB-192: the steps are in hub/Lifecycle.inc
             break;
@@ -669,6 +678,8 @@ namespace
                 ui->Register(kItem3DMenuName, Item3DMenu::Create);
                 logger::info("DovahHub: item 3D test menu registered");
             }
+            // DHUB-213: the built-in features that are on this session (Damage), once DovahHub's own registry is ready
+            DovahHub::Boundary::Run("starting the built-in features", []() { DovahHub::FeatureHost::OnDataLoaded(); });
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
             // SKSE passes (void*)result (0 or 1), not the address of a bool. The steps after it read it.

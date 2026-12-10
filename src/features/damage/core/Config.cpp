@@ -231,8 +231,8 @@ namespace dovah::core
         if (!(result.hitMarkerSize > 0.0F)) result.hitMarkerSize = defaults.hitMarkerSize;
         range(result.hitMarkerStartScale, 1.0F, 5.0F, defaults.hitMarkerStartScale);
         range(result.emphasisScale, 1.0F, 2.0F, defaults.emphasisScale);
-        range(result.fadeDurationSeconds, 0.0F, std::numeric_limits<float>::max(), defaults.fadeDurationSeconds);
-        range(result.minimumDamage, 0.0F, std::numeric_limits<float>::max(), defaults.minimumDamage);
+        range(result.fadeDurationSeconds, 0.0F, (std::numeric_limits<float>::max)(), defaults.fadeDurationSeconds);
+        range(result.minimumDamage, 0.0F, (std::numeric_limits<float>::max)(), defaults.minimumDamage);
         range(result.minimumHealing, 0.0F, 1000.0F, defaults.minimumHealing);
         range(result.smallDamageWindowMs, 0.0F, 10000.0F, defaults.smallDamageWindowMs);
         finite(result.offsetX, defaults.offsetX);
