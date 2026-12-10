@@ -1,8 +1,8 @@
 """DKS-36: every piece that hangs on a wall has its back face on the plane y = 0, where the DLL puts the wall, so a
-flush placement (DKS-34) leaves no gap. tools/blender/check_models.py reads each built NIF's vertices and refuses a
+flush placement (DKS-34) leaves no gap. tools/keepsakes/blender/check_models.py reads each built NIF's vertices and refuses a
 wall piece whose back face is off that plane; the release build runs it on the meshes it ships. This test builds the
 models with the plaque moved off the wall, and into it, and checks both are refused (and the real one passes).
-Needs Blender 5.2 with PyNifly, found as tools/blender/build_models.ps1 finds it (DKS-41): DOVAH_BLENDER, else
+Needs Blender 5.2 with PyNifly, found as tools/keepsakes/blender/build_models.ps1 finds it (DKS-41): DOVAH_BLENDER, else
 blender.exe on PATH; skipped without it, saying so. Run from the repository root:
 python -m unittest discover -s tests/source"""
 import os
@@ -12,10 +12,10 @@ import subprocess
 import tempfile
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[3]
 BLENDER = pathlib.Path(os.environ.get("DOVAH_BLENDER") or shutil.which("blender.exe") or shutil.which("blender") or "blender-not-found")
-CHECK = ROOT / "tools" / "blender" / "check_models.py"
-SHIFTED = ROOT / "tests" / "blender" / "shifted_plaque.py"
+CHECK = ROOT / "tools" / "keepsakes" / "blender" / "check_models.py"
+SHIFTED = ROOT / "tests" / "keepsakes" / "blender" / "shifted_plaque.py"
 
 
 def blender(script, *args):
@@ -55,7 +55,7 @@ class AimRay(unittest.TestCase):
     def test_the_aim_passes_through_our_own_objects(self):
         """DKS-36: the preview that follows the aim has a collision box; the ray must go on past it (and past the
         mailbox being moved) to the wall, or each tick stands the object out from the wall by its depth"""
-        source = (ROOT / "src" / "plugin" / "Placement.cpp").read_text(encoding="utf-8")
+        source = (ROOT / "src" / "features" / "keepsakes" / "Placement.cpp").read_text(encoding="utf-8")
         ray = source[source.index("std::optional<wall::Hit> Ray("):]
         ray = ray[:ray.index("\n    }\n")]
         self.assertIn("if (OurOwn(RE::TESHavokUtilities::FindCollidableRef(*pick.rayOutput.rootCollidable))) {", ray)

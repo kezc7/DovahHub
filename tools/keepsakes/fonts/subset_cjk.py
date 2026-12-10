@@ -2,8 +2,8 @@
 Keepsakes shows in that language. From DovahWheel's tools/subset_cjk.py (same author and licence), reading our
 catalogue instead of a page's locales.js.
 
-    python tools/fonts/subset_cjk.py --source <folder with NotoSansCJK{sc,jp,kr}-Regular.otf>
-    python tools/fonts/subset_cjk.py --check        (the release script: fails when a subset misses a character)
+    python tools/keepsakes/fonts/subset_cjk.py --source <folder with NotoSansCJK{sc,jp,kr}-Regular.otf>
+    python tools/keepsakes/fonts/subset_cjk.py --check        (the release script: fails when a subset misses a character)
 
 Each subset holds its language's catalogue text (tools/localization/catalog.txt), printable ASCII and Latin-1, and the
 common punctuation, fullwidth and CJK symbol blocks. A poster draws only catalogue text and numbers, never a name
@@ -18,9 +18,10 @@ import hashlib
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FONTS = os.path.join(ROOT, "Data", "SKSE", "Plugins", "DovahHubKeepsakes", "fonts")
-CATALOGUE = os.path.join(ROOT, "tools", "localization", "catalog.txt")
+# DHUB-217: inside DovahHub: the fonts are src/features/keepsakes/data/fonts (shipped as SKSE/Plugins/DovahHubKeepsakes/fonts)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+FONTS = os.path.join(ROOT, "src", "features", "keepsakes", "data", "fonts")
+CATALOGUE = os.path.join(ROOT, "tools", "keepsakes", "localization", "catalog.txt")
 CODES = ["en", "fr", "de", "it", "es", "pl", "tr", "zh-CN", "ja", "ko"]
 # variant: (source file, catalogue language, SHA-256 of the source)
 VARIANTS = {

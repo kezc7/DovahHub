@@ -4,8 +4,8 @@ import pathlib
 import re
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "src" / "plugin"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PLUGIN = ROOT / "src" / "features" / "keepsakes"
 
 
 def text(name, folder=PLUGIN):
@@ -88,7 +88,7 @@ class Trophies(unittest.TestCase):
 
     def test_heraldry_messages_are_handled_on_the_game_thread(self):
         source = text("Trophies.cpp")
-        heraldry = block(source, source.index("void OnHeraldry("))
+        heraldry = block(source, source.index("void TextureReady(std::string a_json)\n"))  # DHUB-217: both ways in land here
         self.assertLess(heraldry.index("gamethread::Run("), heraldry.index("DressPlaque("))
 
 
@@ -193,7 +193,10 @@ class Core(unittest.TestCase):
         source = text("GameThread.cpp")
         after = block(source, source.index("void After("))
         self.assertIn("run = ThisSave(std::move(a_run))", after)
-        self.assertLess(after.index("ThisSave("), after.index("sleep_for("))
+        # DHUB-217: the wait is DovahHub's shared timer; the save is still taken in the capture, before it
+        self.assertLess(after.index("ThisSave("), after.index("DovahGameThread::Post("))
+        self.assertIn("DovahHub::Timer::Shared().After(a_delay, ", after)
+        self.assertNotIn("sleep_for(", after)
 
     def test_delayed_jobs_use_after_and_the_notice_waits_no_more_once_shown(self):
         hub = text("Hub.cpp")
@@ -207,9 +210,10 @@ class Core(unittest.TestCase):
         self.assertNotIn("std::thread(", look)
 
     def test_xmake_falls_back_to_the_release_version_file(self):
+        # DHUB-217: built into DovahHub, Keepsakes' own version (its API's) is set in DovahHub's xmake.lua
         lua = (ROOT / "xmake.lua").read_text(encoding="utf-8")
         self.assertNotIn("or '0.1.18'", lua)
-        self.assertIn("'release-version.txt'", lua)
+        self.assertIn("local keepsakes_version = { major = 0, minor = 2, patch = 0 }", lua)
 
 
 if __name__ == "__main__":

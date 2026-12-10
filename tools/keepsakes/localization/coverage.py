@@ -21,9 +21,11 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-HERE = ROOT / "tools/localization"
-PAGE = "Data/PrismaUI/views/DovahHub/modules/keepsakes"
+# DHUB-217: inside DovahHub: tools/keepsakes/localization, the page in web/modules/keepsakes, the code in src/features/keepsakes
+ROOT = Path(__file__).resolve().parents[3]
+HERE = ROOT / "tools/keepsakes/localization"
+PAGE = "web/modules/keepsakes"
+SRC = "src/features/keepsakes"
 CODES = ["en", "fr", "de", "it", "es", "pl", "tr", "zh-CN", "ja", "ko"]
 CJK = {"zh-CN", "ja", "ko"}
 PLACEHOLDER = re.compile(r"\{\d\}")
@@ -86,7 +88,8 @@ def looks_like_text(literal):
 
 # ---- sources -------------------------------------------------------------------------------------------------------
 CPP_LITERAL = re.compile(r'(?<![A-Za-z0-9_])(?:u8)?"((?:[^"\\\n]|\\.)*)"')
-LOG_CALL = re.compile(r"\b(?:logger::\w+|SKSE::log::\w+|spdlog::\w+|static_assert|throw\s+std::\w+|assert)\s*\(|\.log\s*\(")
+# DHUB-217: and DovahHub's Timer::LogName, which marks a timer call's name for the log only (src/Timer.h)
+LOG_CALL = re.compile(r"\b(?:logger::\w+|SKSE::log::\w+|spdlog::\w+|static_assert|throw\s+std::\w+|assert|Timer::LogName)\s*\(|\.log\s*\(")
 
 
 def statement(text, index):
@@ -97,7 +100,7 @@ def statement(text, index):
 
 def cpp_sources(skip):
     found = []
-    for path in sorted((ROOT / "src").rglob("*")):
+    for path in sorted((ROOT / SRC).rglob("*")):
         rel = path.relative_to(ROOT).as_posix()
         if path.suffix not in {".cpp", ".h"} or rel in skip:
             continue

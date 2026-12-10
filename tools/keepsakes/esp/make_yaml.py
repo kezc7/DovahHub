@@ -25,7 +25,7 @@ from __future__ import annotations
 import os
 import shutil
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "esp", "DovahHubKeepsakes")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "esp", "DovahHubKeepsakes")  # DHUB-217: tools/keepsakes/esp
 PLUGIN = "DovahHubKeepsakes.esp"
 ESP_VERSION = 6  # 2: the mailbox and the sealed letters (DKS-24); 3: the guests' quest (DKS-25); 4: the pedestals (DKS-44);
 #                 5: the picture frame, the charter frame and the writing box (DKS-62 to DKS-64);

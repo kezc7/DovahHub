@@ -6,8 +6,8 @@ import pathlib
 import re
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "src" / "plugin"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PLUGIN = ROOT / "src" / "features" / "keepsakes"
 
 
 def text(path):
@@ -39,7 +39,7 @@ class HubAbsent(unittest.TestCase):
         """registered before the early return for a missing DovahHub, shown once, after a save loads"""
         install = body(text(PLUGIN / "Hub.cpp"), r"void\s+Install\s*\(\s*\)")
         notice = install.index("util::Notify(hublink::kAbsentNotice)")
-        self.assertLess(notice, install.index("DOVAHHUB_API::RequestApi()"))
+        self.assertLess(notice, install.index("DovahHub_RequestApi(DOVAHHUB_API::kApiVersion1)"))  # DHUB-217: in-process
         before = install[:notice]
         self.assertIn("saves::OnLoaded(", before)
         self.assertIn("static hublink::Once told;", before)
@@ -92,7 +92,7 @@ class HubAbsent(unittest.TestCase):
         self.assertIn("if (!hub::Available()) logger::info(\"Self-test: DovahHub isn't running for Keepsakes", start)
 
     def test_the_playthrough_has_the_no_hub_stage(self):
-        playthrough = (ROOT / "PLAYTHROUGH.md").read_text(encoding="utf-8")
+        playthrough = (ROOT / "src" / "features" / "keepsakes" / "PLAYTHROUGH.md").read_text(encoding="utf-8")
         self.assertIn("## Stage 13: without DovahHub (DKS-30)", playthrough)
         for words in ("Keepsakes can't reach DovahHub, so its tab", "This keepsake opens in DovahHub, and DovahHub isn't running",
                       "Self-test: DovahHub isn't running for Keepsakes"):

@@ -1,7 +1,7 @@
-"""DKS-36, for tests/source/test_wall_backs.py: builds every model as the release does, plus the plaque moved by --shift
+"""DKS-36, for tests/keepsakes/source/test_wall_backs.py: builds every model as the release does, plus the plaque moved by --shift
 along +Y (off the wall) or -Y (into it), so check_models.py can be seen to refuse it. Run inside Blender:
 
-    blender --background --factory-startup --python tests/blender/shifted_plaque.py -- --out <folder> --shift 3
+    blender --background --factory-startup --python tests/keepsakes/blender/shifted_plaque.py -- --out <folder> --shift 3
 
 (The mailbox was the piece moved until DKS-70 took it out; the plaque is a wall piece the same check covers.)
 """

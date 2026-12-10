@@ -1,4 +1,4 @@
-"""The plugin's form IDs agree between tools/esp/make_yaml.py (which writes the YAML) and src/core/Forms.h (which the
+"""The plugin's form IDs agree between tools/keepsakes/esp/make_yaml.py (which writes the YAML) and src/features/keepsakes/core/Forms.h (which the
 DLL looks them up by), and the committed YAML is what the generator writes.
 
 Run from the repository root:  python -m unittest discover -s tests/esp
@@ -9,11 +9,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("make_yaml", ROOT / "tools/esp/make_yaml.py")
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location("make_yaml", ROOT / "tools/keepsakes/esp/make_yaml.py")
 make_yaml = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(make_yaml)
-FORMS = (ROOT / "src/core/Forms.h").read_text(encoding="utf-8")
+FORMS = (ROOT / "src/features/keepsakes/core/Forms.h").read_text(encoding="utf-8")
 
 
 def constant(name):
@@ -66,7 +66,7 @@ class Forms(unittest.TestCase):
                 self.assertEqual(a, b, name)
 
     def test_every_name_the_player_sees_is_a_catalogue_key_and_no_activate_text_is_set(self):
-        keys = {line.split("|")[0] for line in (ROOT / "tools/localization/catalog.txt").read_text(encoding="utf-8").splitlines()
+        keys = {line.split("|")[0] for line in (ROOT / "tools/keepsakes/localization/catalog.txt").read_text(encoding="utf-8").splitlines()
                 if line and not line.startswith("#")}
         for _, editor_id, _, body in make_yaml.RECORDS:
             for value in re.findall(r"Name:\n  TargetLanguage: English\n  Value: (.+)", body):

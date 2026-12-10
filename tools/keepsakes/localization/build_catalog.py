@@ -12,10 +12,11 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-CATALOGUE = ROOT / "tools/localization/catalog.txt"
-OUT = ROOT / "Data/PrismaUI/views/DovahHub/modules/keepsakes/locales.js"
-OUT_CPP = ROOT / "src/core/Translations.inc"
+# DHUB-217: inside DovahHub
+ROOT = Path(__file__).resolve().parents[3]
+CATALOGUE = ROOT / "tools/keepsakes/localization/catalog.txt"
+OUT = ROOT / "web/modules/keepsakes/locales.js"
+OUT_CPP = ROOT / "src/features/keepsakes/core/Translations.inc"
 CODES = ["en", "fr", "de", "it", "es", "pl", "tr", "zh-CN", "ja", "ko"]
 
 

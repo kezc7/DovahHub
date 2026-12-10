@@ -1,5 +1,5 @@
 """DKS-45: Keepsakes' wood reads as the game's own house wood, not glossy and lit up. The textures are drawn by
-tools/texture/make_textures.py; this checks what it draws against what was measured from the game's own textures
+tools/keepsakes/texture/make_textures.py; this checks what it draws against what was measured from the game's own textures
 (the farmhouse walls and posts: a grey-brown of luminance 69 to 79 of 255, normal maps whose alpha, the specular
 mask, averages 15 to 21 of 255 on wood and 51 on iron). Run from the repository root:
 python -m unittest discover -s tests/source"""
@@ -9,8 +9,8 @@ import unittest
 
 import numpy as np
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("make_textures", ROOT / "tools" / "texture" / "make_textures.py")
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location("make_textures", ROOT / "tools" / "keepsakes" / "texture" / "make_textures.py")
 textures = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(textures)
 

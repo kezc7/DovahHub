@@ -4,9 +4,9 @@ import pathlib
 import re
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "src" / "plugin"
-CORE = ROOT / "src" / "core"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PLUGIN = ROOT / "src" / "features" / "keepsakes"
+CORE = ROOT / "src" / "features" / "keepsakes" / "core"
 
 
 def text(name, folder=PLUGIN):
@@ -195,7 +195,7 @@ class Shipped(unittest.TestCase):
 
     def test_no_mailbox_model_ships(self):
         """DKS-70: the mailbox and its envelope are gone"""
-        models = (ROOT / "tools" / "blender" / "keepsake_models.py").read_text(encoding="utf-8")
+        models = (ROOT / "tools" / "keepsakes" / "blender" / "keepsake_models.py").read_text(encoding="utf-8")
         self.assertNotIn('"Mailbox"', models)
         self.assertNotIn("build_mailbox", models)
         self.assertIn('obj["pynNodeFlags"] = HIDDEN_FLAGS', models)

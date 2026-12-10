@@ -1,14 +1,13 @@
 """The suite's game-thread pump (PUMP-RULE.md), checked in the source. Run from the repository root:
-python -m unittest discover -s tests/source"""
+python -m unittest discover -s tests/keepsakes/source
+
+DHUB-217: inside DovahHub, Keepsakes rides DovahHub's own pump (src/main.cpp installs it); these read Keepsakes' code."""
 import pathlib
 import re
-import subprocess
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-SRC = ROOT / "src"
-SHARED = ROOT / "third_party" / "dovah-api" / "DovahGameThread.h"
-SOURCE = ROOT / "third_party" / "dovah-api" / "SOURCE"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+SRC = ROOT / "src" / "features" / "keepsakes"
 
 
 def sources():
@@ -37,64 +36,36 @@ class GameThreadPump(unittest.TestCase):
         self.assertEqual(found, [])
 
     def test_every_hop_goes_through_the_suite_pump(self):
-        """only src/plugin/GameThread.cpp talks to the pump, through the shared header"""
-        text = dict(sources())["src/plugin/GameThread.cpp"]
-        self.assertIn('#include "DovahGameThread.h"', text)
+        """only src/features/keepsakes/GameThread.cpp talks to the pump, through the shared header"""
+        text = dict(sources())["src/features/keepsakes/GameThread.cpp"]
+        self.assertIn('#include "api/DovahGameThread.h"', text)
         self.assertRegex(body(text, r"void\s+Run\s*\("), r"DovahGameThread::Post\(")
-        users = [path for path, t in sources() if "DovahGameThread::" in t and path != "src/plugin/GameThread.cpp"]
+        users = [path for path, t in sources() if "DovahGameThread::" in t and path != "src/features/keepsakes/GameThread.cpp"]
         self.assertEqual(users, [])
 
-    def test_the_pump_is_installed_at_post_load(self):
-        """Install at kPostLoad, once every plugin (DovahHub included) is loaded"""
-        main = dict(sources())["src/plugin/main.cpp"]
-        self.assertRegex(main, r"case\s+SKSE::MessagingInterface::kPostLoad:\s*keepsakes::gamethread::Install\(\);")
-        text = dict(sources())["src/plugin/GameThread.cpp"]
-        self.assertIn('DovahGameThread::Install("DovahHubKeepsakes")', text)
+    def test_the_pump_is_dovahhubs_own(self):
+        """DHUB-217: one pump in the DLL, DovahHub's; Keepsakes installs no second one"""
+        self.assertIn('DovahGameThread::Install("DovahHub", true);', (ROOT / "src" / "main.cpp").read_text(encoding="utf-8"))
+        text = dict(sources())["src/features/keepsakes/GameThread.cpp"]
+        self.assertNotIn("DovahGameThread::Install(", text)
 
     def test_later_waits_frames_not_a_chain(self):
         """Later posts, then posts again from the game thread: two frames, never a loop or a timer"""
-        text = dict(sources())["src/plugin/GameThread.cpp"]
+        text = dict(sources())["src/features/keepsakes/GameThread.cpp"]
         later = body(text, r"void\s+Later\s*\(")
         self.assertEqual(len(re.findall(r"DovahGameThread::Post\(", later)), 2)
         self.assertNotRegex(later, r"\b(for|while)\b|sleep_for|std::thread")
 
     def test_save_generation_changes_on_load_and_new_game(self):
         files = dict(sources())
-        main = files["src/plugin/main.cpp"]
-        for message in ("kPreLoadGame", "kNewGame"):
-            case = main.split(f"case SKSE::MessagingInterface::{message}:", 1)[1].split("break;", 1)[0]
-            self.assertIn("keepsakes::gamethread::Forget();", case)
-        pump = files["src/plugin/GameThread.cpp"]
+        feature = files["src/features/keepsakes/Feature.cpp"]  # DHUB-217: DovahHub's load and new-game steps call these
+        for step in ("OnPreLoadGame", "OnNewGame"):
+            self.assertIn("gamethread::Forget();", body(feature, r"void\s+" + step + r"\s*\("))
+        pump = files["src/features/keepsakes/GameThread.cpp"]
         self.assertIn("++g_generation;", body(pump, r"void\s+Forget\s*\("))
         self.assertIn("return g_generation.load();", body(pump, r"std::uint32_t\s+SaveGeneration\s*\("))
 
-    def test_every_shared_header_is_its_commits_copy_unchanged(self):
-        """copied, not forked: each header in third_party/dovah-api, and each suite tool SOURCE lists, is the file at
-        the commit its SOURCE row names, byte for byte but for line ends (git may check either out with CRLF). Never
-        compared with a repository's latest commit or working tree, which move on without us (the suite's team rules)."""
-        self.assertTrue(SHARED.exists())
-        rows = [line.split() for line in SOURCE.read_text(encoding="utf-8").splitlines()
-                if line.strip() and not line.startswith("#")]
-        listed = sorted(row[0] for row in rows)
-        headers = sorted(f"third_party/dovah-api/{p.name}" for p in SHARED.parent.glob("*.h"))
-        self.assertEqual([p for p in listed if p.startswith("third_party/dovah-api/")], headers,
-                         "every header has one SOURCE row")
-        self.assertIn("tools/pex-header.py", listed)
-        checked = 0
-        for ours_path, repo, commit, path in rows:
-            self.assertRegex(commit, r"^[0-9a-f]{40}$", ours_path)
-            where = ROOT.parent / repo
-            if not (where / ".git").exists():
-                continue
-            shown = subprocess.run(["git", "-C", str(where), "show", f"{commit}:{path}"], capture_output=True)
-            self.assertEqual(shown.returncode, 0, f"{repo} has no {path} at {commit}")
-            ours = (ROOT / ours_path).read_bytes().replace(b"\r\n", b"\n")
-            theirs = shown.stdout.replace(b"\r\n", b"\n")
-            self.assertEqual(ours, theirs, f"{ours_path} differs from {repo} {commit}")
-            checked += 1
-        if not checked:
-            self.skipTest("none of the source repositories is beside this one")
-
+    # DHUB-217: the shared headers are DovahHub's src/api, pinned by tests/api-headers-source.cjs
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,10 +4,10 @@ import pathlib
 import re
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "src" / "plugin"
-CORE = ROOT / "src" / "core"
-PAGE = ROOT / "Data" / "PrismaUI" / "views" / "DovahHub" / "modules" / "keepsakes"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PLUGIN = ROOT / "src" / "features" / "keepsakes"
+CORE = ROOT / "src" / "features" / "keepsakes" / "core"
+PAGE = ROOT / "web" / "modules" / "keepsakes"
 
 
 def text(name, folder=PLUGIN):
@@ -49,7 +49,7 @@ class NoMailboxes(unittest.TestCase):
     def test_the_mailbox_form_stays_without_a_model(self):
         """an older save's placed mailboxes resolve through it, so they can be taken down"""
         self.assertIn("kMailbox = 0x806", text("Forms.h", CORE))
-        esp = (ROOT / "tools" / "esp" / "make_yaml.py").read_text(encoding="utf-8")
+        esp = (ROOT / "tools" / "keepsakes" / "esp" / "make_yaml.py").read_text(encoding="utf-8")
         line = next(l for l in esp.splitlines() if '"DKS_Mailbox"' in l)
         self.assertNotIn("model(", line)
         self.assertIn("ESP_VERSION = 6", esp)
@@ -82,7 +82,7 @@ class NoMailboxes(unittest.TestCase):
         self.assertIn("g_outbox.Retired(", text("LettersPost.cpp"))  # an old copy of a torn-up letter is still thrown away
 
     def test_the_innkeeper_and_the_mailbox_said_nothing_left(self):
-        catalogue = (ROOT / "tools" / "localization" / "catalog.txt").read_text(encoding="utf-8")
+        catalogue = (ROOT / "tools" / "keepsakes" / "localization" / "catalog.txt").read_text(encoding="utf-8")
         keys = {l.split("|", 1)[0] for l in catalogue.splitlines() if "|" in l and not l.startswith("#")}
         for gone in ("{0} takes your letters for the courier.", "Your letters are posted.", "You have no letters to post.", "Tear it up"):
             self.assertNotIn(gone, keys)
@@ -95,7 +95,7 @@ class NoMailboxes(unittest.TestCase):
 
     def test_no_mailbox_words_left_in_the_catalogue(self):
         """Skald's Mail's own mailbox is the one exception"""
-        catalogue = (ROOT / "tools" / "localization" / "catalog.txt").read_text(encoding="utf-8")
+        catalogue = (ROOT / "tools" / "keepsakes" / "localization" / "catalog.txt").read_text(encoding="utf-8")
         keys = [l.split("|", 1)[0] for l in catalogue.splitlines() if "|" in l and not l.startswith("#")]
         left = [k for k in keys if "mailbox" in k.lower() and "Skald's Mail" not in k]
         self.assertEqual(left, [])

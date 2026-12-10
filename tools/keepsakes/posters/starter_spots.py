@@ -19,8 +19,9 @@ import struct
 import sys
 import zlib
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, "Data", "SKSE", "Plugins", "DovahHubKeepsakes", "PosterSpots.json")
+# DHUB-217: inside DovahHub: src/features/keepsakes/data (shipped as SKSE/Plugins/DovahHubKeepsakes)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+OUT = os.path.join(ROOT, "src", "features", "keepsakes", "data", "PosterSpots.json")
 
 # hold: (the town's inn cell, the city's own worldspace or None)
 HOLDS = {

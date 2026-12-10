@@ -6,7 +6,7 @@ import pathlib
 import re
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+ROOT = pathlib.Path(__file__).resolve().parents[3]
 SRC = ROOT / "src"
 
 
@@ -41,7 +41,7 @@ class Gold(unittest.TestCase):
 
     def test_gold_is_summed_from_the_inventory(self):
         """util::Gold adds up the gold entries GetInventory finds, and only positive counts"""
-        text = dict(sources())["src/plugin/Util.cpp"]
+        text = dict(sources())["src/features/keepsakes/Util.cpp"]
         gold = body(text, r"std::int32_t\s+Gold\s*\(\s*RE::Actor\s*\*")
         self.assertRegex(gold, r"GetInventory\(\s*\[\]\s*\(RE::TESBoundObject&\s*a_object\)\s*\{\s*return\s+a_object\.IsGold\(\);")
         self.assertIn("entry.first > 0", gold)
@@ -50,15 +50,15 @@ class Gold(unittest.TestCase):
     def test_belethors_advert_and_the_self_test_count_through_it(self):
         """the barter watch (Belethor's advert, DKS-20) and the sealed-drop step both read gold through util::Gold"""
         files = dict(sources())
-        self.assertEqual(len(re.findall(r"util::Gold\(player\)", files["src/plugin/Letters.cpp"])), 2)
-        self.assertRegex(files["src/plugin/SelfTest.cpp"], r"std::int32_t\s+Gold\(\)\s*\{\s*return\s+util::Gold\(Player\(\)\);\s*\}")
+        self.assertEqual(len(re.findall(r"util::Gold\(player\)", files["src/features/keepsakes/Letters.cpp"])), 2)
+        self.assertRegex(files["src/features/keepsakes/SelfTest.cpp"], r"std::int32_t\s+Gold\(\)\s*\{\s*return\s+util::Gold\(Player\(\)\);\s*\}")
 
 
 class LetterWriteRank(unittest.TestCase):
     def test_the_first_rank_is_asked_again_until_the_game_answers(self):
         """letter-write's first GetRelationshipRank went out in the frame the farmer was placed and was never asked
         again (13 Nov run): its wait asks again, as the wait after delivery does"""
-        text = dict(sources())["src/plugin/SelfTest.cpp"]
+        text = dict(sources())["src/features/keepsakes/SelfTest.cpp"]
         step = body(text, r"void\s+StepLetterWrite\s*\(")
         first = step[step.index("firstAsk"):step.index("WriteForTest")]
         self.assertRegex(first, r"AskRank\(RE::TESForm::LookupByID<RE::Actor>\(person\),\s*rank\)")

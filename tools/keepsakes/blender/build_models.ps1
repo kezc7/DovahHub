@@ -3,16 +3,16 @@ param(
     # where meshes\DovahHubKeepsakes\*.nif and textures\DovahHubKeepsakes\*.dds are written
     [Parameter(Mandatory)] [string]$Out,
     # where a picture of each mesh and texture goes, to look at (never packed)
-    [string]$Previews = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'build\previews')
+    [string]$Previews = (Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'build\keepsakes\previews')
 )
 
 # Keepsakes' meshes and textures, made fresh from code for every build: the textures drawn by
-# tools/texture/make_textures.py and compressed by texconv, the meshes built from primitives by keepsake_models.py in
+# tools/keepsakes/texture/make_textures.py and compressed by texconv, the meshes built from primitives by keepsake_models.py in
 # Blender (with PyNifly), then every NIF read back and checked to name only allowed textures. Nothing is read from a
-# game file.
+# game file. DHUB-217: inside DovahHub (tools/keepsakes/blender); scripts/keepsakes-assets.ps1 runs it for the release.
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))
 # DKS-41: the tools come from DOVAH_BLENDER and DOVAH_TEXCONV (the full path to each program), else from PATH
 function Find-Tool([string]$Variable, [string]$Name, [string]$What) {
     $set = [Environment]::GetEnvironmentVariable($Variable)
@@ -28,17 +28,17 @@ $blender = Find-Tool 'DOVAH_BLENDER' 'blender.exe' "Blender 5.2's blender.exe (w
 $texconv = Find-Tool 'DOVAH_TEXCONV' 'texconv.exe' 'DirectXTex''s texconv.exe'
 $Out = [IO.Path]::GetFullPath($Out)
 $Previews = [IO.Path]::GetFullPath($Previews)
-# no git worktree is ever deleted with them (tools\worktree-guard.ps1)
-. (Join-Path (Split-Path -Parent $PSScriptRoot) 'worktree-guard.ps1')
+# no git worktree is ever deleted with them (DovahHub's scripts\worktree-guard.ps1)
+. (Join-Path $root 'scripts\worktree-guard.ps1')
 foreach ($dir in @((Join-Path $Out 'meshes\DovahHubKeepsakes'), (Join-Path $Out 'textures\DovahHubKeepsakes'))) {
-    Assert-NoWorktreeInside $root $dir
+    Assert-NoWorktree -Path $dir -Repo $root
     if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
 }
 
 # the textures: drawn uncompressed, then compressed with mips (texconv also proves the file is a DDS it can read): BC1
 # for colour, BC3 for the normal maps (DKS-45), whose alpha is the specular mask and must keep its value
-$raw = Join-Path $root 'build\textures-raw'
-& python (Join-Path $root 'tools\texture\make_textures.py') --out $raw --previews $Previews
+$raw = Join-Path $root 'build\keepsakes\textures-raw'
+& python (Join-Path $root 'tools\keepsakes\texture\make_textures.py') --out $raw --previews $Previews
 if ($LASTEXITCODE -ne 0) { throw "the textures could not be drawn" }
 $textureDir = Join-Path $Out 'textures\DovahHubKeepsakes'
 New-Item -ItemType Directory -Force -Path $textureDir | Out-Null

@@ -1,16 +1,16 @@
 // The Keepsakes tab outside the game: the scripts load, t() reads the generated tables, and every word the page
-// shows is a catalogue key.   node --test tests/page/keepsakes.test.cjs
+// shows is a catalogue key.   node --test tests/keepsakes/page/keepsakes.test.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ROOT = path.resolve(__dirname, '../..');
-const PAGE = path.join(ROOT, 'Data/PrismaUI/views/DovahHub/modules/keepsakes');
+const ROOT = path.resolve(__dirname, '../../..');
+const PAGE = path.join(ROOT, 'web/modules/keepsakes');  // DHUB-217: DovahHub's page folder
 
 function catalogueKeys() {
-  return new Set(fs.readFileSync(path.join(ROOT, 'tools/localization/catalog.txt'), 'utf8').split(/\r?\n/)
+  return new Set(fs.readFileSync(path.join(ROOT, 'tools/keepsakes/localization/catalog.txt'), 'utf8').split(/\r?\n/)
     .filter((l) => l && !l.startsWith('#')).map((l) => l.split('|')[0]));
 }
 
@@ -98,8 +98,8 @@ test('another save loading forgets the last one\'s rows and selections', () => {
   assert.ok(view.generation > before, 'a reply asked for before the reset is dropped');
 });
 
-// THEME (DHUB-70): the suite's kit, copied unchanged from DovahHub 61ddbbd and pinned as DovahHub pins it
-// (tests/theme-kit-source.cjs there). A new kit changes these on purpose, when the PO passes the new files on.
+// THEME (DHUB-70): the suite's kit, pinned as DovahHub pins it (tests/theme-kit-source.cjs). DHUB-217: the tab is built
+// into DovahHub and wears DovahHub's own kit (web/theme), so it has no copy; these check that kit is still the one it was made for.
 const KIT_PINS = {
   'theme/dovah-theme.css': 'ad38a0c64e9c32eb7e128f921fc71a327e9db5a96ce2169daf47ba2f37717814',
   'theme/fonts/BarlowCondensed-Regular.ttf': '583cec5da3b84bc4dc7c9c72e2a565c94d34e431518b19d7e250b7830ad5f996',
@@ -111,7 +111,7 @@ const KIT_PINS = {
 test('the theme kit is DovahHub\'s, unchanged', () => {
   const crypto = require('node:crypto');
   for (const [file, pin] of Object.entries(KIT_PINS)) {
-    const bytes = fs.readFileSync(path.join(PAGE, file));
+    const bytes = fs.readFileSync(path.join(ROOT, 'web', file));
     // text is hashed with LF line ends, so a checkout that converts them still matches
     const text = file.endsWith('.css') || file.endsWith('.txt');
     const hash = crypto.createHash('sha256').update(text ? bytes.toString('utf8').replace(/\r\n/g, '\n') : bytes).digest('hex');

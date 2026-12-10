@@ -118,15 +118,8 @@
   if (!ui) return;
   useChoiceLists(ui, root.DovahHubChoices, document);
 
-  // The suite's theme kit (dv- classes): DovahHub's page links it. An older DovahHub without it gets this tab's copy
-  // (theme/dovah-theme.css, the same file).
-  if (!getComputedStyle(document.documentElement).getPropertyValue('--dv-accent').trim() && !document.querySelector('link[data-dks-kit]')) {
-    const kit = document.createElement('link');
-    kit.rel = 'stylesheet';
-    kit.href = 'modules/keepsakes/theme/dovah-theme.css';
-    kit.setAttribute('data-dks-kit', '');
-    document.head.appendChild(kit);
-  }
+  // The suite's theme kit (dv- classes) is DovahHub's own, linked by its page (DHUB-217: the tab is built in, so there is
+  // no older DovahHub to bring a copy for).
 
   let current = 'trophies';
   const view = newView();  // view.selected: page -> item id

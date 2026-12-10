@@ -1,15 +1,15 @@
-# From DovahHeraldry (tools/localization), same author and licence; paths changed for Keepsakes.
+# From DovahHeraldry (tools/localization), same author and licence; paths changed for Keepsakes (DHUB-217: inside DovahHub).
 """The translation coverage check fails on each kind of gap, and passes on the repository as it stands.
 
-Run from the repository root:  python -m unittest discover -s tests/localization
+Run from the repository root:  python -m unittest discover -s tests/keepsakes/localization
 """
 import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("coverage_check", ROOT / "tools/localization/coverage.py")
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location("coverage_check", ROOT / "tools/keepsakes/localization/coverage.py")
 coverage = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(coverage)
 
@@ -23,10 +23,10 @@ class Tree:
         self.dir = tempfile.TemporaryDirectory()
         root = Path(self.dir.name)
         files = {
-            "tools/localization/catalog.txt": "# header\n" + "\n".join(rows) + "\n",
-            "tools/localization/same_as_english.txt": same,
-            "tools/localization/not_player_text.txt": not_text,
-            "src/plugin/Thing.cpp": cpp + "\n",
+            "tools/keepsakes/localization/catalog.txt": "# header\n" + "\n".join(rows) + "\n",
+            "tools/keepsakes/localization/same_as_english.txt": same,
+            "tools/keepsakes/localization/not_player_text.txt": not_text,
+            "src/features/keepsakes/Thing.cpp": cpp + "\n",
             coverage.PAGE + "/keepsakes.js": script + "\n",
             coverage.PAGE + "/locales.js": "root.DovahKeepsakesLocales = {'fr':{'Left in English':'x'}};\n",
             coverage.PAGE + "/index.html": "<div>" + html + "</div>\n",
@@ -38,7 +38,7 @@ class Tree:
 
     def __enter__(self):
         self.saved = coverage.ROOT, coverage.HERE
-        coverage.ROOT, coverage.HERE = self.root, self.root / "tools/localization"
+        coverage.ROOT, coverage.HERE = self.root, self.root / "tools/keepsakes/localization"
         return self
 
     def __exit__(self, *_):
@@ -84,7 +84,7 @@ class Coverage(unittest.TestCase):
             self.assertEqual(len(tree.findings()[1]), 1)
         with Tree(cpp='logger::info("arms set for {}", actor);') as tree:
             self.assertEqual(tree.findings()[1], [])
-        with Tree(cpp='Notify("Left in English");', not_text="file|src/plugin/Thing.cpp\n") as tree:
+        with Tree(cpp='Notify("Left in English");', not_text="file|src/features/keepsakes/Thing.cpp\n") as tree:
             self.assertEqual(tree.findings()[1], [])
 
     def test_a_quote_inside_a_cpp_string_matches_its_catalogue_key(self):

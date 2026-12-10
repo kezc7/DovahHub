@@ -3,20 +3,20 @@
 # can read belongs in catalog.txt instead.
 
 # whole files
-file|src/plugin/main.cpp  # the SKSE plugin declaration (name and author) and the log
+file|src/features/keepsakes/Feature.cpp  # DHUB-217: in place of main.cpp: the start-up sequence and its log
 file|src/api/DovahHubKeepsakes_API.h  # the API header's usage example
-file|src/core/Json.cpp  # parse errors: log only
+file|src/features/keepsakes/core/Json.cpp  # parse errors: log only
 
 # single strings
 *|DovahHub Keepsakes  # the add-on's name: the tab title and the settings title, the same in every language
-file|src/core/Localization.h  # each language's name in its own language, for the Language choice
-file|src/core/Settings.cpp  # the INI file's comments and the older stored language names it still reads
+file|src/features/keepsakes/core/Localization.h  # each language's name in its own language, for the Language choice
+file|src/features/keepsakes/core/Settings.cpp  # the INI file's comments and the older stored language names it still reads
 *|use strict  # JavaScript's strict-mode directive
-file|src/core/Forms.h  # plugin names and form keys
-file|src/core/texture/Dds.cpp  # decoder errors: log only
-file|src/plugin/Dress.cpp  # outcome reasons written to the log only
-file|src/core/Wall.cpp  # why a spot was refused: the log only
-file|src/core/Senders.cpp  # why someone can't write, or isn't mourned: the log only (DKS-19)
+file|src/features/keepsakes/core/Forms.h  # plugin names and form keys
+file|src/features/shared/texture/Dds.cpp  # decoder errors: log only (DHUB-217: shared with Heraldry)
+file|src/features/keepsakes/Dress.cpp  # outcome reasons written to the log only
+file|src/features/keepsakes/core/Wall.cpp  # why a spot was refused: the log only
+file|src/features/keepsakes/core/Senders.cpp  # why someone can't write, or isn't mourned: the log only (DKS-19)
 *|timed out  # placing log reason
 *|cancelled by the player  # placing log reason
 *|Fader Menu  # the game's menu name
@@ -44,8 +44,8 @@ file|src/core/Senders.cpp  # why someone can't write, or isn't mourned: the log 
 *|an ink silhouette (
 *|DovahHub's {} portrait ({}x{})
 *|an ink silhouette (DovahHub's picture could not be read:
-file|src/core/Spots.cpp  # why a spots file was refused (the log) and the marked file's note (a file a tester reads)
-file|src/plugin/Commands.cpp  # replies to testers' Chronicle commands, in English by design (see its header)
+file|src/features/keepsakes/core/Spots.cpp  # why a spots file was refused (the log) and the marked file's note (a file a tester reads)
+file|src/features/keepsakes/Commands.cpp  # replies to testers' Chronicle commands, in English by design (see its header)
 # what was placed or removed, and why a place was looked at: the log only (src/plugin/PosterWalls.cpp)
 *|torn poster
 *|stray poster
@@ -61,7 +61,7 @@ file|src/plugin/Commands.cpp  # replies to testers' Chronicle commands, in Engli
 *|trophy part of {} ({})
 *|a half-hung trophy
 *|taken down by the player
-file|src/core/Mail.cpp  # trigger names for the log
+file|src/features/keepsakes/core/Mail.cpp  # trigger names for the log
 # why a letter was or wasn't queued, and the /keepsakes letters reply: the log and testers (src/plugin/Letters.cpp)
 *|not queued (letters are off)
 *|not queued (already written)
@@ -103,9 +103,9 @@ file|src/core/Mail.cpp  # trigger names for the log
 *|Actor  # the Papyrus class SetRelationshipRank is called on (src/plugin/Letters.cpp, DKS-22)
 
 # the in-game self-test (DKS-23): its lines and reasons are for testers, in English, in the log only
-file|src/core/SelfTest.h  # the self-test's report and steps
-file|src/core/SelfTest.cpp  # the self-test's report and steps
-file|src/plugin/SelfTest.cpp  # the self-test's report and steps
+file|src/features/keepsakes/core/SelfTest.h  # the self-test's report and steps
+file|src/features/keepsakes/core/SelfTest.cpp  # the self-test's report and steps
+file|src/features/keepsakes/SelfTest.cpp  # the self-test's report and steps
 *|Self-test dragon priest  # a self-test reason or log line
 *|a form is missing (the mask, the mount or the plaque)  # a self-test reason or log line
 *|every letter book is in the pack  # a self-test reason or log line
@@ -178,7 +178,7 @@ file|src/plugin/SelfTest.cpp  # the self-test's report and steps
 *|sealed book moved  # a log line or a self-test reason
 *|DovahHub absent notice  # a game-thread job label (DKS-30): the log only
 *|needs DovahHub  # a game-thread job label (DKS-30): the log only
-file|src/core/HubLink.cpp  # the log line for a missing DovahHub (DKS-30); the player's words are the catalogue keys in HubLink.h
+file|src/features/keepsakes/core/HubLink.cpp  # the log line for a missing DovahHub (DKS-30); the player's words are the catalogue keys in HubLink.h
 *|A letter to be dropped and torn up.  # a log line or a self-test reason
 *|, which is away from the pack: retired  # a log line or a self-test reason
 *|it is still there  # a log line or a self-test reason

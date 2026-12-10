@@ -4,8 +4,8 @@ import pathlib
 import re
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "src" / "plugin"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PLUGIN = ROOT / "src" / "features" / "keepsakes"
 
 
 def text(name, folder=PLUGIN):
@@ -34,9 +34,9 @@ class Frames(unittest.TestCase):
         self.assertIn('hub::SetItems("walls", Items);', frames)
 
     def test_the_plugin_registers_and_installs_them(self):
-        main = text("main.cpp")
-        self.assertIn("keepsakes::walls::Register();", main)
-        self.assertIn("keepsakes::walls::Install();", main)
+        main = text("Feature.cpp")  # DHUB-217: in place of main.cpp
+        self.assertIn("walls::Register();", main)
+        self.assertIn("walls::Install();", main)
 
     def test_a_portrait_is_inked_off_the_game_thread_and_paid_for_on_it(self):
         frames = text("Frames.cpp")
@@ -107,10 +107,10 @@ class Frames(unittest.TestCase):
             self.assertIn("forms::" + form, preview, form)
 
     def test_the_esp_and_the_models_carry_the_three_forms(self):
-        yaml = (ROOT / "tools" / "esp" / "make_yaml.py").read_text(encoding="utf-8")
+        yaml = (ROOT / "tools" / "keepsakes" / "esp" / "make_yaml.py").read_text(encoding="utf-8")
         for name in ("DKS_PictureFrame", "DKS_CharterFrame", "DKS_WritingBox"):
             self.assertIn('"' + name + '"', yaml)
-        models = (ROOT / "tools" / "blender" / "keepsake_models.py").read_text(encoding="utf-8")
+        models = (ROOT / "tools" / "keepsakes" / "blender" / "keepsake_models.py").read_text(encoding="utf-8")
         for name in ("PictureFrame", "CharterFrame", "WritingBox"):
             self.assertIn('("' + name + '", build_', models)
 

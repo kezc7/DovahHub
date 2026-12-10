@@ -10,8 +10,8 @@ import pathlib
 import re
 import unittest
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "src" / "plugin"
+ROOT = pathlib.Path(__file__).resolve().parents[3]
+PLUGIN = ROOT / "src" / "features" / "keepsakes"
 
 
 def text(name):
@@ -89,9 +89,9 @@ class Preview(unittest.TestCase):
         preview = block(source, source.index("bool PreviewForm("))
         for form in ("kMailbox", "kTrophyPlaque", "kMaskMount", "kClubMount"):
             self.assertIn("forms::" + form, preview)
-        main = text("main.cpp")
-        load = block(main, main.index("SKSEPlugin_Load("))
-        self.assertLess(load.index("keepsakes::saves::Install();"), load.index("keepsakes::placement::Register();"))
+        main = text("Feature.cpp")  # DHUB-217: in place of main.cpp
+        load = block(main, main.index("void Register("))
+        self.assertLess(load.index("saves::Install();"), load.index("placement::Register();"))
 
     def test_every_preview_form_is_one_the_sweep_knows(self):
         """a new placing session with another preview form must be added to PreviewForm"""
@@ -108,7 +108,7 @@ class Trophies(unittest.TestCase):
         hold = block(source, source.index("void HoldStill("))
         self.assertIn("RE::FormType::Armor", hold)
         self.assertIn("RE::FormType::Weapon", hold)
-        self.assertIn("SetMotionType(RE::TESObjectREFR::MotionType::kFixed", hold)
+        self.assertIn("SetMotionType(RE::hkpMotion::MotionType::kFixed", hold)  # DHUB-217: CommonLibSSE-NG 8b032fa's name
         loaded = sink(source, "TESObjectLoadedEvent")
         self.assertRegex(loaded, r"cosave::Kind::Trophy\)\s*gamethread::Later\(\"trophy held still\", \[id\] \{ HoldStill\(")
 
@@ -144,9 +144,10 @@ class Threads(unittest.TestCase):
 
 class CoSave(unittest.TestCase):
     def test_a_record_longer_than_any_written_is_skipped_before_reading(self):
+        # DHUB-217: DovahHub's co-save reads each record (src/FeatureHost.cpp); Keepsakes refuses one too large to be its own
         source = text("Saves.cpp")
-        load = block(source, source.index("void OnLoad("))
-        self.assertLess(load.index("if (length > kLargestRecord)"), load.index("std::vector<std::uint8_t> bytes(length);"))
+        read = block(source, source.index("bool ReadRecord("))
+        self.assertIn("if (a_bytes.size() > kLargestRecord)", read)
         self.assertIn("kLargestRecord = 256u << 20", source)
 
 

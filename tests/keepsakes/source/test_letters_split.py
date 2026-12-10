@@ -7,12 +7,12 @@ import re
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "src" / "plugin"
+ROOT = Path(__file__).resolve().parents[3]
+PLUGIN = ROOT / "src" / "features" / "keepsakes"
 
 # every function of Letters.cpp before the split, and the seam it lives in now
 SEAMS = {
-    "Letters.cpp": ["BuildFamily", "RegionHold", "Warranty", "Nazeem", "Belethor", "OnStory", "OnDovahHub", "OnDeath", "ThaneLetter",
+    "Letters.cpp": ["BuildFamily", "RegionHold", "Warranty", "Nazeem", "Belethor", "OnStory", "OnStoryEvent", "OnDeath", "ThaneLetter",
                     "OnStage", "OnBounty", "Daily", "Timer", "QueueThaneForTest", "ThaneForTest", "Report", "Register", "Install"],
     "LettersPeople.cpp": ["ReferenceOf", "ActorOf", "BeingOf", "CannotWrite", "People", "Met", "Friends", "Variant", "Rough", "From",
                           "PlayerName"],
