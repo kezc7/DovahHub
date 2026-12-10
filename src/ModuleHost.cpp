@@ -19,6 +19,7 @@
 #include "WorkQueue.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <fstream>
@@ -872,12 +873,11 @@ namespace DovahHub::ModuleHost
             bool suite;  // a Dovah suite mod (else: a fix with no API, listed by DLL presence)
             const char* moduleId;  // the id it registers with DovahHub, or nullptr
         };
+        // DHUB-218 (merge cut 5): DovahDamage and DovahMenu left this list; they're built in, listed by BuiltInRows.
         constexpr SuiteMod kSuite[] = {
-            { "DovahMenu", L"DovahMenu.dll", nullptr, "DovahMenu_RequestApi", true, "dovahmenu" },
             { "DovahWheel", L"DovahWheel.dll", nullptr, "DovahWheel_RequestApi", true, "wheel" },
             { "Chronicle", L"Chronicle.dll", nullptr, "Chronicle_RequestApi", true, "chronicle" },
             { "MiniPets", L"MiniPets.dll", L"DragonbornXP.dll", "MiniPets_RequestApi", true, "pets" },
-            { "DovahDamage", L"DovahDamage.dll", nullptr, "DovahDamage_RequestApi", true, "damage" },
             { "DovahStable", L"DovahStable.dll", nullptr, nullptr, true, "stable" },
             { "DovahWorks", L"DovahWorks.dll", nullptr, nullptr, true, "works" },
             { "Dovah Follower Control", L"DovahFollowerControl.dll", nullptr, nullptr, true, "dfc" },
@@ -926,23 +926,6 @@ namespace DovahHub::ModuleHost
             }
             Json row{ { "name", a_mod.name }, { "dll", Narrow(dll) }, { "suite", a_mod.suite }, { "version", "" } };
             const auto registered = a_mod.moduleId ? Modules::Modules().Find(a_mod.moduleId) : std::nullopt;
-            // DHUB-213: DovahDamage is built into DovahHub (its Damage feature). Without the old DLL its row says so, on or
-            // turned off in Settings > Features, never "Not installed".
-            if (!module && std::string_view(a_mod.name) == "DovahDamage") {
-                row["dll"] = "DovahHub.dll";
-                if (registered) row["version"] = registered->version;
-                row["state"] = "builtin";
-                row["status"] = DovahHub::FeatureHost::DamageRunning() ? "Built in" : "Built in, turned off";
-                return row;
-            }
-            // DHUB-214: so is DovahMenu (the list of mod menus), unless the old DovahMenu.dll is still what's loaded.
-            if (!module && std::string_view(a_mod.name) == "DovahMenu") {
-                row["dll"] = "DovahHub.dll";
-                row["version"] = DOVAHMENU_VERSION_STRING;
-                row["state"] = "builtin";
-                row["status"] = DovahMenu::Feature::Started() ? "Built in" : "Built in, turned off";
-                return row;
-            }
             if (!module && !registered) {
                 row["state"] = "absent";
                 row["status"] = "Not installed";
@@ -963,6 +946,31 @@ namespace DovahHub::ModuleHost
             row["state"] = registered ? "connected" : "installed";
             row["status"] = registered ? "Connected" : "Installed";
             return row;
+        }
+
+        // DHUB-218 (merge cut 5): the features built into DovahHub, each one row under its old mod's name: "Built in"
+        // while it runs this session, else "Built in, turned off" (its switch, or its old DLL still loaded, which Settings >
+        // Features explains). Keepsakes has no Features row (the player's decision 10), so it's listed only while it runs.
+        struct BuiltInFeature
+        {
+            const char* name;
+            const char* moduleId;  // the id its module registers with DovahHub
+            bool running;
+            bool listed;
+            std::string version;
+        };
+        std::array<BuiltInFeature, 4> BuiltInFeatures()
+        {
+            const auto host = std::format("{}.{}.{}", Plugin::VERSION.major(), Plugin::VERSION.minor(), Plugin::VERSION.patch());
+            const bool damage = DovahHub::FeatureHost::DamageRunning();
+            const auto damageModule = damage ? Modules::Modules().Find("damage") : std::nullopt;
+            const bool keepsakesOn = ::keepsakes::feature::Started();
+            return { {
+                { "DovahDamage", "damage", damage, true, damageModule && !damageModule->version.empty() ? damageModule->version : host },
+                { "DovahMenu", "dovahmenu", DovahMenu::Feature::Started(), true, std::string(DOVAHMENU_VERSION_STRING) },
+                { "DovahHeraldry", "heraldry", dovah::Herald::Feature::Started(), true, host },
+                { "DovahHub Keepsakes", "keepsakes", keepsakesOn, keepsakesOn, host },
+            } };
         }
     }
 
@@ -1233,11 +1241,19 @@ namespace DovahHub::ModuleHost
         for (const auto& mod : kSuite) {
             rows.push_back(SuiteRow(mod));
         }
-        // Any other mod that registered gets one row of its own, by its tab's name (or its id).
+        const auto builtIn = BuiltInFeatures();
+        for (const auto& feature : builtIn) {
+            if (feature.listed) {
+                rows.push_back({ { "name", feature.name }, { "dll", "DovahHub.dll" }, { "suite", true }, { "version", feature.version },
+                                 { "state", "builtin" }, { "status", feature.running ? "Built in" : "Built in, turned off" } });
+            }
+        }
+        // Any other mod that registered gets one row of its own, by its tab's name (or its id). A built-in feature's
+        // module is its row above while it runs here; one an old DLL registered (the feature off here) is that DLL's own.
         for (const auto& module : Modules::Modules().List()) {
             const bool known = std::any_of(std::begin(kSuite), std::end(kSuite), [&](const SuiteMod& a_mod) {
                 return (a_mod.moduleId && module.id == a_mod.moduleId) || (!module.tab.empty() && _stricmp(a_mod.name, module.tab.c_str()) == 0);
-            });
+            }) || std::any_of(builtIn.begin(), builtIn.end(), [&](const BuiltInFeature& a_feature) { return a_feature.running && module.id == a_feature.moduleId; });
             if (!known) {
                 rows.push_back({ { "name", module.tab.empty() ? module.id : module.tab }, { "dll", "" }, { "suite", true }, { "module", true },
                                  { "version", module.version }, { "state", "connected" }, { "status", "Connected" } });
