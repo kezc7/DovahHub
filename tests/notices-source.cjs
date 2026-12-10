@@ -38,6 +38,17 @@ for (const font of fs.readdirSync('web/modules/damage/fonts').filter(f => /\.(tt
 }
 assert(fs.existsSync('web/theme/fonts/OFL-BarlowCondensed.txt') && fs.existsSync('web/fonts/OFL-NotoSansCJK.txt'), 'the overlay\'s fonts\' licences ship in fonts/');
 assert(notices.includes('subsets of Barlow Condensed and Noto Sans CJK embedded in the overlay') && notices.includes('Interface/DovahDamage.swf'), 'the Damage feature\'s fonts are named');
+// DHUB-215: Heraldry's libraries, in the list and in full, the FreeType acknowledgement the FTL asks for, and the
+// XPMSSE credit word for word from DovahHeraldry's NOTICES.md (src/features/heraldry/NOTICES.md)
+const heraldryNotices = read('src/features/heraldry/NOTICES.md').replace(/\r\n/g, '\n');
+for (const name of ['lunasvg 2.4.0 (Heraldry): MIT.', 'plutovg 1.3.3 (Heraldry): MIT, with code derived from FreeType']) assert(notices.includes('- ' + name), name + ' is in the notices\' list');
+for (const head of ['lunasvg 2.4.0 (Heraldry)\nhttps://github.com/sammycage/lunasvg', 'plutovg 1.3.3 (Heraldry; and the copy bundled with lunasvg 2.4.0)\nhttps://github.com/sammycage/plutovg'])
+  assert(notices.includes(head), head.split('\n')[0] + '\'s licence follows');
+assert((notices.match(/Portions of this software are copyright © 2000-2014 The FreeType Project \(www\.freetype\.org\)\. All rights reserved\./g) || []).length >= 2, 'the FreeType acknowledgement, in the introduction and its section');
+assert(notices.includes('--- end of FTL.TXT ---'), 'the FTL in full');
+const credit = heraldryNotices.slice(heraldryNotices.indexOf('XP32 Maximum Skeleton Special Extended - Modders Resource'), heraldryNotices.indexOf('https://www.nexusmods.com/skyrimspecialedition/mods/1988') + 56);
+assert(credit.length > 100 && notices.includes(credit), 'the XPMSSE credit, word for word');
+assert(!notices.includes('b93280e'), 'no CommonLib b93280e entry: the features are built against DovahHub\'s copy');
 assert(read('EXCEPTIONS.md').includes('including the code that came from DovahDamage'), 'DovahHub\'s exceptions cover the DovahDamage code (the player\'s Q7)');
 assert(/DovahHub-THIRD_PARTY_NOTICES\.txt/.test(pack), 'packaged');
 console.log('PASS notices: every bundled library and API header named, licence files in full, CommonLibSSE-NG at the commit built, fonts with their OFL');

@@ -253,6 +253,37 @@ try {
             throw "the list of mod menus' page test (tests\menu\page-reload.test.cjs) failed ($LASTEXITCODE)"
         }
         $output | Where-Object { "$_" -match '^# (pass|fail) ' } | ForEach-Object { "Mod menus page test: $_" }
+        # DHUB-215 (merge cut 3): Heraldry's own gates, as DovahHeraldry's release ran them: its catalogue up to date and
+        # every player-facing string in it (and the check's own tests), the charge table up to date with its drawings,
+        # then its page tests (node --test). The relay tests skip without heraldry-relay.exe, so a skip fails too. Its
+        # core tests (dhub-heraldry-tests) ran with the build.
+        foreach ($gate in @(@('build_catalog.py', '--check'), @('coverage.py'))) {
+            $output = & python -I -X utf8 (Join-Path $root "tools\heraldry\localization\$($gate[0])") @($gate | Select-Object -Skip 1) 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $output | ForEach-Object { "$_" }
+                throw "Heraldry's $($gate[0]) failed ($LASTEXITCODE)"
+            }
+            $output | Select-Object -Last 1 | ForEach-Object { "Heraldry $($gate[0]): $_" }
+        }
+        $output = & python -X utf8 -m unittest discover -s (Join-Path $root 'tests\heraldry\localization') 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $output | ForEach-Object { "$_" }
+            throw "Heraldry's localisation tests (tests\heraldry\localization) failed ($LASTEXITCODE)"
+        }
+        $output = & node (Join-Path $root 'tools\heraldry\charges\gen-charges.cjs') --check 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            $output | ForEach-Object { "$_" }
+            throw "Heraldry's charge table is not what tools\heraldry\charges\gen-charges.cjs writes ($LASTEXITCODE)"
+        }
+        $heraldryPageTests = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests\heraldry\page') -Filter '*.test.cjs' -File | Sort-Object Name | ForEach-Object FullName)
+        $output = & node --test @heraldryPageTests 2>&1
+        $exit = $LASTEXITCODE
+        $skipped = @($output | Where-Object { "$_" -match '^# skipped (\d+)' } | ForEach-Object { [int]$Matches[1] } | Measure-Object -Sum).Sum
+        if ($exit -ne 0 -or $skipped -ne 0) {
+            $output | Where-Object { "$_" -notmatch '^ok ' } | ForEach-Object { "$_" }
+            throw "Heraldry's page tests (tests\heraldry\page) failed ($exit) or skipped $skipped (is heraldry-relay.exe built?)"
+        }
+        $output | Where-Object { "$_" -match '^# (tests|pass|fail|skipped) ' } | ForEach-Object { "Heraldry page tests: $_" }
         $browserChecks = @(Get-ChildItem -LiteralPath (Join-Path $root 'tests') -Filter '*-browser-check.js' -File | Sort-Object Name)
         foreach ($check in $browserChecks) {
             # Built up, never returned from an if: PowerShell unrolls a one-item array to a string, and splatting a string
@@ -269,8 +300,13 @@ try {
         "Browser checks: $($browserChecks.Count) of $($browserChecks.Count) passed"
         "Tests: $($nativeTests.Count + $sourceTests.Count + $browserChecks.Count) test files, all run (native $($nativeTests.Count), source $($sourceTests.Count), browser $($browserChecks.Count))"
 
-        # DHUB-125: DovahHub.esp from its YAML, checked to round-trip, ESL-flagged and with a 1.70 header.
+        # DHUB-125: DovahHub.esp from its YAML, checked to round-trip, ESL-flagged and with a 1.70 header; and (DHUB-215)
+        # DovahHeraldry.esp the same way.
         & (Join-Path $PSScriptRoot 'esp.ps1') check
+        # DHUB-215: Heraldry's meshes and plain textures, made fresh and checked (the SMP check of every worn mesh, the
+        # textures each mesh names). It needs Blender 5.2 with PyNifly, the game's Data folder and the XPMSSE skeleton:
+        # scripts\heraldry-assets.ps1 names the variables.
+        & (Join-Path $PSScriptRoot 'heraldry-assets.ps1')
         if (Test-Path -LiteralPath $stage) {
             Assert-NoWorktree -Path $stage -Repo $root
             Remove-Item -LiteralPath $stage -Recurse -Force

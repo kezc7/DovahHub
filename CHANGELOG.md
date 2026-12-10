@@ -1,3 +1,12 @@
+# 0.99.38-beta
+Release candidate. Everything in 0.99.37-beta, and DovahHeraldry built in (the third step of bringing the Dovah suite's features into DovahHub):
+- Heraldry is now part of DovahHub: the Herald tab is the last tab under Character, with your arms, the arms of everyone you know, and the shields, capes, tabards, barding and banners you make at the forge. It is on for a new install.
+- Settings > Features has a new switch, Heraldry. A change takes effect the next time you start the game. With Heraldry off, the forge shows none of its recipes, and what you already made stays in your inventory.
+- DovahHeraldry.esp ships with DovahHub under the same name and form IDs, so the pieces in your saves stay: keep it ticked.
+- Your DovahHeraldry settings come with you: DovahHub copies DovahHeraldry.ini once, to DovahHub-Heraldry.ini beside DovahHub.ini. Saves made with DovahHeraldry keep their arms, banners and grants: DovahHub reads them from the save on the first load and saves them as its own from then on.
+- Untick the old DovahHeraldry mod in your mod manager. While its DLL is still installed, DovahHub leaves Heraldry off and says so once in game. Mods that use DovahHeraldry's API find it in DovahHub.
+- Checked with the build and all of the native, source and browser tests, Heraldry's own tests and its mesh check. Not yet run in the game.
+
 # 0.99.37-beta
 Release candidate. Everything in 0.99.36-beta, and DovahMenu built in (the second step of bringing the Dovah suite's features into DovahHub):
 - DovahMenu's list of mod menus is now part of DovahHub. Home (or Back and Start on a controller) opens it, as before: pick a mod to open its menu, press one of its hotkeys, pin or hide rows. It is on for a new install and needs Magelight UI; on PrismaUI, Settings > Features says it needs Magelight and it stays off.

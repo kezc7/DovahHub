@@ -49,3 +49,16 @@ PrismaUI/views/DovahHub/menu/locales/*.json
 PrismaUI/views/DovahHub/menu/locales/catalogs.js
 PrismaUI/views/DovahHub/menu/fonts/*.otf
 PrismaUI/views/DovahHub/menu/fonts/OFL-*.txt
+
+# DHUB-215: Heraldry (DovahHeraldry), built in since 0.99.38: its plugin under its own name, the Herald page, the charge
+# packs' folder (the guide and the Samples pack), and the meshes and plain textures made by scripts/heraldry-assets.ps1.
+DovahHeraldry.esp
+PrismaUI/views/DovahHub/modules/heraldry/index.html
+PrismaUI/views/DovahHub/modules/heraldry/*.css
+PrismaUI/views/DovahHub/modules/heraldry/*.js
+SKSE/Plugins/DovahHeraldry/Charges/Making a charge pack.txt
+SKSE/Plugins/DovahHeraldry/Charges/Samples/*.svg
+SKSE/Plugins/DovahHeraldry/Charges/Samples/pack.json
+meshes/DovahHeraldry/*.nif
+meshes/DovahHeraldry/*.xml
+textures/DovahHeraldry/*.dds

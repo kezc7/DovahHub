@@ -106,6 +106,45 @@ foreach ($asset in @('index.html', 'hub.css', 'hub.js')) {
 }
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\menu\locales\*.json'), (Join-Path $PSScriptRoot '..\web\menu\locales\catalogs.js') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\menu\locales') -Force
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\menu\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\menu\fonts') -Force
+# DHUB-215 (merge cut 3): Heraldry (DovahHeraldry, built in): the Herald page (pages only: DovahHub's theme kit serves it),
+# the charge packs' folder with its guide and the Samples pack, at DovahHeraldry's own path (Heraldry reads packs there),
+# and the meshes and plain textures scripts\heraldry-assets.ps1 made (release.ps1 runs it first). DovahHeraldry.esp is
+# with DovahHub.esp below.
+$heraldryPage = Join-Path $outputRoot 'PrismaUI\views\DovahHub\modules\heraldry'
+$heraldryCharges = Join-Path $outputRoot 'SKSE\Plugins\DovahHeraldry\Charges'
+New-Item -ItemType Directory -Force -Path $heraldryPage, (Join-Path $heraldryCharges 'Samples') | Out-Null
+foreach ($asset in @('index.html', 'herald.css', 'herald.js', 'banner.js', 'family.js', 'locales.js')) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot ('..\web\modules\heraldry\' + $asset)) -Destination (Join-Path $heraldryPage $asset) -Force
+}
+# DovahHub's limits on a module page (ModuleHost.cpp, OnModuleFiles): it leaves out a file over 1 MiB and stops reading
+# at 4 MiB in all, then sends index.html, the css and the js to the page as ONE script, held to 1 MiB (the largest
+# measured to arrive). As DovahHeraldry's release checked it: the files' UTF-8 bytes plus their JSON escapes and wrapper.
+$pageScript = 200
+$pageTotal = 0
+$pageFiles = @(Get-ChildItem -LiteralPath $heraldryPage -File)
+foreach ($f in $pageFiles) {
+    if ($f.Length -gt 1MB) { throw "Herald page file $($f.Name) is $([Math]::Round($f.Length / 1KB)) KB; DovahHub leaves out any file over 1 MiB" }
+    $pageTotal += $f.Length
+    $text = [IO.File]::ReadAllText($f.FullName)
+    $pageScript += [Text.Encoding]::UTF8.GetByteCount($text) + ([regex]::Matches($text, '["\\\r\n\t]')).Count + $f.Name.Length + 24
+}
+if ($pageTotal -gt 4MB) { throw "The Herald page is $([Math]::Round($pageTotal / 1KB)) KB; DovahHub stops reading a module page at 4 MiB" }
+if ($pageScript -gt 1MB) { throw "The Herald page would reach the game as a $([Math]::Round($pageScript / 1KB)) KB script; nothing over 1 MiB has been shown to arrive" }
+Write-Output "Herald page: $($pageFiles.Count) files, $([Math]::Round($pageTotal / 1KB, 1)) KB, about $([Math]::Round($pageScript / 1KB, 1)) KB as one page script"
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\src\features\heraldry\Charges\Making a charge pack.txt') -Destination $heraldryCharges -Force
+Copy-Item -Path (Join-Path $PSScriptRoot '..\src\features\heraldry\Charges\Samples\*') -Destination (Join-Path $heraldryCharges 'Samples') -Force
+$heraldryAssets = Join-Path $PSScriptRoot '..\build\heraldry'
+# Only the kinds that ship: the texture renderer leaves its .svg and .bmp beside each .dds it draws.
+foreach ($part in @(@('meshes\DovahHeraldry', '*.nif', '*.xml'), @('textures\DovahHeraldry', '*.dds'))) {
+    $from = Join-Path $heraldryAssets $part[0]
+    if (!(Test-Path -LiteralPath $from)) {
+        throw "Heraldry's $($part[0]) not built: run scripts/heraldry-assets.ps1 first ($from)"
+    }
+    New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot $part[0]) | Out-Null
+    foreach ($kind in ($part | Select-Object -Skip 1)) {
+        Copy-Item -Path (Join-Path $from $kind) -Destination (Join-Path $outputRoot $part[0]) -Force
+    }
+}
 New-Item -ItemType Directory -Force -Path (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') | Out-Null
 Copy-Item -Path (Join-Path $PSScriptRoot '..\web\fonts\*') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\fonts') -Force
 # The suite's theme kit (web/theme): DovahHub's own pages load it first.
@@ -126,6 +165,12 @@ if (!(Test-Path -LiteralPath $esp)) {
     throw "DovahHub.esp not built: run scripts/esp.ps1 check first ($esp)"
 }
 Copy-Item -LiteralPath $esp -Destination (Join-Path $outputRoot 'DovahHub.esp') -Force
+# DHUB-215: DovahHeraldry.esp, under its own name and form IDs (saves hold its items), built the same way.
+$heraldryEsp = Join-Path $PSScriptRoot '..\build\esp\DovahHeraldry.esp'
+if (!(Test-Path -LiteralPath $heraldryEsp)) {
+    throw "DovahHeraldry.esp not built: run scripts/esp.ps1 check first ($heraldryEsp)"
+}
+Copy-Item -LiteralPath $heraldryEsp -Destination (Join-Path $outputRoot 'DovahHeraldry.esp') -Force
 
 # TEAM-RULES: nothing staged may hold a user-folder path or the build user's name (the DLL records the paths the
 # compiler read). The same scan release.ps1 makes of the zip, on a scratch zip of what was staged here.

@@ -18,7 +18,9 @@ const notices = fs.readFileSync('THIRD_PARTY_NOTICES.txt', 'utf8');
 for (const name of ['CommonLibSSE-NG', 'nlohmann/json', 'miniz', 'cpp-httplib', 'Magelight UI API header', 'Meridian UI API headers', 'spdlog', 'DirectXTK', 'DirectXMath']) {
   assert(new RegExp('-{78}\\r?\\n\\r?\\n' + name.replace(/[/.]/g, '\\$&') + '\\r?\\n').test(notices), name + ' has its section');
 }
-assert.equal((notices.match(/Permission is hereby granted/g) || []).length, 9, 'each MIT licence in full');
+// DHUB-215: and Heraldry's lunasvg and plutovg (11 in all)
+for (const name of ['lunasvg 2.4.0 (Heraldry)', 'plutovg 1.3.3 (Heraldry; and the copy bundled with lunasvg 2.4.0)']) assert(notices.includes('-'.repeat(78) + (notices.includes('\r\n') ? '\r\n\r\n' : '\n\n') + name), name + ' has its section');
+assert.equal((notices.match(/Permission is hereby granted/g) || []).length, 11, 'each MIT licence in full');
 // TEAM-RULES: the CommonLibSSE-NG licence is the one of the commit DovahHub is built against (the submodule's pin),
 // named, and quoted exactly. A new pin fails this until the notices are made again from it.
 const pin = spawnSync('git', ['ls-tree', 'HEAD', 'lib/commonlibsse-ng'], { encoding: 'utf8' }).stdout.split(/\s+/)[2];
@@ -47,7 +49,12 @@ try {
     'PrismaUI/views/DovahHub/index.html', 'PrismaUI/views/DovahHub/people-goods.js', 'PrismaUI/views/DovahHub/hearth-shell.css', 'PrismaUI/views/DovahHub/manifest.webmanifest',
     'PrismaUI/views/DovahHub/art/landscape.svg', 'PrismaUI/views/DovahHub/art/app-icon-192.png', 'PrismaUI/views/DovahHub/fonts/BarlowCondensed-Regular.ttf',
     'PrismaUI/views/DovahHub/fonts/OFL-NotoSansCJK.txt', 'PrismaUI/views/DovahHub/theme/dovah-theme.css', 'PrismaUI/views/DovahHub/theme/fonts/OFL-BarlowCondensed.txt',
-    'PrismaUI/views/DovahHub/translations/fr.js', 'PrismaUI/views/DovahHub/modules/story.module'];
+    'PrismaUI/views/DovahHub/translations/fr.js', 'PrismaUI/views/DovahHub/modules/story.module',
+    // DHUB-215: Heraldry's plugin, page, charge packs' folder, meshes, physics and textures
+    'DovahHeraldry.esp', 'PrismaUI/views/DovahHub/modules/heraldry/index.html', 'PrismaUI/views/DovahHub/modules/heraldry/herald.js',
+    'PrismaUI/views/DovahHub/modules/heraldry/herald.css', 'SKSE/Plugins/DovahHeraldry/Charges/Making a charge pack.txt',
+    'SKSE/Plugins/DovahHeraldry/Charges/Samples/key.svg', 'SKSE/Plugins/DovahHeraldry/Charges/Samples/pack.json',
+    'meshes/DovahHeraldry/Cape.nif', 'meshes/DovahHeraldry/Cape.xml', 'textures/DovahHeraldry/linen_n.dds'];
   let result = run(make('own.zip', own));
   assert.equal(result.status, 0, 'DovahHub\'s own entries pass: ' + result.stdout);
   const strays = {
@@ -60,6 +67,9 @@ try {
     'a log': 'SKSE/Plugins/DovahHub.log',
     'a .git folder': '.git/config',
     'a test file': 'tests/people-roles.cpp',
+    'the texture renderer\'s by-product': 'textures/DovahHeraldry/banner.bmp',
+    'a Heraldry page note': 'PrismaUI/views/DovahHub/modules/heraldry/notes.txt',
+    'the old DovahHeraldry DLL': 'SKSE/Plugins/DovahHeraldry.dll',
   };
   // (A name with '\\' is refused too; Python on Windows can't write one, and Write-ReleaseZip refuses it first.)
   for (const [what, entry] of Object.entries(strays)) {

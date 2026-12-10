@@ -28,6 +28,9 @@ Built for Skyrim AE 1.6.1170.
   controller): pick a mod to open its menu, press one of its hotkeys, pin or hide rows, or go to its
   settings on DovahHub's Mods tab. This was DovahMenu; it's built in now, needs Magelight UI, and
   Settings > Features turns it off.
+- **Herald** (on Character): your coat of arms, drawn on shields, capes, tabards, barding and banners
+  you make at the forge, the arms of everyone you know, and banners for your homes. This was
+  DovahHeraldry; it's built in now, and Settings > Features turns it off.
 
 Optional modules add Inventory, Magic, Map, Quests, Skills and crafting-station screens. Each one
 drops a marker file into `PrismaUI/views/DovahHub/modules/`; without it the game's own menu is
@@ -40,8 +43,8 @@ translations, so I'd welcome corrections.
 Keyboard, mouse and controller all work. It opens with N, or LB and A on a controller, by default
 (change either in Settings).
 
-My other mods add tabs of their own under Integrations when they're installed, such as DovahHeraldry
-and DovahHub Keepsakes. DovahHub works without any of them.
+My other mods add tabs of their own under Integrations when they're installed, such as DovahHub
+Keepsakes. DovahHub works without any of them.
 
 Web access (off by default, in Settings) opens the same menu in a browser on your PC or phone
 while the game runs; the 3D views stay in the game.
@@ -62,10 +65,13 @@ of the Dragonborn, Wheeler, SkyUI's MCM and Custom Skills Framework.
 ## Installing
 
 Install the packaged zip with your mod manager and tick `DovahHub.esp` (a light plugin with one
-quest, for Track on map). It contains:
+quest, for Track on map) and `DovahHeraldry.esp` (a light plugin with Heraldry's items and recipes). It
+contains:
 
 ```text
 DovahHub.esp
+DovahHeraldry.esp
+meshes\DovahHeraldry\... and textures\DovahHeraldry\...
 SKSE\Plugins\DovahHub.dll (and its .pdb, licence and notices)
 PrismaUI\views\DovahHub\...
 ```
@@ -78,6 +84,12 @@ DovahDamage.dll is still installed, DovahHub leaves Damage off and says so once.
 your DovahMenu.ini once, to DovahHub-Menu.ini, so your key, pins and hidden rows come with you. Other mods'
 `dovahmenu.json` files and routes still work. While the old DovahMenu.dll is still installed, DovahHub
 leaves its list off and says so once.
+
+**Coming from DovahHeraldry:** untick (or remove) the old DovahHeraldry mod in your mod manager, and keep
+`DovahHeraldry.esp` ticked: DovahHub ships it under the same name, so the shields, capes and banners in your
+saves stay. DovahHub copies your DovahHeraldry.ini once, to DovahHub-Heraldry.ini, and reads your saves' arms on
+their first load. While the old DovahHeraldry.dll is still installed, DovahHub leaves Heraldry off and says so once.
+The cape follows XPMSSE's cape bones, so it needs XPMSSE (or a skeleton with the same bones), as before.
 
 To uninstall, remove the mod and make a new save. DovahHub keeps its own records in the SKSE co-save,
 which the game ignores without it.
@@ -112,6 +124,9 @@ the checkout, or through these environment variables:
 - `DOVAH_ESP_TOOLS`: a folder with Spriggit and the .NET SDK for `scripts/esp.ps1`, if you don't
   want them fetched into `tools/`.
 - `DOVAH_CHECK_ZIP`: a release zip for the allowlist test to check as well (optional).
+- `DOVAH_BLENDER`, `DOVAH_SKYRIM_DATA` and `DOVAH_XPMSSE_RESOURCE` (or `DOVAH_XPMSSE_SKELETON`, with `DOVAH_7ZIP`
+  for the first): Blender 5.2 with PyNifly, the game's Data folder and the XPMSSE modders resource, for Heraldry's
+  meshes (`scripts\heraldry-assets.ps1`, which `scripts\release.ps1` runs). Nothing of either skeleton ships.
 
 `scripts\release.ps1` keeps xmake's packages and temporary files in `xmake-global\DovahHub` at the
 root of the drive the checkout is on, so no user folder ends up in the build. It builds through a
@@ -128,6 +143,7 @@ only if you change the art.
 GPL-3.0-or-later with the same Modding Exception as CommonLibSSE-NG; see `LICENSE` and
 `EXCEPTIONS.md`. Third-party code keeps its own licence: CommonLibSSE-NG (`lib/`), nlohmann/json,
 miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), the
-Meridian UI API headers (`src/MeridianUIAPI/`), the PrismaUI API header (`src/host/`), and Barlow
+Meridian UI API headers (`src/MeridianUIAPI/`), the PrismaUI API header (`src/host/`), lunasvg and plutovg (Heraldry's
+drawing, through xmake), and Barlow
 Condensed and Noto Sans CJK (subset) under the SIL Open Font License (`web/fonts/`). The full notices
 ship as `DovahHub-THIRD_PARTY_NOTICES.txt`.
