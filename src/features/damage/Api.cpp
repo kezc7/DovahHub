@@ -39,9 +39,21 @@ namespace dovah::api
         };
         std::array<Listener, 16> g_listeners{};
 
+        // DHUB-220: the API answers from kPostLoad while Damage is on (g_serving, decided by DovahHub's FeatureHost), but
+        // the counters and the fight record are filled only once the feature has started at kDataLoaded (g_started).
+        std::atomic<bool> g_serving{ false };
+        std::atomic<bool> g_started{ false };
+
         [[nodiscard]] bool OnGameThread() noexcept
         {
             return game_thread::OnIt();
+        }
+
+        // A data call does its work on the game thread once Damage has started. Before that (a mod asking at
+        // kPostPostLoad) it answers as off the game thread: NotReady, "[]" or "", with nothing touched.
+        [[nodiscard]] bool Ready() noexcept
+        {
+            return g_started.load(std::memory_order_acquire) && OnGameThread();
         }
 
         [[nodiscard]] std::string ActorName(RE::FormID id)
@@ -76,7 +88,7 @@ namespace dovah::api
 
         Result GetTotals(Totals* out)
         {
-            if (!OnGameThread()) return Result::NotReady;
+            if (!Ready()) return Result::NotReady;
             if (!out || out->size < offsetof(Totals, dealt)) return Result::InvalidArgument;
             std::scoped_lock lock(g_statsLock);
             const auto& totals = g_stats.Totals();
@@ -96,7 +108,7 @@ namespace dovah::api
 
         Result GetActor(std::uint32_t refFormId, ActorStats* out)
         {
-            if (!OnGameThread()) return Result::NotReady;
+            if (!Ready()) return Result::NotReady;
             if (!out || out->size < offsetof(ActorStats, dealt)) return Result::InvalidArgument;
             std::scoped_lock lock(g_statsLock);
             const auto* actor = g_stats.Find(refFormId);
@@ -120,7 +132,7 @@ namespace dovah::api
 
         const char* GetActorsJson(std::uint32_t limit)
         {
-            if (!OnGameThread()) return "[]";
+            if (!Ready()) return "[]";
             std::scoped_lock lock(g_statsLock);
             g_json = g_stats.ActorsJson(limit, core::Clock::now());
             return g_json.c_str();
@@ -128,7 +140,7 @@ namespace dovah::api
 
         Result ResetAll()
         {
-            if (!OnGameThread()) return Result::NotReady;
+            if (!Ready()) return Result::NotReady;
             std::scoped_lock lock(g_statsLock);
             g_stats.Clear();
             return Result::Ok;
@@ -136,7 +148,7 @@ namespace dovah::api
 
         Result GetSaveTotals(SaveTotals* out)
         {
-            if (!OnGameThread()) return Result::NotReady;
+            if (!Ready()) return Result::NotReady;
             if (!out || out->size < offsetof(SaveTotals, dealt)) return Result::InvalidArgument;
             const auto totals = fights::Totals();
             SaveTotals filled{};
@@ -153,18 +165,19 @@ namespace dovah::api
 
         const char* GetSaveJson()
         {
-            if (!OnGameThread()) return "";
+            if (!Ready()) return "";
             g_saveJson = fights::SaveJson();
             return g_saveJson.c_str();
         }
 
         const char* GetRacesJson(std::uint32_t limit)
         {
-            if (!OnGameThread()) return "[]";
+            if (!Ready()) return "[]";
             g_racesJson = fights::RacesJson(limit);
             return g_racesJson.c_str();
         }
 
+        // DHUB-220: a listener added before Damage starts is kept, and hears the first fight that ends after it starts.
         Result AddFightListener(FightEndedFn fn, void* context)
         {
             if (!OnGameThread()) return Result::NotReady;
@@ -296,19 +309,20 @@ namespace dovah::api
         g_stats.Clear();
     }
 
-    namespace
-    {
-        std::atomic<bool> g_serving{ false };
-    }
-
     void SetServing(bool serving) noexcept
     {
         g_serving.store(serving, std::memory_order_release);
     }
 
+    void SetStarted() noexcept
+    {
+        g_started.store(true, std::memory_order_release);
+    }
+
     const void* Request(std::uint32_t version) noexcept
     {
-        // DHUB-213: off (the switch, or the old DovahDamage.dll still loaded) answers as "not installed" did
+        // DHUB-213: off (the switch, or the old DovahDamage.dll still loaded) answers as "not installed" did. DHUB-220:
+        // decided at kPostLoad, so a mod asking at kPostPostLoad gets the table while Damage is on.
         if (!g_serving.load(std::memory_order_acquire)) return nullptr;
         if (version == kApiVersion1) return &kApi1;
         if (version == kApiVersion2) return &kApi2;
@@ -317,7 +331,7 @@ namespace dovah::api
 }
 
 // DHUB-213: exported from DovahHub.dll under DovahDamage's name, so a mod's DovahDamage_API.h that looks in
-// DovahHub.dll (after DovahDamage.dll) finds it. nullptr while the feature is off.
+// DovahHub.dll (after DovahDamage.dll) finds it. nullptr while the feature is off; from kPostLoad while it's on (DHUB-220).
 extern "C" __declspec(dllexport) const void* DovahDamage_RequestApi(std::uint32_t version)
 {
     return dovah::api::Request(version);

@@ -256,6 +256,9 @@ namespace DovahHub::FeatureHost
             g_atStart = switches;
             g_running = Features::Decide(switches, oldDamage, oldMenu, oldHeraldry, oldKeepsakes);
         }
+        // DHUB-220: from here DovahDamage_RequestApi answers for Damage, or nullptr while it is off; its calls answer
+        // NotReady until Damage starts at kDataLoaded
+        dovah::api::SetServing(g_running.damage);
         // DHUB-217: from here DovahHubKeepsakes_RequestApi answers for Keepsakes, or nullptr while it is off
         keepsakes::feature::Decide(g_running.keepsakes);
         // DHUB-215: from here DovahHeraldry_RequestApi answers for Heraldry, or nullptr while it is off

@@ -1,6 +1,7 @@
 # 0.99.40-beta
 Release candidate. Everything in 0.99.39-beta, and the tidy-up after bringing the Dovah suite's features into DovahHub (the fifth step):
 - Settings > Diagnostics no longer looks for DovahDamage.dll or DovahMenu.dll. It lists Damage, the list of mod menus and Heraldry as built in, each saying whether it's running or turned off, and Keepsakes too while it's on. An old DLL that's still installed and connects to DovahHub shows on a row of its own.
+- Mods that use DovahDamage's API (such as Minipets) find it as soon as DovahHub has read its features at the game's start, not only once the game's data has loaded. It still answers nothing while Damage is off, and its counters answer "not ready" until Damage starts.
 - The readme says the four features are part of DovahHub.dll, and where the font licences and font tools are.
 - Checked with the build and all of the native, source and browser tests, and the features' own tests and mesh checks. Not yet run in the game.
 

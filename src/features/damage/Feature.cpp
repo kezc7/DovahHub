@@ -149,7 +149,7 @@ namespace dovah::feature
         // each frame moves the hits into the stats and the fight record; with numbers, it also works out the overlay
         dovah::Renderer::GetSingleton().SetNumbers(g_numbers);
         dovah::Renderer::GetSingleton().Start();
-        dovah::api::SetServing(true);
+        dovah::api::SetStarted();  // DHUB-220: serving was decided at kPostLoad; now the calls do their work
         g_initialised = true;
         {
             // one line to check a playthrough's set-up against
