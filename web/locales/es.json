@@ -2865,9 +2865,7 @@
   "s_20729d5f5b00": "llevado",
   "s_026a1b0ed7c4": "{0} objetos",
   "s_e0721ce02302": "Siguiendo: {0}",
-  "s_82c7aa549f13": "Mostrar el HUD de compañeros",
   "s_979264b9385f": "Muestra los retratos y las barras de los compañeros cercanos durante la partida.",
-  "s_817625d5606b": "No se pudo guardar el ajuste del HUD de compañeros.",
   "s_fc338f87a058": "Funciones",
   "s_a778df083b2d": "Partes de DovahHub que puedes desactivar. Un cambio surte efecto la próxima vez que inicies el juego; desactivar una conserva lo que ha guardado, así que al reactivarla encontrarás todo donde lo dejaste.",
   "s_bdfdbbb49d65": "Tu historial de combate: peleas, récords, seguidores, Enemigos y Arsenal, en Viaje > Daño.",
@@ -2893,5 +2891,7 @@
   "s_47d08b032802": "DovahHub Keepsakes ahora forma parte de DovahHub. Desmarca el antiguo mod DovahHub Keepsakes en tu gestor de mods y deja marcado DovahHubKeepsakes.esp.",
   "s_fce70816e6b7": "Heráldica está activada. Vuelve a iniciar el juego para que el cambio surta efecto.",
   "s_25fef030a57b": "Heráldica está desactivada. Vuelve a iniciar el juego para que el cambio surta efecto.",
-  "s_4ac077c23313": "Heraldo"
+  "s_4ac077c23313": "Heraldo",
+  "s_2c7828cc14f9": "Mostrar la tarjeta del grupo",
+  "s_77f16ec25b7a": "No se pudo guardar el ajuste de la tarjeta del grupo."
 }

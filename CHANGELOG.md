@@ -1,3 +1,6 @@
+# Next
+- The Companion HUD is now called the party card: Settings > People > Show party card. Your setting carries over; it is still `CompanionHUD=` under `[People]` in DovahHub.ini.
+
 # 0.99.40-beta
 Release candidate. Everything in 0.99.39-beta, and the tidy-up after bringing the Dovah suite's features into DovahHub (the fifth step):
 - Settings > Diagnostics no longer looks for DovahDamage.dll or DovahMenu.dll. It lists Damage, the list of mod menus and Heraldry as built in, each saying whether it's running or turned off, and Keepsakes too while it's on. An old DLL that's still installed and connects to DovahHub shows on a row of its own.

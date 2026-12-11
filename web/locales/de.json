@@ -2865,9 +2865,7 @@
   "s_20729d5f5b00": "getragen",
   "s_026a1b0ed7c4": "{0} Gegenstände",
   "s_e0721ce02302": "Verfolgt: {0}",
-  "s_82c7aa549f13": "Begleiter-HUD anzeigen",
   "s_979264b9385f": "Zeigt beim Spielen Porträts und Statusleisten von Begleitern in der Nähe an.",
-  "s_817625d5606b": "Die Begleiter-HUD-Einstellung konnte nicht gespeichert werden.",
   "s_fc338f87a058": "Funktionen",
   "s_a778df083b2d": "Teile von DovahHub, die Sie ausschalten können. Eine Änderung wirkt beim nächsten Spielstart; was ein ausgeschalteter Teil gespeichert hat, bleibt erhalten, und nach dem Wiedereinschalten ist alles so, wie Sie es verlassen haben.",
   "s_bdfdbbb49d65": "Ihre Kampfbilanz: Kämpfe, Rekorde, Gefolgsleute, Gegner und Arsenal, unter Reise > Schaden.",
@@ -2893,5 +2891,7 @@
   "s_47d08b032802": "DovahHub Keepsakes ist jetzt Teil von DovahHub. Deaktivieren Sie die alte DovahHub-Keepsakes-Mod in Ihrem Mod-Manager und lassen Sie DovahHubKeepsakes.esp aktiviert.",
   "s_fce70816e6b7": "Heraldik ist eingeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt.",
   "s_25fef030a57b": "Heraldik ist ausgeschaltet. Starten Sie das Spiel neu, damit die Änderung wirkt.",
-  "s_4ac077c23313": "Herold"
+  "s_4ac077c23313": "Herold",
+  "s_2c7828cc14f9": "Gruppenkarte anzeigen",
+  "s_77f16ec25b7a": "Die Einstellung der Gruppenkarte konnte nicht gespeichert werden."
 }

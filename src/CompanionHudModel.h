@@ -1,6 +1,6 @@
 #pragma once
 // DHUB-221 / DHUB-223: the upgraded Companion HUD's rules that don't need the game, so tests can hold them
-// (tests/companion-hud-model.cpp). The Companion HUD is DHUB-201's strip (hub/CompanionHud.inc, web/companion-hud.html);
+// (tests/companion-hud-model.cpp). Players know it as the party card. The Companion HUD is DHUB-201's strip (hub/CompanionHud.inc, web/companion-hud.html);
 // the player calls it the party card. The game's side reads actors on the game thread and fills Sample; everything from
 // there to what the page is sent lives here: each member's state, the order, the size, the "+N more" fold with the
 // danger rule, the rounding and the diff, the placement maths, when the HUD shows, damage per second, and its section
@@ -754,8 +754,8 @@ namespace DovahHub::CompanionHudModel
             return std::string(text);
         };
         std::string out = "[" + std::string(kSection) + "]\n";
-        out += "; Where the Companion HUD sits: an anchor (topLeft, top, topRight, left, centre, right, bottomLeft, bottom,\n";
-        out += "; bottomRight), and how far in from it, as a fraction of the screen. Settings > People > Companion HUD >\n";
+        out += "; Where the party card sits: an anchor (topLeft, top, topRight, left, centre, right, bottomLeft, bottom,\n";
+        out += "; bottomRight), and how far in from it, as a fraction of the screen. Settings > People > Party card >\n";
         out += "; Move and size sets these. Its on/off switch is CompanionHUD under [People].\n";
         out += "Anchor=" + std::string(AnchorKey(a_settings.place.anchor)) + '\n';
         out += "OffsetX=" + f(a_settings.place.x) + '\n';

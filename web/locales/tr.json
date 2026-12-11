@@ -2865,9 +2865,7 @@
   "s_20729d5f5b00": "taşınıyor",
   "s_026a1b0ed7c4": "{0} eşya",
   "s_e0721ce02302": "Takip ediliyor: {0}",
-  "s_82c7aa549f13": "Yoldaş göstergesini göster",
   "s_979264b9385f": "Oynarken yakındaki yoldaşların portrelerini ve durum çubuklarını gösterir.",
-  "s_817625d5606b": "Yoldaş göstergesi ayarı kaydedilemedi.",
   "s_fc338f87a058": "Özellikler",
   "s_a778df083b2d": "DovahHub’ın kapatabileceğiniz bölümleri. Bir değişiklik oyunu bir sonraki başlatışınızda geçerli olur; bir bölümü kapatmak kaydettiklerini korur, yeniden açtığınızda her şeyi bıraktığınız yerde bulursunuz.",
   "s_bdfdbbb49d65": "Savaş kaydınız: dövüşler, rekorlar, yoldaşlar, Düşmanlar ve Cephanelik, Yolculuk > Hasar’da.",
@@ -2893,5 +2891,7 @@
   "s_47d08b032802": "DovahHub Keepsakes artık DovahHub’ın bir parçası. Mod yöneticinizde eski DovahHub Keepsakes modunun işaretini kaldırın ve DovahHubKeepsakes.esp’yi işaretli bırakın.",
   "s_fce70816e6b7": "Armacılık açıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın.",
   "s_25fef030a57b": "Armacılık kapatıldı. Değişikliğin geçerli olması için oyunu yeniden başlatın.",
-  "s_4ac077c23313": "Haberci"
+  "s_4ac077c23313": "Haberci",
+  "s_2c7828cc14f9": "Grup kartını göster",
+  "s_77f16ec25b7a": "Grup kartı ayarı kaydedilemedi."
 }

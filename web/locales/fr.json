@@ -2865,9 +2865,7 @@
   "s_20729d5f5b00": "porté",
   "s_026a1b0ed7c4": "{0} objets",
   "s_e0721ce02302": "Suivi : {0}",
-  "s_82c7aa549f13": "Afficher l’ATH des compagnons",
   "s_979264b9385f": "Affiche les portraits et les jauges des compagnons à proximité pendant le jeu.",
-  "s_817625d5606b": "Impossible d’enregistrer le réglage de l’ATH des compagnons.",
   "s_fc338f87a058": "Fonctionnalités",
   "s_a778df083b2d": "Des parties de DovahHub que vous pouvez désactiver. Un changement prend effet au prochain lancement du jeu ; en désactiver une conserve ce qu’elle a enregistré, et la réactiver retrouve tout là où vous l’aviez laissé.",
   "s_bdfdbbb49d65": "Votre bilan de combat : combats, records, compagnons, Ennemis et Arsenal, dans Voyage > Dommages.",
@@ -2893,5 +2891,7 @@
   "s_47d08b032802": "DovahHub Keepsakes fait désormais partie de DovahHub. Décochez l’ancien mod DovahHub Keepsakes dans votre gestionnaire de mods, et laissez DovahHubKeepsakes.esp coché.",
   "s_fce70816e6b7": "Héraldique est activée. Relancez le jeu pour que le changement prenne effet.",
   "s_25fef030a57b": "Héraldique est désactivée. Relancez le jeu pour que le changement prenne effet.",
-  "s_4ac077c23313": "Héraut"
+  "s_4ac077c23313": "Héraut",
+  "s_2c7828cc14f9": "Afficher la carte du groupe",
+  "s_77f16ec25b7a": "Impossible d’enregistrer le réglage de la carte du groupe."
 }

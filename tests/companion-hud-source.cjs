@@ -30,7 +30,7 @@ for (const guard of ['g_saveReady.load()', 'g_isOpen', 'g_closePending', 'HasAny
   'LoadingMenu::MENU_NAME', 'MainMenu::MENU_NAME', 'DialogueMenu::MENU_NAME', 'Console::MENU_NAME', 'UsesMenuContext()']) {
   assert(native.includes(guard), 'visibility guard: ' + guard);
 }
-assert.match(life, /"Companion HUD"[^\n]*Phase::PreLoad[\s\S]{0,200}GameThread::Defer\(CompanionHud::Hide\)/, 'loading hides the overlay');
+assert.match(life, /"Party card"[^\n]*Phase::PreLoad[\s\S]{0,200}GameThread::Defer\(CompanionHud::Hide\)/, 'loading hides the overlay');
 assert.match(native, /g_characterGeneration\.load\(\)[^]*Hide\(\);[^]*LoadPortraitMetadata\(\)/, 'a new save refreshes portraits');
 assert.match(native, /actor->Is3DLoaded\(\) && !actor->IsDead\(\) && InPlayerParty\(actor\)/, 'loaded, living followers use existing party rules');
 assert(native.includes('CachedAutoPortraitNameFor(actor)') && !native.includes('GetInventory('), 'the HUD uses saved portraits without inspecting inventory');

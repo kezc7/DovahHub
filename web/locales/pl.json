@@ -2865,9 +2865,7 @@
   "s_20729d5f5b00": "noszone",
   "s_026a1b0ed7c4": "Przedmioty: {0}",
   "s_e0721ce02302": "Śledzony: {0}",
-  "s_82c7aa549f13": "Pokaż HUD towarzyszy",
   "s_979264b9385f": "Podczas gry pokazuje portrety i paski pobliskich towarzyszy.",
-  "s_817625d5606b": "Nie udało się zapisać ustawienia HUD-u towarzyszy.",
   "s_fc338f87a058": "Funkcje",
   "s_a778df083b2d": "Części DovahHub, które możesz wyłączyć. Zmiana zadziała przy następnym uruchomieniu gry; wyłączona część zachowuje to, co zapisała, więc po ponownym włączeniu wszystko będzie tam, gdzie to zostawiłeś.",
   "s_bdfdbbb49d65": "Twój dziennik walk: walki, rekordy, towarzysze, Wrogowie i Arsenał, w Podróż > Obrażenia.",
@@ -2893,5 +2891,7 @@
   "s_47d08b032802": "DovahHub Keepsakes jest teraz częścią DovahHub. Odznacz stary mod DovahHub Keepsakes w menedżerze modów i pozostaw zaznaczony DovahHubKeepsakes.esp.",
   "s_fce70816e6b7": "Heraldyka jest włączona. Uruchom grę ponownie, aby zmiana zadziałała.",
   "s_25fef030a57b": "Heraldyka jest wyłączona. Uruchom grę ponownie, aby zmiana zadziałała.",
-  "s_4ac077c23313": "Herold"
+  "s_4ac077c23313": "Herold",
+  "s_2c7828cc14f9": "Pokaż kartę drużyny",
+  "s_77f16ec25b7a": "Nie udało się zapisać ustawienia karty drużyny."
 }

@@ -132,7 +132,7 @@ namespace Host::View
                     break;
                 case ML::Event::ViewLoadFailed:
                     g_hudReady = false;
-                    logger::error("DovahHub: Magelight could not load the Companion HUD: {}", a_event->detail ? a_event->detail : "");
+                    logger::error("DovahHub: Magelight could not load the party card: {}", a_event->detail ? a_event->detail : "");
                     break;
                 case ML::Event::ViewDestroyed:
                     g_hudReady = false;
@@ -367,7 +367,7 @@ namespace Host::View
                 ML::ViewId view = 0;
                 const auto result = g_api->CreateViewEx(g_mod, &desc, &view);
                 if (result != ML::Result::Ok || !view) {
-                    logger::error("DovahHub: Magelight refused the Companion HUD ({}): {}", static_cast<int>(result), g_api->GetLastErrorMessage(g_mod));
+                    logger::error("DovahHub: Magelight refused the party card ({}): {}", static_cast<int>(result), g_api->GetLastErrorMessage(g_mod));
                     return INVALID_VIEW_HANDLE;
                 }
                 g_hudView = view;

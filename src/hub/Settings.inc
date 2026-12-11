@@ -569,7 +569,7 @@
              << "; a Museum tab: on display, carried, found and still needed\n"
              << "ShowTab=" << (g_settings.museumTab ? "true" : "false") << '\n'
              << "[People]\n"
-             << "; show nearby followers' portraits and vitals while playing (Magelight)\n"
+             << "; the party card: your party's portraits and vitals while playing (Magelight)\n"
              << "CompanionHUD=" << (g_settings.companionHud ? "true" : "false") << '\n'
              << "; make portraits of people met since last time when People opens\n"
              << "AutoPortraits=" << (g_settings.autoPortraits ? "true" : "false") << '\n'
@@ -1071,7 +1071,7 @@
             const bool saved = SaveSettings();
             if (!saved) g_settings.companionHud = before;
             if (!g_settings.companionHud) CompanionHud::Hide();
-            logger::info("{}", DovahHub::SettingsLog::Line("Companion HUD", before, on, saved));
+            logger::info("{}", DovahHub::SettingsLog::Line("Party card", before, on, saved));
             RefreshSettings(g_view, saved ? "saved" : "companionHudSaveFailed");
         });
     }

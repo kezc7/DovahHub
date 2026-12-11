@@ -16,7 +16,7 @@
         add("OBody", "OBody preset requests dropped", Phase::PreLoad, 10, []() { ++g_obodyPresetRequest; });
         add("save", "save not ready", Phase::PreLoad, 20, []() { g_saveReady = false; });
         add("save", "save epoch moved on", Phase::PreLoad, 30, []() { ++g_characterGeneration; });
-        add("Companion HUD", "hidden before the load", Phase::PreLoad, 34, []() {
+        add("Party card", "hidden before the load", Phase::PreLoad, 34, []() {
             CompanionHud::HideNow();  // off the screen now; the pump may not run again until the load is over
             DovahHub::GameThread::Defer(CompanionHud::Hide);
         });

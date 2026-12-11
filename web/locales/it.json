@@ -2865,9 +2865,7 @@
   "s_20729d5f5b00": "portato",
   "s_026a1b0ed7c4": "{0} oggetti",
   "s_e0721ce02302": "Tracciato: {0}",
-  "s_82c7aa549f13": "Mostra l’interfaccia dei compagni",
   "s_979264b9385f": "Mostra i ritratti e le barre dei compagni vicini durante il gioco.",
-  "s_817625d5606b": "Impossibile salvare l’impostazione dell’interfaccia dei compagni.",
   "s_fc338f87a058": "Funzionalità",
   "s_a778df083b2d": "Parti di DovahHub che puoi disattivare. Una modifica ha effetto al prossimo avvio del gioco; disattivarne una conserva ciò che ha salvato, così riattivandola ritrovi tutto dove l’avevi lasciato.",
   "s_bdfdbbb49d65": "Il tuo registro di combattimento: scontri, record, seguaci, Nemici e Arsenale, in Viaggio > Danno.",
@@ -2893,5 +2891,7 @@
   "s_47d08b032802": "DovahHub Keepsakes ora fa parte di DovahHub. Togli la spunta alla vecchia mod DovahHub Keepsakes nel tuo gestore di mod e lascia spuntato DovahHubKeepsakes.esp.",
   "s_fce70816e6b7": "Araldica è attivata. Riavvia il gioco perché la modifica abbia effetto.",
   "s_25fef030a57b": "Araldica è disattivata. Riavvia il gioco perché la modifica abbia effetto.",
-  "s_4ac077c23313": "Araldo"
+  "s_4ac077c23313": "Araldo",
+  "s_2c7828cc14f9": "Mostra la scheda del gruppo",
+  "s_77f16ec25b7a": "Impossibile salvare l’impostazione della scheda del gruppo."
 }

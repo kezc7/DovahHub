@@ -2865,9 +2865,7 @@
   "s_20729d5f5b00": "carried",
   "s_026a1b0ed7c4": "{0} items",
   "s_e0721ce02302": "Tracking: {0}",
-  "s_82c7aa549f13": "Show Companion HUD",
   "s_979264b9385f": "Show nearby followers’ portraits and vitals while playing.",
-  "s_817625d5606b": "Could not save the Companion HUD setting.",
   "s_fc338f87a058": "Features",
   "s_a778df083b2d": "Parts of DovahHub you can turn off. A change takes effect the next time you start the game; turning one off keeps what it has saved, so turning it back on finds everything where you left it.",
   "s_bdfdbbb49d65": "Your combat record: fights, records, followers, Foes and Arsenal, on Journey > Damage.",
@@ -2893,5 +2891,7 @@
   "s_47d08b032802": "DovahHub Keepsakes is now part of DovahHub. Untick the old DovahHub Keepsakes mod in your mod manager, and keep DovahHubKeepsakes.esp ticked.",
   "s_fce70816e6b7": "Heraldry is turned on. Start the game again for the change to take effect.",
   "s_25fef030a57b": "Heraldry is turned off. Start the game again for the change to take effect.",
-  "s_4ac077c23313": "Herald"
+  "s_4ac077c23313": "Herald",
+  "s_2c7828cc14f9": "Show party card",
+  "s_77f16ec25b7a": "Could not save the party card setting."
 }
