@@ -6689,6 +6689,47 @@
         : { frame: personPortraitFrame, panel: personDetailPanel, route: peopleRoutePanel };
     }
 
+    // DHUB-225: where the host takes GPU images, native draws the person into its own texture and names it here; the
+    // page shows it in an <img> on the live frame instead of cutting the hole. gpu false (or no message): the hole.
+    let personImage = { gpu: false, url: null };
+    let personImageElement = null;
+    function placePersonImage() {
+      const frame = surfaceParts().frame;
+      const show = !!(personImage.gpu && personImage.url && frame && frame.classList.contains('is-live') && !frame.classList.contains('is-loading'));
+      if (!show) {
+        if (personImageElement) personImageElement.hidden = true;
+        return;
+      }
+      if (!personImageElement) {
+        personImageElement = document.createElement('img');
+        personImageElement.className = 'person-gpu-image';
+        personImageElement.alt = '';
+        personImageElement.draggable = false;
+      }
+      if (personImageElement.parentElement !== frame) frame.insertBefore(personImageElement, frame.firstChild);
+      if (personImageElement.getAttribute('src') !== personImage.url) personImageElement.setAttribute('src', personImage.url);
+      // Inside the frame where it is positioned; on the frame's spot on screen where it isn't.
+      const fixed = getComputedStyle(frame).position === 'static';
+      personImageElement.classList.toggle('is-fixed', fixed);
+      if (fixed) {
+        const r = frame.getBoundingClientRect();
+        personImageElement.style.left = r.left + 'px';
+        personImageElement.style.top = r.top + 'px';
+        personImageElement.style.width = r.width + 'px';
+        personImageElement.style.height = r.height + 'px';
+      } else {
+        personImageElement.style.left = personImageElement.style.top = personImageElement.style.width = personImageElement.style.height = '';
+      }
+      personImageElement.hidden = false;
+    }
+    window.dovahhubPersonImage = function (payload) {
+      personImage = { gpu: !!(payload && payload.gpu), url: payload && typeof payload.url === 'string' ? payload.url : null };
+      traceHole('person image ' + (personImage.gpu ? (personImage.url ? 'shown' : 'starting') : 'off'));
+      if (personImage.gpu && peopleHoleOn) { peopleHoleOn = false; lastItem3DBoxKey = ''; }
+      updateNative3DHole();
+      placePersonImage();
+    };
+
     function sendPeopleRect(visible) {
       if (typeof window.dovahhubSetPeopleRect !== 'function') return;
       const parts = surfaceParts();
@@ -6706,8 +6747,9 @@
       // The game draws the person under the page; cut the page's hole there (and send the page size
       // for placing them).
       if (peopleHoleOn && !shown) lastItem3DBoxKey = '';  // the item box is sent again
-      peopleHoleOn = shown;
+      peopleHoleOn = shown && !personImage.gpu;  // DHUB-225: no hole for a person drawn into a GPU image
       updateNative3DHole();
+      placePersonImage();
       const colour = item3dBackdrop();
       window.dovahhubSetPeopleRect(JSON.stringify({
         x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height),
@@ -6827,6 +6869,7 @@
       if (selfTestWatch && (payload.status === 'Ready' || payload.status === 'Failed')) selfTestWatch.status = payload.status;
       if (payload.status === 'Ready') {
         noteNifRender(true);
+        setTimeout(placePersonImage, 0);  // DHUB-225: once the frame is no longer loading
         if (peopleSurfaceOwner === 'module') {
           moduleActorPreview.frame.classList.remove('is-loading');
           modulePreviewStatus('Ready');

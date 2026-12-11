@@ -124,15 +124,29 @@
     std::atomic<float> g_personPitch{ 0.0f };
     std::atomic<float> g_personZoom{ 1.0f };
     constexpr std::uint32_t kPersonCarrierForm = 0x0000000F;  // Gold001, hidden: it opens the scene
+    // DHUB-225 to DHUB-228: DovahHub's own person views (hub/PersonViews.inc).
+    bool g_personViewDrawing = false;  // a view's draw is running: the person shows whatever the page box says
+    struct PortraitRequest;
+    void PersonViewBegin(std::uint32_t a_formId);
+    void PersonViewEnd();
+    bool PersonViewOpen();
+    bool PersonViewPortraitReady();
+    bool PersonViewReadPortrait(const PortraitRequest& a_request);
+    void QueueCopyRelease(RE::NiPointer<RE::NiNode> a_node, DovahHub::SharedStorage a_shared, std::uint32_t a_formId, std::string_view a_why);
 
-    // Body copies are never freed (freeing one crashed in the game's allocator). A copy is
-    // reused for the same look (PreviewAppearance.h) only when it shares nothing with the live
-    // actor it was made from; one that does is made again and the old one is kept aside.
+    // A copy is reused for the same look (PreviewAppearance.h) only when it shares nothing with the live actor it was
+    // made from; one that does is made again. DHUB-228: freeing one crashed in the game's allocator (PreviewLifetime.h);
+    // now an old copy is let go through QueueCopyRelease (hub/PersonViews.inc), which first clears in it the storage it
+    // shares with the live actor (recorded here when it is made). With [Preview] FreeBodyCopies=0 it is kept aside.
     struct BodyCopy
     {
         RE::NiPointer<RE::NiNode> node;
         bool reusable = false;
+        DovahHub::SharedStorage shared;
+        std::uint64_t used = 0;
     };
+    constexpr std::size_t kKeptBodyCopies = 8;  // DHUB-228: looks kept for reuse; older ones that nothing shows are let go
+    std::uint64_t g_bodyCopyClock = 0;
     std::map<DovahHub::PreviewAppearance, BodyCopy>* g_bodyCopies =
         new std::map<DovahHub::PreviewAppearance, BodyCopy>();
     std::vector<RE::NiPointer<RE::NiNode>>* g_setAsideCopies = new std::vector<RE::NiPointer<RE::NiNode>>();
@@ -171,6 +185,7 @@
 
     void RemovePerson(bool a_reloadItem)
     {
+        PersonViewEnd();  // DHUB-228: the view stops before its person goes
         if (g_person.attached && g_person.parent && g_person.node) {
             g_person.parent->DetachChild(g_person.node.get());
         }
@@ -616,6 +631,7 @@
             g_item3DBox = g_personBox;
             PlaceNativeItem3D();
         }
+        PersonViewBegin(a_formId);  // DHUB-224: GPU images or the hole, decided now
     }
 
     // The worn items, as a number, so a body copy is made again only when
@@ -887,6 +903,7 @@
         const auto it = g_bodyCopies->find(key);
         if (it != g_bodyCopies->end() && it->second.reusable) {
             body = it->second.node;
+            it->second.used = ++g_bodyCopyClock;
             logger::info("DovahHub: person {:08X}: reusing the full-body copy for the same look ({} of {} copies made for this person)",
                          a_formId, g_previewCopies.Made(a_formId), DovahHub::kPreviewCopiesPerPerson);
         } else if (g_previewCopies.Full(a_formId)) {
@@ -908,12 +925,23 @@
             const int skinShared = DovahHub::RebindBodySkin(live, node, a_formId);
             const int fadeShared = RepointBodyFades(live, node, a_formId);
             const bool reusable = skinShared == 0 && fadeShared == 0;
+            auto shared = DovahHub::RecordSharedStorage(live, node);  // DHUB-228: cleared in the copy before it is let go
             LogBodyHair(actor, live, node);
             if (it != g_bodyCopies->end()) {
-                g_setAsideCopies->push_back(std::move(it->second.node));  // kept, never freed
-                it->second = { body, reusable };
+                QueueCopyRelease(std::move(it->second.node), std::move(it->second.shared), a_formId, "a new copy of the same look");
+                it->second = { body, reusable, std::move(shared), ++g_bodyCopyClock };
             } else {
-                g_bodyCopies->emplace(key, BodyCopy{ body, reusable });
+                g_bodyCopies->emplace(key, BodyCopy{ body, reusable, std::move(shared), ++g_bodyCopyClock });
+            }
+            // DHUB-228: beyond kKeptBodyCopies looks, the least recently used ones go (the queue keeps any still shown).
+            while (g_bodyCopies->size() > kKeptBodyCopies) {
+                auto oldest = g_bodyCopies->begin();
+                for (auto at = g_bodyCopies->begin(); at != g_bodyCopies->end(); ++at) {
+                    if (at->second.used < oldest->second.used) oldest = at;
+                }
+                if (oldest->second.node == body) break;
+                QueueCopyRelease(std::move(oldest->second.node), std::move(oldest->second.shared), oldest->first.actor, "more looks kept than needed");
+                g_bodyCopies->erase(oldest);
             }
             logger::info("DovahHub: person {:08X}: new full-body copy {} of {} for this person; {}", a_formId, g_previewCopies.Made(a_formId),
                          DovahHub::kPreviewCopiesPerPerson, reusable ? "reused for the same look" : "shares the live actor's skin, so made again next time");
@@ -1293,7 +1321,7 @@
             HoldPreviewFades(g_person.fades);
         }
         // Drawn only while the page shows its box.
-        node.SetAppCulled(!(g_personBoxVisible.load() && g_item3DBox.valid));
+        node.SetAppCulled(!((g_personBoxVisible.load() || g_personViewDrawing) && g_item3DBox.valid));
         if (!g_person.measured) {
             ++g_person.frames;
             if (g_person.frames == 2 && !g_person.body) {
@@ -1603,6 +1631,8 @@
         return "the preview wasn't placed in its box";
     }
 
+    void SavePortraitPixels(const PortraitRequest& request, std::vector<std::uint8_t> rgba, UINT width, UINT height);
+
     void CapturePortraitIfAsked()
     {
         if (!g_portraitRequest.pending) {
@@ -1620,8 +1650,11 @@
             ReplyPortrait(gone, {}, "the preview is no longer shown");
             return;
         }
+        // DHUB-226: with an own view the picture comes from its texture once it has drawn the person, on screen or not.
+        const bool viewed = PersonViewOpen();
         const bool ready = g_person.measured && g_personStatus.load() == static_cast<int>(PersonStatus::Ready) &&
-                           g_personBoxVisible.load() && g_item3DBox.valid && g_item3DBox.w >= 64 && g_item3DBox.h >= 64;
+                           (viewed ? PersonViewPortraitReady() && g_personBox.w >= 64 && g_personBox.h >= 64 :
+                                     g_personBoxVisible.load() && g_item3DBox.valid && g_item3DBox.w >= 64 && g_item3DBox.h >= 64);
         if (!ready || ++g_portraitRequest.frames < 4) {
             if (!ready && ++g_portraitRequest.frames > 600) {
                 const auto failed = g_portraitRequest;
@@ -1632,6 +1665,10 @@
         }
         const auto request = g_portraitRequest;
         g_portraitRequest = PortraitRequest{};
+        if (viewed) {
+            if (!PersonViewReadPortrait(request)) FailCapture(request, "the view's texture couldn't be copied");
+            return;
+        }
         auto* renderer = RE::BSGraphics::Renderer::GetSingleton();
         auto* context = renderer ? reinterpret_cast<ID3D11DeviceContext*>(renderer->GetRuntimeData().context) : nullptr;
         ID3D11RenderTargetView* target = nullptr;
@@ -1715,6 +1752,14 @@
                                  : std::format("frame format {} can't be read", format));
             return;
         }
+        logger::info("DovahHub: portrait of {:08X}: {} x {} from the frame", request.formId, width, height);
+        SavePortraitPixels(request, std::move(rgba), width, height);
+    }
+
+    // DHUB-226: a picture's pixels, from the frame or from an own view's texture, to its PNG (portrait, card picture or a
+    // module's capture), written on the disk workers; the names, folders, known.txt and head stamps as they always were.
+    void SavePortraitPixels(const PortraitRequest& request, std::vector<std::uint8_t> rgba, UINT width, UINT height)
+    {
         auto path = GetPortraitDirectory() / request.name;
         if (request.moduleTicket) {
             const auto outW = request.outW ? request.outW : width, outH = request.outH ? request.outH : height;
@@ -1731,7 +1776,7 @@
             height = outH;
             path = DovahHub::Core::ViewDirectory() / std::filesystem::path(g_moduleCaptures.PathOf(request.moduleTicket));
         }
-        logger::info("DovahHub: portrait of {:08X}: {} x {} from the frame, writing {}", request.formId, width, height,
+        logger::info("DovahHub: portrait of {:08X}: {} x {}, writing {}", request.formId, width, height,
                      request.moduleTicket ? path.filename().string() : request.name);
         // DHUB-193: on the shared disk workers; with too many waiting it fails as a write that didn't happen.
         DovahHub::PostDiskWork([path, pixels = std::move(rgba), width, height, formId = request.formId, name = request.name, request]() {

@@ -48,7 +48,7 @@ unchanged. It is used when:
 
 - the page runs on PrismaUI, or on a Magelight without GPU images at that page open;
 - the frame's format can't be read, or the device refuses a texture (logged once; GPU views stay off for the session);
-- `[Previews] OwnViews=0` in `DovahHub.ini` (default 1), so the player can rule the new path out in one step.
+- `[Preview] OwnViews=0` in `DovahHub.ini` (default 1), so the player can rule the new path out in one step.
 
 The page is told which path a view uses (`dovahhubPersonImage`); with no image it keeps the hole exactly as before.
 
@@ -56,13 +56,13 @@ The page is told which path a view uses (`dovahhubPersonImage`); with no image i
 
 - **Live views:** at most 4 at once. The newest draws every frame it needs to; the others take turns, longest-waited
   first, while the draws of that frame stay under the CPU budget; a view that has waited 6 frames draws regardless.
-- **Per-frame CPU budget:** 4 ms while the game runs, 8 ms while a page pauses it (`[Previews] BudgetMs` overrides,
+- **Per-frame CPU budget:** 4 ms while the game runs, 8 ms while a page pauses it (`[Preview] ViewBudgetMs` overrides,
   0.5 to 20).
 - **Frame skipping:** a view draws only when its picture can have changed: a bone moved (a cheap sum over the copied
   locals), the camera, size or backdrop changed, or the copy was rebuilt. A paused page with a still person costs one
   draw, then nothing.
 - **Measured, not guessed:** each view counts draws, skips, waits and CPU time per draw; a log line every 10 seconds
-  while views draw (and the self-test's `previews` line) gives the averages, so the player's log shows the real cost.
+  while views draw gives the averages, so the player's log shows the real cost.
 
 ## 6. Portraits
 
@@ -81,7 +81,7 @@ card team reads `portraits/` and `dovahhubPortraitSaved` as before).
   the game's allocator. Fix: when a copy is let go, every array pointer it still shares with a live skin (recorded
   when the copy was made, checked again before release) is cleared in the copy first, so its teardown frees only what
   it owns; then the last reference goes from a timer at least 500 ms after it left the screen, as file-built copies
-  are already freed. Switch: `[Previews] FreeBodyCopies=1`.
+  are already freed. Switch: `[Preview] FreeBodyCopies` (default 1; `0` keeps every copy for the session, as before).
 - **Close before hide.** Every view stops drawing and lets its copy go before DovahHub hides or destroys its page, and
   when a load or a fade starts; the image is cleared on the page first.
 - **SEH guards** around every engine and D3D call of a view's draw (`Render()`, the copies, the clone, the bone

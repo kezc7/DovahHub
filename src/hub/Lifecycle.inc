@@ -28,6 +28,7 @@
                 StopNativeItem3D(true);
             }
         });
+        add("people", "own person views closed", Phase::PreLoad, 55, []() { CloseOwnViews("a save is loading"); });  // DHUB-228
         add("people", "person preview removed", Phase::PreLoad, 60, []() { RemovePerson(false); });
         add("page", "character caches cleared", Phase::PreLoad, 70, []() { ClearCharacterFileState(); });
         add("MCM", "MCM replies and question watch dropped", Phase::PreLoad, 80, []() { ResetMcm(); });  // DHUB-165
@@ -122,6 +123,7 @@
         add("save", "save epoch moved on", Phase::NewGame, 5, []() { ++g_characterGeneration; });
         add("save", "save ready", Phase::NewGame, 10, []() { g_saveReady = true; });
         add("wardrobe", "game outfits back on NPC records", Phase::NewGame, 30, []() { WardrobeRestoreBaseOutfits(); });  // DHUB-145
+        add("people", "own person views closed", Phase::NewGame, 35, []() { CloseOwnViews("a new game starts"); });  // DHUB-228
         add("page", "character caches cleared", Phase::NewGame, 40, []() { ClearCharacterFileState(); });
         add("page", "page told the save is changing", Phase::NewGame, 50, []() { TellPageSaveChanging(); });
         add("Your Story", "ready", Phase::NewGame, 60, []() { DovahHub::Biography::SetReady(true); });
