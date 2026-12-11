@@ -1,114 +1,23 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dv-scale">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DovahHub party card</title>
+  <!-- DHUB-221: the party card on Magelight's HUD view (DHUB-201's Companion HUD page, upgraded). Click-through: it
+       never takes input. hub/CompanionHud.inc sends it the look (dovahhubHudSettings) and the party (dovahhubHudPatch);
+       companion-hud.js draws it, the same renderer DovahHub's own page uses for the settings page and Move and size. -->
+  <link rel="stylesheet" href="theme/dovah-theme.css">
+  <link rel="stylesheet" href="i18n.css">
+  <link rel="stylesheet" href="companion-hud.css">
   <style>
-    html, body {
-      margin: 0;
-      background: transparent;
-      pointer-events: none;
-      overflow: hidden;
-    }
-
-    body {
-      color: #e8e6e0;
-      font: 14px "Segoe UI", sans-serif;
-    }
-
-    #companions {
-      display: flex;
-      flex-direction: column;
-      flex-wrap: wrap;
-      align-content: start;
-      gap: 6px;
-      position: absolute;
-      top: 12vh;
-      left: 2.5vw;
-      bottom: 12vh;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .companion {
-      box-sizing: border-box;
-      display: grid;
-      grid-template-columns: 40px minmax(0, 1fr);
-      align-items: center;
-      gap: 9px;
-      width: 172px;
-      min-height: 52px;
-      padding: 5px 8px 5px 5px;
-      background: rgba(18, 20, 22, .91);
-      border: 1px solid #68645a;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, .48);
-    }
-
-    .portrait {
-      position: relative;
-      display: grid;
-      place-items: center;
-      height: 38px;
-      overflow: hidden;
-      background: #303337;
-      border: 1px solid #827966;
-      color: #ded4bf;
-      font-size: 17px;
-    }
-
-    .portrait img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .vitals {
-      display: grid;
-      gap: 2px;
-      margin-top: 4px;
-    }
-
-    .vital {
-      height: 3px;
-      background: #454545;
-    }
-
-    .vital span {
-      display: block;
-      height: 100%;
-      transition: width .15s linear;
-    }
-
-    .health span { background: #d15b58; }
-    .magicka span { background: #6a9fdb; }
-    .stamina span { background: #89b975; }
+    html, body { margin: 0; width: 100%; height: 100%; background: transparent; pointer-events: none; overflow: hidden; }
   </style>
+  <script src="translations/en.js"></script>
+  <script src="i18n.js"></script>
+  <script src="companion-hud.js"></script>
 </head>
 <body>
-  <ul id="companions"></ul>
-  <template id="companion-row">
-    <li class="companion">
-      <div class="portrait" aria-hidden="true"><span></span><img alt="" hidden></div>
-      <div>
-        <div class="name"></div>
-        <div class="vitals" aria-hidden="true">
-          <div class="vital health"><span></span></div>
-          <div class="vital magicka"><span></span></div>
-          <div class="vital stamina"><span></span></div>
-        </div>
-      </div>
-    </li>
-  </template>
   <script>
     // A big script from native in parts (src/ScriptChunks.h), as index.html takes them: a portrait sent as data when
     // the file can't be read directly is usually over the size native splits at. The parts of one set come in order;
@@ -132,83 +41,30 @@
         try {
           (0, eval)(set.parts.join(''));
         } catch (error) {
-          if (window.console) console.error('Companion HUD: a script in ' + count + ' parts failed', error);
+          if (window.console) console.error('Party card: a script in ' + count + ' parts failed', error);
         }
       };
     }());
     (function () {
       'use strict';
-
-      const list = document.getElementById('companions');
-      const template = document.getElementById('companion-row');
-      const rows = new Map();
-      let portraitVersion = 0;
-
-      function updatePortrait(row, path) {
-        if (row.portrait === path) return;
-        row.portrait = path;
-        row.waiting = false;
-        const image = row.image;
-        image.hidden = true;
-        image.removeAttribute('src');
-        image.onload = null;
-        image.onerror = null;
-        if (!path) return;
-        image.onload = function () { image.hidden = false; };
-        image.onerror = function () {
-          image.hidden = true;
-          image.onerror = null;
-          if (!row.waiting && typeof window.dovahhubHudImage === 'function') {
-            row.waiting = true;
-            window.dovahhubHudImage(JSON.stringify({ path: path }));
-          }
-        };
-        // A portrait can be replaced under the same filename while the Hub is open.
-        image.src = path + '?hud=' + Date.now() + '-' + (++portraitVersion);
-      }
-
+      const card = window.DovahPartyCard.create(document.body, {
+        place: true,
+        // the size it drew and the screen it's on, so native asks for faces only where a face is drawn
+        onDrawn: function (drawn) {
+          if (typeof window.dovahhubHudDrawn === 'function') window.dovahhubHudDrawn(JSON.stringify(drawn));
+        },
+        onImageMissing: function (path) {
+          if (typeof window.dovahhubHudImage === 'function') window.dovahhubHudImage(JSON.stringify({ path: path }));
+        }
+      });
+      window.dovahhubHudSettings = function (look) { card.settings(look); };
+      window.dovahhubHudPatch = function (patch) { card.patch(patch); };
+      // DHUB-201's call, kept: the whole list at once
+      window.dovahhubHudUpdate = function (followers) { card.replace(followers); };
       window.dovahhubImageData = function (payload) {
-        for (const row of rows.values()) {
-          if (row.portrait !== payload.path || !row.waiting) continue;
-          row.waiting = false;
-          if (payload.dataUrl) row.image.src = payload.dataUrl;
-        }
+        if (payload && payload.path) card.imageData(payload.path, payload.dataUrl);
       };
-
-      window.dovahhubHudUpdate = function (followers) {
-        const active = new Set();
-        followers.forEach(function (follower, index) {
-          active.add(follower.id);
-          let row = rows.get(follower.id);
-          if (!row) {
-            const element = template.content.firstElementChild.cloneNode(true);
-            row = {
-              element: element,
-              name: element.querySelector('.name'),
-              initial: element.querySelector('.portrait span'),
-              image: element.querySelector('img'),
-              bars: element.querySelectorAll('.vital span'),
-              portrait: '',
-              waiting: false
-            };
-            rows.set(follower.id, row);
-          }
-          row.name.textContent = follower.name;
-          row.initial.textContent = Array.from(follower.name.trim())[0] || '';
-          updatePortrait(row, follower.portrait);
-          ['health', 'magicka', 'stamina'].forEach(function (vital, i) {
-            row.bars[i].style.width = follower[vital] + '%';
-          });
-          const current = list.children[index];
-          if (row.element !== current) list.insertBefore(row.element, current || null);
-        });
-        for (const [id, row] of rows) {
-          if (!active.has(id)) {
-            row.element.remove();
-            rows.delete(id);
-          }
-        }
-      };
+      card.patch({ reset: true });
     })();
   </script>
 </body>

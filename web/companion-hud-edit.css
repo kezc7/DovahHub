@@ -1,0 +1,59 @@
+/* DHUB-221: the party card's settings page, its preview and Move and size (companion-hud-edit.js), on DovahHub's page.
+   The card itself is companion-hud.css. */
+
+/* the People row's Set up button, and the page's rows with two controls */
+.pcs-row-controls { display: flex; align-items: center; gap: 1rem; flex: 0 0 auto; }
+.pcs-setup, .pcs-button { align-self: center; padding: .55rem 1.05rem; }
+.pcs-back { align-self: center; padding: .55rem 1.05rem; }
+.pcs-slider { display: inline-flex; align-items: center; gap: .9rem; flex: 0 0 auto; }
+.pcs-slider .dv-slider { width: 11rem; }
+.pcs-slider b { min-width: 3.2rem; text-align: right; font-weight: 500; letter-spacing: .06em; }
+.pcs-muted .hearth-setting-label { opacity: .55; }
+#party-card-page .hearth-panel-toolbar { align-items: flex-start; }
+#party-card-side { overflow-y: auto; }
+
+/* the side panel: the card as it is now, and where it sits */
+.pcs-preview { position: relative; margin-top: .6rem; overflow: hidden; }
+.pcs-preview .pc { transform-origin: 0 0; }
+.pcs-stage { position: relative; margin-top: 1rem; width: 100%; aspect-ratio: 16 / 9; border: 1px solid rgba(196, 170, 118, .35); background: rgba(0, 0, 0, .3); }
+.pcs-stage-card { position: absolute; border: 1px solid #f0d596; background: rgba(216, 180, 107, .18); }
+
+/* Move and size: DovahHub's panels go and the game shows behind */
+html.is-party-edit body { background: transparent !important; }
+html.is-party-edit .hearth-shell { visibility: hidden; }
+.pce { position: fixed; inset: 0; z-index: 9000; font-family: var(--dv-font); color: var(--dv-ink); }
+.pce-dim { position: absolute; inset: 0; background: rgba(4, 6, 8, .32); }
+.pce-ghost { position: absolute; border: 1px dashed rgba(255, 255, 255, .38); color: rgba(255, 255, 255, .55); font: 600 .62rem/1 var(--dv-font);
+  letter-spacing: .24em; text-transform: uppercase; display: grid; place-items: center; }
+.pce-card { position: absolute; inset: 0; }
+.pce .pc { pointer-events: auto; cursor: grab; transition: none; }
+.pce.is-dragging .pc { cursor: grabbing; }
+.pce-frame { position: absolute; inset: -.45rem; border: 1px dashed var(--dv-accent-bright); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 0 1.2rem rgba(var(--dv-accent-rgb), .35);
+  pointer-events: none; }
+.pce-handle { position: absolute; width: .7rem; height: .7rem; transform: rotate(45deg); background: var(--dv-accent-bright); border: 1px solid #0b0e11; }
+.pce-handle--tl { left: -.35rem; top: -.35rem; }
+.pce-handle--tr { right: -.35rem; top: -.35rem; }
+.pce-handle--bl { left: -.35rem; bottom: -.35rem; }
+.pce-handle--br { right: -.35rem; bottom: -.35rem; }
+.pce-guide { position: absolute; background: rgba(var(--dv-accent-rgb), .85); box-shadow: 0 0 .5rem rgba(var(--dv-accent-rgb), .8); pointer-events: none; }
+.pce-guide--x { width: 1px; }
+.pce-guide--y { height: 1px; }
+
+.pce-panel { position: absolute; left: 2.6vw; top: 34vh; width: 17.5rem; padding: 1.9rem 1.15rem 1.1rem; }
+.pce-panel.is-right { left: auto; right: 2.6vw; }
+.pce-panel .dv-heading { font-size: 1.2rem; letter-spacing: .18em; margin-bottom: .2rem; }
+.pce-rows { display: grid; grid-template-columns: auto 1fr; gap: .5rem .9rem; margin: .9rem 0 0; font: 400 .95rem var(--dv-font); }
+.pce-rows dt { color: var(--dv-muted); letter-spacing: .14em; text-transform: uppercase; font-size: .78rem; align-self: center; }
+.pce-rows dd { margin: 0; color: var(--dv-ink-bright); text-align: right; }
+.pce-mini { position: relative; margin-top: 1rem; height: 7.4rem; border: 1px solid rgba(var(--dv-line-rgb), .4); background: rgba(0, 0, 0, .35); }
+.pce-pt { position: absolute; width: .5rem; height: .5rem; margin: -.25rem 0 0 -.25rem; transform: rotate(45deg); border: 1px solid rgba(var(--dv-accent-rgb), .8); background: #0b0e11; }
+.pce-pt.is-on { background: var(--dv-accent-bright); box-shadow: 0 0 .5rem rgba(var(--dv-accent-rgb), .9); }
+.pce-mini-card { position: absolute; border: 1px solid var(--dv-accent-bright); background: rgba(var(--dv-accent-rgb), .18); }
+.pce-mini-label { margin-top: .45rem; color: var(--dv-muted); font: 600 .66rem/1.3 var(--dv-font); letter-spacing: .2em; text-transform: uppercase; }
+.pce-prompts { position: absolute; left: 50%; bottom: 2.1rem; transform: translateX(-50%); padding: .7rem 1.4rem;
+  background: linear-gradient(180deg, rgba(10, 14, 18, .82), rgba(8, 11, 14, .86)); border: 1px solid rgba(var(--dv-line-rgb), .35); }
+.pce-prompts .dv-prompts { gap: 1.5rem; }
+.pce-prompts .dv-prompt { gap: .45rem; }
+.pce-prompts .dv-prompt > span:last-child { margin-left: .3rem; }
+:lang(zh-CN) .pce-ghost, :lang(ja) .pce-ghost, :lang(ko) .pce-ghost, :lang(zh-CN) .pce-rows dt, :lang(ja) .pce-rows dt, :lang(ko) .pce-rows dt,
+:lang(zh-CN) .pce-mini-label, :lang(ja) .pce-mini-label, :lang(ko) .pce-mini-label { letter-spacing: .06em; }

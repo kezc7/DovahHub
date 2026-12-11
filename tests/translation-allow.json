@@ -392,6 +392,11 @@
       ": a crop of the ",
       "nowhere known: no picture box, the text takes the row",
       "a picture box still shows"
+    ],
+    "web/companion-hud-edit.js": [
+      "Lydia",
+      "Serana",
+      "DovahHub.ini [CompanionHUD]"
     ]
   },
   "native": {

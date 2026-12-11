@@ -27,6 +27,8 @@
   <link rel="stylesheet" href="milestones.css">
   <link rel="stylesheet" href="dropdowns.css">
   <link rel="stylesheet" href="wheels.css">
+  <link rel="stylesheet" href="companion-hud.css">
+  <link rel="stylesheet" href="companion-hud-edit.css">
   <link rel="stylesheet" href="i18n.css">
   <script src="translations/en.js"></script>
   <script src="i18n.js"></script>
@@ -2238,7 +2240,7 @@
               <div class="hearth-setting-row dv-setting-row" id="setting-companion-hud-row" hidden>
                 <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_2c7828cc14f9">Show party card</span></b>
-                  <small><span data-i18n="s_979264b9385f">Show nearby followers’ portraits and vitals while playing.</span></small>
+                  <small><span data-i18n="s_60c5c0335a8b">Your party’s portraits and vitals while playing, wherever you put it.</span></small>
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="setting-companion-hud" role="checkbox" aria-checked="false" aria-label="Show party card" data-i18n-aria-label="s_2c7828cc14f9"></button>
               </div>
@@ -2420,6 +2422,10 @@
             </div>
           </section>
 
+          <!-- DHUB-221: the party card's own page (Settings › People › Party card) and its side panel, made by
+               companion-hud-edit.js; shown in place of the two beside them. -->
+          <section class="hearth-panel hearth-settings-panel" id="party-card-page" data-pad-rows hidden></section>
+          <aside class="hearth-panel hearth-detail-panel" id="party-card-side" hidden></aside>
           <aside class="hearth-panel hearth-detail-panel" id="settings-side-panel">
             <div class="hearth-detail-kicker"><span data-i18n="s_99297f237cff">Controller Guide</span></div>
             <div class="hearth-stats hearth-controller-guide" id="controller-guide"></div>
@@ -2471,6 +2477,8 @@
   <script src="alchemy.js"></script>
   <script src="crafting.js"></script>
   <script src="mods.js"></script>
+  <script src="companion-hud.js"></script>
+  <script src="companion-hud-edit.js"></script>
   <script>
     // Interface text by its English wording, and text native sends in English, in the page's language.
     const P = DovahHubI18n.phrase, N = DovahHubI18n.native;
@@ -10104,6 +10112,8 @@
         document.documentElement.classList.remove('is-station');
         if (activeRoute() === 'crafting') document.querySelector('.hearth-route-tab[data-route="inventory"]').click();
       }
+      // DHUB-221: the party card's key, held: Move and size, and DovahHub closes again after it.
+      if (screen === 'party-card') partyCard.openFromKey();
     };
 
     function containerVerb(one) {
@@ -10682,6 +10692,20 @@
       setTick(settingCompanionHud, on);
       window.dovahhubSetCompanionHud(JSON.stringify({ on: on }));
     });
+    // DHUB-221: the party card's settings page, its preview and Move and size (companion-hud-edit.js).
+    const partyCard = window.DovahHubPagePartyCard({
+      P: P,
+      keys: OPEN_KEYS,
+      openKey: function () { return latestSettings.openKey; },
+      gamepad: function () { const state = inputState(); return !!(state && state.device === 'gamepad' && latestSettings.controllerEnabled); },
+      controlLabel: controlLabel,
+      highlight: function (element) { moveHighlight(element); },
+      close: function (reason) { if (typeof window.dovahhubClose === 'function') window.dovahhubClose(reason); },
+      goSettings: function () {
+        const tab = document.querySelector('.hearth-route-tab[data-route="settings"]');
+        if (tab && !tab.classList.contains('is-active')) tab.click();
+      }
+    });
 
     const settingAutoPortraits = document.getElementById('setting-auto-portraits');
     function applyAutoPortraits(on) {
@@ -10996,6 +11020,7 @@
       if (typeof payload.version === 'string' && payload.version) DovahHubI18n.setText(document.getElementById('topbar-version'), 'DovahHub v' + payload.version);
       settingCompanionHudRow.hidden = payload.companionHudAvailable !== true || typeof window.dovahhubSetCompanionHud !== 'function';
       setTick(settingCompanionHud, payload.companionHud === true);
+      partyCard.settings(payload);
       applyAutoPortraits(payload.autoPortraits !== false);
       applyPeopleInventories(payload.peopleInventories === true);
       applyFeatures(payload.features);
@@ -11468,6 +11493,8 @@
     }
 
     function handleControllerAction(event) {
+      // DHUB-221: Move and size takes every button while it's open; on the party card's page B goes back to Settings.
+      if (partyCard.controller(event, pageEditing)) return true;
       // The container screen, with the game's own buttons.
       if (document.documentElement.classList.contains('is-container') && activeRoute() === 'container' && containerQtyOpen()) {
         // The picker owns every button until it closes.
