@@ -388,6 +388,34 @@ namespace DovahHub::CompanionHudModel
         return diff;
     }
 
+    // -------------------------------------------------------------------- faces --
+    // Each Full row has one square face slot. Today it shows a still: the portrait the player chose, else the
+    // automatic one, else the name's first letter (DovahHub's portraits/ folder, read as it is). DHUB-229 (the
+    // previews team) adds live faces as one more source for the same slot. The HUD tells that source which members
+    // want a face now, and how big the slot is drawn, so nothing renders a face nobody sees.
+    inline constexpr float kFaceRem = 2.75f;  // the slot's side, in the theme kit's rem
+
+    // The theme kit's rem in pixels (html.dv-scale: max(10px, min(.85vw, 1.675vh))).
+    inline float RemPixels(float a_screenWidth, float a_screenHeight)
+    {
+        return std::max(10.0f, std::min(0.0085f * a_screenWidth, 0.01675f * a_screenHeight));
+    }
+
+    // The face slot's side in pixels at a_scale percent.
+    inline int FacePixels(int a_scale, float a_screenWidth, float a_screenHeight)
+    {
+        return static_cast<int>(std::lround(kFaceRem * RemPixels(a_screenWidth, a_screenHeight) * static_cast<float>(a_scale) / 100.0f));
+    }
+
+    // Who wants a face drawn now: the rows on screen, when they're drawn Full (a_drawn is the size after Auto and the
+    // hard limit) with Portraits on and the HUD showing. Compact and Minimal rows, the "+N more" line, a hidden or
+    // switched-off HUD: none, so a live face costs nothing there.
+    inline std::vector<std::uint32_t> FacesWanted(const std::vector<std::uint32_t>& a_shown, Size a_drawn, bool a_portraits, bool a_showing)
+    {
+        if (!a_showing || !a_portraits || a_drawn != Size::Full) return {};
+        return a_shown;
+    }
+
     // ---------------------------------------------------------------- placement --
     // Nine anchors, and an offset from the anchor as a fraction of the screen, so the HUD stays in its corner at any
     // resolution or aspect.

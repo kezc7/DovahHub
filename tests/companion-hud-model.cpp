@@ -218,6 +218,27 @@ int main()
         CHECK(g.changed.empty() && g.reordered);
     }
 
+    // ---- faces: who wants one, and how big the slot is
+    {
+        const std::vector<std::uint32_t> shown{ 7, 3, 9 };
+        CHECK(FacesWanted(shown, Size::Full, true, true) == shown);
+        CHECK(FacesWanted(shown, Size::Compact, true, true).empty());
+        CHECK(FacesWanted(shown, Size::Minimal, true, true).empty());
+        CHECK(FacesWanted(shown, Size::Full, false, true).empty());   // Portraits off
+        CHECK(FacesWanted(shown, Size::Full, true, false).empty());   // hidden: a menu, a load, switched off
+        // Auto: four members are Full and want faces; a fifth makes every row Compact and none do
+        CHECK(FacesWanted(shown, ChooseSize(Size::Auto, 4), true, true).size() == 3);
+        CHECK(FacesWanted(shown, ChooseSize(Size::Auto, 5), true, true).empty());
+        // the slot: 2.75 of the kit's rem, which follows the screen
+        CHECK(Near(RemPixels(1920, 1080), 16.32f));
+        CHECK(FacePixels(100, 1920, 1080) == 45);
+        CHECK(FacePixels(160, 1920, 1080) == 72);
+        CHECK(FacePixels(100, 2560, 1440) == 60);
+        CHECK(FacePixels(100, 3440, 1440) == 66);  // 21:9: the height decides
+        CHECK(FacePixels(60, 1280, 720) == 18);
+        CHECK(Near(RemPixels(800, 600), 10.0f) && FacePixels(80, 800, 600) == 22);  // never below the kit's 10 px rem
+    }
+
     // ---- placement: the anchor and offset, on screen at any resolution or aspect
     {
         // the default is today's strip's place, 2.5% in and 12% down, so nobody's HUD moves after the update
