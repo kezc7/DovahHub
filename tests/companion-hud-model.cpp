@@ -1,10 +1,20 @@
 // DHUB-223 (DHUB-221's groundwork): the upgraded Companion HUD's rules that don't need the game (src/CompanionHudModel.h):
 // each member's state, the order, the size steps, the "+N more" fold and its danger rule, the rounding and the diff, the
 // placement maths, when the HUD shows, damage per second, and its [CompanionHUD] section of DovahHub.ini.
-#include "CompanionHudModel.h"
-
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <string>
+#include <vector>
+
+// DovahHub's own build includes <Windows.h>, whose min and max are macros: the model has to compile under them, as it
+// does in main.cpp, so this test has them too.
+#define min(a, b) (((a) < (b)) ? (a) : (b))
+#define max(a, b) (((a) > (b)) ? (a) : (b))
+#include "CompanionHudModel.h"
+#undef min
+#undef max
 
 // Always on, whatever the build defines: a failed check prints its line and exits 1.
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
@@ -216,6 +226,26 @@ int main()
         // a swap (the danger rule): reordered, with no row changed
         const auto g = Compare(a, { a[1], a[0] });
         CHECK(g.changed.empty() && g.reordered);
+    }
+
+    // ---- bearing: from where the camera looks, clockwise
+    {
+        // looking north (+Y) from the origin
+        CHECK(Near(Bearing(0, 1, 0, 0, 0, 500), 0.0f));       // ahead
+        CHECK(Near(Bearing(0, 1, 0, 0, 500, 0), 90.0f));      // east: to the right
+        CHECK(Near(Bearing(0, 1, 0, 0, -500, 0), -90.0f));    // west: to the left
+        CHECK(Near(std::fabs(Bearing(0, 1, 0, 0, 0, -500)), 180.0f));  // behind
+        // looking east: north is to the left
+        CHECK(Near(Bearing(1, 0, 0, 0, 0, 500), -90.0f));
+        // the camera not at the origin, looking north-east; the member due east of it
+        CHECK(Near(Bearing(0.7071f, 0.7071f, 1000, 2000, 1500, 2000), 45.0f));
+        // a forward vector of any length; nothing to go by gives 0
+        CHECK(Near(Bearing(0, 30, 0, 0, 400, 400), 45.0f));
+        CHECK(Near(Bearing(0, 0, 0, 0, 400, 400), 0.0f));
+        CHECK(Near(Bearing(0, 1, 10, 10, 10, 10), 0.0f));
+        // it feeds the arrow and the "behind you" rule
+        CHECK(ArrowDegrees(Bearing(0, 1, 0, 0, 500, 0)) == 90);
+        CHECK(ArrowDegrees(Bearing(0, 1, 0, 0, -500, 0)) == 270);
     }
 
     // ---- faces: who wants one, and how big the slot is

@@ -128,6 +128,19 @@ namespace DovahHub::CompanionHudModel
         return out;
     }
 
+    // Where a member is from where the camera looks, on the ground plane: degrees clockwise, 0 straight ahead, -90 to
+    // the left, 180 behind. The game's X is east and Y north; a_forward is the camera's look direction (its node's +Y),
+    // a_from the camera and a_to the member. Looking straight up or down, or standing on the camera: 0.
+    inline float Bearing(float a_forwardX, float a_forwardY, float a_fromX, float a_fromY, float a_toX, float a_toY)
+    {
+        constexpr float kDegrees = 57.29578f;
+        const float dx = a_toX - a_fromX;
+        const float dy = a_toY - a_fromY;
+        if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(a_forwardX) || !std::isfinite(a_forwardY)) return 0.0f;
+        if (std::fabs(a_forwardX) + std::fabs(a_forwardY) < 1e-4f || std::fabs(dx) + std::fabs(dy) < 1e-3f) return 0.0f;
+        return NormaliseBearing((std::atan2(dx, dy) - std::atan2(a_forwardX, a_forwardY)) * kDegrees);
+    }
+
     // Whether the arrow shows: past 15 m, or behind the camera (more than 90 degrees either way).
     inline bool ShowsDirection(const Sample& a_sample)
     {
@@ -258,7 +271,7 @@ namespace DovahHub::CompanionHudModel
     inline Folded Fold(const std::vector<FoldRow>& a_rows, int a_mostRows)
     {
         Folded out;
-        const auto cap = static_cast<std::size_t>(std::max(1, a_mostRows));
+        const auto cap = static_cast<std::size_t>((std::max)(1, a_mostRows));
         if (a_rows.size() <= cap) {
             for (const auto& row : a_rows) out.shown.push_back(row.id);
             return out;
@@ -398,7 +411,7 @@ namespace DovahHub::CompanionHudModel
     // The theme kit's rem in pixels (html.dv-scale: max(10px, min(.85vw, 1.675vh))).
     inline float RemPixels(float a_screenWidth, float a_screenHeight)
     {
-        return std::max(10.0f, std::min(0.0085f * a_screenWidth, 0.01675f * a_screenHeight));
+        return (std::max)(10.0f, (std::min)(0.0085f * a_screenWidth, 0.01675f * a_screenHeight));
     }
 
     // The face slot's side in pixels at a_scale percent.
@@ -460,8 +473,8 @@ namespace DovahHub::CompanionHudModel
         const float dirX = sx == 1.0f ? -1.0f : 1.0f;
         const float dirY = sy == 1.0f ? -1.0f : 1.0f;
         Rect r;
-        r.width = std::min(a_cardWidth, a_screenWidth);
-        r.height = std::min(a_cardHeight, a_screenHeight);
+        r.width = (std::min)(a_cardWidth, a_screenWidth);
+        r.height = (std::min)(a_cardHeight, a_screenHeight);
         r.left = sx * a_screenWidth - sx * r.width + dirX * a_place.x * a_screenWidth;
         r.top = sy * a_screenHeight - sy * r.height + dirY * a_place.y * a_screenHeight;
         r.left = std::clamp(r.left, 0.0f, a_screenWidth - r.width);
@@ -589,7 +602,7 @@ namespace DovahHub::CompanionHudModel
         {
             if (_samples.size() < 2) return 0;
             const double dealt = _samples.back().second - _samples.front().second;
-            return static_cast<int>(std::lround(std::max(0.0, dealt) / kSeconds));
+            return static_cast<int>(std::lround((std::max)(0.0, dealt) / kSeconds));
         }
         void Clear() { _samples.clear(); }
 
