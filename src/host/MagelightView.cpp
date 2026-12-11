@@ -590,7 +590,8 @@ namespace Host::View
         g_mod = mod;
         g_hostName = std::string("Magelight ") + (v4->hostVersion ? v4->hostVersion : "");
         api = new MagelightViewAPI();
-        logger::info("DovahHub: UI host is {} (GPU {})", g_hostName, v4->IsGpuAccelerated() ? "on" : "off");
+        // DHUB-224: not whether the GPU path is on: Magelight makes its renderer at the first in-game frame, after this.
+        logger::info("DovahHub: UI host is {} (GPU images are checked each time a page opens)", g_hostName);
         return api;
     }
 }
@@ -640,5 +641,77 @@ namespace DovahHub::MagelightShared
             return false;
         }
         return !Host::View::ListHoldsMode();
+    }
+}
+
+// DHUB-224, DHUB-225: GPU texture images (host/HostView.h)
+namespace Host::Textures
+{
+    namespace
+    {
+        std::atomic<int> g_lastAnswer{ -1 };
+    }
+
+    bool Available(const char* a_when)
+    {
+        Host::View::QueryMagelight();
+        const auto* api = Host::View::g_api;
+        int answer = 0;
+        const char* why = "the UI host is PrismaUI";
+        if (api && Host::View::g_dead.load()) {
+            why = "Magelight's overlay has stopped";
+        } else if (api && !api->IsGpuAccelerated()) {
+            why = "Magelight draws on its CPU path";
+        } else if (api && api->QueryCapability("textureImage") != 1) {
+            why = "Magelight has no texture images";
+        } else if (api) {
+            answer = 1;
+        }
+        if (g_lastAnswer.exchange(answer) != answer) {
+            if (answer) {
+                logger::info("DovahHub: GPU images are available ({}, Magelight {}): people are drawn into DovahHub's own textures", a_when ? a_when : "",
+                             api->hostVersion ? api->hostVersion : "?");
+            } else {
+                logger::info("DovahHub: GPU images are not available ({}: {}): people show through the page's hole", a_when ? a_when : "", why);
+            }
+        }
+        return answer == 1;
+    }
+
+    ImageId Register(const char* a_name, ID3D11ShaderResourceView* a_srv, std::uint32_t a_width, std::uint32_t a_height)
+    {
+        const auto* api = Host::View::g_api;
+        if (!api || !a_srv) {
+            return 0;
+        }
+        MAGELIGHT_API::ImageId image = 0;
+        const auto result = api->RegisterTextureImageEx(Host::View::g_mod, a_name, a_srv, a_width, a_height, &image);
+        if (result != MAGELIGHT_API::Result::Ok || !image) {
+            logger::warn("DovahHub: Magelight refused GPU image {} ({}): {}", a_name ? a_name : "", static_cast<int>(result),
+                         api->GetLastErrorMessage(Host::View::g_mod));
+            return 0;
+        }
+        return image;
+    }
+
+    void Update(ImageId a_image, ID3D11ShaderResourceView* a_srv)
+    {
+        if (const auto* api = Host::View::g_api; api && a_image && a_srv) {
+            api->UpdateTextureImage(a_image, a_srv);
+        }
+    }
+
+    void Invalidate(ImageId a_image)
+    {
+        if (const auto* api = Host::View::g_api; api && a_image) {
+            api->InvalidateImage(a_image);
+        }
+    }
+
+    std::string Url(ImageId a_image)
+    {
+        const auto* api = Host::View::g_api;
+        const char* url = api && a_image ? api->ImageUrl(a_image) : nullptr;
+        return url ? std::string(url) : std::string();
     }
 }

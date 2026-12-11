@@ -5,6 +5,9 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+
+struct ID3D11ShaderResourceView;
 
 namespace Host::View
 {
@@ -114,4 +117,19 @@ namespace Host::Input
         LeftStick = 17,
         RightStick = 18
     };
+}
+
+// DHUB-224, DHUB-225: GPU texture images, for DovahHub's own person views (docs/OWN-PREVIEWS-DESIGN.md). Only Magelight
+// on its GPU renderer has them, and Magelight makes its renderer at the first in-game frame, so Available() is asked
+// each time a page opens or a view starts, never once at start-up. Images are registered under DovahHub's Magelight mod.
+namespace Host::Textures
+{
+    using ImageId = std::uint32_t;  // 0 = none
+
+    // Logs a line when the answer differs from the last one asked (a_when names the moment, for the log).
+    bool Available(const char* a_when);
+    ImageId Register(const char* a_name, ID3D11ShaderResourceView* a_srv, std::uint32_t a_width, std::uint32_t a_height);
+    void Update(ImageId a_image, ID3D11ShaderResourceView* a_srv);
+    void Invalidate(ImageId a_image);
+    std::string Url(ImageId a_image);
 }
