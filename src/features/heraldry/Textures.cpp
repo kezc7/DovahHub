@@ -217,7 +217,19 @@ namespace dovah::Textures
                         slot.job.reset();
                     }
                 }
-                for (auto& [key, job] : jobs) Draw(key, job);
+                // DHUB-233: this thread is detached, so nothing thrown in a drawing (memory for a 1024 x 1024 image, say)
+                // may leave it: that would end the game. The texture is marked failed instead, as a bad drawing is.
+                for (auto& [key, job] : jobs) {
+                    try {
+                        Draw(key, job);
+                    } catch (const std::exception& e) {
+                        logger::error("textures: {} could not be drawn ({})", job.name, e.what());
+                        Failed(key, job.name);
+                    } catch (...) {
+                        logger::error("textures: {} could not be drawn", job.name);
+                        Failed(key, job.name);
+                    }
+                }
             }
         }
     }

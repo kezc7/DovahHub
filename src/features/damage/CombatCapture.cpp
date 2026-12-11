@@ -106,7 +106,13 @@ namespace dovah
         _recentTargets = {};
         _nextRecent = 0;
         _damageOverTime.Clear();
-        _lastHits = {};
+        {
+            // DHUB-233: the first weapon hits of a session are logged (kLastHitLogFirst), not the first after every
+            // loading screen, so the count outlives a reset
+            const auto weaponHits = _lastHits.weaponHits;
+            _lastHits = {};
+            _lastHits.weaponHits = weaponHits;
+        }
         _diagnostics = {};
         ++_generation;
     }

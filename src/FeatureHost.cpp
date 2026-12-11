@@ -382,14 +382,16 @@ namespace DovahHub::FeatureHost
 
     void OnDataLoaded()
     {
-        StartMenu();
-        StartHeraldry();
-        StartKeepsakes();
+        // DHUB-233: each feature starts inside its own boundary, so one that throws (a folder name the system code page
+        // can't spell, say) is logged and leaves the others starting as they would
+        DovahHub::Boundary::Run("starting Mod menus", []() { StartMenu(); });
+        DovahHub::Boundary::Run("starting Heraldry", []() { StartHeraldry(); });
+        DovahHub::Boundary::Run("starting Keepsakes", []() { StartKeepsakes(); });
         if (!g_running.damage) {
             logger::info("DovahHub: Damage is off this session: no hooks, no tab and no API; its saved fight history still loads and saves");
             return;
         }
-        dovah::feature::Start({ g_damageIni, g_running.damageNumbers });
+        DovahHub::Boundary::Run("starting Damage", []() { dovah::feature::Start({ g_damageIni, g_running.damageNumbers }); });
     }
 
     void StartHeraldry()
@@ -476,8 +478,9 @@ namespace DovahHub::FeatureHost
                 default: break;
                 }
             }
-            // DHUB-215: DovahHeraldry's chunk too
-            const auto heraldry = CosaveFile::ReadFile(path, kOldHeraldryId);
+            // DHUB-215: DovahHeraldry's chunk too. DHUB-233: unless the old DovahHeraldry.dll is still installed, as for
+            // Keepsakes above: it keeps that chunk itself then, and DovahHub writes no records of its own (Save)
+            const auto heraldry = Running().oldHeraldryDll ? CosaveFile::Result{} : CosaveFile::ReadFile(path, kOldHeraldryId);
             switch (heraldry.status) {
             case CosaveFile::Status::Found:
                 pending.heraldry = heraldry.chunks;
@@ -540,8 +543,11 @@ namespace DovahHub::FeatureHost
 
     void Save(SKSE::SerializationInterface* a_intfc)
     {
-        dovah::fights::SaveRecord(a_intfc);
-        dovah::Herald::OnSave(a_intfc);  // DHUB-215: on or off
+        // DHUB-233: not while the old DLL is installed. It keeps its own record in its own chunk then, and a copy here
+        // would be read first on a later load and hide whatever the old DLL recorded meanwhile (as Keepsakes, below).
+        const auto running = Running();
+        if (!running.oldDamageDll) dovah::fights::SaveRecord(a_intfc);
+        if (!running.oldHeraldryDll) dovah::Herald::OnSave(a_intfc);  // DHUB-215: on or off
         keepsakes::feature::Save(a_intfc);  // DHUB-217: while it runs, or when this save brought Keepsakes records
     }
 

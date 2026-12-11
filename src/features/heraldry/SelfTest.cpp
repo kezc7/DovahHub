@@ -36,7 +36,7 @@ namespace dovah::SelfTest
         constexpr RE::FormID     kTabard = 0x80D;     // DovahHeraldry.esp's heraldic tabard (DHR-23)
         constexpr std::string_view kTabardShape = "TabardCloth";
 
-        bool                        g_flag = false;    // DovahHeraldry.ini [Debug] bSelfTest
+        bool                        g_flag = false;    // DovahHub-Heraldry.ini [Debug] bSelfTest
         bool                        g_started = false;  // the flag's run happens once a session
         bool                        g_hubTest = false;  // DovahHub's Diagnostics can run it (0.98.0 and later)
 
@@ -229,7 +229,7 @@ namespace dovah::SelfTest
         {
             auto* shield = ShieldForm();
             if (!shield) return Skipped("DovahHeraldry.esp's shield isn't loaded");
-            if (Paused()) return Skipped("the game is paused (a menu is open), and the shield needs it running: start it from DovahHeraldry.ini to cover this");
+            if (Paused()) return Skipped("the game is paused (a menu is open), and the shield needs it running: start it from DovahHub-Heraldry.ini to cover this");
             auto* actor = TestActor();
             if (!s.actor) {
                 auto* data = RE::TESDataHandler::GetSingleton();
@@ -286,7 +286,7 @@ namespace dovah::SelfTest
             if (!tabard) return Skipped("DovahHeraldry.esp's tabard isn't loaded");
             auto* actor = TestActor();
             if (!actor) return Skipped("there is no test actor (the shield step placed none)");
-            if (Paused()) return Skipped("the game is paused (a menu is open), and the tabard needs it running: start it from DovahHeraldry.ini to cover this");
+            if (Paused()) return Skipped("the game is paused (a menu is open), and the tabard needs it running: start it from DovahHub-Heraldry.ini to cover this");
             if (!s.tabardAsked) {
                 actor->AddObjectToContainer(tabard, nullptr, 1, nullptr);
                 if (auto* equip = RE::ActorEquipManager::GetSingleton()) equip->EquipObject(actor, tabard, nullptr, 1, nullptr, false, true, false, true);
@@ -319,7 +319,7 @@ namespace dovah::SelfTest
             auto* player = RE::PlayerCharacter::GetSingleton();
             if (!s.dropped) {
                 if (!shield || !actor || actor->GetWornArmor(Slot::kShield) != shield) return Skipped("the test actor isn't wearing the shield");
-                if (Paused()) return Skipped("the game is paused (a menu is open), and a drop needs it running: start it from DovahHeraldry.ini to cover this");
+                if (Paused()) return Skipped("the game is paused (a menu is open), and a drop needs it running: start it from DovahHub-Heraldry.ini to cover this");
                 auto at = actor->GetPosition();
                 at.z += 80.0f;  // above the floor, so it has to fall
                 s.dropped = actor->RemoveItem(shield, 1, RE::ITEM_REMOVE_REASON::kDropping, nullptr, nullptr, &at);
@@ -588,7 +588,7 @@ namespace dovah::SelfTest
             sinks.line = [](const std::string& a_line) { logger::info("{}", a_line); };
             if (a_fromHub && g_hubTest) sinks.step = [](const std::string& a_json) { T::Hub()->ReportSelfTestStep(T::Module(), a_json.c_str()); };
             g_run = std::make_unique<Run>(std::move(steps), std::move(sinks));
-            logger::info("self-test: started ({}); it changes this save, then puts back what it can", a_fromHub ? "DovahHub's Diagnostics" : "DovahHeraldry.ini [Debug] bSelfTest=1");
+            logger::info("self-test: started ({}); it changes this save, then puts back what it can", a_fromHub ? "DovahHub's Diagnostics" : "DovahHub-Heraldry.ini [Debug] bSelfTest=1");
             Tick();
         }
 

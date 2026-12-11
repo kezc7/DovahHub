@@ -69,7 +69,7 @@
     function drawState(map) {
       const source = isSample() ? sampleParty() : party;
       const frame = Object.assign({ more: [], away: [], fight: false, idle: false }, source.frame);
-      const count = frame.order.length + (frame.more || []).length;
+      const count = frame.order.length;  // the rows drawn, as native counts them (DHUB-233): folded members don't count
       frame.size = map.Size !== 'auto' ? map.Size : count <= 4 ? 'full' : count <= 8 ? 'compact' : 'minimal';
       return { reset: true, rows: source.rows, frame: frame };
     }

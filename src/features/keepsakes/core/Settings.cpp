@@ -122,7 +122,7 @@ namespace keepsakes
                "bWarrantyEveryHorse=" + Bool(warrantyEveryHorse) + "\r\n"
                "\r\n[Debug]\r\n"
                "; 1: the self-test runs once, ten seconds after the first save loads, and changes that save: use one you can throw\r\n"
-               "; away. Chronicle's /keepsakes selftest starts it too. Its lines (SELFTEST ...) go to DovahHubKeepsakes.log.\r\n"
+               "; away. Chronicle's /keepsakes selftest starts it too. Its lines (SELFTEST ...) go to DovahHub.log.\r\n"
                "bSelfTest=" + Bool(selfTest) + "\r\n";
     }
 }

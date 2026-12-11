@@ -9809,7 +9809,10 @@
       const controlOptions = OPEN_CONTROLS.map(function (c) { return { value: c, label: controlLabel(c) }; });
       fillSelect(settingOpenModifier, controlOptions, s.openModifier);
       fillSelect(settingOpenButton, controlOptions, s.openButton);
-      fillSelect(settingOpenKey, OPEN_KEYS.map(function (k) { return { value: k.code, label: k.label }; }), s.openKey);
+      // DHUB-233: not the party card's own key, which would take the open key's presses (the card's list leaves out this one)
+      const partyCardKey = s.partyCard ? Number(s.partyCard.Key) : 0;
+      fillSelect(settingOpenKey, OPEN_KEYS.filter(function (k) { return k.code === s.openKey || !partyCardKey || k.code !== partyCardKey; })
+        .map(function (k) { return { value: k.code, label: k.label }; }), s.openKey);
 
       settingControllerEnabled.setAttribute('aria-checked', s.controllerEnabled ? 'true' : 'false');
       settingControllerEnabled.disabled = !s.controllerAvailable;

@@ -3,8 +3,8 @@
 #include "NativeText.h"
 using DovahHub::Ui;
 
-// The UI host is PrismaUI. The Meridian preview headers stay for now; their APIs are never
-// acquired, so those paths stay off.
+// The UI host is Magelight UI or PrismaUI (host/HostView.h). The Meridian preview headers stay; their APIs are
+// never acquired, so those paths stay off.
 #include "MeridianUIAPI/NifSceneDllLoader.h"
 #include "MeridianUIAPI/NifViewDllLoader.h"
 #include "MeridianUIAPI/RenderLayerDllLoader.h"

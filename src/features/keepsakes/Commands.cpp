@@ -75,7 +75,7 @@ namespace keepsakes::commands
                 Reply(letters::Report());
             } else if (verb == "selftest") {
                 std::string why;
-                if (selftest::Start("Chronicle's /keepsakes selftest", why, [](const std::string& a_done) { Reply(a_done + " (the steps are in DovahHubKeepsakes.log)"); }))
+                if (selftest::Start("Chronicle's /keepsakes selftest", why, [](const std::string& a_done) { Reply(a_done + " (the steps are in DovahHub.log)"); }))
                     Reply("Self-test started: it changes this save, so use one you can throw away. Close the console and wait for DONE.");
                 else Reply("Self-test not started: " + why + ".");
             } else {

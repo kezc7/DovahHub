@@ -327,11 +327,24 @@ namespace keepsakes::walls
             const auto path = it->path;  // DovahHub's picture of a person; DovahStable's of a horse (DKS-68)
             const auto generation = gamethread::SaveGeneration();
             std::thread([path, key, name = it->name, generation] {
-                std::ifstream             in(std::filesystem::path(path), std::ios::binary);
-                std::vector<std::uint8_t> bytes{ std::istreambuf_iterator<char>(in), {} };
-                const auto                photo = texture::DecodePicture(bytes);
-                const auto                ink = photo ? poster::InkFaceAt(*photo, frames::kInk) : texture::Image{};
-                gamethread::Run("portrait ordered", [key, name, ink, ok = photo.has_value(), generation] {
+                // DHUB-233: this thread is detached, so nothing thrown here may leave it (as DKS-39 in Posters.cpp): a
+                // picture that can't be read or inked is no order, and costs nothing
+                bool          ok = false;
+                texture::Image ink{};
+                try {
+                    std::ifstream             in(std::filesystem::path(path), std::ios::binary);
+                    std::vector<std::uint8_t> bytes{ std::istreambuf_iterator<char>(in), {} };
+                    const auto                photo = texture::DecodePicture(bytes);
+                    if (photo) {
+                        ink = poster::InkFaceAt(*photo, frames::kInk);
+                        ok = true;
+                    }
+                } catch (const std::exception& e) {
+                    logger::error("Frames: the picture for {}'s portrait could not be read ({})", name, e.what());
+                } catch (...) {
+                    logger::error("Frames: the picture for {}'s portrait could not be read", name);
+                }
+                gamethread::Run("portrait ordered", [key, name, ink, ok, generation] {
                     if (generation != gamethread::SaveGeneration()) {
                         logger::info("Frames: portrait order from an earlier save dropped");
                         return;

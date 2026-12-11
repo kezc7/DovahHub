@@ -253,7 +253,7 @@
                 }
                 bool badFeature = false;
                 if (DovahHub::Features::ReadKey(key, value, loaded.features, &badFeature)) {
-                    if (badFeature) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using true", key);
+                    if (badFeature) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using its default", key);  // DHUB-233: Keepsakes' is off
                 } else if (key == "ControllerEnabled") {
                     loaded.controllerEnabled = value == "true" || value == "1";
                 } else if (key == "ControllerOpenModifier") {
@@ -353,7 +353,7 @@
                     }
                 } else if (key == "WebDevices") {
                     loaded.webDevices = std::string(value).substr(0, 16384);
-                } else if (key == "GameRenderer") {
+                } else if (key == "GameRenderer") {  // DHUB-233: no longer written; the game draws every preview (below)
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.nativeItem3D = value == "true" || value == "1";
                     } else {
@@ -444,6 +444,14 @@
             } else if (modifier || button) {
                 logger::warn("DovahHub: DovahHub.ini controller open combination is invalid; using LB + A");
             }
+        }
+
+        // DHUB-233: the party card's key as the page would allow it: a letter, number or F key that isn't DovahHub's own
+        // open key. A hand-edited one that clashes would take the open key's presses; it's dropped instead.
+        if (const auto cardKey = loaded.companionHudLook.key;
+            cardKey != 0 && (!IsAllowedOpenScanCode(static_cast<std::uint32_t>(cardKey)) || static_cast<std::uint32_t>(cardKey) == loaded.openScanCode)) {
+            logger::warn("DovahHub: DovahHub.ini [CompanionHUD] Key={} is not a key the party card can use; it has no key", cardKey);
+            loaded.companionHudLook.key = 0;
         }
 
         g_settings = loaded;
@@ -583,8 +591,6 @@
              << "; keep counting, but don't show the numbers on Relationships\n"
              << "HideCounts=" << (g_settings.hideEncounterCounts ? "true" : "false") << '\n'
              << "[Preview]\n"
-             << "; draw item previews with the game's own inventory renderer (experimental)\n"
-             << "GameRenderer=" << (g_settings.nativeItem3D ? "true" : "false") << '\n'
              << "; 1: full-body and loaded-head previews copy the person's live 3D. 0: FaceGen heads and portraits only\n"
              << "LiveBodyPreviews=" << (g_settings.liveBodyPreviews ? "1" : "0") << '\n'
              << "; the light people previews are drawn in: daylight (neutral white, as hair and skin look in the world) or game\n"
@@ -800,8 +806,10 @@
         const auto key = ExtractJsonNumberField(a_payload, "openKey");
 
         DovahHub::GameThread::Defer([controllerEnabled, modifier, button, key]() {
+            // DHUB-233: never the party card's own key, whose presses come first
             const bool keyValid = key && std::isfinite(*key) && *key >= 0.0 && *key <= 255.0 &&
-                                  *key == std::floor(*key) && IsAllowedOpenScanCode(static_cast<std::uint32_t>(*key));
+                                  *key == std::floor(*key) && IsAllowedOpenScanCode(static_cast<std::uint32_t>(*key)) &&
+                                  static_cast<int>(*key) != g_settings.companionHudLook.key;
             if (!modifier || !button || !IsValidOpenChord(*modifier, *button) || !keyValid) {
                 logger::warn("DovahHub: settings save rejected because the controls were invalid");
                 RefreshSettings(g_view, "invalid");
@@ -1122,8 +1130,9 @@
                 const std::string text = value.is_string() ? value.get<std::string>() : value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                 if (!DovahHub::CompanionHudModel::ReadSetting(next, key, text, &bad)) bad.push_back(key);
             }
-            // the key: a letter, number or F key, and never DovahHub's own open key
-            if (next.key != 0 && (!IsAllowedOpenScanCode(static_cast<std::uint32_t>(next.key)) ||
+            // the key: a letter, number or F key, and never DovahHub's own open key. Checked only when this change sets it
+            // (DHUB-233), so a key that went bad some other way never blocks every other change.
+            if (json["changes"].contains("Key") && next.key != 0 && (!IsAllowedOpenScanCode(static_cast<std::uint32_t>(next.key)) ||
                                   static_cast<std::uint32_t>(next.key) == g_settings.openScanCode)) {
                 bad.push_back("Key");
             }
@@ -1190,7 +1199,10 @@
             const bool before = value;
             value = on;
             const bool saved = SaveSettings();
-            logger::info("{}", DovahHub::SettingsLog::Line(name == "damage" ? "Damage feature (next start)" : "Damage numbers (next start)", before, on, saved));
+            // DHUB-233: each switch under its own name
+            logger::info("{}", DovahHub::SettingsLog::Line(name == "damage" ? "Damage feature (next start)" : name == "menu" ? "Mod menus feature (next start)" :
+                                                           name == "heraldry" ? "Heraldry feature (next start)" : "Damage numbers (next start)",
+                                                           before, on, saved));
             RefreshSettings(g_view, saved ? "featureSaved" : "saveFailed");
         });
     }
