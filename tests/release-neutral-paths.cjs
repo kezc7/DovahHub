@@ -89,17 +89,17 @@ try {
     // DHUB-214: a type record's hash in 0.99.37's PDB, "g:/3P" then 0xA1
     Buffer.from([0x84, 0x67, 0x3a, 0x2f, 0x33, 0x50, 0xa1, 0x16]),
   ]);
-  const ok = make('clean.zip', [['SKSE/Plugins/DovahHub.dll', ascii('\\src\\DovahHub\\src\\Hub.cpp')], ['SKSE/Plugins/DovahHub.pdb', clean], ['DovahHub.esp', ascii('K:\\Development\\not scanned')]]);
+  const ok = make('clean.zip', [['SKSE/Plugins/DovahHub.dll', ascii('\\src\\DovahHub\\src\\Hub.cpp')], ['SKSE/Plugins/DovahHub.pdb', clean], ['DovahHub.esp', ascii('E:\\Mods\\not scanned')]]);
   let result = scanZip(ok);
   assert.equal(result.status, 0, 'the toolchain, Microsoft\'s build folders, the build drive\'s layout and binary noise pass: ' + result.stdout);
   assert(result.stdout.includes('(PASS)'), 'and it says so');
   for (const [what, bytes, entry] of [
-    ['the repository\'s real folder', ascii('K:\\Development\\DovahHub\\src\\main.cpp'), 'SKSE/Plugins/DovahHub.dll'],
-    ['xmake\'s real package folder, as UTF-16', wide('K:\\xmake-global\\DovahHub\\packages\\s\\spdlog\\x.h'), 'SKSE/Plugins/DovahHub.pdb'],
+    ['the repository\'s real folder', ascii('E:\\Mods\\DovahHub\\src\\main.cpp'), 'SKSE/Plugins/DovahHub.dll'],
+    ['xmake\'s real package folder, as UTF-16', wide('E:\\xmake-global\\DovahHub\\packages\\s\\spdlog\\x.h'), 'SKSE/Plugins/DovahHub.pdb'],
     ['another mod\'s layout', ascii('W:\\src\\Keepsakes\\build\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
     ['a drive root outside the layout', ascii('V:\\build\\.objs\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
     ['a package object built outside the layout', ascii('V:\\cache\\2611\\s\\spdlog\\v1.16.0\\source\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
-    ['a real folder after a command-line option', ascii(' /PATHMAP:K:\\Development\\DovahHub=\\src\\DovahHub'), 'SKSE/Plugins/DovahHub.pdb'],
+    ['a real folder after a command-line option', ascii(' /PATHMAP:E:\\Mods\\DovahHub=\\src\\DovahHub'), 'SKSE/Plugins/DovahHub.pdb'],
     ['a user folder', ascii('C:\\Users\\someone\\AppData\\Local\\x.obj'), 'SKSE/Plugins/DovahHub.pdb'],
   ]) {
     result = scanZip(make('hit.zip', [[entry, Buffer.concat([clean, bytes])]]));

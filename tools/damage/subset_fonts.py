@@ -13,8 +13,8 @@ DovahHub tab and settings (Data/PrismaUI/views/DovahHub/modules/damage/fonts):
 
 Sources, under the SIL Open Font License 1.1 with no Reserved Font Name; each subset is renamed, as
 the licence asks of modified versions, and the OFL text sits beside it:
-  Noto Sans CJK 2.004 Regular (OTF), https://github.com/notofonts/noto-cjk, from DOVAH_CJK_FONTS or
-  K:\Development\_fonts\NotoSansCJK-2.004
+  Noto Sans CJK 2.004 Regular (OTF), https://github.com/notofonts/noto-cjk, from DOVAH_CJK_FONTS (the folder
+  that holds them; they stay out of git)
   Barlow Condensed SemiBold, https://github.com/jpt/barlow, from DOVAH_LATIN_FONT or the suite theme kit's
   copy in this repository (Data/PrismaUI/views/DovahHub/modules/damage/theme/fonts)
 The sources' SHA-256 are checked below. Writes fonts/manifest.json with each subset's characters
@@ -39,7 +39,7 @@ LOCALES = ROOT / 'locales'
 OVERLAY = ROOT / 'scaleform' / 'fonts'
 SWFML = ROOT / 'scaleform' / 'movie' / 'DovahDamage.swfml'
 PAGE = REPO / 'web' / 'modules' / 'damage' / 'fonts'
-CJK_SOURCES = Path(os.environ.get('DOVAH_CJK_FONTS', r'K:\Development\_fonts\NotoSansCJK-2.004'))
+CJK_SOURCES = Path(os.environ.get('DOVAH_CJK_FONTS', 'NotoSansCJK-2.004'))  # the sources' folder: set DOVAH_CJK_FONTS
 LATIN_SOURCE = Path(os.environ.get('DOVAH_LATIN_FONT', str(REPO / 'web' / 'theme' / 'fonts' / 'BarlowCondensed-SemiBold.ttf')))
 
 SOURCES = {
