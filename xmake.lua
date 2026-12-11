@@ -431,7 +431,7 @@ local native_tests = {
     { 'post-load-game', {}, {}, 'post-load-game-source.cjs' },
     { 'runtime-gate' },
     { 'people-roles' },
-    { 'party-card-model' },  -- DHUB-223: the party card's rules (src/features/party/core/PartyModel.h)
+    { 'companion-hud-model' },  -- DHUB-223: the upgraded Companion HUD's rules (src/CompanionHudModel.h)
     { 'person-place' },
     { 'pump-hook-site' },
     { 'preview-lifetime' },

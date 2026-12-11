@@ -1,9 +1,10 @@
 #pragma once
-// DHUB-221 / DHUB-223: the party card's rules that don't need the game, so tests can hold them (tests/party-card-model.cpp).
-// The design is docs/PARTY-CARD-DESIGN.md. The game's side reads actors on the game thread and fills Sample; everything
-// from there to what the page is sent lives here: each member's state, the order, the size, the "+N more" fold with the
-// danger rule, the rounding and the diff, the placement maths, when the card shows, damage per second, and the
-// settings file. No game types and no CommonLib.
+// DHUB-221 / DHUB-223: the upgraded Companion HUD's rules that don't need the game, so tests can hold them
+// (tests/companion-hud-model.cpp). The Companion HUD is DHUB-201's strip (hub/CompanionHud.inc, web/companion-hud.html);
+// the player calls it the party card. The game's side reads actors on the game thread and fills Sample; everything from
+// there to what the page is sent lives here: each member's state, the order, the size, the "+N more" fold with the
+// danger rule, the rounding and the diff, the placement maths, when the HUD shows, damage per second, and its section
+// of DovahHub.ini. No game types and no CommonLib.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -18,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace DovahHub::PartyCard
+namespace DovahHub::CompanionHudModel
 {
     // ------------------------------------------------------------------ numbers --
     inline constexpr float kUnitsPerMetre = 70.0f;        // the game's units: about 1.43 cm each
@@ -388,7 +389,7 @@ namespace DovahHub::PartyCard
     }
 
     // ---------------------------------------------------------------- placement --
-    // Nine anchors, and an offset from the anchor as a fraction of the screen, so a card stays in its corner at any
+    // Nine anchors, and an offset from the anchor as a fraction of the screen, so the HUD stays in its corner at any
     // resolution or aspect.
     enum class Anchor : std::uint8_t
     {
@@ -422,7 +423,7 @@ namespace DovahHub::PartyCard
         return { (i % 3) * 0.5f, (i / 3) * 0.5f };
     }
 
-    // Where the card sits on a screen, its size already scaled: kept wholly on screen whatever the saved offset says.
+    // Where the HUD sits on a screen, its size already scaled: kept wholly on screen whatever the saved offset says.
     inline Rect Place(const Placement& a_place, float a_cardWidth, float a_cardHeight, float a_screenWidth, float a_screenHeight)
     {
         const auto [sx, sy] = AnchorShare(a_place.anchor);
@@ -439,7 +440,7 @@ namespace DovahHub::PartyCard
         return r;
     }
 
-    // The placement edit mode saves for a card the player left at a_rect: the anchor nearest the card's centre (by
+    // The placement edit mode saves for the HUD the player left at a_rect: the anchor nearest the HUD's centre (by
     // thirds of the screen), and the offset from it.
     inline Placement FromRect(const Rect& a_rect, float a_screenWidth, float a_screenHeight, int a_scale)
     {
@@ -494,10 +495,10 @@ namespace DovahHub::PartyCard
         }
     }
 
-    inline constexpr double kCombatShowDelay = 1.0;   // a fight shows the card a second in
+    inline constexpr double kCombatShowDelay = 1.0;   // a fight shows the HUD a second in
     inline constexpr double kCombatLinger = 5.0;      // and keeps it 5 seconds after
 
-    // Whether the card is wanted on screen now, by the Show setting, from the party's fight and hurt state. It keeps its
+    // Whether the HUD is wanted on screen now, by the Show setting, from the party's fight and hurt state. It keeps its
     // own times; a_now is seconds on any steady clock. The hide rules (menus, loading, DovahHub open) are the game's
     // side's and come on top.
     class Visibility
@@ -508,7 +509,7 @@ namespace DovahHub::PartyCard
             if (a_anyInCombat) {
                 if (!_combatSince) _combatSince = a_now;
                 _combatEnded.reset();
-                // a fight shows the card once it has lasted a second; a moment's break in it doesn't start that over
+                // a fight shows the HUD once it has lasted a second; a moment's break in it doesn't start that over
                 if (a_now - *_combatSince >= kCombatShowDelay) _fight = true;
             } else {
                 if (_combatSince) _combatEnded = a_now;
@@ -525,7 +526,7 @@ namespace DovahHub::PartyCard
             default: return true;
             }
         }
-        // A load, a new game, the card turned off: no fight carries over.
+        // A load, a new game, the HUD turned off: no fight carries over.
         void Reset()
         {
             _combatSince.reset();
@@ -568,7 +569,9 @@ namespace DovahHub::PartyCard
     };
 
     // ----------------------------------------------------------------- settings --
-    // DovahHub-PartyCard.ini, beside DovahHub.ini. Global, not per save.
+    // The [CompanionHUD] section of DovahHub.ini. Global, not per save. Its on/off switch stays where DHUB-201 put it,
+    // [People] CompanionHUD, which Settings.inc reads and writes; this section is only how it looks and what it shows.
+    inline constexpr std::string_view kSection = "CompanionHUD";
     struct Settings
     {
         Placement place;
@@ -621,12 +624,12 @@ namespace DovahHub::PartyCard
 
     inline std::string_view AnchorKey(Anchor a_anchor) { return Detail::kAnchors[static_cast<int>(a_anchor)]; }
 
-    // The settings file's text into Settings: a key that's missing or wrong keeps its default, and is named in a_bad.
-    inline Settings ReadSettings(std::string_view a_text, std::vector<std::string>* a_bad = nullptr)
+    // One key of the section into a_settings. Returns false for a key the section doesn't have, so DovahHub.ini's
+    // reader can say so; a known key with a wrong value keeps its default and is named in a_bad.
+    inline bool ReadSetting(Settings& s, std::string_view key, std::string_view value, std::vector<std::string>* a_bad = nullptr)
     {
         using namespace Detail;
-        Settings s;
-        const auto bad = [&](std::string_view key) { if (a_bad) a_bad->emplace_back(key); };
+        const auto bad = [&](std::string_view k) { if (a_bad) a_bad->emplace_back(k); };
         const auto flag = [&](std::string_view key, std::string_view value, bool& out) {
             if (const auto v = Bool(value)) out = *v; else bad(key);
         };
@@ -636,15 +639,7 @@ namespace DovahHub::PartyCard
         const auto fraction = [&](std::string_view key, std::string_view value, float& out) {
             if (const auto v = Number(value); v && *v >= 0.0 && *v <= 1.0) out = static_cast<float>(*v); else bad(key);
         };
-        while (!a_text.empty()) {
-            const auto end = a_text.find('\n');
-            auto line = Trim(a_text.substr(0, end));
-            a_text = end == std::string_view::npos ? std::string_view{} : a_text.substr(end + 1);
-            if (line.empty() || line.front() == ';' || line.front() == '#' || line.front() == '[') continue;
-            const auto eq = line.find('=');
-            if (eq == std::string_view::npos) continue;
-            const auto key = Trim(line.substr(0, eq));
-            const auto value = Trim(line.substr(eq + 1));
+        {
             if (key == "Anchor") {
                 const auto* found = std::find(std::begin(kAnchors), std::end(kAnchors), value);
                 if (found != std::end(kAnchors)) s.place.anchor = static_cast<Anchor>(found - std::begin(kAnchors)); else bad(key);
@@ -679,6 +674,31 @@ namespace DovahHub::PartyCard
             else if (key == "LowHealthPercent") whole(key, value, s.lowPercent, 10, 50);
             else if (key == "Direction") flag(key, value, s.direction);
             else if (key == "DamageLine") flag(key, value, s.damageLine);
+            else return false;
+        }
+        return true;
+    }
+
+    // DovahHub.ini's text into Settings: only the lines under [CompanionHUD] count, so a key of the same name in
+    // another section (DovahHub.ini's reader matches keys by name alone) never moves the HUD.
+    inline Settings ReadSettings(std::string_view a_text, std::vector<std::string>* a_bad = nullptr)
+    {
+        using namespace Detail;
+        Settings s;
+        bool inSection = false;
+        while (!a_text.empty()) {
+            const auto end = a_text.find('\n');
+            auto line = Trim(a_text.substr(0, end));
+            a_text = end == std::string_view::npos ? std::string_view{} : a_text.substr(end + 1);
+            if (line.empty() || line.front() == ';' || line.front() == '#') continue;
+            if (line.front() == '[') {
+                const auto close = line.find(']');
+                inSection = close != std::string_view::npos && Trim(line.substr(1, close - 1)) == kSection;
+                continue;
+            }
+            const auto eq = line.find('=');
+            if (!inSection || eq == std::string_view::npos) continue;
+            ReadSetting(s, Trim(line.substr(0, eq)), Trim(line.substr(eq + 1)), a_bad);
         }
         return s;
     }
@@ -691,9 +711,10 @@ namespace DovahHub::PartyCard
             std::snprintf(text, sizeof(text), "%.4f", static_cast<double>(v));
             return std::string(text);
         };
-        std::string out = "[PartyCard]\n";
-        out += "; Where the card sits: an anchor (topLeft, top, topRight, left, centre, right, bottomLeft, bottom, bottomRight),\n";
-        out += "; and how far in from it, as a fraction of the screen. Settings > Party card > Move and size sets these.\n";
+        std::string out = "[" + std::string(kSection) + "]\n";
+        out += "; Where the Companion HUD sits: an anchor (topLeft, top, topRight, left, centre, right, bottomLeft, bottom,\n";
+        out += "; bottomRight), and how far in from it, as a fraction of the screen. Settings > People > Companion HUD >\n";
+        out += "; Move and size sets these. Its on/off switch is CompanionHUD under [People].\n";
         out += "Anchor=" + std::string(AnchorKey(a_settings.place.anchor)) + '\n';
         out += "OffsetX=" + f(a_settings.place.x) + '\n';
         out += "OffsetY=" + f(a_settings.place.y) + '\n';
@@ -723,23 +744,5 @@ namespace DovahHub::PartyCard
         out += std::string("Direction=") + b(a_settings.direction) + '\n';
         out += std::string("DamageLine=") + b(a_settings.damageLine) + '\n';
         return out;
-    }
-
-    // DovahHub.ini before the party card: its CompanionHUD key, if it has one, decides the card's switch at the first
-    // start after the update. nullopt when there's no such key (a new install: the card's default).
-    inline std::optional<bool> CompanionHudSwitch(std::string_view a_dovahHubIni)
-    {
-        using namespace Detail;
-        std::optional<bool> found;
-        while (!a_dovahHubIni.empty()) {
-            const auto end = a_dovahHubIni.find('\n');
-            auto line = Trim(a_dovahHubIni.substr(0, end));
-            a_dovahHubIni = end == std::string_view::npos ? std::string_view{} : a_dovahHubIni.substr(end + 1);
-            if (line.empty() || line.front() == ';' || line.front() == '#' || line.front() == '[') continue;
-            const auto eq = line.find('=');
-            if (eq == std::string_view::npos || Trim(line.substr(0, eq)) != "CompanionHUD") continue;
-            if (const auto v = Bool(Trim(line.substr(eq + 1)))) found = *v;
-        }
-        return found;
     }
 }

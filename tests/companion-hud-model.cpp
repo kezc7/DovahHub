@@ -1,7 +1,7 @@
-// DHUB-223 (DHUB-221's groundwork): the party card's rules that don't need the game (src/features/party/core/PartyModel.h):
+// DHUB-223 (DHUB-221's groundwork): the upgraded Companion HUD's rules that don't need the game (src/CompanionHudModel.h):
 // each member's state, the order, the size steps, the "+N more" fold and its danger rule, the rounding and the diff, the
-// placement maths, when the card shows, damage per second, and the settings file with the Companion HUD's migration.
-#include "features/party/core/PartyModel.h"
+// placement maths, when the HUD shows, damage per second, and its [CompanionHUD] section of DovahHub.ini.
+#include "CompanionHudModel.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -9,7 +9,7 @@
 // Always on, whatever the build defines: a failed check prints its line and exits 1.
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAILED line " << __LINE__ << ": " #x << std::endl; std::exit(1); } } while (0)
 
-using namespace DovahHub::PartyCard;
+using namespace DovahHub::CompanionHudModel;
 
 namespace
 {
@@ -234,7 +234,7 @@ int main()
         const Placement bottom{ Anchor::Bottom, 0.0f, 0.105f, 100 };
         r = Place(bottom, 800, 200, 1920, 1080);
         CHECK(Near(r.left, 560.0f) && Near(r.top + r.height, 1080 - 113.4f));
-        // an offset that would push it off screen is held on screen; a card bigger than the screen fits it
+        // an offset that would push it off screen is held on screen; a HUD bigger than the screen fits it
         r = Place({ Anchor::TopLeft, 0.98f, 0.98f, 100 }, 320, 240, 1920, 1080);
         CHECK(r.left + r.width <= 1920.0f && r.top + r.height <= 1080.0f && r.left >= 0 && r.top >= 0);
         r = Place(topLeft, 4000, 3000, 1920, 1080);
@@ -251,7 +251,7 @@ int main()
             const auto again = Place(saved, 330, 260, 1920, 1080);
             CHECK(Near(again.left, placed.left) && Near(again.top, placed.top));
         }
-        // the anchor follows the card's centre, by thirds
+        // the anchor follows the HUD's centre, by thirds
         CHECK(FromRect({ 1500, 80, 300, 200 }, 1920, 1080, 100).anchor == Anchor::TopRight);
         CHECK(FromRect({ 810, 860, 300, 150 }, 1920, 1080, 100).anchor == Anchor::Bottom);
         CHECK(FromRect({ 40, 400, 300, 200 }, 1920, 1080, 100).anchor == Anchor::Left);
@@ -351,22 +351,33 @@ int main()
         CHECK(ReadSettings(crlf) == s);
 
         bad.clear();
-        const auto broken = ReadSettings("[PartyCard]\nScale=400\nOpacity=abc\nShow=sometimes\nMostRows=2\nAnchor=middle\nOffsetX=1.5\nSummons=yes\nLowHealthPercent=5\n", &bad);
+        const auto broken = ReadSettings("[CompanionHUD]\nScale=400\nOpacity=abc\nShow=sometimes\nMostRows=2\nAnchor=middle\nOffsetX=1.5\nSummons=yes\nLowHealthPercent=5\n", &bad);
         CHECK(broken == defaults);
         CHECK(bad.size() == 8);
         // keys it doesn't know are left alone
         bad.clear();
-        CHECK(ReadSettings("Frobnicate=1\n; a comment\n# another\n", &bad) == defaults && bad.empty());
+        CHECK(ReadSettings("[CompanionHUD]\nFrobnicate=1\n; a comment\n# another\n", &bad) == defaults && bad.empty());
+        Settings one;
+        CHECK(!ReadSetting(one, "Frobnicate", "1") && one == defaults);
+        CHECK(ReadSetting(one, "Scale", "120") && one.place.scale == 120);
+
+        // Only [CompanionHUD] counts: the same names elsewhere in DovahHub.ini, or before any section, change nothing,
+        // and the section can sit anywhere in the file, between others.
+        const std::string ini =
+            "Scale=150\n"
+            "[People]\nCompanionHUD=true\nAutoPortraits=true\nShow=combat\n"
+            "[ CompanionHUD ]\r\nScale=80\r\nShow=hurt\r\n"
+            "[Web]\nOpacity=40\nWebPort=8770\n";
+        bad.clear();
+        const auto mixed = ReadSettings(ini, &bad);
+        CHECK(bad.empty());
+        CHECK(mixed.place.scale == 80 && mixed.show == Show::WhenHurt && mixed.opacity == defaults.opacity);
+        CHECK(ReadSettings("[People]\nScale=150\n") == defaults);
+        // DovahHub.ini with the section written into it reads back to the same settings
+        CHECK(ReadSettings("[People]\nCompanionHUD=true\n" + WriteSettings(s) + "[Web]\nWebPort=8770\n") == s);
+        CHECK(WriteSettings(s).starts_with("[CompanionHUD]\n"));
     }
 
-    // ---- the Companion HUD's switch, for the first start after the update
-    CHECK(!CompanionHudSwitch("").has_value());
-    CHECK(!CompanionHudSwitch("[General]\nTheme=skyrim\n").has_value());
-    CHECK(CompanionHudSwitch("[General]\r\nCompanionHUD=true\r\n") == true);
-    CHECK(CompanionHudSwitch("CompanionHUD = false\n") == false);
-    CHECK(CompanionHudSwitch("; CompanionHUD=true\n").has_value() == false);
-    CHECK(!CompanionHudSwitch("CompanionHUD=maybe\n").has_value());
-
-    std::cout << "party-card-model: all checks passed" << std::endl;
+    std::cout << "companion-hud-model: all checks passed" << std::endl;
     return 0;
 }
