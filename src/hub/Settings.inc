@@ -33,6 +33,9 @@
         // Make portraits of people met since last time when People opens. On by default.
         bool autoPortraits = true;
         bool companionHud = false;
+        // DHUB-221: how the Companion HUD looks and what it shows, the [CompanionHUD] section (CompanionHudModel.h).
+        // Its switch stays companionHud above, [People] CompanionHUD.
+        DovahHub::CompanionHudModel::Settings companionHudLook;
         bool peopleInventories = false;  // DHUB-125: [People] ShowInventories
         bool nativeItem3D = false;  // experimental
         // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
@@ -222,9 +225,15 @@
             std::optional<InputControl> modifier;
             std::optional<InputControl> button;
             std::string line;
+            // DHUB-221: every other key is matched by name wherever it sits, but [CompanionHUD]'s are read by section
+            // (Scale, Show, Size...), so the same name elsewhere never moves the HUD and its keys never reach the rest.
+            bool inCompanionHudLook = false;
             while (std::getline(file, line)) {
                 const auto text = TrimSetting(line);
                 if (text.empty() || text.front() == ';' || text.front() == '#' || text.front() == '[') {
+                    if (!text.empty() && text.front() == '[') {
+                        inCompanionHudLook = TrimSetting(text.substr(1, text.find(']') - 1)) == DovahHub::CompanionHudModel::kSection;
+                    }
                     continue;
                 }
                 const auto equals = text.find('=');
@@ -233,6 +242,15 @@
                 }
                 const auto key = TrimSetting(text.substr(0, equals));
                 const auto value = TrimSetting(text.substr(equals + 1));
+                if (inCompanionHudLook) {
+                    std::vector<std::string> bad;
+                    if (!DovahHub::CompanionHudModel::ReadSetting(loaded.companionHudLook, key, value, &bad)) {
+                        logger::warn("DovahHub: DovahHub.ini [CompanionHUD] has no key {}; skipped", key);
+                    } else if (!bad.empty()) {
+                        logger::warn("DovahHub: DovahHub.ini [CompanionHUD] {}={} is out of range; using its default", key, value);
+                    }
+                    continue;
+                }
                 bool badFeature = false;
                 if (DovahHub::Features::ReadKey(key, value, loaded.features, &badFeature)) {
                     if (badFeature) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using true", key);
@@ -557,6 +575,7 @@
              << "AutoPortraits=" << (g_settings.autoPortraits ? "true" : "false") << '\n'
              << "; show people's own inventories on People and in Find Item (look only)\n"
              << "ShowInventories=" << (g_settings.peopleInventories ? "true" : "false") << '\n'
+             << DovahHub::CompanionHudModel::WriteSettings(g_settings.companionHudLook)
              << "[OStim]\n"
              << "; count OStim Standalone scenes with each person, for Relationships\n"
              << "CountEncounters=" << (g_settings.ostimEncounters ? "true" : "false") << '\n'

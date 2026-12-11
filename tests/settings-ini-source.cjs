@@ -32,4 +32,13 @@ const sections = [...save.matchAll(/<< "\[([A-Za-z]+)\]/g)].map(m => m[1]);
 // LoadSettings skips the [Section] lines and reads each key wherever it is, so no key may be written twice.
 assert(load.includes("text.front() == '['"), 'section lines are skipped at load');
 assert.equal(new Set(written).size, written.length, 'every key written once: ' + written.filter((k, i) => written.indexOf(k) !== i).join(', '));
-console.log('PASS settings ini: ' + written.length + ' keys in ' + sections.length + ' sections, each written by SaveSettings and read back by LoadSettings');
+// DHUB-221: the one section read by section, [CompanionHUD]. Its keys are written and read by CompanionHudModel.h (its
+// round trip is tests/companion-hud-model.cpp), and its lines go to that reader and nowhere else.
+assert(save.includes('<< DovahHub::CompanionHudModel::WriteSettings(g_settings.companionHudLook)'), '[CompanionHUD] is written by the model');
+assert(/inCompanionHudLook = TrimSetting\(text\.substr\(1, text\.find\(']'\) - 1\)\) == DovahHub::CompanionHudModel::kSection;/.test(load), 'a section line says whether [CompanionHUD] starts');
+assert(/if \(inCompanionHudLook\) \{[^]*?CompanionHudModel::ReadSetting\(loaded\.companionHudLook, key, value, &bad\)[^]*?continue;\s*\}\s*bool badFeature/.test(load), 'its lines go to the model, before any other key is matched');
+const model = fs.readFileSync('src/CompanionHudModel.h', 'utf8');
+const modelKeys = [...model.matchAll(/key == "([A-Za-z]+)"/g)].map(m => m[1]);
+assert(modelKeys.length >= 20, 'the model reads its keys (' + modelKeys.length + ')');
+for (const key of modelKeys) assert(model.includes('"' + key + '="'), key + ' is read and written by the model');
+console.log('PASS settings ini: ' + written.length + ' keys in ' + sections.length + ' sections, each written by SaveSettings and read back by LoadSettings; [CompanionHUD]\'s ' + modelKeys.length + ' by section, through CompanionHudModel.h');

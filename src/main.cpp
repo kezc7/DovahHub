@@ -35,6 +35,7 @@ using DovahHub::Ui;
 #include "PersonPlace.h"
 #include "PageLoads.h"
 #include "PeopleRoles.h"
+#include "CompanionHudModel.h"
 #include "SettingsLog.h"
 #include "api/DFC_API.h"
 #include "LoadoutState.h"

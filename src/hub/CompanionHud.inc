@@ -83,12 +83,35 @@
             });
         }
 
-        int Percent(RE::Actor* a_actor, RE::ActorValue a_value)
+        // DHUB-221: one actor as the model's Sample (CompanionHudModel.h), read on the game thread. The strip sends its
+        // three vitals from it today, rounded by the model's Percent, which is the arithmetic it always used; the rest
+        // (level, fight, bleedout, distance, where from the camera) is read for the upgrade.
+        DovahHub::CompanionHudModel::Sample ReadSample(RE::Actor* a_actor, RE::PlayerCharacter* a_player)
         {
-            const float current = a_actor->GetActorValue(a_value);
-            const float maximum = a_actor->GetActorValueMax(a_value);
-            if (!std::isfinite(current) || !std::isfinite(maximum) || maximum <= 0.0f) return 0;
-            return static_cast<int>(std::lround(100.0f * std::clamp(current / maximum, 0.0f, 1.0f)));
+            DovahHub::CompanionHudModel::Sample sample;
+            sample.id = a_actor->GetFormID();
+            if (const char* name = PersonName(a_actor)) sample.name = name;
+            sample.level = a_actor->GetLevel();
+            sample.health = a_actor->GetActorValue(RE::ActorValue::kHealth);
+            sample.healthMax = a_actor->GetActorValueMax(RE::ActorValue::kHealth);
+            sample.magicka = a_actor->GetActorValue(RE::ActorValue::kMagicka);
+            sample.magickaMax = a_actor->GetActorValueMax(RE::ActorValue::kMagicka);
+            sample.stamina = a_actor->GetActorValue(RE::ActorValue::kStamina);
+            sample.staminaMax = a_actor->GetActorValueMax(RE::ActorValue::kStamina);
+            sample.loaded = a_actor->Is3DLoaded();
+            sample.dead = a_actor->IsDead();
+            const auto* state = a_actor->AsActorState();
+            sample.bleedout = state && state->IsBleedingOut();
+            sample.inCombat = a_actor->IsInCombat();
+            const auto at = a_actor->GetPosition();
+            sample.distance = a_player->GetPosition().GetDistance(at);
+            // the camera looks along its node's +Y (as Keepsakes' placement reads it)
+            if (const auto* camera = RE::PlayerCamera::GetSingleton(); camera && camera->cameraRoot) {
+                const auto& frame = camera->cameraRoot->world;
+                sample.bearing = DovahHub::CompanionHudModel::Bearing(frame.rotate.entry[0][1], frame.rotate.entry[1][1],
+                    frame.translate.x, frame.translate.y, at.x, at.y);
+            }
+            return sample;
         }
 
         nlohmann::json Snapshot(RE::PlayerCharacter* a_player)
@@ -107,17 +130,18 @@
             });
 
             for (const auto& [id, actor] : followers) {
-                const char* name = PersonName(actor);
-                if (!name || !*name) continue;
+                const auto sample = ReadSample(actor, a_player);
+                if (sample.name.empty()) continue;
                 const auto* file = actor->GetFile(0);
                 const std::string plugin = file ? std::string(file->GetFilename()) : "Unknown";
                 const auto chosen = g_portraitMap.find(plugin + "|" + HexFormId(actor->GetLocalFormID()));
                 const auto picture = chosen != g_portraitMap.end() ? chosen->second : CachedAutoPortraitNameFor(actor);
+                using DovahHub::CompanionHudModel::Percent;
                 rows.push_back({
-                    { "id", id }, { "name", name }, { "portrait", picture.empty() ? "" : "portraits/" + picture },
-                    { "health", Percent(actor, RE::ActorValue::kHealth) },
-                    { "magicka", Percent(actor, RE::ActorValue::kMagicka) },
-                    { "stamina", Percent(actor, RE::ActorValue::kStamina) }
+                    { "id", id }, { "name", sample.name }, { "portrait", picture.empty() ? "" : "portraits/" + picture },
+                    { "health", Percent(sample.health, sample.healthMax) },
+                    { "magicka", Percent(sample.magicka, sample.magickaMax) },
+                    { "stamina", Percent(sample.stamina, sample.staminaMax) }
                 });
             }
             return rows;
