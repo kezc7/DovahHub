@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "BodySkin.h"
 
+#include <algorithm>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -139,5 +140,114 @@ namespace DovahHub
                      "{} bone link(s) still on the live actor",
                      a_formId, boneLinks, transformLinks, roots, treeLinks, shared, ownRoots, liveRoots, otherRoots, liveLeft);
         return shared + liveRoots + otherRoots + liveLeft;
+    }
+
+    namespace
+    {
+        // Every piece of storage a skin instance owns and frees in its teardown.
+        template <class F>
+        void ForEachSkinArray(RE::NiSkinInstance* a_skin, F&& a_fn)
+        {
+            a_fn(reinterpret_cast<void**>(&a_skin->bones));
+            a_fn(reinterpret_cast<void**>(&a_skin->boneWorldTransforms));
+            a_fn(&a_skin->boneMatrices);
+            a_fn(&a_skin->prevBoneMatrices);
+            a_fn(&a_skin->skinToWorldWorldToSkinMatrix);
+        }
+    }
+
+    SharedStorage RecordSharedStorage(RE::NiAVObject* a_live, RE::NiNode* a_copy)
+    {
+        SharedStorage out;
+        if (!a_live || !a_copy) {
+            return out;
+        }
+        std::unordered_set<const void*> liveSkins, liveArrays;
+        RE::BSVisit::TraverseScenegraphGeometries(a_live, [&](RE::BSGeometry* a_geometry) {
+            if (auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get()) {
+                liveSkins.insert(skin);
+                ForEachSkinArray(skin, [&](void** a_field) {
+                    if (*a_field) liveArrays.insert(*a_field);
+                });
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        RE::BSVisit::TraverseScenegraphObjects(a_live, [&](RE::NiAVObject* a_object) {
+            if (auto* tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(a_object); tree && tree->GetRuntimeData().boneEntries) {
+                liveArrays.insert(tree->GetRuntimeData().boneEntries);
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        std::unordered_set<const void*> skins, arrays;
+        RE::BSVisit::TraverseScenegraphGeometries(a_copy, [&](RE::BSGeometry* a_geometry) {
+            auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get();
+            if (!skin) {
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
+            if (liveSkins.contains(skin)) {
+                skins.insert(skin);
+                return RE::BSVisit::BSVisitControl::kContinue;
+            }
+            ForEachSkinArray(skin, [&](void** a_field) {
+                if (*a_field && liveArrays.contains(*a_field)) arrays.insert(*a_field);
+            });
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        RE::BSVisit::TraverseScenegraphObjects(a_copy, [&](RE::NiAVObject* a_object) {
+            if (auto* tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(a_object)) {
+                const auto* entries = tree->GetRuntimeData().boneEntries;
+                if (entries && liveArrays.contains(entries)) arrays.insert(entries);
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        out.skins.assign(skins.begin(), skins.end());
+        out.arrays.assign(arrays.begin(), arrays.end());
+        out.recorded = true;
+        return out;
+    }
+
+    int ForgetSharedStorage(RE::NiNode* a_copy, const SharedStorage& a_shared)
+    {
+        if (!a_copy || !a_shared.recorded) {
+            return 0;
+        }
+        const auto shared = [&](const void* a_pointer) {
+            return a_pointer && std::find(a_shared.arrays.begin(), a_shared.arrays.end(), a_pointer) != a_shared.arrays.end();
+        };
+        int cleared = 0;
+        std::unordered_set<const RE::NiSkinInstance*> visited;
+        RE::BSVisit::TraverseScenegraphGeometries(a_copy, [&](RE::BSGeometry* a_geometry) {
+            auto* skin = a_geometry->GetGeometryRuntimeData().skinInstance.get();
+            if (!skin || !visited.insert(skin).second ||
+                std::find(a_shared.skins.begin(), a_shared.skins.end(), skin) != a_shared.skins.end()) {
+                return RE::BSVisit::BSVisitControl::kContinue;  // a whole shared skin is the actor's: never written
+            }
+            bool matrices = false;
+            ForEachSkinArray(skin, [&](void** a_field) {
+                if (shared(*a_field)) {
+                    matrices = matrices || a_field == &skin->boneMatrices || a_field == &skin->prevBoneMatrices;
+                    *a_field = nullptr;
+                    ++cleared;
+                }
+            });
+            if (matrices) {
+                skin->numMatrices = 0;
+                skin->allocatedSize = 0;
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        RE::BSVisit::TraverseScenegraphObjects(a_copy, [&](RE::NiAVObject* a_object) {
+            if (auto* tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(a_object)) {
+                auto& data = tree->GetRuntimeData();
+                if (shared(data.boneEntries)) {
+                    data.boneEntries = nullptr;
+                    data.numBones = 0;
+                    data.numPopulatedBones = 0;
+                    ++cleared;
+                }
+            }
+            return RE::BSVisit::BSVisitControl::kContinue;
+        });
+        return cleared;
     }
 }
