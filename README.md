@@ -12,6 +12,9 @@ Built for Skyrim AE 1.6.1170.
 - **People**: everyone you've talked to, with portraits (heads drawn by the game), notes and
   what they've said to you.
 - **Companions**: your current party, their gear and a history of your time together.
+- **Party card** (Magelight UI): your party's portraits, health, magicka and stamina on screen while
+  you play, wherever you put it. Off until you turn it on in Settings > People; Set up there sizes,
+  moves and fills it in.
 - **Relationships**: everyone you're close to, grouped by relationship rank, with custom ranks
   if you want them.
 - **Family**: spouse and children, read from the marriage and adoption quests.

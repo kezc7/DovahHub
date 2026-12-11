@@ -1,5 +1,12 @@
 # Next
 - The Companion HUD is now called the party card: Settings > People > Show party card. Your setting carries over; it is still `CompanionHUD=` under `[People]` in DovahHub.ini.
+- The party card holds a full party. Each member has a portrait (or an initial), their level, health, magicka and stamina, and a mark while they fight, while their health is low, when they're downed, waiting or sent home, and which way they are when they're out of sight. Summons sit under whoever raised them, with their seconds left; a member's horse shows under them while they ride it or it fights. A member who dies stays, greyed, until you change cell.
+- A full party never buries the screen: past Most rows the rest fold into "+N more", with a pip each for their health, and the card never takes more than 45% of the screen's height or 60% of its width. Followers who are waiting or at home share one line.
+- Settings > People > Party card > Set up: a page of its own with every setting, a live preview and where the card sits on the screen. Show it always, in combat, when someone's hurt, or either; fade it when nothing's happening; vertical or horizontal; size, scale and opacity; show yourself, summons, mounts and away members; each line of a member on its own switch. With Damage on, a line of what each member dealt.
+- Move and size puts the card over the game with outlines of the compass and the bars: drag it (it snaps to the edges and the game's HUD), or use the arrows or WASD, Q and E for its size, Tab for eight set places, L for its layout, Enter to keep it and Esc to leave it as it was. On a controller: the stick or the D-pad, LB and RB, X, Y, A and B.
+- A key of your own (Settings > People > Party card > Show or hide key): press it to hide or show the card until you load, hold it for a second for Move and size.
+- Its settings are saved under `[CompanionHUD]` in DovahHub.ini. While the card is off it reads nothing from the game, as before.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
 
 # 0.99.40-beta
 Release candidate. Everything in 0.99.39-beta, and the tidy-up after bringing the Dovah suite's features into DovahHub (the fifth step):
