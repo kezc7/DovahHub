@@ -48,6 +48,7 @@ try {
   const run = file => spawnSync('python', ['-I', 'tools/zip-allowlist-check.py', 'tools/zip-allowlist.txt', file], { encoding: 'utf8' });
   // DovahHub's own entries, one of each kind it ships.
   const own = ['DovahHub.esp', 'SKSE/Plugins/DovahHub.dll', 'SKSE/Plugins/DovahHub.pdb', 'SKSE/Plugins/DovahHub-LICENSE.txt', 'SKSE/Plugins/DovahHub-EXCEPTIONS.md', 'SKSE/Plugins/DovahHub-THIRD_PARTY_NOTICES.txt',
+    'SKSE/Plugins/DovahHub-README.md', 'SKSE/Plugins/DovahHub-CHANGELOG.md',  // DHUB-233
     'PrismaUI/views/DovahHub/index.html', 'PrismaUI/views/DovahHub/people-goods.js', 'PrismaUI/views/DovahHub/hearth-shell.css', 'PrismaUI/views/DovahHub/manifest.webmanifest',
     'PrismaUI/views/DovahHub/art/landscape.svg', 'PrismaUI/views/DovahHub/art/app-icon-192.png', 'PrismaUI/views/DovahHub/fonts/BarlowCondensed-Regular.ttf',
     'PrismaUI/views/DovahHub/fonts/OFL-NotoSansCJK.txt', 'PrismaUI/views/DovahHub/theme/dovah-theme.css', 'PrismaUI/views/DovahHub/theme/fonts/OFL-BarlowCondensed.txt',

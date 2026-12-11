@@ -110,5 +110,5 @@ assert(pack.includes('DovahHub leaves out any file over 1 MiB'), 'the Herald pag
 const assets = read('scripts/heraldry-assets.ps1');
 assert(!/[A-Z]:\\\\(Program Files|Users|Development)/i.test(assets), 'heraldry-assets.ps1 names no folder of one machine');
 for (const v of ['DOVAH_BLENDER', 'DOVAH_SKYRIM_DATA', 'DOVAH_XPMSSE_RESOURCE', 'DOVAH_XPMSSE_SKELETON', 'DOVAH_7ZIP'])
-  assert(assets.includes("'" + v + "'") && read('README.md').includes('`' + v + '`'), v + ' is read and documented');
+  assert(assets.includes("'" + v + "'") && read('BUILDING.md').includes('`' + v + '`'), v + ' is read and documented');
 console.log('PASS heraldry feature: switch, gated API, co-save and DHER import, settings copy, forge global, DovahHeraldry.esp ' + keys.length + ' records, release gates');

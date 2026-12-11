@@ -61,7 +61,8 @@ while the game runs; the 3D views stay in the game.
 ## Requirements
 
 - Skyrim Special Edition / Anniversary Edition 1.6.1170 only. 1.7.104 and other versions aren't supported: on them
-  DovahHub writes one line to DovahHub.log and stays off.
+  DovahHub writes one line to DovahHub.log and stays off. That includes Skyrim SE 1.5.97 and Skyrim VR: they aren't
+  supported either.
 - [SKSE](https://skse.silverlock.org/)
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
 - [Magelight UI](https://www.nexusmods.com/skyrimspecialedition/mods/193303) 1.9.3 or later (preferred: it's what I play and test
@@ -73,10 +74,16 @@ of the Dragonborn, Wheeler, SkyUI's MCM and Custom Skills Framework.
 
 ## Installing
 
-Install the packaged zip with your mod manager and tick `DovahHub.esp` (a light plugin with one
-quest, for Track on map), `DovahHeraldry.esp` (a light plugin with Heraldry's items and recipes) and
-`DovahHubKeepsakes.esp` (a light plugin with Keepsakes' objects, letters and its guests' quest). It
-contains:
+1. Install the zip with your mod manager (Mod Organizer 2, Vortex or another): it goes straight into Data, with no
+   installer to step through.
+2. Tick all three of its plugins in your load order, even with a feature turned off:
+   - `DovahHub.esp`: a light plugin with one quest, for Track on map.
+   - `DovahHeraldry.esp`: a light plugin with Heraldry's items and recipes.
+   - `DovahHubKeepsakes.esp`: a light plugin with Keepsakes' objects, letters and its guests' quest.
+   They're light plugins (ESL-flagged), so they don't use up a full load order slot.
+3. Start the game and press N (or hold LB and press A on a controller).
+
+The zip contains:
 
 ```text
 DovahHub.esp
@@ -85,7 +92,7 @@ DovahHubKeepsakes.esp
 meshes\DovahHeraldry\... and textures\DovahHeraldry\...
 meshes\DovahHubKeepsakes\... and textures\DovahHubKeepsakes\...
 Scripts\DKS_GuestQuest.pex (and its source)
-SKSE\Plugins\DovahHub.dll (and its .pdb, licence and notices)
+SKSE\Plugins\DovahHub.dll (and its .pdb, licence and notices, and this readme and the changelog)
 SKSE\Plugins\DovahHubKeepsakes\... (Keepsakes' poster spots and fonts)
 PrismaUI\views\DovahHub\...
 ```
@@ -119,59 +126,15 @@ ESLifier ignored files name `DovahHubKeepsakes.dll`, name `DovahHub.dll` there i
 To uninstall, remove the mod and make a new save. DovahHub keeps its own records in the SKSE co-save,
 which the game ignores without it.
 
-## Building
+## Building it yourself
 
-You need Visual Studio 2022 (MSVC 14.4x), xmake 3.0 or later, and the submodules.
-
-```powershell
-git submodule update --init --recursive
-xmake f -m release -y
-xmake -y DovahHub
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
-```
-
-The packaged mod ends up in `dist\DovahHub-v<version>`; `scripts\release.ps1` builds, tests and zips
-a release. Tests are in `tests/`: plain C++ files for the parts with no game types, Node scripts that
-check the sources, and browser checks that drive the real page in headless Edge.
-
-Nothing in the build or tests names a folder on any one machine. They find what they need beside
-the checkout, or through these environment variables:
-
-- `DOVAH_EDGE`: the full path of `msedge.exe`, for the browser checks. Without it they look in Edge's
-  usual install folders and say so if it isn't there.
-- `DOVAH_SIBLINGS`: the folder holding checkouts of DovahHeraldry, DovahHub Keepsakes and
-  DovahStable, at the tags the check pins, for the check that runs those releases' pages inside DovahHub. Without it, the folder beside
-  this checkout; the check is skipped, with a message, when they aren't there.
-- `DOVAH_ADDRESS_LIBRARY` and `DOVAH_ADDRESS_LIBRARY_SE`: other address library files for the pump
-  test. Without them it uses the ones CommonLibSSE-NG ships in its tests.
-- `DOVAH_CJK_FONTS`: the folder holding the Noto Sans CJK 2.004 sources, needed only to rebuild the
-  CJK font subsets (`tools/subset_cjk.py` for the page, `tools/damage/subset_fonts.py` for Damage). The
-  list of mod menus' and Keepsakes' subsets take the folder as `--source` instead (`tools/menu/subset_cjk.py`,
-  `tools/keepsakes/fonts/subset_cjk.py`).
-- `DOVAH_ESP_TOOLS`: a folder with Spriggit and the .NET SDK for `scripts/esp.ps1`, if you don't
-  want them fetched into `tools/`.
-- `DOVAH_CHECK_ZIP`: a release zip for the allowlist test to check as well (optional).
-- `DOVAH_BLENDER`, `DOVAH_SKYRIM_DATA` and `DOVAH_XPMSSE_RESOURCE` (or `DOVAH_XPMSSE_SKELETON`, with `DOVAH_7ZIP`
-  for the first): Blender 5.2 with PyNifly, the game's Data folder and the XPMSSE modders resource, for Heraldry's
-  meshes (`scripts\heraldry-assets.ps1`, which `scripts\release.ps1` runs). Nothing of either skeleton ships.
-- `DOVAH_TEXCONV` (DirectXTex's texconv.exe) and `XSE_TES5_GAME_PATH` (the game's folder, with the Creation Kit's
-  Papyrus compiler), with `DOVAH_BLENDER`, for Keepsakes' meshes, textures and script
-  (`scripts\keepsakes-assets.ps1`, which `scripts\release.ps1` runs).
-
-`scripts\release.ps1` keeps xmake's packages and temporary files in `xmake-global\DovahHub` at the
-root of the drive the checkout is on, so no user folder ends up in the build. It builds through a
-drive it makes with `subst` on the first free letter from `W:` down, and removes afterwards. The
-drive shows the checkout as `src\DovahHub` and that folder as `pkgs`, through links kept in
-`xmake-global\neutral-roots\DovahHub`, so the DLL and its PDB name no folder on the machine that
-built them: the sources read `\src\DovahHub\...` and the DLL names its PDB by file name.
-
-The SVG art in `web/art/` is generated and committed. Re-run `node scripts/generate-art.js`
-only if you change the art.
+How I build, test and package DovahHub, and the environment variables the build reads, are in
+`BUILDING.md` beside this file in the source.
 
 ## Licence
 
 GPL-3.0-or-later with the same Modding Exception as CommonLibSSE-NG; see `LICENSE` and
-`EXCEPTIONS.md`. Third-party code keeps its own licence: CommonLibSSE-NG (`lib/`), nlohmann/json,
+`EXCEPTIONS.md` (in the zip, `SKSE\Plugins\DovahHub-LICENSE.txt` and `DovahHub-EXCEPTIONS.md`). Third-party code keeps its own licence: CommonLibSSE-NG (`lib/`), nlohmann/json,
 miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), the
 Meridian UI API headers (`src/MeridianUIAPI/`), the PrismaUI API header (`src/host/`), lunasvg and plutovg (Heraldry's
 drawing, through xmake), MinHook (Keepsakes' book hook, through xmake) and stb (`src/third_party/stb/`), and Barlow

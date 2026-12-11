@@ -5,12 +5,14 @@
 # DovahHub's plugin (the quest marker for Track on map).
 DovahHub.esp
 
-# The DLL and its debug file, and its licence and exception by exact name.
+# The DLL and its debug file, its licence and exception, and its readme and changelog (DHUB-233), by exact name.
 SKSE/Plugins/DovahHub.dll
 SKSE/Plugins/DovahHub.pdb
 SKSE/Plugins/DovahHub-LICENSE.txt
 SKSE/Plugins/DovahHub-EXCEPTIONS.md
 SKSE/Plugins/DovahHub-THIRD_PARTY_NOTICES.txt
+SKSE/Plugins/DovahHub-README.md
+SKSE/Plugins/DovahHub-CHANGELOG.md
 
 # DovahHub's own page, by file type.
 PrismaUI/views/DovahHub/*.html

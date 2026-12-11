@@ -25,6 +25,10 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\LICENSE') -Destination (Join
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\EXCEPTIONS.md') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-EXCEPTIONS.md') -Force
 # DHUB-126: the notices of the code DovahHub includes (MIT and the rest), in full.
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\THIRD_PARTY_NOTICES.txt') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-THIRD_PARTY_NOTICES.txt') -Force
+# DHUB-233: the readme and the changelog, under DovahHub's own names beside its licence, so no other mod's README in
+# Data is overwritten
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\README.md') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-README.md') -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\CHANGELOG.md') -Destination (Join-Path $outputRoot 'SKSE\Plugins\DovahHub-CHANGELOG.md') -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\web\index.html') -Destination (Join-Path $outputRoot 'PrismaUI\views\DovahHub\index.html') -Force
 # DHUB-221: the party card's page and renderer (the HUD view and DovahHub's page share them), and its settings page.
 foreach ($asset in @('i18n.js', 'i18n.css', 'companion-hud.html', 'companion-hud.css', 'companion-hud.js', 'companion-hud-edit.css', 'companion-hud-edit.js')) {
