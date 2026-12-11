@@ -1,3 +1,13 @@
+# 0.99.41-beta
+Release candidate. Everything in 0.99.40-beta, and person previews that DovahHub draws itself (DHUB-222):
+- With Magelight and its GPU images, the previewed person is drawn into DovahHub's own picture and shown on the page as an image, instead of through a see-through hole in the page. With PrismaUI, or a Magelight without GPU images, the preview works as before. DovahHub asks each time a page opens, and DovahHub.log says which way it went.
+- Portraits are taken from that picture as soon as the person is drawn, instead of from the screen a few frames later. The portraits folder and known.txt are unchanged, so the portraits in older saves stay.
+- The previewed person takes the live person's pose, and is drawn again only when something changed, within a time budget each frame. DovahHub.log has a line every 10 seconds with what the previews cost.
+- Body copies for looks no longer shown are let go (DovahHub keeps up to eight looks for reuse), after the parts they share with the live person are cleared in them. Before, they were kept until the game closed. Previews close before DovahHub's page hides, and when a save loads or a new game starts.
+- New in DovahHub.ini under [Preview]: OwnViews=0 goes back to the hole, FreeBodyCopies=0 keeps every body copy as before, and ViewBudgetMs sets the time budget (0.5 to 20 ms).
+- DovahHub.log no longer says "UI host is Magelight (GPU off)" at start-up, before Magelight could answer.
+- Checked with the build and all of the native, source and browser tests. Not yet run in the game.
+
 # 0.99.40-beta
 Release candidate. Everything in 0.99.39-beta, and the tidy-up after bringing the Dovah suite's features into DovahHub (the fifth step):
 - Settings > Diagnostics no longer looks for DovahDamage.dll or DovahMenu.dll. It lists Damage, the list of mod menus and Heraldry as built in, each saying whether it's running or turned off, and Keepsakes too while it's on. An old DLL that's still installed and connects to DovahHub shows on a row of its own.
