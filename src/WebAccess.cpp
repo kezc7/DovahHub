@@ -53,6 +53,8 @@ namespace DovahHub::Web
             "dovahhubAnswerGameQuestion", "dovahhubSaveViewState", "dovahhubWardrobePreview", "dovahhubWardrobeCancel",
             "dovahhubSetPortrait", "dovahhubCardPicture", "dovahhubSaveCard", "dovahhubSetWebAccess",
             "dovahhubClearAutoPortraits", "dovahhubDismissCompanion", "dovahhubSetCutout", "dovahhubSetCompanionHud",
+            // DHUB-221: the party card is on the game's screen: set at the game, never from a phone.
+            "dovahhubSetPartyCard", "dovahhubPartyCardState",
             // DHUB-74: the self-test changes the save and draws in the game's 3D view.
             "dovahhubSelfTestRun", "dovahhubSelfTestPage",
             // DHUB-213: which built-in features start with the game: the player's choice at the game, never a phone's.

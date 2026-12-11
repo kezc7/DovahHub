@@ -448,6 +448,7 @@
 
         g_settings = loaded;
         NoteLanguage(g_settings.language);
+        CompanionHud::SetLook(g_settings.companionHudLook, g_settings.language);
         g_openScanCode.store(g_settings.openScanCode);
         g_craftingTakeover.store(g_settings.craftingTakeover);
         g_takeoverStationMask.store(TakeoverStationMask(g_settings.takeoverStations));
@@ -652,6 +653,25 @@
         }
     }
 
+    // DHUB-221: [CompanionHUD] as key and value, the way the section writes them (CompanionHudModel::WriteSettings): the
+    // settings page shows these and sends back the keys it changes.
+    std::map<std::string, std::string> PartyCardSettingsMap(const DovahHub::CompanionHudModel::Settings& a_look)
+    {
+        std::map<std::string, std::string> out;
+        std::istringstream text(DovahHub::CompanionHudModel::WriteSettings(a_look));
+        for (std::string line; std::getline(text, line);) {
+            const auto eq = line.find('=');
+            if (line.empty() || line.front() == ';' || line.front() == '[' || eq == std::string::npos) continue;
+            out[line.substr(0, eq)] = line.substr(eq + 1);
+        }
+        return out;
+    }
+
+    nlohmann::json PartyCardSettingsJson(const DovahHub::CompanionHudModel::Settings& a_look)
+    {
+        return nlohmann::json(PartyCardSettingsMap(a_look));
+    }
+
     // outcome: "" on open, else the result of a save -- saved | conflict |
     // invalid | saveFailed -- so the page can say what happened.
     void RefreshSettings(Host::View::ViewHandle view, const char* outcome)
@@ -715,6 +735,12 @@
         script += CompanionHud::Available() ? "true" : "false";
         script += ",\"companionHud\":";
         script += g_settings.companionHud ? "true" : "false";
+        // DHUB-221: the party card's settings page: [CompanionHUD] as the INI has it, and whether Damage runs (the
+        // Damage line needs it)
+        script += ",\"partyCard\":";
+        script += PartyCardSettingsJson(g_settings.companionHudLook).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        script += ",\"partyCardDamage\":";
+        script += DovahHub::FeatureHost::DamageRunning() ? "true" : "false";
         script += ",\"autoPortraits\":";
         script += g_settings.autoPortraits ? "true" : "false";
         script += ",\"peopleInventories\":";
@@ -846,6 +872,7 @@
             const std::string before = g_settings.language;
             g_settings.language = language;
             NoteLanguage(language);
+            CompanionHud::SetLook(g_settings.companionHudLook, language);
             const bool saved = SaveSettings();
             logger::info("{}", DovahHub::SettingsLog::Line("Language", before, language, saved));
             RefreshSettings(g_view, saved ? "languageSaved" : "saveFailed");
@@ -1073,6 +1100,64 @@
             if (!g_settings.companionHud) CompanionHud::Hide();
             logger::info("{}", DovahHub::SettingsLog::Line("Party card", before, on, saved));
             RefreshSettings(g_view, saved ? "saved" : "companionHudSaveFailed");
+        });
+    }
+
+    // DHUB-221: the party card's settings page and Move and size: {"changes": {"Scale": "110", ...}}, keys and values as
+    // [CompanionHUD] writes them. Each goes through the section's own reader; one it refuses refuses the whole change,
+    // and the page is sent the settings as they stand. Each key that changed is logged once with its old and new value.
+    void OnWebSetPartyCard(const char* a_payload)
+    {
+        const std::string payload = a_payload ? a_payload : "";
+        DovahHub::GameThread::Defer([payload]() {
+            const auto json = nlohmann::json::parse(payload, nullptr, false);
+            if (json.is_discarded() || !json.contains("changes") || !json["changes"].is_object()) {
+                logger::warn("DovahHub: party card settings rejected: not a list of changes");
+                RefreshSettings(g_view, "invalid");
+                return;
+            }
+            auto next = g_settings.companionHudLook;
+            std::vector<std::string> bad;
+            for (const auto& [key, value] : json["changes"].items()) {
+                const std::string text = value.is_string() ? value.get<std::string>() : value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+                if (!DovahHub::CompanionHudModel::ReadSetting(next, key, text, &bad)) bad.push_back(key);
+            }
+            // the key: a letter, number or F key, and never DovahHub's own open key
+            if (next.key != 0 && (!IsAllowedOpenScanCode(static_cast<std::uint32_t>(next.key)) ||
+                                  static_cast<std::uint32_t>(next.key) == g_settings.openScanCode)) {
+                bad.push_back("Key");
+            }
+            if (!bad.empty()) {
+                logger::warn("DovahHub: party card settings rejected: {} is not allowed", bad.front());
+                RefreshSettings(g_view, "invalid");
+                return;
+            }
+            const auto beforeLook = g_settings.companionHudLook;
+            const auto before = PartyCardSettingsMap(beforeLook);
+            g_settings.companionHudLook = next;
+            const bool saved = SaveSettings();
+            if (!saved) g_settings.companionHudLook = beforeLook;
+            CompanionHud::SetLook(g_settings.companionHudLook, g_settings.language);
+            const auto after = PartyCardSettingsMap(next);
+            for (const auto& [key, value] : after) {
+                const auto old = before.find(key);
+                if (old == before.end() || old->second != value) {
+                    logger::info("{}", DovahHub::SettingsLog::Line("Party card " + key, old == before.end() ? std::string() : old->second, value, saved));
+                }
+            }
+            RefreshSettings(g_view, saved ? "saved" : "companionHudSaveFailed");
+        });
+    }
+
+    // DHUB-221: the card's state now, for the settings page's preview and Move and size, sent back to DovahHub's page
+    // as window.dovahhubPartyCardNow(state, look) (a name of its own: the page can't define the call it makes).
+    void OnWebPartyCardState(const char*)
+    {
+        DovahHub::GameThread::Defer([]() {
+            if (!g_viewApi || !g_viewApi->IsValid(g_view)) return;
+            const auto script = "window.dovahhubPartyCardNow && window.dovahhubPartyCardNow(" + CompanionHud::PageState() + "," +
+                                CompanionHud::LookJsonText() + ");";
+            g_viewApi->ExecuteJavaScript(g_view, script.c_str());
         });
     }
 

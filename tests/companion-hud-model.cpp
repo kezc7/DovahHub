@@ -226,6 +226,18 @@ int main()
         // a swap (the danger rule): reordered, with no row changed
         const auto g = Compare(a, { a[1], a[0] });
         CHECK(g.changed.empty() && g.reordered);
+        // a portrait saved again under the same name, and the fight's damage line: the row is sent again
+        auto refaced = a[0];
+        refaced.face = "portraits/lydia.png";
+        CHECK(Compare(a, { refaced, a[1] }).changed.size() == 1);
+        auto again = refaced;
+        again.faceVersion = 2;
+        CHECK(Compare({ refaced, a[1] }, { again, a[1] }).changed.size() == 1);
+        auto fighting = a[1];
+        fighting.dealt = 312;
+        fighting.kills = 2;
+        CHECK(Compare(a, { a[0], fighting }).changed.size() == 1);
+        CHECK(KindKey(Kind::Player) == "player" && KindKey(Kind::Mount) == "mount" && KindKey(Kind::Member) == "member");
     }
 
     // ---- bearing: from where the camera looks, clockwise
@@ -311,6 +323,10 @@ int main()
         CHECK(FromRect({ 1500, 80, 300, 200 }, 1920, 1080, 100).anchor == Anchor::TopRight);
         CHECK(FromRect({ 810, 860, 300, 150 }, 1920, 1080, 100).anchor == Anchor::Bottom);
         CHECK(FromRect({ 40, 400, 300, 200 }, 1920, 1080, 100).anchor == Anchor::Left);
+        // left of the centre line, in the middle third: a centre anchor with an offset that goes left, and back
+        const auto leftOfCentre = FromRect({ 700, 40, 300, 200 }, 1920, 1080, 100);
+        CHECK(leftOfCentre.anchor == Anchor::Top && leftOfCentre.x < 0.0f);
+        CHECK(Near(Place(leftOfCentre, 300, 200, 1920, 1080).left, 700.0f));
         // scale is held to 60..160
         CHECK(FromRect({ 0, 0, 10, 10 }, 1920, 1080, 500).scale == kScaleMax);
         CHECK(FromRect({ 0, 0, 10, 10 }, 1920, 1080, 5).scale == kScaleMin);
@@ -394,6 +410,8 @@ int main()
         s.lowPercent = 40;
         s.direction = false;
         s.damageLine = false;
+        s.key = 0x23;
+        s.place = { Anchor::Top, -0.12f, 0.085f, 90 };  // left of the centre line: a centre anchor's offset goes either way
         std::vector<std::string> bad;
         const auto back = ReadSettings(WriteSettings(s), &bad);
         CHECK(bad.empty());
@@ -407,9 +425,9 @@ int main()
         CHECK(ReadSettings(crlf) == s);
 
         bad.clear();
-        const auto broken = ReadSettings("[CompanionHUD]\nScale=400\nOpacity=abc\nShow=sometimes\nMostRows=2\nAnchor=middle\nOffsetX=1.5\nSummons=yes\nLowHealthPercent=5\n", &bad);
+        const auto broken = ReadSettings("[CompanionHUD]\nScale=400\nOpacity=abc\nShow=sometimes\nMostRows=2\nAnchor=middle\nOffsetX=1.5\nSummons=yes\nLowHealthPercent=5\nKey=300\n", &bad);
         CHECK(broken == defaults);
-        CHECK(bad.size() == 8);
+        CHECK(bad.size() == 9);
         // keys it doesn't know are left alone
         bad.clear();
         CHECK(ReadSettings("[CompanionHUD]\nFrobnicate=1\n; a comment\n# another\n", &bad) == defaults && bad.empty());

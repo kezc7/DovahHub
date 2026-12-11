@@ -496,6 +496,30 @@
         }).detach();
     }
 
+    // DHUB-221: the party card's show or hide key ([CompanionHUD] Key): a press shows or hides the card for the session, and
+    // a hold of a second opens Move and size. In normal play only, as the loadouts' keys are, and never with a modifier.
+    bool g_partyKeyHoldOpened = false;
+    bool HandlePartyCardKey(const RE::ButtonEvent& a_button)
+    {
+        const auto key = g_settings.companionHudLook.key;
+        if (key == 0 || a_button.GetIDCode() != static_cast<std::uint32_t>(key) || g_isOpen || !g_settings.companionHud) return false;
+        auto* ui = RE::UI::GetSingleton();
+        if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) || ui->IsMenuOpen(RE::Console::MENU_NAME)) return false;
+        const auto held = [](int a_vk) { return (GetAsyncKeyState(a_vk) & 0x8000) != 0; };
+        if (held(VK_SHIFT) || held(VK_CONTROL) || held(VK_MENU)) return false;
+        if (a_button.IsDown()) {
+            g_partyKeyHoldOpened = false;
+        } else if (a_button.IsHeld() && a_button.HeldDuration() >= 1.0f && !g_partyKeyHoldOpened) {
+            g_partyKeyHoldOpened = true;
+            logger::info("DovahHub: party card key held: Move and size");
+            OpenView("party-card");
+        } else if (a_button.IsUp()) {
+            if (!g_partyKeyHoldOpened) CompanionHud::ToggleForSession();
+            g_partyKeyHoldOpened = false;
+        }
+        return true;
+    }
+
     class InputSink final : public RE::BSTEventSink<RE::InputEvent*>
     {
         // The open combo: first control held while the second is pressed, with the open key's rules
@@ -547,6 +571,9 @@
                 const auto* button = event->AsButtonEvent();
                 if (button && button->GetDevice() == RE::INPUT_DEVICE::kGamepad) {
                     HandleOpenCombo(*button);
+                    continue;
+                }
+                if (button && button->GetDevice() == RE::INPUT_DEVICE::kKeyboard && HandlePartyCardKey(*button)) {
                     continue;
                 }
                 if (!button || button->GetDevice() != RE::INPUT_DEVICE::kKeyboard ||

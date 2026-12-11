@@ -34,7 +34,18 @@ namespace DovahHub::CompanionHudModel
         Member,  // a follower in the party
         Summon,  // a commanded actor: shown under its owner
         Mount,   // a horse: shown on its rider's row
+        Player,  // the player's own row, first, with Show yourself on
     };
+
+    inline std::string_view KindKey(Kind a_kind)
+    {
+        switch (a_kind) {
+        case Kind::Summon: return "summon";
+        case Kind::Mount: return "mount";
+        case Kind::Player: return "player";
+        default: return "member";
+        }
+    }
 
     enum class State : std::uint8_t
     {
@@ -319,6 +330,14 @@ namespace DovahHub::CompanionHudModel
         int arrow = -1;    // ArrowDegrees, or -1 for no arrow
         int metres = 0;    // with the arrow
         int secondsLeft = -1;  // Summon only
+        // Filled by the game's side, not MakeRow: the face's picture ("portraits/<file>", or empty for the first letter)
+        // and a number that changes when the picture under that name does; this fight's damage dealt (-1: no line),
+        // kills and damage per second, with the Damage line on.
+        std::string face;
+        std::uint32_t faceVersion = 0;
+        int dealt = -1;
+        int kills = 0;
+        int perSecond = 0;
 
         friend bool operator==(const Row&, const Row&) = default;
     };
@@ -634,6 +653,7 @@ namespace DovahHub::CompanionHudModel
         int lowPercent = 25;        // 10 to 50
         bool direction = true;
         bool damageLine = true;
+        int key = 0;                // the show or hide key's scan code; 0: none
 
         friend bool operator==(const Settings&, const Settings&) = default;
     };
@@ -678,8 +698,9 @@ namespace DovahHub::CompanionHudModel
         const auto whole = [&](std::string_view key, std::string_view value, int& out, int lo, int hi) {
             if (const auto v = Number(value); v && *v >= lo && *v <= hi) out = static_cast<int>(std::lround(*v)); else bad(key);
         };
+        // an offset: a centre anchor's goes either way, so -1 to 1
         const auto fraction = [&](std::string_view key, std::string_view value, float& out) {
-            if (const auto v = Number(value); v && *v >= 0.0 && *v <= 1.0) out = static_cast<float>(*v); else bad(key);
+            if (const auto v = Number(value); v && *v >= -1.0 && *v <= 1.0) out = static_cast<float>(*v); else bad(key);
         };
         {
             if (key == "Anchor") {
@@ -716,6 +737,7 @@ namespace DovahHub::CompanionHudModel
             else if (key == "LowHealthPercent") whole(key, value, s.lowPercent, 10, 50);
             else if (key == "Direction") flag(key, value, s.direction);
             else if (key == "DamageLine") flag(key, value, s.damageLine);
+            else if (key == "Key") whole(key, value, s.key, 0, 255);
             else return false;
         }
         return true;
@@ -785,6 +807,8 @@ namespace DovahHub::CompanionHudModel
         out += "LowHealthPercent=" + std::to_string(a_settings.lowPercent) + '\n';
         out += std::string("Direction=") + b(a_settings.direction) + '\n';
         out += std::string("DamageLine=") + b(a_settings.damageLine) + '\n';
+        out += "; the keyboard key that shows or hides it (held for a second: Move and size), as a scan code; 0 for none\n";
+        out += "Key=" + std::to_string(a_settings.key) + '\n';
         return out;
     }
 }

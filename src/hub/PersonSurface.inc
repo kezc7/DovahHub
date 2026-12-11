@@ -1950,6 +1950,8 @@
             "window.dovahhubPortraitSaved && window.dovahhubPortraitSaved({{\"refId\":{},\"portrait\":{},\"reason\":{}}});",
             a_formId, portrait, EscapeJavaScriptString(std::string(a_reason)));
         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+        // DHUB-221: a picture saved again under the same name shows on the party card at once
+        if (!a_name.empty()) ++CompanionHud::faceSaves;
     }
 
     // Character card picture: what the person box shows now (the Character tab's live player),

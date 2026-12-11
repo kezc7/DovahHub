@@ -19,6 +19,7 @@
         add("Party card", "hidden before the load", Phase::PreLoad, 34, []() {
             CompanionHud::HideNow();  // off the screen now; the pump may not run again until the load is over
             DovahHub::GameThread::Defer(CompanionHud::Hide);
+            CompanionHud::OnLoad();  // DHUB-221: no join order, fight or fall carries over to the next save
         });
         add("Now", "snapshot cleared", Phase::PreLoad, 35, []() { NowImpl::Reset(); });
         add("wardrobe", "game outfits back on NPC records", Phase::PreLoad, 40, []() { WardrobeRestoreBaseOutfits(); });  // DHUB-145
@@ -123,6 +124,7 @@
         add("save", "save ready", Phase::NewGame, 10, []() { g_saveReady = true; });
         add("wardrobe", "game outfits back on NPC records", Phase::NewGame, 30, []() { WardrobeRestoreBaseOutfits(); });  // DHUB-145
         add("page", "character caches cleared", Phase::NewGame, 40, []() { ClearCharacterFileState(); });
+        add("Party card", "a new party", Phase::NewGame, 45, []() { CompanionHud::OnLoad(); });  // DHUB-221
         add("page", "page told the save is changing", Phase::NewGame, 50, []() { TellPageSaveChanging(); });
         add("Your Story", "ready", Phase::NewGame, 60, []() { DovahHub::Biography::SetReady(true); });
         add("Together", "ready", Phase::NewGame, 70, []() { DovahHub::Together::SetReady(true); });

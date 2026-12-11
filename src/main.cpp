@@ -343,6 +343,8 @@ namespace
             { "dovahhubSetHideEncounterCounts", OnWebSetHideEncounterCounts },
             { "dovahhubSetAutoPortraits", OnWebSetAutoPortraits },
             { "dovahhubSetCompanionHud", OnWebSetCompanionHud },
+            { "dovahhubSetPartyCard", OnWebSetPartyCard },
+            { "dovahhubPartyCardState", OnWebPartyCardState },
             { "dovahhubSetWebAccess", OnWebSetWebAccess },
             { "dovahhubMarkPortraitsKnown", OnWebMarkPortraitsKnown },
             { "dovahhubClearAutoPortraits", OnWebClearAutoPortraits },
@@ -563,6 +565,8 @@ namespace
                 });
                 logger::info("DovahHub: coat of arms updates from DovahHeraldry {}", connected ? "connected" : "unavailable");
             }
+            // DHUB-221: DFC's party messages bring the party card's roster up to date at once
+            CompanionHud::ListenToDfc();
             // DHUB-152: DovahHub joins DovahMenu at kDataLoaded, once its UI host is chosen and its settings (the hotkey)
             // are read at kInputLoaded; joining here registered it as "Other" with the default key.
             break;
