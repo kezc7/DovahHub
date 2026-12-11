@@ -54,6 +54,11 @@ namespace DovahHub
             return it != made.end() ? it->second : 0;
         }
         void Add(std::uint32_t a_actor) { ++made[a_actor]; }
+        // DHUB-228: a copy let go no longer counts against the person.
+        void Released(std::uint32_t a_actor)
+        {
+            if (const auto it = made.find(a_actor); it != made.end() && it->second > 0) --it->second;
+        }
 
     private:
         std::map<std::uint32_t, int> made;
