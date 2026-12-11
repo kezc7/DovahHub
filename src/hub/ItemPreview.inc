@@ -186,6 +186,10 @@
     void Game3DAfterRender(RE::Inventory3DManager& a_manager);
     void RemovePerson(bool a_reloadItem);
     bool PersonShown();
+    // DHUB-225: the person drawn into DovahHub's own texture instead of under the page (hub/PersonViews.inc).
+    bool PersonViewsOwnFrame();
+    void DrawPersonViews(RE::Inventory3DManager& a_manager);
+    void RequestCopyReleases();
     void ResetItemFit();
     std::uint32_t g_lastItemRequest = 0;  // the item the page last asked to show
 
@@ -239,12 +243,17 @@
             }
             if (g_item3DActive.load()) {
                 if (auto* manager = RE::Inventory3DManager::GetSingleton()) {
-                    FitNativeItem3D(*manager);
-                    Game3DBeforeRender(*manager);
-                    PaintItem3DBackdrop();
-                    manager->Render();
-                    Game3DAfterRender(*manager);
+                    if (PersonViewsOwnFrame()) {
+                        DrawPersonViews(*manager);  // DHUB-225: nothing is drawn under the page
+                    } else {
+                        FitNativeItem3D(*manager);
+                        Game3DBeforeRender(*manager);
+                        PaintItem3DBackdrop();
+                        manager->Render();
+                        Game3DAfterRender(*manager);
+                    }
                 }
+                RequestCopyReleases();  // DHUB-228: let go on the game thread, outside this render phase
             }
         }
     };

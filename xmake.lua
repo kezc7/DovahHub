@@ -437,6 +437,7 @@ local native_tests = {
     { 'picture-paths', {}, {}, nil, nil, { 'build/picture-paths-test' } },  -- DHUB-239: the picture request reads the new folder
     { 'pump-hook-site' },
     { 'preview-lifetime' },
+    { 'preview-views' },  -- DHUB-225, DHUB-227: own person views (src/PreviewViews.h)
     { 'preview-light' },
     { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' }, { 'build/scrapbook-test.jpg' } },
     { 'script-chunks' },

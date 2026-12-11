@@ -129,6 +129,7 @@
         RestoreImproveMenu();
         RestoreGiftMenu();
         SetHudHiddenForDovahHub(false);
+        DovahHub::GameThread::Defer([]() { CloseOwnViews("DovahHub closes"); });  // DHUB-228: before the page hides
         DovahHub::GameThread::Defer([gameMenuStays]() { StopNativeItem3D(!gameMenuStays); });
 
         // The open mod menu closes with us.

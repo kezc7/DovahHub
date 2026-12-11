@@ -743,6 +743,9 @@ button, .hearth-rail-item, .hearth-list-row, .hearth-quest-row, .hearth-companio
 
 .hearth-person-portrait.is-live { background: transparent; box-shadow: 0 0 0 .3rem rgba(8, 11, 14, .55), 0 0 0 calc(.3rem + 1px) rgba(var(--accent-rgb), .35); cursor: grab; }
 .hearth-person-portrait.is-live:active { cursor: grabbing; }
+/* DHUB-225: the person drawn into DovahHub's own texture (a GPU image), in place of the see-through hole. */
+.person-gpu-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+.person-gpu-image.is-fixed { position: fixed; inset: auto; z-index: 1; }
 /* Full-body view: a taller frame for a standing figure. */
 .hearth-person-portrait.is-body { aspect-ratio: 3 / 4; }
 /* Companions keeps its picture-sized frame for the full body (a taller one pushed Set Portrait

@@ -11,8 +11,14 @@ for (const words of ['crash-2026-11-03-02-32-54.log', 'scalable_aligned_free', '
   assert(life.includes(words), 'PreviewLifetime.h says why: ' + words);
 }
 
-// Live copies: still kept for the session (body copies, live heads).
-assert(!/g_bodyCopies->erase|g_bodyCopies->clear|g_liveHeadCopies->erase|g_liveHeadCopies->clear|g_setAsideCopies->clear/.test(main), 'live copies are never freed');
+// Live copies: live heads and set-aside copies are kept for the session. DHUB-228: a body copy may be let go, but only
+// from the release queue, with FreeBodyCopies on, on the game thread, after the delay, while the queue is its last holder,
+// and after the storage it shares with the live actor was cleared in it.
+assert(!/g_bodyCopies->clear|g_liveHeadCopies->erase|g_liveHeadCopies->clear|g_setAsideCopies->clear/.test(main), 'live heads and set-aside copies are never freed');
+assert(/if \(!g_freeBodyCopiesSetting\.load\(\) \|\| !a_shared\.recorded\) \{\s*g_setAsideCopies->push_back\(std::move\(a_node\)\);/.test(main), 'kept for the session unless freeing is on and the shared storage is known');
+assert(/now - it->queuedMs < static_cast<double>\(DovahHub::PreviewLifetime::kReleaseDelayMs\)/.test(main), 'after the delay');
+assert(/it->node->GetRefCount\(\) != 1/.test(main), 'only while the queue is the last holder');
+assert(main.indexOf('DovahHub::ForgetSharedStorage(it->node.get(), it->shared);') < main.indexOf('it->node.reset();'), 'shared storage cleared before the copy goes');
 
 // Record copies: one cache, private only, released from a timer while the cache is the last holder.
 assert(main.includes('DovahHub::PreviewLifetime::Cache<RE::NiPointer<RE::NiNode>>* g_moduleRecordCopies'));

@@ -41,6 +41,10 @@
         // Copy a person's live 3D for full-body and loaded-head previews. On by default; 0 shows FaceGen heads
         // and portraits only, so a session can run with no live copies at all.
         bool liveBodyPreviews = true;
+        // DHUB-224 to DHUB-228: [Preview] OwnViews, FreeBodyCopies, ViewBudgetMs (docs/OWN-PREVIEWS-DESIGN.md)
+        bool ownViews = true;
+        bool freeBodyCopies = true;
+        float viewBudgetMs = 0.0f;
         // DHUB-19: the light people previews are drawn in: neutral daylight (the default) or as the game lights it,
         // and a brightness for it (0.5 to 2).
         DovahHub::PreviewLight::Mode personLight = DovahHub::PreviewLight::Mode::Daylight;
@@ -373,6 +377,20 @@
                     } else {
                         logger::warn("DovahHub: DovahHub.ini PersonLightBrightness is not a number; using 1.0");
                     }
+                } else if (key == "OwnViews" || key == "FreeBodyCopies") {
+                    if (value == "true" || value == "1" || value == "false" || value == "0") {
+                        (key == "OwnViews" ? loaded.ownViews : loaded.freeBodyCopies) = value == "true" || value == "1";
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini {} is not 1 or 0; using 1", key);
+                    }
+                } else if (key == "ViewBudgetMs") {
+                    float budget = 0.0f;
+                    const auto [end, error] = std::from_chars(value.data(), value.data() + value.size(), budget);
+                    if (error == std::errc{} && end == value.data() + value.size()) {
+                        loaded.viewBudgetMs = static_cast<float>(DovahHub::PreviewViews::ClampBudgetMs(budget));
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini ViewBudgetMs is not a number; using 0 (by the game's state)");
+                    }
                 } else if (key == "LiveBodyPreviews") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
                         loaded.liveBodyPreviews = value == "true" || value == "1";
@@ -480,6 +498,13 @@
         g_liveBodyPreviews.store(g_settings.liveBodyPreviews);
         logger::info("DovahHub: live body previews {} (DovahHub.ini [Preview] LiveBodyPreviews={})", g_settings.liveBodyPreviews ? "on" : "off",
                      g_settings.liveBodyPreviews ? 1 : 0);
+        g_ownViewsSetting.store(g_settings.ownViews);
+        g_freeBodyCopiesSetting.store(g_settings.freeBodyCopies);
+        g_viewBudgetSettingMs.store(g_settings.viewBudgetMs);
+        logger::info("DovahHub: own person views {}, body copies {}, view budget {} (DovahHub.ini [Preview] OwnViews={}, FreeBodyCopies={}, ViewBudgetMs={:.1f})",
+                     g_settings.ownViews ? "on where the host takes GPU images" : "off", g_settings.freeBodyCopies ? "let go when old" : "kept for the session",
+                     g_settings.viewBudgetMs > 0.0f ? std::format("{:.1f} ms a frame", g_settings.viewBudgetMs) : std::string("by the game's state (4 ms running, 8 ms paused)"),
+                     g_settings.ownViews ? 1 : 0, g_settings.freeBodyCopies ? 1 : 0, g_settings.viewBudgetMs);
         g_personLightMode.store(static_cast<int>(g_settings.personLight));
         g_personLightBrightness.store(g_settings.personLightBrightness);
         logger::info("DovahHub: people previews lit by {} (DovahHub.ini [Preview] PersonLight={}, PersonLightBrightness={:.2f})",
@@ -597,6 +622,12 @@
              << "PersonLight=" << DovahHub::PreviewLight::ModeName(g_settings.personLight) << '\n'
              << "; how bright that daylight is, 0.5 to 2\n"
              << "PersonLightBrightness=" << std::format("{:.2f}", g_settings.personLightBrightness) << '\n'
+             << "; 1: where the UI host takes GPU images, people are drawn into DovahHub's own textures. 0: always through the page's hole\n"
+             << "OwnViews=" << (g_settings.ownViews ? "1" : "0") << '\n'
+             << "; 1: old full-body copies are let go. 0: kept until the game closes\n"
+             << "FreeBodyCopies=" << (g_settings.freeBodyCopies ? "1" : "0") << '\n'
+             << "; CPU milliseconds a frame for the person views, 0.5 to 20; 0: 4 while the game runs, 8 while a page pauses it\n"
+             << "ViewBudgetMs=" << std::format("{:.1f}", g_settings.viewBudgetMs) << '\n'
              << "[Web]\n"
              << "; open DovahHub in a web browser while the game runs, on this port\n"
              << "WebAccess=" << (g_settings.webAccess ? "true" : "false") << '\n'

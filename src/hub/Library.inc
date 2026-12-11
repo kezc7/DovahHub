@@ -353,6 +353,7 @@
             DovahHub::ModuleHost::SetOpen(true);
             g_openScreen = std::string(a_screen);
             g_openFirst = a_first;
+            Host::Textures::Available("DovahHub opens");  // DHUB-224: asked at every open, logged when it changes
             g_viewApi->ExecuteJavaScript(g_view,"window.dovahhubStoryResume && window.dovahhubStoryResume();");
             logger::info("DovahHub: TEST view open");
             DovahHub::GameThread::Defer([]() { DovahHub::Together::Checkpoint(); });
@@ -379,6 +380,7 @@
             return true;
         }
         g_surfacesAllowed = false;
+        CloseOwnViews("DovahHub's page didn't get focus");  // DHUB-228: before the page hides
         const bool hidden = g_viewApi->Hide(g_view);
         logger::warn("DovahHub: focus failed; view hidden ({})",
                      hidden ? "true" : "false");
