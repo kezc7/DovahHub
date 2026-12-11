@@ -401,7 +401,8 @@ namespace DovahHub::CompanionHudModel
     struct Placement
     {
         Anchor anchor = Anchor::TopLeft;
-        float x = 0.026f;  // from the anchor, inwards, as a fraction of the screen's width
+        // The default is where DHUB-201's strip has always sat (left: 2.5vw; top: 12vh), so nobody's HUD moves.
+        float x = 0.025f;  // from the anchor, inwards, as a fraction of the screen's width
         float y = 0.12f;   // the same, of its height
         int scale = 100;   // percent
 
@@ -464,14 +465,14 @@ namespace DovahHub::CompanionHudModel
     inline const std::vector<std::pair<std::string_view, Placement>>& Presets()
     {
         static const std::vector<std::pair<std::string_view, Placement>> presets{
-            { "topLeft", { Anchor::TopLeft, 0.026f, 0.12f, 100 } },
+            { "topLeft", { Anchor::TopLeft, 0.025f, 0.12f, 100 } },
             { "underCompass", { Anchor::Top, 0.0f, 0.085f, 100 } },
-            { "topRight", { Anchor::TopRight, 0.026f, 0.12f, 100 } },
-            { "rightMiddle", { Anchor::Right, 0.026f, 0.0f, 100 } },
-            { "bottomRight", { Anchor::BottomRight, 0.026f, 0.12f, 100 } },
+            { "topRight", { Anchor::TopRight, 0.025f, 0.12f, 100 } },
+            { "rightMiddle", { Anchor::Right, 0.025f, 0.0f, 100 } },
+            { "bottomRight", { Anchor::BottomRight, 0.025f, 0.12f, 100 } },
             { "aboveBars", { Anchor::Bottom, 0.0f, 0.105f, 100 } },
-            { "bottomLeft", { Anchor::BottomLeft, 0.026f, 0.12f, 100 } },
-            { "leftMiddle", { Anchor::Left, 0.026f, 0.0f, 100 } },
+            { "bottomLeft", { Anchor::BottomLeft, 0.025f, 0.12f, 100 } },
+            { "leftMiddle", { Anchor::Left, 0.025f, 0.0f, 100 } },
         };
         return presets;
     }

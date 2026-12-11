@@ -220,6 +220,11 @@ int main()
 
     // ---- placement: the anchor and offset, on screen at any resolution or aspect
     {
+        // the default is today's strip's place, 2.5% in and 12% down, so nobody's HUD moves after the update
+        const Placement start;
+        auto d = Place(start, 172, 52, 1920, 1080);
+        CHECK(Near(d.left, 48.0f) && Near(d.top, 129.6f));
+        CHECK(Presets().front().second == start);
         const Placement topLeft{ Anchor::TopLeft, 0.026f, 0.12f, 100 };
         auto r = Place(topLeft, 320, 240, 1920, 1080);
         CHECK(Near(r.left, 49.9f) && Near(r.top, 129.6f));
