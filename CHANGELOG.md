@@ -1,4 +1,5 @@
-# Next
+# 0.99.41-beta
+Release candidate. Everything in 0.99.40-beta, and the party card (DHUB-221), the Companion HUD grown to hold a full party:
 - The Companion HUD is now called the party card: Settings > People > Show party card. Your setting carries over; it is still `CompanionHUD=` under `[People]` in DovahHub.ini.
 - The party card holds a full party. Each member has a portrait (or an initial), their level, health, magicka and stamina, and a mark while they fight, while their health is low, when they're downed, waiting or sent home, and which way they are when they're out of sight. Summons sit under whoever raised them, with their seconds left; a member's horse shows under them while they ride it or it fights. A member who dies stays, greyed, until you change cell.
 - A full party never buries the screen: past Most rows the rest fold into "+N more", with a pip each for their health, and the card never takes more than 45% of the screen's height or 60% of its width. Followers who are waiting or at home share one line.
