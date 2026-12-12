@@ -166,7 +166,8 @@
         state["wheels"] = nlohmann::json::array();
         state["host"] = api ? (WheelerApi::g_dovahWheel ? "DovahWheel" : "Wheeler") : "";
         const auto* dovahWheel = api && WheelerApi::g_dovahWheel ? DOVAHWHEEL_API::RequestApi() : nullptr;
-        auto model = dovahWheel && dovahWheel->GetModelJson ? nlohmann::json::parse(dovahWheel->GetModelJson(), nullptr, false) : nlohmann::json();
+        const char* rawModel = dovahWheel && dovahWheel->GetModelJson ? dovahWheel->GetModelJson() : nullptr;
+        auto model = rawModel ? nlohmann::json::parse(rawModel, nullptr, false) : nlohmann::json();
         if (model.is_object() && model["wheels"].is_array()) {
             // DovahWheel: names, layouts, owners and action slots too, and the actions other mods
             // offer (0.1.6 lists them; before that only the registered ones already on a wheel).
@@ -235,7 +236,8 @@
             state["message"] = a_message;
             state["ok"] = a_ok;
         }
-        const std::string script = "window.dovahhubSetWheels && window.dovahhubSetWheels(" + state.dump() + ");";
+        const std::string script = "window.dovahhubSetWheels && window.dovahhubSetWheels(" +
+                                   state.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
     }
 
@@ -283,17 +285,30 @@
         if (!request.is_object()) {
             return;
         }
-        const std::string op = request.value("op", std::string());
-        const auto wheel = request.value("wheel", -1);
-        const auto entry = request.value("entry", -1);
-        const auto item = request.value("item", -1);
+        const auto strField = [&](const char* a_key) {
+            return request.contains(a_key) && request[a_key].is_string() ? request[a_key].get<std::string>() : std::string();
+        };
+        const auto intField = [&](const char* a_key) {
+            return request.contains(a_key) && request[a_key].is_number_integer() ? request[a_key].get<int>() : -1;
+        };
+        const std::string op = strField("op");
+        const auto wheel = intField("wheel");
+        const auto entry = intField("entry");
+        const auto item = intField("item");
         RE::FormID formId = 0;
-        if (const auto text = request.value("formId", std::string()); !text.empty()) {
+        if (const auto text = strField("formId"); !text.empty()) {
             std::from_chars(text.data(), text.data() + text.size(), formId);
         }
-        const std::string text = request.value("name", std::string()).substr(0, 48);
-        const std::string layout = request.value("layout", std::string());
-        const std::string action = request.value("action", std::string());
+        std::string text = strField("name");
+        if (text.size() > 48) {
+            std::size_t cut = 48;
+            while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xC0) == 0x80) {
+                --cut;
+            }
+            text.resize(cut);
+        }
+        const std::string layout = strField("layout");
+        const std::string action = strField("action");
         DovahHub::GameThread::Defer([op, wheel, entry, item, formId, text, layout, action]() {
             std::string why;
             auto* api = WheelerApi::Get(&why);

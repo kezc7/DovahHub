@@ -18,6 +18,7 @@ namespace DovahHub::ModuleHost
     // SKSEPlugin_Load (the game thread): game-thread-only API calls check against it.
     void MarkGameThread();
     bool OnGameThread();
+    void RefreshHostName();
 
     // kDataLoaded: page-only modules from PrismaUI/views/DovahHub/modules/<dir>/module.json.
     void LoadManifests();
@@ -98,7 +99,8 @@ namespace DovahHub::Core
     // DHUB-106: AddLedgerEntry. Any thread.
     DOVAHHUB_API::Result LedgerEntry(const std::string& a_module, const char* a_json);
     // DHUB-102: a phone's action waits for the game to allow it (hub/Remote.inc). Any thread; false when too many wait.
-    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run);
+    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run,
+                       std::function<void(const std::string&)> a_onDrop = {});
     // DHUB-91: the player's loadouts (DovahHub_API.h, from 0.99.0).
     DOVAHHUB_API::Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId);
     DOVAHHUB_API::Result EquipLoadout(const char* a_actor, std::uint32_t a_id);

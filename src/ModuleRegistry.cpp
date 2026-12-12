@@ -7,12 +7,26 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstddef>
+#include <utility>
 
 namespace DovahHub::Modules
 {
     namespace
     {
+        thread_local ModuleId g_activeCallModule = 0;
+
+        std::string JsonString(const nlohmann::json& a_obj, const char* a_key)
+        {
+            return a_obj.contains(a_key) && a_obj[a_key].is_string() ? a_obj[a_key].get<std::string>() : std::string();
+        }
+
+        bool JsonBool(const nlohmann::json& a_obj, const char* a_key, bool a_default)
+        {
+            return a_obj.contains(a_key) && a_obj[a_key].is_boolean() ? a_obj[a_key].get<bool>() : a_default;
+        }
+
         std::string Lower(std::string_view text)
         {
             std::string out(text);
@@ -177,15 +191,15 @@ namespace DovahHub::Modules
                 if (!row.is_object() || !row.contains("request") || !IsRequestName(row["request"])) return std::nullopt;
                 RemoteAction action;
                 action.request = row["request"].get<std::string>();
-                action.title = row.value("title", std::string());
+                action.title = JsonString(row, "title");
                 if (action.title.find_first_not_of(' ') == std::string::npos || action.title.size() > 40) return std::nullopt;
-                action.confirmText = row.value("confirmText", std::string());
+                action.confirmText = JsonString(row, "confirmText");
                 if (action.confirmText.size() > 160) return std::nullopt;
-                action.confirm = row.value("confirm", false);
-                action.quick = row.value("quick", true);
+                action.confirm = JsonBool(row, "confirm", false);
+                action.quick = JsonBool(row, "quick", true);
                 if (row.contains("payload")) {
                     if (!row["payload"].is_object()) return std::nullopt;
-                    action.payload = row["payload"].dump();
+                    action.payload = row["payload"].dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
                     if (action.payload.size() > 2048) return std::nullopt;
                 }
                 out.actions.push_back(std::move(action));
@@ -284,19 +298,29 @@ namespace DovahHub::Modules
             *a_out = module.handle;
         }
         modules_.push_back(std::move(module));
+        slots_[module.handle] = {};
         ++generation_;
         return Result::Ok;
     }
 
     Result Registry::Unregister(ModuleId a_module)
     {
-        const std::lock_guard lock{ mutex_ };
+        std::unique_lock lock{ mutex_ };
         const auto it = std::find_if(modules_.begin(), modules_.end(), [a_module](const Module& m) { return m.handle == a_module; });
         if (a_module == 0 || it == modules_.end()) {
             return Result::InvalidModule;
         }
         modules_.erase(it);
         ++generation_;
+        if (const auto slot = slots_.find(a_module); slot != slots_.end()) {
+            slot->second.removing = true;
+            if (g_activeCallModule != a_module) {
+                cv_.wait_for(lock, std::chrono::seconds(2), [&]() { return slot->second.inFlight == 0; });
+            }
+            if (slot->second.inFlight == 0) {
+                slots_.erase(slot);
+            }
+        }
         return Result::Ok;
     }
 
@@ -314,11 +338,11 @@ namespace DovahHub::Modules
         if (a_module == 0 || it == modules_.end()) {
             return Result::InvalidModule;
         }
-        it->settings = schema.dump();
+        it->settings = schema.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         // A status whose setting is gone goes with it.
         for (auto status = it->statuses.begin(); status != it->statuses.end();) {
             const bool kept = std::any_of(schema["settings"].begin(), schema["settings"].end(), [&](const nlohmann::json& a_setting) {
-                return a_setting.is_object() && a_setting.value("type", std::string()) == "status" && a_setting.value("key", std::string()) == status->first;
+                return a_setting.is_object() && JsonString(a_setting, "type") == "status" && JsonString(a_setting, "key") == status->first;
             });
             status = kept ? std::next(status) : it->statuses.erase(status);
         }
@@ -356,7 +380,7 @@ namespace DovahHub::Modules
         const auto schema = nlohmann::json::parse(it->settings.empty() ? std::string_view("{}") : std::string_view(it->settings), nullptr, false);
         const auto& settings = schema.is_object() && schema.contains("settings") && schema["settings"].is_array() ? schema["settings"] : nlohmann::json::array();
         const bool found = std::any_of(settings.begin(), settings.end(), [&](const nlohmann::json& a_setting) {
-            return a_setting.is_object() && a_setting.value("type", std::string()) == "status" && a_setting.value("key", std::string()) == a_key;
+            return a_setting.is_object() && JsonString(a_setting, "type") == "status" && JsonString(a_setting, "key") == a_key;
         });
         if (!found) {
             return Result::NotFound;
@@ -426,6 +450,94 @@ namespace DovahHub::Modules
         return modules_;
     }
 
+    Registry::CallGuard::CallGuard(Registry* a_registry, Module a_module, ModuleId a_prevTls) :
+        registry_(a_registry), module_(std::move(a_module)), prevTls_(a_prevTls)
+    {}
+
+    Registry::CallGuard::CallGuard(CallGuard&& a_other) noexcept :
+        registry_(std::exchange(a_other.registry_, nullptr)),
+        module_(std::move(a_other.module_)),
+        prevTls_(std::exchange(a_other.prevTls_, 0))
+    {
+        a_other.module_.reset();
+    }
+
+    Registry::CallGuard& Registry::CallGuard::operator=(CallGuard&& a_other) noexcept
+    {
+        if (this != &a_other) {
+            if (registry_ && module_) {
+                registry_->LeaveCall(module_->handle, prevTls_);
+            }
+            registry_ = std::exchange(a_other.registry_, nullptr);
+            module_ = std::move(a_other.module_);
+            prevTls_ = std::exchange(a_other.prevTls_, 0);
+            a_other.module_.reset();
+        }
+        return *this;
+    }
+
+    Registry::CallGuard::~CallGuard()
+    {
+        if (registry_ && module_) {
+            registry_->LeaveCall(module_->handle, prevTls_);
+        }
+    }
+
+    Registry::CallGuard Registry::EnterCall(ModuleId a_module)
+    {
+        if (a_module == 0) {
+            return {};
+        }
+        const std::lock_guard lock{ mutex_ };
+        const auto slot = slots_.find(a_module);
+        if (slot == slots_.end() || slot->second.removing) {
+            return {};
+        }
+        for (const auto& module : modules_) {
+            if (module.handle == a_module) {
+                ++slot->second.inFlight;
+                const auto prev = std::exchange(g_activeCallModule, a_module);
+                return CallGuard(this, module, prev);
+            }
+        }
+        return {};
+    }
+
+    Registry::CallGuard Registry::FindAndEnterCall(std::string_view a_id)
+    {
+        const auto wanted = Lower(a_id);
+        const std::lock_guard lock{ mutex_ };
+        for (const auto& module : modules_) {
+            if (module.id == wanted) {
+                const auto slot = slots_.find(module.handle);
+                if (slot == slots_.end() || slot->second.removing) {
+                    return {};
+                }
+                ++slot->second.inFlight;
+                const auto prev = std::exchange(g_activeCallModule, module.handle);
+                return CallGuard(this, module, prev);
+            }
+        }
+        return {};
+    }
+
+    void Registry::LeaveCall(ModuleId a_module, ModuleId a_prevTls)
+    {
+        g_activeCallModule = a_prevTls;
+        {
+            const std::lock_guard lock{ mutex_ };
+            if (const auto slot = slots_.find(a_module); slot != slots_.end()) {
+                if (slot->second.inFlight > 0) {
+                    --slot->second.inFlight;
+                }
+                if (slot->second.removing && slot->second.inFlight == 0) {
+                    slots_.erase(slot);
+                }
+            }
+        }
+        cv_.notify_all();
+    }
+
     std::uint64_t Registry::Generation() const
     {
         const std::lock_guard lock{ mutex_ };
@@ -436,6 +548,7 @@ namespace DovahHub::Modules
     {
         const std::lock_guard lock{ mutex_ };
         modules_.clear();
+        slots_.clear();
         ++generation_;
     }
 

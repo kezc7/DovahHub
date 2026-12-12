@@ -7,6 +7,7 @@
 #include "GameThread.h"
 #include "SelfTestHost.h"
 #include "UiText.h"
+#include "WorkQueue.h"
 #include "api/DovahMenu_API.h"
 #include "plugin.h"
 #include "third_party/nlohmann/json.hpp"
@@ -95,8 +96,13 @@ namespace DovahHub::ModuleHost
             if (!a_module.onEvent) {
                 return;
             }
-            GameThread::Run([onEvent = a_module.onEvent, user = a_module.user, event = std::string(a_event)]() { onEvent(event.c_str(), user); },
-                g_gameThread.load());
+            GameThread::Run([onEvent = a_module.onEvent, user = a_module.user, handle = a_module.handle, event = std::string(a_event)]() {
+                (void)onEvent;
+                (void)user;
+                if (const auto guard = Modules::Modules().EnterCall(handle); guard && guard->onEvent) {
+                    guard->onEvent(event.c_str(), guard->user);
+                }
+            }, g_gameThread.load());
         }
 
         void FireAll(const char* a_event)
@@ -520,24 +526,20 @@ namespace DovahHub::ModuleHost
         {
             return Answer("GetPortraitJson", [&] { return Core::PortraitJson(a_key); });
         }
-        // Any thread: kept on the game thread, as AddStoryEvent is.
+        // Any thread: Core::AddLibraryEntry / RemoveLibraryEntry use g_saveReady and g_moduleLibraryMutex.
         Result ApiAddLibraryEntry(Modules::ModuleId a_module, const char* a_json)
         {
             const auto module = Modules::Modules().Get(a_module);
             if (!module) return Result::InvalidModule;
-            if (!a_json) return Result::InvalidArgument;
-            if (OnGameThread()) return Core::AddLibraryEntry(module->id, a_json);
-            Later([id = module->id, json = std::string(a_json, strnlen(a_json, 8192))]() { Core::AddLibraryEntry(id, json.c_str()); });
-            return Result::Ok;
+            if (!a_json || strnlen(a_json, 8193) > 8192) return Result::InvalidArgument;
+            return Core::AddLibraryEntry(module->id, a_json);
         }
         Result ApiRemoveLibraryEntry(Modules::ModuleId a_module, const char* a_key)
         {
             const auto module = Modules::Modules().Get(a_module);
             if (!module) return Result::InvalidModule;
-            if (!a_key) return Result::InvalidArgument;
-            if (OnGameThread()) return Core::RemoveLibraryEntry(module->id, a_key);
-            Later([id = module->id, key = std::string(a_key, strnlen(a_key, 121))]() { Core::RemoveLibraryEntry(id, key.c_str()); });
-            return Result::Ok;
+            if (!a_key || !*a_key || strnlen(a_key, 121) > 120) return Result::InvalidArgument;
+            return Core::RemoveLibraryEntry(module->id, a_key);
         }
 
         const char* ApiGetOutfitsJson(const char* a_actor)
@@ -734,9 +736,8 @@ namespace DovahHub::ModuleHost
                 g_api.AddMapLayer = &ApiAddMapLayer;
                 g_api.AddLedgerEntry = &ApiAddLedgerEntry;
                 g_api.GetMapPinsJson = &ApiGetMapPinsJson;
+                g_api.host = Core::HostName();
             });
-            // The UI host is found at kInputLoaded, after some callers have asked.
-            g_api.host = Core::HostName();
             return &g_api;
         }
 
@@ -885,6 +886,12 @@ namespace DovahHub::ModuleHost
     void MarkGameThread()
     {
         g_gameThread = ::GetCurrentThreadId();
+    }
+
+    void RefreshHostName()
+    {
+        Table();
+        g_api.host = Core::HostName();
     }
 
     bool OnGameThread()
@@ -1157,7 +1164,7 @@ namespace DovahHub::ModuleHost
         if (text("origin") == "remote") {
             const auto found = Modules::Modules().Find(module);
             const auto verdict = found ? Modules::JudgeRemote(found->remote, request) : Modules::RemoteVerdict::Refused;
-            const bool mayAct = call.value("actions", false);
+            const bool mayAct = call.contains("actions") && call["actions"].is_boolean() && call["actions"].get<bool>();
             const auto refuse = [&](const std::string& a_why) {
                 Later([token, a_why]() { Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(Json{ { "error", a_why }, { "refused", true } }) + ");"); });
             };
@@ -1172,16 +1179,23 @@ namespace DovahHub::ModuleHost
             if (verdict == Modules::RemoteVerdict::Action) {
                 if (!mayAct) return refuse(UiText::Ui("This device can only look. Turn on its Actions in DovahHub's Settings in the game."));
                 const auto listed = std::find_if(found->remote.actions.begin(), found->remote.actions.end(), [&](const auto& a) { return a.request == request; });
+                if (values.contains("confirmed") && !values["confirmed"].is_boolean()) return refuse(UiText::Ui("{0} needs a confirm tap.", listed->title));
                 if (listed->confirm && !values.value("confirmed", false)) return refuse(UiText::Ui("{0} needs a confirm tap.", listed->title));
                 const auto title = listed->title;
                 const auto device = text("device").substr(0, 40);
                 const bool queued = Core::RemoteEnqueue(title, device, [token, module, request, sent]() {
-                    const auto again = Modules::Modules().Find(module);
-                    if (!again || !again->onRequest) return;
-                    const char* raw = again->onRequest(request.c_str(), sent.c_str(), again->user);
-                    auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxPushBytes + 1)), nullptr, false) : Json{ { "error", "unknown request" } };
-                    if (reply.is_discarded()) reply = { { "error", "bad reply" } };
+                    const auto again = Modules::Modules().FindAndEnterCall(module);
+                    Json reply;
+                    if (!again || !again->onRequest) {
+                        reply = { { "error", "no such module" } };
+                    } else {
+                        const char* raw = again->onRequest(request.c_str(), sent.c_str(), again->user);
+                        reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, Modules::kMaxPushBytes + 1)), nullptr, false) : Json{ { "error", "unknown request" } };
+                        if (reply.is_discarded()) reply = { { "error", "bad reply" } };
+                    }
                     Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(reply) + ");");
+                }, [token](const std::string& a_why) {
+                    Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," + Dump(Json{ { "error", a_why } }) + ");");
                 });
                 if (!queued) refuse(UiText::Ui("{0} didn't run: too many actions are waiting.", title));
                 return;
@@ -1204,8 +1218,8 @@ namespace DovahHub::ModuleHost
                 }
             }
             Json reply;
-            const auto found = Modules::Modules().Find(module);
-            if (!found) {
+            const auto found = Modules::Modules().FindAndEnterCall(module);
+            if (!found || !found->onRequest) {
                 reply = { { "error", "no such module" } };
             } else if (request.empty()) {
                 reply = { { "error", "unknown request" } };
@@ -1307,6 +1321,10 @@ namespace DovahHub::ModuleHost
                     if (section == module.sections.end()) {
                         continue;
                     }
+                    const auto guard = Modules::Modules().EnterCall(module.handle);
+                    if (!guard || !module.onRequest) {
+                        continue;
+                    }
                     const char* raw = module.onRequest("section", payload.c_str(), module.user);
                     if (gallery) {
                         // DHUB-110: shields, cleaned; DovahHub draws each one with GetArmsSvg itself.
@@ -1364,8 +1382,9 @@ namespace DovahHub::ModuleHost
             return;
         }
         const auto id = request["module"].get<std::string>().substr(0, 40);
-        // Read off the game thread; the script goes back through the task queue.
-        std::thread([id]() {
+        // Read on a bounded worker queue off the game thread; the script goes back through the task queue.
+        static auto* moduleFileQueue = new DovahHub::WorkQueue(1, 16);
+        const bool queued = moduleFileQueue->TryPost([id]() {
             namespace fs = std::filesystem;
             Json files{ { "html", "" }, { "css", Json::array() }, { "js", Json::array() } };
             const auto module = Modules::Modules().Find(id);
@@ -1384,6 +1403,9 @@ namespace DovahHub::ModuleHost
                         return false;
                     }
                     std::ifstream in(a_file, std::ios::binary);
+                    if (!in) {
+                        return false;
+                    }
                     a_out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
                     total += a_out.size();
                     return true;
@@ -1423,7 +1445,13 @@ namespace DovahHub::ModuleHost
             }
             auto script = "window.dovahhubModuleFilesLoaded && window.dovahhubModuleFilesLoaded(" + Dump(id) + "," + Dump(files) + ");";
             Later([script = std::move(script)]() { Core::RunScript(script); });
-        }).detach();
+        });
+        if (!queued) {
+            logger::warn("DovahHub: module {} page file queue full; answering busy", id);
+            Json files{ { "html", "" }, { "css", Json::array() }, { "js", Json::array() }, { "error", "busy" } };
+            auto script = "window.dovahhubModuleFilesLoaded && window.dovahhubModuleFilesLoaded(" + Dump(id) + "," + Dump(files) + ");";
+            Later([script = std::move(script)]() { Core::RunScript(script); });
+        }
     }
 
     // Listeners are told on the game thread, as DovahHub_API.h promises: from here when this is it, otherwise

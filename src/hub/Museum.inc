@@ -24,12 +24,17 @@
     MuseumLookup g_museumLookup = MuseumLookup::kNotSearched;
     MuseumLists g_museumLists;
 
+    std::vector<std::string> g_museumPages;
+    std::uint32_t g_museumSend = 0;
+
     // At kPostLoadGame and kNewGame: search again after the next load, once
     // its scripts are bound.
     void ResetMuseumLists()
     {
         g_museumLookup = MuseumLookup::kNotSearched;
         g_museumLists = {};
+        g_museumPages.clear();
+        ++g_museumSend;
     }
 
     RE::BGSListForm* MuseumListProperty(RE::BSScript::Object& script, const char* name)
@@ -208,8 +213,6 @@
     constexpr std::size_t kMuseumPageBytes = 24 * 1024;
     // The last museum send, page by page: the page asks for each next one (and again for one that
     // didn't arrive), since Magelight drops calls sent in the same frame. Game thread.
-    std::vector<std::string> g_museumPages;
-    std::uint32_t g_museumSend = 0;
     Host::View::ViewHandle g_museumView = Host::View::INVALID_VIEW_HANDLE;
 
     void SendMuseum(Host::View::ViewHandle a_view = Host::View::INVALID_VIEW_HANDLE)

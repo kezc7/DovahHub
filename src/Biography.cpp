@@ -113,16 +113,17 @@ namespace DovahHub::Biography
                 const auto days=event.days; auto date=event.date; auto place=event.location;
                 Stamp(event); event.days=days; event.date=std::move(date); event.location=std::move(place); event.locationId.clear(); event.region.clear();
             } else Stamp(event);
-            std::uint64_t id=0; std::string kind, message;
+            std::uint64_t id=0; std::string kind, message; bool notify=false;
             {
                 const std::lock_guard lock{mutex};
                 BeginIfNeeded();
                 if (store.Record(std::move(event))) {
-                    if (store.options.notifications) RE::SendHUDMessage::ShowHUDMessage(NativeText::Phrase("Your Story: a new event was recorded.").c_str());
+                    notify=store.options.notifications;
                     id=store.events.back().id; kind=store.events.back().kind;
                     message=StoryMessage(store.events.back(),store.options.perspective).dump(-1,' ',false,Json::error_handler_t::replace);
                 }
             }
+            if (notify) RE::SendHUDMessage::ShowHUDMessage(NativeText::Phrase("Your Story: a new event was recorded.").c_str());
             // Other mods hear it on the game thread (Dispatch takes it there), after the story kept it.
             if (!message.empty()) ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message);
             if (id && recorded) recorded(id,photo ? std::string("module-photo") : kind);  // outside the lock
@@ -361,7 +362,7 @@ namespace DovahHub::Biography
         const auto select=[&](const Json& source) {
             for(const auto& row:source) {
                 if(row.value("hidden",false) && search.empty()) continue;
-                if(!search.empty() && lower(row.dump()).find(search)==std::string::npos) continue;
+                if(!search.empty() && lower(row.dump(-1,' ',false,Json::error_handler_t::replace)).find(search)==std::string::npos) continue;
                 if(view=="timeline" && category && !(row.value("category",CategoryOf(row.value("kind",std::string{})))&category)) continue;
                 filtered.push_back(&row);
             }
@@ -485,7 +486,13 @@ namespace DovahHub::Biography
         return {{"name",name},{"dates",dates},{"dropped",dropped},{"chapters",std::move(chapters)},{"learn",std::move(learn)}};
     }
     void Save(SKSE::SerializationInterface* api) {
-        const std::lock_guard lock{mutex}; const auto text=store.Encode();
+        std::string text;
+        try {
+            const std::lock_guard lock{mutex}; text=store.Encode();
+        } catch (const std::exception& e) {
+            logger::error("DovahHub: biography co-save encode failed: {}", e.what());
+            return;
+        }
         if(text.size()>kMaxBytes || !api->OpenRecord(kRecord,1) || !api->WriteRecordData(text.data(),static_cast<std::uint32_t>(text.size()))) logger::error("DovahHub: biography co-save write failed");
     }
     void Load(SKSE::SerializationInterface* api,std::uint32_t version,std::uint32_t length) {
@@ -499,7 +506,7 @@ namespace DovahHub::Biography
     void Revert() {
         ready=false; enabled=false; ++epoch; ++token; queueDropped=0;
         {const std::lock_guard lock{mutex}; store.Clear(); book.Clear(); loadedRecord=false;}
-        pendingStarts.clear();
-        DovahHub::GameThread::Defer([](){ Reconcile(); });
+        const auto expectedEpoch=epoch.load();
+        DovahHub::GameThread::Defer([expectedEpoch](){ if (epoch.load()==expectedEpoch) pendingStarts.clear(); Reconcile(); });
     }
 }

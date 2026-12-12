@@ -168,6 +168,15 @@ int main()
         CHECK(!Decode(bad, loaded));
     }
     CHECK(Encode(loaded) == Encode(untouched));
+    // UTF-8 clipping at 120 bytes never leaves a split multi-byte sequence.
+    {
+        State utf8;
+        const std::string item = std::string(119, 'a') + "\xC3\xA9" + "z";
+        Add(utf8, At(1.0, -1500, 500, kBarter, "Belethor", { { item, 1, 1500, true } }));
+        CHECK(!utf8.entries.empty() && utf8.entries.back().note.size() == 119);
+        const std::string s = utf8.entries.back().note;
+        CHECK(nlohmann::json({ { "n", s } }).dump().find("119") == std::string::npos);
+    }
     std::cout << "PASS the co-save round trip, and a malformed record changes nothing" << std::endl;
     return 0;
 }

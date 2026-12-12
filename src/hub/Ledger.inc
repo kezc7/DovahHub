@@ -54,34 +54,40 @@
         public:
             RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
             {
-                if (!a_event || a_event->itemCount <= 0 || a_event->oldContainer == a_event->newContainer) return RE::BSEventNotifyControl::kContinue;
-                auto* player = RE::PlayerCharacter::GetSingleton();
-                if (!player) return RE::BSEventNotifyControl::kContinue;
-                const auto me = player->GetFormID();
-                const bool in = a_event->newContainer == me, out = a_event->oldContainer == me;
-                if (!in && !out) return RE::BSEventNotifyControl::kContinue;
-                auto* object = RE::TESForm::LookupByID<RE::TESBoundObject>(a_event->baseObj);
-                if (!object) return RE::BSEventNotifyControl::kContinue;
-                Raw raw;
-                raw.flags = MenuFlags();
-                raw.tick = GetTickCount64();
-                if (auto* calendar = RE::Calendar::GetSingleton()) raw.days = calendar->GetDaysPassed();
-                if (object->IsGold()) {
-                    raw.amount = in ? a_event->itemCount : -static_cast<std::int64_t>(a_event->itemCount);
-                    if (in && !a_event->oldContainer && a_event->reference) raw.flags |= kWorld;
-                } else if (raw.flags & kBarter) {
-                    raw.item = a_event->baseObj;
-                    raw.count = a_event->itemCount;
-                    raw.toPlayer = in;
-                } else {
-                    return RE::BSEventNotifyControl::kContinue;
-                }
-                const std::lock_guard lock{ ringMutex };
-                if (ring.size() >= kRingSize) {
-                    ring.pop_front();
-                    ++dropped;
-                }
-                ring.push_back(raw);
+                if (!a_event || a_event->itemCount <= 0 || a_event->oldContainer == a_event->newContainer || !g_saveReady.load()) return RE::BSEventNotifyControl::kContinue;
+                const auto eventCopy = *a_event;
+                const auto tick = GetTickCount64();
+                const auto generation = g_characterGeneration.load();
+                DovahHub::GameThread::Defer([eventCopy, tick, generation]() {
+                    if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
+                    auto* player = RE::PlayerCharacter::GetSingleton();
+                    if (!player) return;
+                    const auto me = player->GetFormID();
+                    const bool in = eventCopy.newContainer == me, out = eventCopy.oldContainer == me;
+                    if (!in && !out) return;
+                    auto* object = RE::TESForm::LookupByID<RE::TESBoundObject>(eventCopy.baseObj);
+                    if (!object) return;
+                    Raw raw;
+                    raw.flags = MenuFlags();
+                    raw.tick = tick;
+                    if (auto* calendar = RE::Calendar::GetSingleton()) raw.days = calendar->GetDaysPassed();
+                    if (object->IsGold()) {
+                        raw.amount = in ? eventCopy.itemCount : -static_cast<std::int64_t>(eventCopy.itemCount);
+                        if (in && !eventCopy.oldContainer && eventCopy.reference) raw.flags |= kWorld;
+                    } else if (raw.flags & kBarter) {
+                        raw.item = eventCopy.baseObj;
+                        raw.count = eventCopy.itemCount;
+                        raw.toPlayer = in;
+                    } else {
+                        return;
+                    }
+                    const std::lock_guard lock{ ringMutex };
+                    if (ring.size() >= kRingSize) {
+                        ring.pop_front();
+                        ++dropped;
+                    }
+                    ring.push_back(raw);
+                });
                 return RE::BSEventNotifyControl::kContinue;
             }
 
@@ -142,7 +148,7 @@
             for (const auto& moment : a_moments) {
                 const Json json{ { "kind", moment.kind }, { "key", moment.key }, { "subject", moment.subject }, { "value", (std::min<std::int64_t>)(moment.value, 1000000) } };
                 std::string why;
-                auto read = DovahHub::Biography::ReadModuleMoment("ledger", json.dump(), &why);
+                auto read = DovahHub::Biography::ReadModuleMoment("ledger", json.dump(-1, ' ', false, Json::error_handler_t::replace), &why);
                 if (!read) {
                     logger::info("DovahHub: ledger story moment not told: {}", why);
                     continue;
@@ -257,18 +263,22 @@
             if (text.size() > 4096) return DOVAHHUB_API::Result::InvalidArgument;
             const auto json = Json::parse(text, nullptr, false);
             if (!json.is_object()) return DOVAHHUB_API::Result::InvalidArgument;
-            const auto category = json.value("category", std::string());
+            const auto category = json.contains("category") && json["category"].is_string() ? json["category"].get<std::string>() : std::string();
             if (category.empty() || category.size() > 32 || category.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789-_") != std::string::npos) return DOVAHHUB_API::Result::InvalidArgument;
             if (json.contains("amount") && !json["amount"].is_number_integer()) return DOVAHHUB_API::Result::InvalidArgument;
             if (json.contains("note") && (!json["note"].is_string() || json["note"].get<std::string>().size() > 120)) return DOVAHHUB_API::Result::InvalidArgument;
             if (json.contains("key") && (!json["key"].is_string() || json["key"].get<std::string>().size() > 120)) return DOVAHHUB_API::Result::InvalidArgument;
             if (!g_saveReady.load()) return DOVAHHUB_API::Result::NoSave;
+            const auto capturedEpoch = epoch.load();
             {
                 const std::lock_guard lock{ pendingMutex };
                 if (pending.size() >= 64) return DOVAHHUB_API::Result::Busy;
                 pending.push_back({ a_module, text });
             }
-            DovahHub::GameThread::After(std::chrono::milliseconds(150), []() {
+            DovahHub::GameThread::After(std::chrono::milliseconds(150), [capturedEpoch]() {
+                if (!g_saveReady.load() || capturedEpoch != epoch.load()) {
+                    return;
+                }
                 std::deque<Pending> taken;
                 {
                     const std::lock_guard lock{ pendingMutex };
@@ -453,6 +463,10 @@
             {
                 const std::lock_guard lock{ ringMutex };
                 ring.clear();
+            }
+            {
+                const std::lock_guard lock{ pendingMutex };
+                pending.clear();
             }
             const std::lock_guard lock{ mutex };
             state = {};

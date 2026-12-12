@@ -94,7 +94,11 @@
         }
         std::string note = ExtractJsonStringField(a_payload, "note");
         if (note.size() > kMaxNoteBytes) {
-            note.resize(kMaxNoteBytes);
+            std::size_t cut = kMaxNoteBytes;
+            while (cut > 0 && (static_cast<unsigned char>(note[cut]) & 0xC0) == 0x80) {
+                --cut;
+            }
+            note.resize(cut);
         }
 
         const auto generation = g_characterGeneration.load();

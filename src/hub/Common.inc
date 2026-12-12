@@ -3,7 +3,7 @@
 
     Host::View::IViewAPI* g_viewApi = nullptr;
     Host::View::ViewHandle g_view = Host::View::INVALID_VIEW_HANDLE;
-    bool g_isOpen = false;
+    std::atomic<bool> g_isOpen{ false };
     // The page is on screen somewhere: the in-game menu, or a browser connected to web access.
     bool PageShowing() { return g_isOpen || DovahHub::Web::Clients() > 0; }
     // The page may only show a 3D surface between the start of an open and the start of a close;
@@ -57,6 +57,11 @@
         void Tick();
         void NoteKill(RE::Actor* a_victim);  // DHUB-98
     }
+    // DHUB-102: phone action queue (hub/Remote.inc).
+    namespace RemoteImpl
+    {
+        void Reset();
+    }
     // This character's choices, kept in the co-save. Written by game-thread work (rank and wardrobe
     // saves from the page's tasks and the module API, which refuses other threads, and the legacy
     // import) and by the co-save load and revert callbacks; read by those and the save callback.
@@ -98,7 +103,10 @@
     // Controller support through Meridian.Input/1 (optional; without it the menu is
     // keyboard/mouse only) and the open controls. The keyboard key is read by the input sink on
     // the game thread, hence atomic; so is the controller combo, read from the game's gamepad events.
-    bool g_openComboArmed = false;
+    std::atomic<bool> g_openComboArmed{ false };
+    std::atomic<std::uint32_t> g_openModifierCode{ 0 };
+    std::atomic<std::uint32_t> g_openButtonCode{ 0 };
+    std::atomic<std::uint64_t> g_openComboGeneration{ 0 };
     std::atomic<std::uint32_t> g_openScanCode{ kDefaultOpenScanCode };
 
     // Portrait metadata (id -> filename in the portrait directory), shared by Companions and
@@ -133,9 +141,31 @@
     // "magic" field).
     std::size_t FindJsonFieldValue(const std::string& text, std::string_view field)
     {
-        const std::string needle = "\"" + std::string(field) + "\"";
-        for (auto pos = text.find(needle); pos != std::string::npos; pos = text.find(needle, pos + 1)) {
-            auto after = pos + needle.size();
+        std::size_t i = 0;
+        while (i < text.size()) {
+            if (text[i] != '"') {
+                ++i;
+                continue;
+            }
+            const std::size_t start = i + 1;
+            std::size_t end = start;
+            bool escaped = false;
+            while (end < text.size()) {
+                const char c = text[end];
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    break;
+                }
+                ++end;
+            }
+            if (end >= text.size()) {
+                return std::string::npos;
+            }
+            const std::string_view token(text.data() + start, end - start);
+            std::size_t after = end + 1;
             while (after < text.size() && std::isspace(static_cast<unsigned char>(text[after]))) {
                 ++after;
             }
@@ -144,8 +174,11 @@
                 while (after < text.size() && std::isspace(static_cast<unsigned char>(text[after]))) {
                     ++after;
                 }
-                return after;
+                if (token == field) {
+                    return after;
+                }
             }
+            i = end + 1;
         }
         return std::string::npos;
     }

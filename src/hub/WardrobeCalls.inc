@@ -42,23 +42,37 @@
     void OnWebWardrobeRandom(const char* a_payload)
     {
         const auto json = WardrobePayload(a_payload);
-        const double refId = json.value("refId", 0.0);
-        const int slot = WardrobeSlotNamed(json.value("situation", std::string()));
-        std::vector<int> ids;
+        const double refId = json.contains("refId") && json["refId"].is_number() ? json["refId"].get<double>() : 0.0;
+        const std::string sit = json.contains("situation") && json["situation"].is_string() ? json["situation"].get<std::string>() : std::string();
+        const int slot = WardrobeSlotNamed(sit);
+        std::vector<int> rawIds;
         if (const auto it = json.find("ids"); it != json.end() && it->is_array()) {
             for (const auto& id : *it) {
-                if (id.is_number_integer() && WardrobeOutfitById(id.get<int>()) && ids.size() < 16 &&
-                    std::find(ids.begin(), ids.end(), id.get<int>()) == ids.end()) {
-                    ids.push_back(id.get<int>());
+                if (id.is_number_integer() && rawIds.size() < 16) {
+                    const int v = id.get<int>();
+                    if (std::find(rawIds.begin(), rawIds.end(), v) == rawIds.end()) {
+                        rawIds.push_back(v);
+                    }
                 }
             }
         }
-        DovahHub::GameThread::Defer([refId, slot, ids]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, slot, rawIds, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor || slot < 0) {
                 SendWardrobeResult(false, actor ? "Unknown situation." : why);
                 return;
+            }
+            if (!g_wardrobeLoaded) {
+                LoadWardrobe();
+            }
+            std::vector<int> ids;
+            for (const int id : rawIds) {
+                if (WardrobeOutfitById(id)) {
+                    ids.push_back(id);
+                }
             }
             const auto person = FormKey(actor);
             auto pools = g_wardrobe.random[person];
@@ -190,7 +204,7 @@
     {
         auto* actor = WardrobeTarget(a_refId, a_why);
         if (actor && DovahHub::WardrobeRules::GroupOf(WardrobePersonOf(actor, WardrobeSpouses())) != DovahHub::WardrobeRules::Group::FollowersAndSpouse) {
-            *a_why = "Only followers and your spouse can be given your own pieces.";
+            if (a_why) *a_why = "Only followers and your spouse can be given your own pieces.";
             return nullptr;
         }
         return actor;
@@ -233,16 +247,21 @@
     void OnWebWardrobeMove(const char* a_payload)
     {
         const auto json = WardrobePayload(a_payload);
-        const double refId = json.value("refId", 0.0);
+        const double refId = json.contains("refId") && json["refId"].is_number() ? json["refId"].get<double>() : 0.0;
         std::vector<DovahHub::WardrobeRules::Moved> wanted;
         if (const auto it = json.find("pieces"); it != json.end() && it->is_array()) {
             for (const auto& piece : *it) {
                 if (piece.is_object() && wanted.size() < 32) {
-                    wanted.push_back({ piece.value("key", std::string()), piece.value("enchant", std::string()), piece.value("temper", 0), "" });
+                    const auto key = piece.contains("key") && piece["key"].is_string() ? piece["key"].get<std::string>() : std::string();
+                    const auto enchant = piece.contains("enchant") && piece["enchant"].is_string() ? piece["enchant"].get<std::string>() : std::string();
+                    const int temper = piece.contains("temper") && piece["temper"].is_number_integer() ? piece["temper"].get<int>() : 0;
+                    wanted.push_back({ key, enchant, temper, "" });
                 }
             }
         }
-        DovahHub::GameThread::Defer([refId, wanted]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, wanted, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::string why;
             auto* actor = WardrobeMoveTarget(refId, &why);
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -261,8 +280,12 @@
                     if (copy.outfitItem || !DovahHub::WardrobeRules::CanOffer(copy.quest, copy.favourite, copy.worn, g_wardrobe.keepFavourites)) continue;
                     auto piece = WardrobeMovedOf(copy, want.key);
                     if (!piece.Same(want)) continue;
+                    auto& booked = g_wardrobe.moved[person];
+                    if (std::any_of(booked.begin(), booked.end(), [&](const auto& existing) { return existing.Same(piece); })) {
+                        continue;  // already booked on this person: never transfer without booking
+                    }
                     player->RemoveItem(copy.object, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, copy.extra, actor);
-                    DovahHub::WardrobeRules::AddMoved(g_wardrobe.moved[person], piece);
+                    DovahHub::WardrobeRules::AddMoved(booked, piece);
                     logger::info("DovahHub: wardrobe: the player's {} moved to {} ({})", piece.name, person, piece.enchant.empty() ? "not enchanted" : piece.enchant);
                     ++moved;
                     break;
@@ -380,35 +403,46 @@
                 return RE::BSEventNotifyControl::kContinue;
             }
             if (a_event->opening) {
-                RE::NiPointer<RE::TESObjectREFR> target;
-                if (container) {
-                    RE::LookupReferenceByHandle(RE::ContainerMenu::GetTargetRefHandle(), target);
-                } else if (auto* topics = RE::MenuTopicManager::GetSingleton()) {
-                    target = topics->speaker.get();
-                }
-                auto* actor = target ? target->As<RE::Actor>() : nullptr;
-                _target = actor ? actor->GetFormID() : 0;
+                const auto generation = g_characterGeneration.load();
+                DovahHub::GameThread::Defer([this, container, generation]() {
+                    if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                        _target.store(0);
+                        return;
+                    }
+                    RE::NiPointer<RE::TESObjectREFR> target;
+                    if (container) {
+                        RE::LookupReferenceByHandle(RE::ContainerMenu::GetTargetRefHandle(), target);
+                    } else if (auto* topics = RE::MenuTopicManager::GetSingleton()) {
+                        target = topics->speaker.get();
+                    }
+                    auto* actor = target ? target->As<RE::Actor>() : nullptr;
+                    _target.store(actor ? actor->GetFormID() : 0);
+                });
                 return RE::BSEventNotifyControl::kContinue;
             }
-            const auto id = std::exchange(_target, 0);
-            bool assigned = false;
-            {
-                const std::lock_guard lock{ g_wardrobeAssignedMutex };
-                assigned = id != 0 && g_wardrobeAssigned.contains(id);
-            }
-            if (assigned) {
-                DovahHub::GameThread::Defer([id]() {
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([this, generation]() {
+                const auto id = _target.exchange(0);
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                    return;
+                }
+                bool assigned = false;
+                {
+                    const std::lock_guard lock{ g_wardrobeAssignedMutex };
+                    assigned = id != 0 && g_wardrobeAssigned.contains(id);
+                }
+                if (assigned) {
                     if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(id); actor && actor->Is3DLoaded()) {
                         logger::info("DovahHub: wardrobe: a trade with {:08X} closed; re-dressing them", id);
                         QueueWardrobeReapply(actor, std::chrono::milliseconds(300), "trade");
                     }
-                });
-            }
+                }
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
 
     private:
-        RE::FormID _target = 0;
+        std::atomic<RE::FormID> _target{ 0 };
     };
 
     void WardrobeRegisterTradeSink()
@@ -536,7 +570,25 @@
             WardrobeApplyAssigned(found, true, "selftest");
             return reply(true);
         }
+        const auto rollback = [&]() {
+            if (t.person.empty()) {
+                t = {};
+                return;
+            }
+            if (t.gauntletsAdded && player && gauntlets) player->RemoveItem(gauntlets, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            if (t.helmetAdded && actor && helmet) actor->RemoveItem(helmet, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            std::erase_if(g_wardrobe.outfits, [&](const WardrobeOutfit& a_outfit) { return a_outfit.id == t.outfit; });
+            if (t.usual) g_wardrobe.assignments[t.person] = *t.usual; else g_wardrobe.assignments.erase(t.person);
+            if (t.slots) g_wardrobe.situations[t.person] = *t.slots;
+            if (t.random) g_wardrobe.random[t.person] = *t.random;
+            if (t.moved) g_wardrobe.moved[t.person] = *t.moved; else g_wardrobe.moved.erase(t.person);
+            SaveWardrobe();
+            if (actor) WardrobeApplyAssigned(actor, true, "selftest");
+            logger::info("DovahHub: self-test: {} put back as they were", t.person);
+            t = {};
+        };
         if (!actor || !player || !armor || !gauntlets || !helmet) {
+            rollback();
             add(a_stage == 1 ? "wardrobe.emptyslots" : "wardrobe.move", "fail", "the test follower or the iron armour went away");
             return reply(false);
         }
@@ -563,10 +615,11 @@
         if (a_stage == 2) {
             const auto books = g_wardrobe.moved.find(t.person);
             const bool booked = books != g_wardrobe.moved.end() && books->second.size() == 1;
-            const auto mine = booked ? WardrobeFindMoved(actor, books->second.front()) : std::nullopt;
+            const std::optional<Moved> firstBook = booked ? std::optional<Moved>(books->second.front()) : std::nullopt;
+            const auto mine = firstBook ? WardrobeFindMoved(actor, *firstBook) : std::nullopt;
             // As after a load: dressed again from the books.
             WardrobeApplyAssigned(actor, true, "selftest");
-            const auto still = booked ? WardrobeFindMoved(actor, books->second.front()) : std::nullopt;
+            const auto still = firstBook ? WardrobeFindMoved(actor, *firstBook) : std::nullopt;
             int made = 0;
             for (const auto& copy : WardrobeCopiesOf(actor, gauntlets)) made += copy.outfitItem ? 1 : 0;
             const bool ok = booked && mine && still && made == 0;
@@ -582,16 +635,6 @@
             return reply(true);
         }
         // Stage 3: put everything back.
-        if (t.gauntletsAdded) player->RemoveItem(gauntlets, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-        if (t.helmetAdded) actor->RemoveItem(helmet, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-        std::erase_if(g_wardrobe.outfits, [&](const WardrobeOutfit& a_outfit) { return a_outfit.id == t.outfit; });
-        if (t.usual) g_wardrobe.assignments[t.person] = *t.usual; else g_wardrobe.assignments.erase(t.person);
-        if (t.slots) g_wardrobe.situations[t.person] = *t.slots;
-        if (t.random) g_wardrobe.random[t.person] = *t.random;
-        if (t.moved) g_wardrobe.moved[t.person] = *t.moved; else g_wardrobe.moved.erase(t.person);
-        SaveWardrobe();
-        WardrobeApplyAssigned(actor, true, "selftest");
-        logger::info("DovahHub: self-test: {} put back as they were", t.person);
-        t = {};
+        rollback();
         return reply(false);
     }

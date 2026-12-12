@@ -440,7 +440,9 @@
         LoadoutsImpl::Revert();
         LedgerImpl::Revert();
         AtlasImpl::Revert();
+        DovahHub::SelfTestHost::Abort();
         NowImpl::Reset();
+        RemoteImpl::Reset();
         {
             const std::lock_guard lock{ g_bestiaryMutex };
             g_bestiary.clear();
@@ -461,8 +463,10 @@
             g_seenPeople.clear();
             g_seenNew = 0;
         }
-        const std::lock_guard lock{ g_encounterMutex };
-        g_encounters.clear();
+        {
+            const std::lock_guard lock{ g_encounterMutex };
+            g_encounters.clear();
+        }
         ClearCharacterFileState();
     }
 

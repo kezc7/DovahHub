@@ -95,6 +95,7 @@ namespace DovahHub::Web
             std::deque<Item> queue;
             std::size_t bytes = 0;
             bool closed = false;
+            std::string deviceId;
         };
         constexpr std::size_t kMaxBacklog = 64 * 1024 * 1024;  // a browser this far behind is dropped
         constexpr std::size_t kMaxClients = 24;                  // each holds a server thread
@@ -246,12 +247,14 @@ namespace DovahHub::Web
             bool ExecuteJavaScript(Host::View::ViewHandle a_view, const char* a_script) override
             {
                 // Texts native built since the last script go first, so the page knows them by the time
-                // this script shows them.
-                const auto learned = UiText::TakeScript();
-                if (!learned.empty()) {
-                    const auto script = learned + (a_script ? a_script : "");
-                    Broadcast(script.c_str());
-                    return browsersOnly || real->ExecuteJavaScript(a_view, script.c_str());
+                // this script shows them. Never discard learned texts when only browsers are receiving.
+                if (!browsersOnly) {
+                    const auto learned = UiText::TakeScript();
+                    if (!learned.empty()) {
+                        const auto script = learned + (a_script ? a_script : "");
+                        Broadcast(script.c_str());
+                        return real->ExecuteJavaScript(a_view, script.c_str());
+                    }
                 }
                 Broadcast(a_script);
                 return browsersOnly || real->ExecuteJavaScript(a_view, a_script);
@@ -295,6 +298,7 @@ namespace DovahHub::Web
 
         std::mutex refreshMutex;
         Clock::time_point lastRefresh{};
+        std::atomic<bool> refreshRetryPending{ false };
 
         const std::string& Token()
         {
@@ -311,12 +315,31 @@ namespace DovahHub::Web
 
         void Refresh()
         {
+            std::chrono::milliseconds wait{ 0 };
             {
                 const std::lock_guard lock{ refreshMutex };
-                if (Clock::now() - lastRefresh < std::chrono::seconds(5)) {
-                    return;
+                const auto elapsed = Clock::now() - lastRefresh;
+                if (elapsed < std::chrono::seconds(5)) {
+                    wait = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds(5) - elapsed) + std::chrono::milliseconds(50);
+                } else {
+                    lastRefresh = Clock::now();
                 }
-                lastRefresh = Clock::now();
+            }
+            if (wait.count() > 0) {
+                if (!refreshRetryPending.exchange(true)) {
+                    std::thread([wait]() {
+                        std::this_thread::sleep_for(wait);
+                        refreshRetryPending.store(false);
+                        {
+                            const std::lock_guard lock{ refreshMutex };
+                            lastRefresh = Clock::now();
+                        }
+                        if (hooks.refresh && clientCount.load() > 0) {
+                            hooks.refresh();
+                        }
+                    }).detach();
+                }
+                return;
             }
             if (hooks.refresh) {
                 hooks.refresh();
@@ -354,8 +377,10 @@ namespace DovahHub::Web
             return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         }
 
+        std::mutex devicesNotifyMutex;
         void DevicesChanged()
         {
+            const std::lock_guard notifyLock{ devicesNotifyMutex };
             std::string saved;
             {
                 const std::lock_guard lock{ accessMutex };
@@ -364,18 +389,27 @@ namespace DovahHub::Web
             if (hooks.devicesChanged) hooks.devicesChanged(saved);
         }
 
+        void DisconnectClients(const std::string& a_deviceId)
+        {
+            const std::lock_guard lock{ clientsMutex };
+            for (const auto& client : clients) {
+                if (a_deviceId.empty() ? !client->deviceId.empty() : client->deviceId == a_deviceId) {
+                    Close(*client);
+                }
+            }
+        }
+
         // Who is calling: this PC (anything), a paired device (reads; more with its Actions on), or nobody.
         struct Caller
         {
             bool paired = false, local = false, actions = false;
-            std::string name;
+            std::string name, id;
         };
 
-        // a_res, when given, gets a new cookie for a device that paired with DovahHub 0.98.8 (moved to a device of its own).
-        Caller Identify(const httplib::Request& a_req, httplib::Response* a_res = nullptr)
+        Caller Identify(const httplib::Request& a_req, httplib::Response* = nullptr)
         {
             if (IsLocal(a_req)) {
-                return { true, true, true, "this PC" };
+                return { true, true, true, "this PC", {} };
             }
             const auto cookie = Pairing::CookieValue(a_req.get_header_value("Cookie"), Pairing::kCookie);
             bool save = false;
@@ -385,16 +419,7 @@ namespace DovahHub::Web
                 if (!networkAllowed) return {};
                 if (auto* device = Devices::Find(devices, accessKey, cookie)) {
                     save = Devices::Seen(*device, a_req.remote_addr, Now());
-                    caller = { true, false, device->actions, device->name };
-                } else if (a_res && Pairing::CookieValid(cookie, accessKey, accessCode)) {
-                    // DHUB-101: a 0.98.8 pairing becomes a device of its own, read-only, without pairing again.
-                    const auto paired = Devices::Pair(devices, accessKey, "", a_req.remote_addr, Now());
-                    if (!paired.token.empty()) {
-                        a_res->set_header("Set-Cookie", std::string(Pairing::kCookie) + "=" + paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly");
-                        caller = { true, false, false, paired.device.name };
-                        save = true;
-                        logger::info("DovahHub: web access: {} moved to a device of its own", a_req.remote_addr);
-                    }
+                    caller = { true, false, device->actions, device->name, device->id };
                 }
             }
             if (save) DevicesChanged();
@@ -474,13 +499,22 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             if (rel.empty()) {
                 rel = "index.html";
             }
-            if (root.empty() || rel.find("..") != std::string::npos || rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos) {
+            if (root.empty() || rel.find('\0') != std::string::npos || rel.find("..") != std::string::npos ||
+                rel.find('\\') != std::string::npos || rel.find(':') != std::string::npos) {
                 a_res.status = 404;
                 return;
             }
+            std::error_code fsError;
+            const auto canonRoot = std::filesystem::weakly_canonical(root, fsError);
             const auto file = root / std::filesystem::path(std::u8string(rel.begin(), rel.end()));
-            const auto type = ContentType(file);
-            std::ifstream in(file, std::ios::binary);
+            const auto canonFile = std::filesystem::weakly_canonical(file, fsError);
+            auto [rootEnd, fileIt] = std::mismatch(canonRoot.begin(), canonRoot.end(), canonFile.begin(), canonFile.end());
+            if (fsError || rootEnd != canonRoot.end() || !std::filesystem::is_regular_file(canonFile, fsError)) {
+                a_res.status = 404;
+                return;
+            }
+            const auto type = ContentType(canonFile);
+            std::ifstream in(canonFile, std::ios::binary);
             if (type.empty() || !in) {
                 a_res.status = 404;
                 return;
@@ -488,7 +522,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             std::ostringstream body;
             body << in.rdbuf();
             std::string content = body.str();
-            if (rel == "index.html") {
+            if (_stricmp(rel.c_str(), "index.html") == 0) {
                 // The bridge and what it needs: the session token and the calls it may make.
                 // DHUB-102: whether this device may act, so the Now page greys its quick actions when it can't.
                 const Json config{ { "token", Token() }, { "calls", BrowserCalls() }, { "canAct", Identify(a_req).actions } };
@@ -541,6 +575,10 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 a_res.set_content(PairPage(nullptr), "text/html; charset=utf-8");
             });
             a_server.Post("/pair", [](const httplib::Request& a_req, httplib::Response& a_res) {
+                if (a_req.body.size() > 4096) {
+                    a_res.status = 413;
+                    return;
+                }
                 const auto code = a_req.get_param_value("code");
                 const std::lock_guard lock{ accessMutex };
                 auto& [count, when] = failures[a_req.remote_addr];
@@ -574,7 +612,9 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                     a_res.status = 401;
                     return;
                 }
+                const auto caller = Identify(a_req);
                 auto client = std::make_shared<Client>();
+                client->deviceId = caller.id;
                 {
                     const std::lock_guard lock{ clientsMutex };
                     if (clients.size() >= kMaxClients) {
@@ -759,14 +799,21 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             }
             if (server) {
                 server->stop();
-                // Wait for its thread, but never hang the game on it.
-                for (int i = 0; i < 500 && !serverDone->load(); ++i) {
+                // Wait briefly for its thread, never hang the game; reap off-thread if still stopping.
+                for (int i = 0; i < 10 && !serverDone->load(); ++i) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 }
                 if (serverDone->load()) {
                     delete server;
                 } else {
-                    logger::warn("DovahHub: web access server thread did not stop; leaving it");
+                    auto done = serverDone;
+                    std::thread([s = server, done]() {
+                        while (!done->load()) {
+                            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                        }
+                        delete s;
+                    }).detach();
+                    logger::info("DovahHub: web access server stopping in background");
                 }
                 server = nullptr;
             }
@@ -785,6 +832,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
     void Apply(const Settings& a_settings)
     {
         const std::lock_guard lock{ serverMutex };
+        bool codeReset = false;
         {
             const std::lock_guard access{ accessMutex };
             networkAllowed = a_settings.network;
@@ -793,12 +841,16 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                 devicesLoaded = true;
             } else if (!accessCode.empty() && a_settings.code != accessCode && !devices.empty()) {
                 devices.clear();  // a new access code signs every device out, as it always has
-                std::thread([] { DevicesChanged(); }).detach();
+                codeReset = true;
             }
             accessCode = a_settings.code;
             // Without a saved key (a test, or before the first save) a random one for this run.
             static const std::string runKey = Pairing::RandomHex(32);
             accessKey = Pairing::ValidKey(a_settings.key) ? a_settings.key : runKey;
+        }
+        if (codeReset) {
+            DisconnectClients("");
+            std::thread([] { DevicesChanged(); }).detach();
         }
         const bool same = a_settings.enabled == current.enabled && a_settings.port == current.port && a_settings.network == current.network;
         if (same && (running || !a_settings.enabled)) {
@@ -812,6 +864,9 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             return;
         }
         auto next = std::make_unique<httplib::Server>();
+        next->set_payload_max_length(4 * 1024 * 1024);
+        next->set_read_timeout(2, 0);
+        next->set_write_timeout(2, 0);
         next->new_task_queue = [] { return new httplib::ThreadPool(kPoolThreads); };
         // The port is ours alone: with the library's default (address reuse) another program
         // could bind it too and take the connections.
@@ -882,7 +937,10 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             const std::lock_guard lock{ accessMutex };
             done = Devices::Revoke(devices, a_id);
         }
-        if (done) DevicesChanged();
+        if (done) {
+            DisconnectClients(a_id);
+            DevicesChanged();
+        }
         return done;
     }
 
@@ -926,6 +984,15 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             }
             client->wake.notify_all();
         }
+    }
+
+    void ClearNow()
+    {
+        {
+            const std::lock_guard lock{ nowMutex };
+            nowFull.reset();
+        }
+        Broadcast(R"(window.dovahhubNow && window.dovahhubNow({"available":false},true);)");
     }
 
     std::size_t Clients()

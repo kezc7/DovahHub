@@ -135,16 +135,22 @@ namespace DovahHub::Web::Devices
         if (!json.is_array()) return out;
         for (const auto& row : json) {
             if (out.size() >= kMaxDevices || !row.is_object()) break;
-            Device d;
-            d.id = row.value("id", std::string());
-            d.name = CleanName(row.value("name", std::string()));
-            d.tokenHash = row.value("hash", std::string());
-            d.address = row.value("address", std::string()).substr(0, 64);
-            d.paired = row.value("paired", static_cast<std::int64_t>(0));
-            d.seen = d.savedSeen = row.value("seen", static_cast<std::int64_t>(0));
-            d.actions = row.value("actions", false);
-            if (d.id.size() != 8 || d.tokenHash.size() != 64 || d.tokenHash.find_first_not_of("0123456789abcdef") != std::string::npos) continue;
-            out.push_back(std::move(d));
+            try {
+                Device d;
+                if (!row.contains("id") || !row["id"].is_string()) continue;
+                d.id = row["id"].get<std::string>();
+                d.name = CleanName(row.contains("name") && row["name"].is_string() ? row["name"].get<std::string>() : std::string());
+                if (!row.contains("hash") || !row["hash"].is_string()) continue;
+                d.tokenHash = row["hash"].get<std::string>();
+                d.address = (row.contains("address") && row["address"].is_string() ? row["address"].get<std::string>() : std::string()).substr(0, 64);
+                d.paired = row.contains("paired") && row["paired"].is_number_integer() ? row["paired"].get<std::int64_t>() : 0;
+                d.seen = d.savedSeen = row.contains("seen") && row["seen"].is_number_integer() ? row["seen"].get<std::int64_t>() : 0;
+                d.actions = row.contains("actions") && row["actions"].is_boolean() ? row["actions"].get<bool>() : false;
+                if (d.id.size() != 8 || d.tokenHash.size() != 64 || d.tokenHash.find_first_not_of("0123456789abcdef") != std::string::npos) continue;
+                out.push_back(std::move(d));
+            } catch (const std::exception&) {
+                continue;
+            }
         }
         return out;
     }

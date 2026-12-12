@@ -280,7 +280,7 @@ namespace DovahHub::Together
                     { "gi", c.gifts }, { "vi", c.visits }, { "fr", c.foesByRace }, { "m", std::move(moments) },
                     { "f1", c.firstDragon }, { "f2", c.firstQuest } });
             }
-            return Json{ { "v", kVersion }, { "tick", lastTick }, { "party", party }, { "c", std::move(list) } }.dump();
+            return Json{ { "v", kVersion }, { "tick", lastTick }, { "party", party }, { "c", std::move(list) } }.dump(-1, ' ', false, Json::error_handler_t::replace);
         }
 
         bool Decode(const std::string& text)

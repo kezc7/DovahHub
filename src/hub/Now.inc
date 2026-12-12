@@ -6,8 +6,9 @@
     {
         using Json = nlohmann::json;
 
+        std::mutex stateMutex;
         int ticks = 0;
-        Json last;  // the last published snapshot (game thread)
+        Json last;  // the last published snapshot
         // DHUB-102/103 fill these in.
         std::function<Json()> g_quickActions;
         std::function<Json(bool)> g_moduleSections;
@@ -125,16 +126,23 @@
 
         void Publish(Json a_snapshot)
         {
-            Json diff = Json::object();
-            for (const auto& [key, value] : a_snapshot.items()) {
-                if (!last.contains(key) || last[key] != value) diff[key] = value;
+            std::string fullText;
+            std::string diffText;
+            {
+                const std::lock_guard lock{ stateMutex };
+                Json diff = Json::object();
+                for (const auto& [key, value] : a_snapshot.items()) {
+                    if (!last.contains(key) || last[key] != value) diff[key] = value;
+                }
+                for (const auto& [key, value] : last.items()) {
+                    if (!a_snapshot.contains(key)) diff[key] = nullptr;
+                }
+                if (diff.empty() && !last.empty()) return;
+                last = std::move(a_snapshot);
+                fullText = last.dump(-1, ' ', false, Json::error_handler_t::replace);
+                diffText = diff.dump(-1, ' ', false, Json::error_handler_t::replace);
             }
-            for (const auto& [key, value] : last.items()) {
-                if (!a_snapshot.contains(key)) diff[key] = nullptr;
-            }
-            if (diff.empty() && !last.empty()) return;
-            last = std::move(a_snapshot);
-            DovahHub::Web::PublishNow(last.dump(-1, ' ', false, Json::error_handler_t::replace), diff.dump(-1, ' ', false, Json::error_handler_t::replace));
+            DovahHub::Web::PublishNow(fullText, diffText);
         }
 
         // The wardrobe poll, every 300 ms, on the game thread.
@@ -169,31 +177,42 @@
                 const auto section = module.sections.find("now");
                 if (section == module.sections.end() || !module.onRequest) continue;
                 titles[module.id] = section->second;
-                if (!sections.ShouldAsk(module.id, now)) continue;
+                {
+                    const std::lock_guard lock{ stateMutex };
+                    if (!sections.ShouldAsk(module.id, now)) continue;
+                }
+                const auto guard = DovahHub::Modules::Modules().EnterCall(module.handle);
+                if (!guard || !guard->onRequest) continue;
                 const Json ask{ { "tab", "now" }, { "language", DovahHub::Core::LanguageCode() } };
                 const auto payload = ask.dump();
-                const char* raw = module.onRequest("section", payload.c_str(), module.user);
+                const char* raw = guard->onRequest("section", payload.c_str(), guard->user);
                 const auto reply = raw ? Json::parse(std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxSettingsBytes)), nullptr, false) : Json();
                 Json rows = Json();
                 if (reply.is_array()) {
                     rows = Json::array();
                     for (const auto& row : reply) {
                         if (rows.size() >= 16 || !row.is_object()) continue;
-                        const auto label = row.value("label", std::string()).substr(0, 40);
+                        const auto label = (row.contains("label") && row["label"].is_string() ? row["label"].get<std::string>() : std::string()).substr(0, 40);
                         if (label.empty()) continue;
                         const auto& value = row.contains("value") ? row["value"] : Json();
-                        rows.push_back({ { "label", label }, { "value", (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump() : std::string()).substr(0, 120) } });
+                        rows.push_back({ { "label", label }, { "value", (value.is_string() ? value.get<std::string>() : value.is_number() || value.is_boolean() ? value.dump(-1, ' ', false, Json::error_handler_t::replace) : std::string()).substr(0, 120) } });
                     }
                 }
+                const std::lock_guard lock{ stateMutex };
                 sections.Answer(module.id, rows, now);
             }
+            const std::lock_guard lock{ stateMutex };
             return sections.View(titles, now);
         }
 
         void Reset()
         {
-            last = Json::object();
-            ticks = 0;
-            sections = {};
+            {
+                const std::lock_guard lock{ stateMutex };
+                last = Json::object();
+                ticks = 0;
+                sections = {};
+            }
+            DovahHub::Web::ClearNow();
         }
     }

@@ -190,26 +190,30 @@
                 std::string materials;
                 bool canMake = true;
                 bool melt = false;  // melts a weapon or armour down
-                for (std::uint32_t i = 0; i < recipe->requiredItems.numContainerObjects; ++i) {
-                    const auto* entry = recipe->requiredItems.containerObjects[i];
-                    if (!entry || !entry->obj) {
-                        continue;
+                std::map<RE::FormID, std::int32_t> totalNeeded;
+                if (recipe->requiredItems.containerObjects) {
+                    for (std::uint32_t i = 0; i < recipe->requiredItems.numContainerObjects; ++i) {
+                        const auto* entry = recipe->requiredItems.containerObjects[i];
+                        if (!entry || !entry->obj) {
+                            continue;
+                        }
+                        if (entry->obj->IsWeapon() || entry->obj->IsArmor()) {
+                            melt = true;
+                        }
+                        const std::int32_t needed = std::abs(entry->count);
+                        const std::int32_t sumNeeded = (totalNeeded[entry->obj->GetFormID()] += needed);
+                        const std::int32_t have = CraftMaterialCount(player, entry->obj);
+                        if (have < sumNeeded) {
+                            canMake = false;
+                        }
+                        const char* materialName = entry->obj->GetName();
+                        if (!materials.empty()) {
+                            materials.push_back(',');
+                        }
+                        materials += "{\"name\":" + EscapeJavaScriptString(materialName && materialName[0] ? materialName : "Unknown item");
+                        materials += ",\"needed\":" + std::to_string(needed);
+                        materials += ",\"have\":" + std::to_string(have) + '}';
                     }
-                    if (entry->obj->IsWeapon() || entry->obj->IsArmor()) {
-                        melt = true;
-                    }
-                    const std::int32_t needed = std::abs(entry->count);
-                    const std::int32_t have = CraftMaterialCount(player, entry->obj);
-                    if (have < needed) {
-                        canMake = false;
-                    }
-                    const char* materialName = entry->obj->GetName();
-                    if (!materials.empty()) {
-                        materials.push_back(',');
-                    }
-                    materials += "{\"name\":" + EscapeJavaScriptString(materialName && materialName[0] ? materialName : "Unknown item");
-                    materials += ",\"needed\":" + std::to_string(needed);
-                    materials += ",\"have\":" + std::to_string(have) + '}';
                 }
 
                 if (recipeCount++) {
@@ -219,7 +223,7 @@
                 script += ",\"name\":" + EscapeJavaScriptString(name);
                 // The made item's form, for the station preview.
                 script += ",\"itemFormId\":" + EscapeJavaScriptString(std::to_string(item->GetFormID()));
-                script += ",\"count\":" + std::to_string(std::max<std::uint16_t>(recipe->data.numConstructed, 1));
+                script += ",\"count\":" + std::to_string(recipe->data.numConstructed);
                 script += ",\"kind\":" + EscapeJavaScriptString(CraftKind(item));
                 script += ",\"museum\":" + MuseumStateJson(museum, item->GetFormID());
                 script += ",\"subtype\":" + EscapeJavaScriptString(ItemSubtype(item));
@@ -283,9 +287,20 @@
         if (!recipe->CanBeCreatedOnWorkbench(station.furniture, true)) {
             return { false, Ui("{0} can't be made here.", name) };
         }
+        if (recipe->data.numConstructed == 0) {
+            return { false, Ui("Couldn't make {0}.", name) };
+        }
+        if (recipe->requiredItems.numContainerObjects > 0 && !recipe->requiredItems.containerObjects) {
+            return { false, Ui("Couldn't make {0}.", name) };
+        }
+        std::map<RE::FormID, std::int32_t> totalNeeded;
         for (std::uint32_t i = 0; i < recipe->requiredItems.numContainerObjects; ++i) {
             const auto* entry = recipe->requiredItems.containerObjects[i];
-            if (entry && entry->obj && CraftMaterialCount(player, entry->obj) < std::abs(entry->count)) {
+            if (!entry || !entry->obj) {
+                return { false, Ui("Couldn't make {0}.", name) };
+            }
+            const std::int32_t sumNeeded = (totalNeeded[entry->obj->GetFormID()] += std::abs(entry->count));
+            if (CraftMaterialCount(player, entry->obj) < sumNeeded) {
                 const char* materialName = entry->obj->GetName();
                 return { false, Ui("Not enough {0}.", materialName && materialName[0] ? std::string(materialName) : std::string("materials")) };
             }
@@ -316,7 +331,7 @@
             }
         }
 
-        const auto count = std::max<std::uint16_t>(recipe->data.numConstructed, 1);
+        const auto count = recipe->data.numConstructed;
         logger::info("DovahHub: crafted {:08X} -> {} x{} ({} {} experience)", formId, name, count, experience,
                      IsCraftSkill(station.skill) ? SkillName(station.skill) : "no");
         return { true, count > 1 ? Ui("Made {0} ({1}).", name, count) : Ui("Made {0}.", name) };

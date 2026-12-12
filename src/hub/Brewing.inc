@@ -197,13 +197,17 @@
             }
             logger::info("DovahHub: alchemy screen: CraftButtonPress for {}: {}{}", preview, used,
                          askedToConfirm ? " -- the game opened a message box (confirmation?)" : "");
-            const auto finish = [brewed]() {
+            const auto finish = [brewed](bool a_answered) {
                 SendAlchemyScreenSnapshot("after brew");
+                if (a_answered && g_lastQuestionButton != 0) {
+                    SendCraftResult(false, "Cancelled.");
+                    return;
+                }
                 SendCraftResult(true, Ui("Brewed {0}.", brewed));
             };
             DovahHub::GameThread::Defer([finish]() {
-                if (!OfferGameQuestion(finish)) {
-                    finish();
+                if (!OfferGameQuestion([finish]() { finish(true); })) {
+                    finish(false);
                 }
             });
         });

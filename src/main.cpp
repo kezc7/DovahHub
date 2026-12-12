@@ -27,6 +27,7 @@ using DovahHub::Ui;
 #include "JourneyText.h"
 #include "ApiKey.h"
 #include "GameThread.h"
+#include "WorkQueue.h"
 #include "CharacterChoices.h"
 #include "MilestoneTable.h"
 #include "PlayerOutfits.h"
@@ -47,6 +48,7 @@ using DovahHub::Ui;
 #include "SelfTestHost.h"
 #include "DebugSettings.h"
 #include "api/DovahWheel_API.h"
+#include "api/DFC_API.h"
 #include "api/DovahHeraldry_API.h"
 #include "api/DovahDamage_API.h"
 #include "api/Chronicle_API.h"
@@ -491,6 +493,8 @@ namespace
             ++g_obodyPresetRequest;
             g_saveReady = false;
             ++g_characterGeneration;
+            DovahHub::SelfTestHost::Abort();
+            RemoteImpl::Reset();
             ClearCharacterFileState();
             TellPageSaveChanging();
             ++g_storyUiRequest;
@@ -652,6 +656,8 @@ namespace
         case SKSE::MessagingInterface::kNewGame:
             g_saveReady = true;
             ++g_characterGeneration;
+            DovahHub::SelfTestHost::Abort();
+            RemoteImpl::Reset();
             ClearCharacterFileState();
             // No kPreLoadGame comes before a new game: the page forgets the last character here.
             TellPageSaveChanging();
@@ -680,8 +686,15 @@ namespace
 
 }
 
-SKSE_EXPORT bool SKSEPlugin_Query(SKSE::QueryInterface*, SKSE::PluginInfo* a_pluginInfo)
+SKSE_EXPORT bool SKSEPlugin_Query(const SKSE::QueryInterface* a_skse, SKSE::PluginInfo* a_pluginInfo)
 {
+    if (!a_skse || !a_pluginInfo || a_skse->IsEditor()) {
+        return false;
+    }
+    const auto ver = a_skse->RuntimeVersion();
+    if (ver < REL::Version(1, 6, 1170, 0)) {
+        return false;
+    }
     a_pluginInfo->infoVersion = SKSE::PluginInfo::kVersion;
     a_pluginInfo->name = Plugin::NAME.data();
     a_pluginInfo->version = Plugin::VERSION.pack();

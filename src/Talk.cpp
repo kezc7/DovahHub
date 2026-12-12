@@ -31,6 +31,7 @@ namespace DovahHub::Talk
             std::int64_t started = 0, lastPoll = 0;
         };
         std::unordered_map<RE::FormID, Speaking> speaking;
+        std::mutex speakingMutex;
         std::atomic<std::size_t> following{ 0 };  // speaking.size(), for the follower thread
         std::int64_t NowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
         std::uint64_t nextToken = 1;
@@ -87,6 +88,7 @@ namespace DovahHub::Talk
 
         void Poll(RE::FormID speaker, std::uint64_t token)
         {
+            const std::lock_guard lock{ speakingMutex };
             const auto it = speaking.find(speaker);
             if (it == speaking.end() || it->second.token != token) return;
             auto text = Subtitle(speaker);
@@ -97,11 +99,15 @@ namespace DovahHub::Talk
 
         void Commit(RE::FormID speaker, std::uint64_t token)
         {
-            const auto it = speaking.find(speaker);
-            if (it == speaking.end() || it->second.token != token) return;
-            auto line = std::move(it->second);
-            speaking.erase(it);
-            following = speaking.size();
+            Speaking line;
+            {
+                const std::lock_guard lock{ speakingMutex };
+                const auto it = speaking.find(speaker);
+                if (it == speaking.end() || it->second.token != token) return;
+                line = std::move(it->second);
+                speaking.erase(it);
+                following = speaking.size();
+            }
             if (line.texts.empty()) return;  // no subtitle was shown (subtitles may be off)
             std::string text;
             for (const auto& part : line.texts) text += (text.empty() ? "" : " ") + part;
@@ -122,14 +128,20 @@ namespace DovahHub::Talk
         {
             if (!ready.load()) return;
             const auto now = NowMs();
-            std::vector<std::pair<RE::FormID, std::uint64_t>> done;
-            for (auto& [speaker, line] : speaking) {
-                const auto age = now - line.started;
-                if (age >= 18350) done.emplace_back(speaker, line.token);
-                else if (age <= 15350 && now - line.lastPoll >= 250) { line.lastPoll = now; Poll(speaker, line.token); }
+            std::vector<std::pair<RE::FormID, std::uint64_t>> toPoll, done;
+            {
+                const std::lock_guard lock{ speakingMutex };
+                for (auto& [speaker, line] : speaking) {
+                    const auto age = now - line.started;
+                    if (age >= 18350) done.emplace_back(speaker, line.token);
+                    else if (age <= 15350 && now - line.lastPoll >= 250) {
+                        line.lastPoll = now;
+                        toPoll.emplace_back(speaker, line.token);
+                    }
+                }
             }
+            for (const auto& [speaker, token] : toPoll) Poll(speaker, token);
             for (const auto& [speaker, token] : done) Commit(speaker, token);
-            following = speaking.size();
         }
 
         void StartFollower()
@@ -162,10 +174,16 @@ namespace DovahHub::Talk
             const auto kind = KindOf(info, toYou);
             if (kind.empty()) return;
             // A new line from the same speaker ends the last one.
-            if (const auto previous = speaking.find(speaker); previous != speaking.end()) Commit(speaker, previous->second.token);
-            const auto token = nextToken++;
+            std::uint64_t prevToken = 0;
+            {
+                const std::lock_guard lock{ speakingMutex };
+                if (const auto previous = speaking.find(speaker); previous != speaking.end()) prevToken = previous->second.token;
+            }
+            if (prevToken) Commit(speaker, prevToken);
             std::string quest;
             if (kind == "quest" && info->parentTopic && info->parentTopic->ownerQuest && helpers.key) quest = helpers.key(info->parentTopic->ownerQuest);
+            const std::lock_guard lock{ speakingMutex };
+            const auto token = nextToken++;
             speaking[speaker] = { token, infoId, key, name, kind, std::move(quest), {}, NowMs(), 0 };
             following = speaking.size();
         }
@@ -224,9 +242,16 @@ namespace DovahHub::Talk
                         if (!ready.load() || boundary != epoch.load()) return;
                         if (begin) {
                             Begin(speaker, info);
-                        } else if (const auto it = speaking.find(speaker); it != speaking.end() && it->second.info == info) {
-                            Poll(speaker, it->second.token);
-                            Commit(speaker, it->second.token);
+                        } else {
+                            std::uint64_t token = 0;
+                            {
+                                const std::lock_guard lock{ speakingMutex };
+                                if (const auto it = speaking.find(speaker); it != speaking.end() && it->second.info == info) token = it->second.token;
+                            }
+                            if (token) {
+                                Poll(speaker, token);
+                                Commit(speaker, token);
+                            }
                         }
                     });
                 }
@@ -275,8 +300,14 @@ namespace DovahHub::Talk
 
     void Save(SKSE::SerializationInterface* intfc)
     {
-        const std::lock_guard lock{ mutex };
-        const auto text = store.Encode();
+        std::string text;
+        try {
+            const std::lock_guard lock{ mutex };
+            text = store.Encode();
+        } catch (const std::exception& e) {
+            logger::error("DovahHub: What they told you co-save encode failed: {}", e.what());
+            return;
+        }
         if (text.size() > kMaxBytes || !intfc->OpenRecord(kRecord, kVersion) ||
             !intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
             logger::error("DovahHub: What they told you co-save write failed ({} bytes)", text.size());
@@ -301,8 +332,11 @@ namespace DovahHub::Talk
     {
         ready = false;
         ++epoch;
-        speaking.clear();
-        following = 0;
+        {
+            const std::lock_guard lock{ speakingMutex };
+            speaking.clear();
+            following = 0;
+        }
         const std::lock_guard lock{ mutex };
         store.Clear();
         loadedRecord = false;

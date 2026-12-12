@@ -19,6 +19,14 @@ namespace DovahHub::Ledger
             return a_entry.amount < 0 && a_entry.category != "stashed";
         }
 
+        std::string ClipUtf8(std::string_view a_text, std::size_t a_limit)
+        {
+            if (a_text.size() <= a_limit) return std::string(a_text);
+            std::size_t end = a_limit;
+            while (end > 0 && (static_cast<unsigned char>(a_text[end]) & 0xC0) == 0x80) --end;
+            return std::string(a_text.substr(0, end));
+        }
+
         void Milestones(State& a_state, const Entry& a_entry, std::vector<Moment>& a_out)
         {
             if (!a_state.records.passed10k && a_entry.balance >= 10000) {
@@ -122,8 +130,8 @@ namespace DovahHub::Ledger
             fresh.id = a_state.nextId++;
             fresh.days = a_change.days;
             fresh.category = category;
-            fresh.place = a_change.place.substr(0, 120);
-            fresh.who = a_change.who.substr(0, 120);
+            fresh.place = ClipUtf8(a_change.place, 120);
+            fresh.who = ClipUtf8(a_change.who, 120);
             fresh.session = a_state.session;
             fresh.open = category == "trade";
             a_state.entries.push_back(std::move(fresh));
@@ -138,13 +146,13 @@ namespace DovahHub::Ledger
                 entry->bought += static_cast<std::uint32_t>((std::max)(1, item.count));
                 if (item.value > boughtValue) {
                     boughtValue = item.value;
-                    if (category == "trade") entry->note = item.name.substr(0, 120);  // the dearest thing bought names a purchase
+                    if (category == "trade") entry->note = ClipUtf8(item.name, 120);  // the dearest thing bought names a purchase
                 }
             } else {
                 entry->sold += static_cast<std::uint32_t>((std::max)(1, item.count));
                 if (item.value > entry->bestValue) {
                     entry->bestValue = item.value;
-                    entry->bestName = item.name.substr(0, 120);
+                    entry->bestName = ClipUtf8(item.name, 120);
                 }
             }
         }
@@ -190,14 +198,14 @@ namespace DovahHub::Ledger
         for (auto it = a_state.entries.rbegin(); it != a_state.entries.rend() && it - a_state.entries.rbegin() < 4; ++it) {
             if (!it->module.empty() || a_nowDays - it->days > kMoment || it->days - a_nowDays > kMoment) continue;
             if (a_amount != 0 && it->amount != a_amount) continue;
-            it->module = a_module.substr(0, 32);
-            it->category = a_category.substr(0, 32);
-            if (!a_note.empty()) it->note = a_note.substr(0, 120);
+            it->module = ClipUtf8(a_module, 32);
+            it->category = ClipUtf8(a_category, 32);
+            if (!a_note.empty()) it->note = ClipUtf8(a_note, 120);
             it->open = false;
             return true;
         }
         if (a_state.notes.size() >= kMaxNotes) a_state.notes.erase(a_state.notes.begin());
-        a_state.notes.push_back({ a_nowDays, a_module.substr(0, 32), a_category.substr(0, 32), a_note.substr(0, 120), a_key.substr(0, 120), a_amount });
+        a_state.notes.push_back({ a_nowDays, ClipUtf8(a_module, 32), ClipUtf8(a_category, 32), ClipUtf8(a_note, 120), ClipUtf8(a_key, 120), a_amount });
         return false;
     }
 
@@ -301,7 +309,7 @@ namespace DovahHub::Ledger
         if (a_state.inRun) return;  // still in: the same run, whatever cell
         a_state.inRun = true;
         a_state.open = {};
-        a_state.open.place = a_place.substr(0, 120);
+        a_state.open.place = ClipUtf8(a_place, 120);
         a_state.open.start = a_days;
         a_state.open.goldIn = a_gold;
         a_state.open.valueIn = a_value;

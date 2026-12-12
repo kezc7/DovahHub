@@ -12,7 +12,7 @@ const check = routes.indexOf('if (!IsLocal(a_req) && !Pairing::PrivateAddress(a_
 assert(check > 0 && pairing > check, 'every request from outside the home network is refused, before pairing');
 const paired = web.slice(web.indexOf('Caller Identify(const httplib::Request& a_req'), web.indexOf('std::string ContentType('));
 assert(paired.includes('Pairing::CookieValue(a_req.get_header_value("Cookie"), Pairing::kCookie)') && paired.includes('Devices::Find(devices, accessKey, cookie)'), 'paired by the device\'s own token');
-assert(paired.includes('Pairing::CookieValid(cookie, accessKey, accessCode)') && paired.includes('Devices::Pair(devices, accessKey, "", a_req.remote_addr, Now())'), 'a 0.98.8 signed cookie moves to a device of its own');
+assert(!paired.includes('CookieValid') && !paired.includes('Devices::Pair'), 'legacy signed cookies cannot auto-pair in Identify');
 assert(!/== accessCode|CookieCode|dovahhub_code=" \+ accessCode/.test(web), 'no cookie is compared with or carries the code');
 const pair = web.slice(web.indexOf('a_server.Post("/pair"'), web.indexOf('a_server.Get("/api/events"'));
 assert(pair.includes('Devices::Pair(devices, accessKey, a_req.get_param_value("name"), a_req.remote_addr, Now())') && pair.includes('paired.token + "; Path=/; Max-Age=31536000; SameSite=Strict; HttpOnly"') &&

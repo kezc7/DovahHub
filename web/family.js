@@ -254,8 +254,8 @@
     DovahHubI18n.setText(byId('family-search-status'), (target === 'parent' ? DovahHubI18n.message("s_4d395193fc98") : DovahHubI18n.message("s_945761645548")));
     byId('family-search').focus();
   }
-  byId('family-find-actor').addEventListener('click', function () { showSearch(DovahHubI18n.message("s_4ed3655ea94b")); });
-  byId('family-find-parent').addEventListener('click', function () { showSearch(DovahHubI18n.message("s_d8fd39d0bbdd")); });
+  byId('family-find-actor').addEventListener('click', function () { showSearch('actor'); });
+  byId('family-find-parent').addEventListener('click', function () { showSearch('parent'); });
   function search() {
     if (!draft || pending) return;
     searchQuery = byId('family-search').value.trim();
@@ -302,7 +302,12 @@
   };
   window.dovahhubFamilyReset = function () {
     snapshot = { available: false, epoch: 0, player: { name: P('Your character') }, members: [], providers: [] };
-    draft = null; pending = false; selected = 0; selectedParent = 0; removeArmed = 0; searchQuery = '';
+    draft = null; pending = false; selected = 0; selectedParent = 0; removeArmed = 0; selectNewest = false; searchQuery = '';
+    byId('family-search-panel').hidden = true;
+    byId('family-search-results').replaceChildren();
+    byId('family-save').disabled = false;
+    say('');
+    render(true);
   };
   window.dovahhubFamilyResult = function (data) {
     if (!data || data.epoch !== snapshot.epoch) return;

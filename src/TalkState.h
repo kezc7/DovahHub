@@ -143,7 +143,7 @@ namespace DovahHub::Talk
                 }
                 list.push_back({ { "k", key }, { "n", person.name }, { "l", std::move(lines) } });
             }
-            return Json{ { "v", kVersion }, { "p", std::move(list) } }.dump();
+            return Json{ { "v", kVersion }, { "p", std::move(list) } }.dump(-1, ' ', false, Json::error_handler_t::replace);
         }
 
         bool Decode(const std::string& text)

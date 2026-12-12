@@ -454,11 +454,15 @@
 
     bool SaveSettings()
     {
-        std::ofstream file(GetSettingsPath(), std::ios::trunc);
-        if (!file.is_open()) {
-            logger::error("DovahHub: DovahHub.ini could not be written");
-            return false;
-        }
+        const auto target = GetSettingsPath();
+        auto tmp = target;
+        tmp += L".tmp";
+        {
+            std::ofstream file(tmp, std::ios::trunc);
+            if (!file.is_open()) {
+                logger::error("DovahHub: DovahHub.ini could not be written");
+                return false;
+            }
         file << "; DovahHub settings -- edited from the Settings tab in game.\n"
              << "[Controls]\n"
              << "ControllerEnabled=" << (g_settings.controllerEnabled ? "true" : "false") << '\n'
@@ -535,9 +539,19 @@
                 file << key.ini << '=' << it->second << '\n';
             }
         }
-        file.flush();
-        if (!file.good()) {
-            logger::error("DovahHub: DovahHub.ini write failed");
+            file.flush();
+            if (!file.good()) {
+                logger::error("DovahHub: DovahHub.ini write failed");
+                file.close();
+                std::error_code ec;
+                std::filesystem::remove(tmp, ec);
+                return false;
+            }
+        }
+        if (!::MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            logger::error("DovahHub: DovahHub.ini atomic replace failed (error {})", ::GetLastError());
+            std::error_code ec;
+            std::filesystem::remove(tmp, ec);
             return false;
         }
         return true;
@@ -546,11 +560,16 @@
     // Controller open combo, checked from the game's own gamepad events: the first control held,
     // the second pressed. The game still sees both presses.
     void ConfigureControllerInput() {}
+    std::uint32_t GamepadCodeFor(InputControl a_control);
 
     void ApplyControllerSettings()
     {
-        g_openComboArmed = g_settings.controllerEnabled && IsValidOpenChord(g_settings.openModifier, g_settings.openButton);
-        g_shortcutStatus = !g_settings.controllerEnabled ? "disabled" : (g_openComboArmed ? "ok" : "invalid");
+        const bool armed = g_settings.controllerEnabled && IsValidOpenChord(g_settings.openModifier, g_settings.openButton);
+        g_openModifierCode.store(GamepadCodeFor(g_settings.openModifier));
+        g_openButtonCode.store(GamepadCodeFor(g_settings.openButton));
+        g_openComboArmed.store(armed);
+        g_openComboGeneration.fetch_add(1);
+        g_shortcutStatus = !g_settings.controllerEnabled ? "disabled" : (armed ? "ok" : "invalid");
         logger::info("DovahHub: controller open combo {} + {} ({})",
                      ControlToName(g_settings.openModifier), ControlToName(g_settings.openButton), g_shortcutStatus);
     }
@@ -899,9 +918,9 @@
     {
         const auto request = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
         if (!request.is_object()) return;
-        const auto id = request.value("id", std::string()).substr(0, 16);
-        const auto action = request.value("action", std::string());
-        const bool on = request.value("on", false);
+        const auto id = (request.contains("id") && request["id"].is_string() ? request["id"].get<std::string>() : std::string()).substr(0, 16);
+        const auto action = request.contains("action") && request["action"].is_string() ? request["action"].get<std::string>() : std::string();
+        const bool on = request.contains("on") && request["on"].is_boolean() ? request["on"].get<bool>() : false;
         DovahHub::GameThread::Defer([id, action, on]() {
             const bool done = action == "revoke" ? DovahHub::Web::RevokeDevice(id) : action == "actions" ? DovahHub::Web::SetDeviceActions(id, on) : false;
             logger::info("DovahHub: web access device {} {}{}", id, action == "revoke" ? "revoked" : on ? "may act" : "can only look", done ? "" : " (no such device)");
@@ -941,7 +960,8 @@
                     g_settings.webPort = static_cast<std::uint16_t>(port);
                 }
             }
-            if ((g_settings.webNetwork && g_settings.webCode.size() != 6) || request.value("newCode", false)) {
+            if ((g_settings.webNetwork && g_settings.webCode.size() != 6) ||
+                (request.contains("newCode") && request["newCode"].is_boolean() && request["newCode"].get<bool>())) {
                 g_settings.webCode = DovahHub::Web::NewCode();
             }
             const bool saved = SaveSettings();

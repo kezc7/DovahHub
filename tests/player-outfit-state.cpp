@@ -149,5 +149,12 @@ int main()
         progress.Request(3,21);progress.BeginAttempt();progress.Cancel();
         CHECK(progress.Needs(2,21));
         std::cout<<"PASS returning Home after a failed or cancelled Bed change rechecks equipment\n";
+        // Non-UTF-8 bytes in preset/piece names encode safely without throwing type_error.
+        State utf8State;
+        Preset badPreset; badPreset.name = "Bad\xFFName";
+        auto badPiece = unique; badPiece.name = "Item\xFE";
+        badPreset.pieces = { badPiece };
+        CHECK(PutPreset(utf8State, badPreset).empty());
+        CHECK(!Encode(utf8State).empty());
     }
 }

@@ -11,13 +11,16 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <queue>
 #include <set>
 #include <source_location>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace DovahHub::GameThread
 {
@@ -72,16 +75,91 @@ namespace DovahHub::GameThread
         Defer(std::move(a_work), a_fallback, a_where);
     }
 
+    namespace detail
+    {
+        struct TimerItem
+        {
+            std::chrono::steady_clock::time_point due;
+            std::uint64_t seq = 0;
+            const char* place = nullptr;
+            std::function<void()> work;
+
+            bool operator>(const TimerItem& a_other) const
+            {
+                if (due != a_other.due) return due > a_other.due;
+                return seq > a_other.seq;
+            }
+        };
+
+        class TimerScheduler
+        {
+        public:
+            TimerScheduler()
+            {
+                std::thread([this]() { Loop(); }).detach();
+            }
+
+            void Schedule(std::chrono::milliseconds a_delay, const char* a_place, std::function<void()> a_work)
+            {
+                const auto due = std::chrono::steady_clock::now() + a_delay;
+                {
+                    const std::lock_guard lock{ _mutex };
+                    _queue.push({ due, ++_seq, a_place, std::move(a_work) });
+                }
+                _cv.notify_one();
+            }
+
+        private:
+            void Loop()
+            {
+                for (;;) {
+                    std::vector<TimerItem> ready;
+                    {
+                        std::unique_lock lock{ _mutex };
+                        for (;;) {
+                            if (_queue.empty()) {
+                                _cv.wait(lock, [this]() { return !_queue.empty(); });
+                            }
+                            const auto now = std::chrono::steady_clock::now();
+                            const auto nextDue = _queue.top().due;
+                            if (nextDue > now) {
+                                _cv.wait_until(lock, nextDue);
+                                continue;
+                            }
+                            while (!_queue.empty() && _queue.top().due <= now) {
+                                ready.push_back(std::move(const_cast<TimerItem&>(_queue.top())));
+                                _queue.pop();
+                            }
+                            break;
+                        }
+                    }
+                    for (auto& item : ready) {
+                        DovahGameThread::Post(item.place, std::move(item.work));
+                    }
+                }
+            }
+
+            std::mutex _mutex;
+            std::condition_variable _cv;
+            std::uint64_t _seq = 0;
+            std::priority_queue<TimerItem, std::vector<TimerItem>, std::greater<TimerItem>> _queue;
+        };
+
+        inline TimerScheduler& Scheduler()
+        {
+            // Heap-allocated and never destroyed at exit (SKSE never unloads plugins).
+            static auto* scheduler = new TimerScheduler();
+            return *scheduler;
+        }
+    }
+
     // On the game thread once a_delay has passed (at least about a frame). For work that waits for the game:
     // a task that tries again this way lets the game run between tries.
-    inline void After(std::chrono::milliseconds a_delay, std::function<void()> a_work, std::uint32_t a_fallback = 0,
+    inline void After(std::chrono::milliseconds a_delay, std::function<void()> a_work, std::uint32_t = 0,
                       std::source_location a_where = std::source_location::current())
     {
         const auto delay = (std::max)(a_delay, kFrame);
-        std::thread([delay, work = std::move(a_work), a_fallback, a_where]() mutable {
-            std::this_thread::sleep_for(delay);
-            Defer(std::move(work), a_fallback, a_where);
-        }).detach();
+        detail::Scheduler().Schedule(delay, Place(a_where), std::move(a_work));
     }
 
     // Logs once per name when work meant for the game thread runs on another one, so DovahHub.log shows it.

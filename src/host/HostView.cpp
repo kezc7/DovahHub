@@ -3,8 +3,13 @@
 #include "host/HostView.h"
 #include "host/PrismaUI_API.h"
 
+#include <array>
+#include <atomic>
+#include <exception>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
 
 namespace Host::View
 {
@@ -15,6 +20,21 @@ namespace Host::View
         std::mutex g_readyMutex;
         std::unordered_map<ViewHandle, DOMReadyCallback> g_readyCallbacks;
         std::unordered_map<ViewHandle, bool> g_ready;
+        std::unordered_set<ViewHandle> g_readyFired;
+
+        void InvokeDomReadySafe(DOMReadyCallback a_callback, ViewHandle a_view) noexcept
+        {
+            if (!a_callback) {
+                return;
+            }
+            try {
+                a_callback(a_view);
+            } catch (const std::exception& e) {
+                logger::error("DovahHub: exception in PrismaUI DOM-ready callback: {}", e.what());
+            } catch (...) {
+                logger::error("DovahHub: unknown exception in PrismaUI DOM-ready callback");
+            }
+        }
 
         void OnPrismaDomReady(PrismaView a_view)
         {
@@ -22,23 +42,61 @@ namespace Host::View
             {
                 std::lock_guard lock(g_readyMutex);
                 g_ready[a_view] = true;
-                if (const auto it = g_readyCallbacks.find(a_view); it != g_readyCallbacks.end()) {
-                    callback = it->second;
+                if (!g_readyFired.contains(a_view)) {
+                    if (const auto it = g_readyCallbacks.find(a_view); it != g_readyCallbacks.end() && it->second) {
+                        callback = it->second;
+                        g_readyFired.insert(a_view);
+                    }
                 }
             }
-            if (callback) {
-                callback(a_view);
-            }
+            InvokeDomReadySafe(callback, a_view);
         }
 
         ConsoleCallback g_consoleCallback = nullptr;
 
         void OnPrismaConsole(PrismaView, PRISMA_UI_API::ConsoleMessageLevel a_level, const char* a_message)
         {
-            if (auto callback = g_consoleCallback) {
-                callback(static_cast<int>(a_level), a_message ? a_message : "");
+            ConsoleCallback callback = nullptr;
+            {
+                std::lock_guard lock(g_readyMutex);
+                callback = g_consoleCallback;
+            }
+            if (callback) {
+                try {
+                    callback(static_cast<int>(a_level), a_message ? a_message : "");
+                } catch (const std::exception& e) {
+                    logger::error("DovahHub: exception in PrismaUI console callback: {}", e.what());
+                } catch (...) {
+                    logger::error("DovahHub: unknown exception in PrismaUI console callback");
+                }
             }
         }
+
+        constexpr std::size_t kMaxListenerSlots = 160;
+        std::atomic<ListenerCallback> g_listenerSlots[kMaxListenerSlots]{};
+        std::atomic<std::size_t> g_nextListenerSlot{ 0 };
+
+        template <std::size_t I>
+        void ListenerSlotTrampoline(const char* a_argument) noexcept
+        {
+            if (const auto callback = g_listenerSlots[I].load(std::memory_order_acquire)) {
+                try {
+                    callback(a_argument);
+                } catch (const std::exception& e) {
+                    logger::error("DovahHub: uncaught exception in PrismaUI listener: {}", e.what());
+                } catch (...) {
+                    logger::error("DovahHub: unknown uncaught exception in PrismaUI listener");
+                }
+            }
+        }
+
+        template <std::size_t... Is>
+        constexpr auto MakeTrampolineTable(std::index_sequence<Is...>)
+        {
+            return std::array<void (*)(const char*) noexcept, sizeof...(Is)>{ &ListenerSlotTrampoline<Is>... };
+        }
+
+        constexpr auto kListenerTrampolines = MakeTrampolineTable(std::make_index_sequence<kMaxListenerSlots>{});
 
         class PrismaViewAPI final : public IViewAPI
         {
@@ -56,9 +114,16 @@ namespace Host::View
                 if (view == INVALID_VIEW_HANDLE) {
                     return view;
                 }
+                DOMReadyCallback readyNow = nullptr;
                 {
                     std::lock_guard lock(g_readyMutex);
                     g_readyCallbacks[view] = a_info->onDOMReady;
+                    if (g_ready[view] && a_info->onDOMReady && g_readyFired.insert(view).second) {
+                        readyNow = a_info->onDOMReady;
+                    }
+                }
+                if (readyNow) {
+                    InvokeDomReadySafe(readyNow, view);
                 }
                 if (!a_info->initiallyVisible) {
                     _prisma->Hide(view);
@@ -72,6 +137,7 @@ namespace Host::View
                 std::lock_guard lock(g_readyMutex);
                 g_readyCallbacks.erase(a_view);
                 g_ready.erase(a_view);
+                g_readyFired.erase(a_view);
             }
 
             bool IsValid(ViewHandle a_view) const override
@@ -91,7 +157,14 @@ namespace Host::View
                 if (!IsValid(a_view) || !a_name || !a_callback) {
                     return false;
                 }
-                _prisma->RegisterJSListener(a_view, a_name, a_callback);
+                const auto slot = g_nextListenerSlot.fetch_add(1, std::memory_order_relaxed);
+                if (slot < kMaxListenerSlots) {
+                    g_listenerSlots[slot].store(a_callback, std::memory_order_release);
+                    _prisma->RegisterJSListener(a_view, a_name, kListenerTrampolines[slot]);
+                } else {
+                    logger::warn("DovahHub: PrismaUI listener slot table full for {}; registering direct callback", a_name);
+                    _prisma->RegisterJSListener(a_view, a_name, a_callback);
+                }
                 return true;
             }
 
@@ -155,7 +228,10 @@ namespace Host::View
                 if (!_prisma2 || !IsValid(a_view)) {
                     return false;
                 }
-                g_consoleCallback = a_callback;
+                {
+                    std::lock_guard lock(g_readyMutex);
+                    g_consoleCallback = a_callback;
+                }
                 _prisma2->RegisterConsoleCallback(a_view, a_callback ? &OnPrismaConsole : nullptr);
                 return true;
             }

@@ -212,6 +212,38 @@ void Run() {
     Check(NarrateTravel({"Riften","Shor's Stone","Fort Greenwall"},"the Rift","first","Ada")=="I explored the Rift, discovering Riften, Shor's Stone and Fort Greenwall.","three places");
     Check(NarrateTravel({"A","B","C","D","E"},"","third","Ada")=="Ada travelled on, discovering A, B, C and 2 more places.","more places, no common place");
     Check(NarrateTravel({"A","B","C","D"},"","chronicle","Ada")=="The road led on through A, B, C and 1 more place.","one more place");
+    // Notice + Record near kMaxBytes never underflows, and multi-byte UTF-8 clipping avoids split codepoints.
+    {
+        Store nearCap; nearCap.options.enabled = true;
+        for (int i = 0; i < 4096; ++i) {
+            auto big = Make("discovery", static_cast<unsigned>(i));
+            big.key = "big:" + std::to_string(i) + ":" + std::string(700, 'k');
+            big.detail = std::string(1000, 'd');
+            big.subjectId = std::string(300, 's');
+            big.locationId = std::string(300, 'l');
+            big.source = std::string(240, 'r');
+            if (!nearCap.Record(std::move(big))) break;
+        }
+        Check(nearCap.dropped > 0, "large events reach kMaxBytes before kMaxEvents");
+        LifeFact f1; f1.kind = "home"; f1.key = "fact:oversized"; f1.subject = std::string(191, 'x') + "\xC3\xA9";
+        nearCap.Notice({ f1 });
+        std::vector<LifeFact> facts;
+        for (int i = 0; i < 32; ++i) {
+            LifeFact lf; lf.kind = "home";
+            lf.key = "fact:" + std::to_string(i) + ":" + std::string(300, 'f');
+            facts.push_back(std::move(lf));
+        }
+        (void)nearCap.Notice(facts);
+        auto smallEv = Make("discovery", 99999);
+        smallEv.key = "small:after:notice";
+        Check(!nearCap.Record(std::move(smallEv)), "Record rejects cleanly near kMaxBytes without unsigned underflow");
+        Check(nearCap.Encode().size() <= kMaxBytes, "encoded record stays bounded by kMaxBytes");
+        Store clipCheck; clipCheck.options.enabled = true;
+        clipCheck.Notice({ f1 });
+        f1.key = "fact:second";
+        const auto second = clipCheck.Notice({ f1 });
+        Check(second.size() == 1 && second[0].subject.size() == 191, "Notice clips UTF-8 at codepoint boundary");
+    }
     std::cout<<"PASS biography: "<<checks<<" assertions (portable production store and narrative)\n";
 }
 int main() {

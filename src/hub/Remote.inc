@@ -12,7 +12,9 @@
         {
             std::string title, device;
             std::function<void()> run;
+            std::function<void(const std::string&)> onDrop;
             std::chrono::steady_clock::time_point queued;
+            std::uint64_t generation = 0;
             std::string lastWhy;
         };
         std::mutex mutex;  // devices queue from the web server's threads
@@ -51,31 +53,59 @@
         void Drain()
         {
             draining = false;
-            const auto why = Why();
-            std::vector<Job> ready, expired;
-            {
-                const std::lock_guard lock{ mutex };
-                const auto now = std::chrono::steady_clock::now();
-                while (!jobs.empty()) {
-                    auto& job = jobs.front();
-                    if (why.empty()) {
-                        ready.push_back(std::move(job));
-                    } else if (now - job.queued >= kExpiry) {
-                        job.lastWhy = why;
-                        expired.push_back(std::move(job));
+            for (;;) {
+                Job job;
+                bool hasJob = false;
+                bool isExpired = false;
+                bool wrongGen = false;
+                const auto why = Why();
+                const auto gen = g_characterGeneration.load();
+                {
+                    const std::lock_guard lock{ mutex };
+                    if (jobs.empty()) break;
+                    const auto now = std::chrono::steady_clock::now();
+                    auto& front = jobs.front();
+                    if (front.generation != gen) {
+                        wrongGen = true;
+                    } else if (why.empty()) {
+                        hasJob = true;
+                    } else if (now - front.queued >= kExpiry) {
+                        front.lastWhy = why;
+                        isExpired = true;
                     } else {
                         break;  // in order: the rest wait behind it
                     }
+                    job = std::move(front);
                     jobs.pop_front();
                 }
-            }
-            for (auto& job : ready) {
-                logger::info("DovahHub: remote action {} from {}", job.title, job.device);
-                job.run();
-            }
-            for (auto& job : expired) {
-                logger::info("DovahHub: remote action {} from {} dropped: {}", job.title, job.device, job.lastWhy);
-                Tell(false, DovahHub::Ui("{0} didn't run: {1} for 5 seconds.", job.title, job.lastWhy));
+                if (wrongGen) {
+                    const auto msg = DovahHub::Ui("{0} didn't work.", job.title);
+                    if (job.onDrop) job.onDrop(msg);
+                    Tell(false, msg);
+                    continue;
+                }
+                if (isExpired) {
+                    logger::info("DovahHub: remote action {} from {} dropped: {}", job.title, job.device, job.lastWhy);
+                    const auto msg = DovahHub::Ui("{0} didn't run: {1} for 5 seconds.", job.title, job.lastWhy);
+                    if (job.onDrop) job.onDrop(msg);
+                    Tell(false, msg);
+                    continue;
+                }
+                if (hasJob) {
+                    logger::info("DovahHub: remote action {} from {}", job.title, job.device);
+                    try {
+                        job.run();
+                    } catch (const std::exception& e) {
+                        logger::error("DovahHub: remote action {} threw: {}", job.title, e.what());
+                        const auto msg = DovahHub::Ui("{0} didn't work.", job.title);
+                        if (job.onDrop) job.onDrop(msg);
+                        Tell(false, msg);
+                    } catch (...) {
+                        const auto msg = DovahHub::Ui("{0} didn't work.", job.title);
+                        if (job.onDrop) job.onDrop(msg);
+                        Tell(false, msg);
+                    }
+                }
             }
             bool more = false;
             {
@@ -85,13 +115,32 @@
             if (more) Schedule();
         }
 
+        void Reset()
+        {
+            std::deque<Job> dropped;
+            {
+                const std::lock_guard lock{ mutex };
+                dropped.swap(jobs);
+            }
+            if (dropped.empty()) return;
+            DovahHub::GameThread::Run([dropped = std::move(dropped)]() {
+                for (const auto& job : dropped) {
+                    const auto msg = DovahHub::Ui("{0} didn't work.", job.title);
+                    if (job.onDrop) job.onDrop(msg);
+                    Tell(false, msg);
+                }
+            });
+        }
+
         // Any thread.
-        bool Enqueue(std::string a_title, std::string a_device, std::function<void()> a_run)
+        bool Enqueue(std::string a_title, std::string a_device, std::function<void()> a_run,
+                     std::function<void(const std::string&)> a_onDrop = {})
         {
             {
                 const std::lock_guard lock{ mutex };
                 if (jobs.size() >= kMaxJobs) return false;
-                jobs.push_back({ std::move(a_title), std::move(a_device), std::move(a_run), std::chrono::steady_clock::now(), {} });
+                jobs.push_back({ std::move(a_title), std::move(a_device), std::move(a_run), std::move(a_onDrop),
+                                 std::chrono::steady_clock::now(), g_characterGeneration.load(), {} });
             }
             DovahHub::GameThread::Defer([]() { Drain(); });
             return true;
@@ -136,11 +185,19 @@
         {
             const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
             if (!request.is_object()) return;
-            const auto id = request.value("id", std::string()).substr(0, 100);
-            const bool mayAct = request.value("origin", std::string()) != "remote" || request.value("actions", false);
-            const auto device = request.value("device", std::string()).substr(0, 40);
-            const bool confirmed = request.value("confirmed", false);
-            DovahHub::GameThread::Defer([id, mayAct, device, confirmed]() {
+            const auto text = [&](const char* a_key) {
+                return request.contains(a_key) && request[a_key].is_string() ? request[a_key].get<std::string>() : std::string();
+            };
+            const auto id = text("id").substr(0, 100);
+            const bool actions = request.contains("actions") && request["actions"].is_boolean() && request["actions"].get<bool>();
+            const bool mayAct = text("origin") != "remote" || actions;
+            const auto device = text("device").substr(0, 40);
+            const bool confirmed = request.contains("confirmed") && request["confirmed"].is_boolean() && request["confirmed"].get<bool>();
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([id, mayAct, device, confirmed, generation]() {
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                    return;
+                }
                 if (!mayAct) {
                     Tell(false, DovahHub::Ui("This device can only look. Turn on its Actions in DovahHub's Settings in the game."));
                     return;
@@ -162,18 +219,20 @@
                         Tell(false, DovahHub::Ui("That loadout no longer exists."));
                         return;
                     }
-                    Enqueue(name, device, [number]() {
-                        DovahHub::Loadouts::Loadout loadout;
-                        {
-                            const std::lock_guard lock{ LoadoutsImpl::mutex };
-                            const auto* found = DovahHub::Loadouts::Find(LoadoutsImpl::state, number);
-                            if (!found) return;
-                            loadout = *found;
-                        }
-                        std::string why;
-                        const auto result = LoadoutsImpl::Start(loadout, "remote", [](bool a_ok, const std::string& a_message) { Tell(a_ok, a_message); }, &why);
-                        if (result != DOVAHHUB_API::Result::Ok) Tell(false, why.empty() ? DovahHub::Ui("Load a save first.") : why);
-                    });
+                    if (!Enqueue(name, device, [number]() {
+                            DovahHub::Loadouts::Loadout loadout;
+                            {
+                                const std::lock_guard lock{ LoadoutsImpl::mutex };
+                                const auto* found = DovahHub::Loadouts::Find(LoadoutsImpl::state, number);
+                                if (!found) return;
+                                loadout = *found;
+                            }
+                            std::string why;
+                            const auto result = LoadoutsImpl::Start(loadout, "remote", [](bool a_ok, const std::string& a_message) { Tell(a_ok, a_message); }, &why);
+                            if (result != DOVAHHUB_API::Result::Ok) Tell(false, why.empty() ? DovahHub::Ui("Load a save first.") : why);
+                        })) {
+                        Tell(false, DovahHub::Ui("{0} didn't run: too many actions are waiting.", name));
+                    }
                     return;
                 }
                 const auto dot = id.find('.');
@@ -192,17 +251,23 @@
                 payload["origin"] = "remote";
                 payload["language"] = DovahHub::Core::LanguageCode();
                 const auto title = action->title;
-                Enqueue(title, device, [moduleId, requestName, title, body = payload.dump()]() {
-                    const auto found = DovahHub::Modules::Modules().Find(moduleId);
-                    if (!found || !found->onRequest) return;
-                    const char* raw = found->onRequest(requestName.c_str(), body.c_str(), found->user);
-                    const auto reply = Json::parse(raw ? std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)) : std::string_view("{}"), nullptr, false);
-                    const bool failed = reply.is_object() && reply.contains("error");
-                    const auto said = reply.is_object() ? reply.value(failed ? "error" : "message", std::string()) : std::string();
-                    if (!said.empty()) Tell(!failed, said);
-                    else if (failed) Tell(false, DovahHub::Ui("{0} didn't work.", title));
-                    else Tell(true, DovahHub::Ui("{0}: done.", title));
-                });
+                if (!Enqueue(title, device, [moduleId, requestName, title, body = payload.dump(-1, ' ', false, Json::error_handler_t::replace)]() {
+                        const auto found = DovahHub::Modules::Modules().FindAndEnterCall(moduleId);
+                        if (!found || !found->onRequest) {
+                            Tell(false, DovahHub::Ui("{0} didn't work.", title));
+                            return;
+                        }
+                        const char* raw = found->onRequest(requestName.c_str(), body.c_str(), found->user);
+                        const auto reply = Json::parse(raw ? std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)) : std::string_view("{}"), nullptr, false);
+                        const bool failed = reply.is_object() && reply.contains("error");
+                        const char* key = failed ? "error" : "message";
+                        const auto said = reply.is_object() && reply.contains(key) && reply[key].is_string() ? reply[key].get<std::string>() : std::string();
+                        if (!said.empty()) Tell(!failed, said);
+                        else if (failed) Tell(false, DovahHub::Ui("{0} didn't work.", title));
+                        else Tell(true, DovahHub::Ui("{0}: done.", title));
+                    })) {
+                    Tell(false, DovahHub::Ui("{0} didn't run: too many actions are waiting.", title));
+                }
             });
         }
     }

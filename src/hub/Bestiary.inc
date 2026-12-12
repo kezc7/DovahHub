@@ -109,45 +109,53 @@
         // key of its first kill from now on.
         const std::string raceKey = race && race->GetFile(0) ? DovahHub::ApiKey(FormKey(race)) : std::string();
         const std::string baseKey = BestiaryBaseKey(victim);
-        const std::lock_guard lock{ g_bestiaryMutex };
-        auto it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
-            return entry.name == displayName && entry.race == raceName && entry.raceKey == raceKey;
-        });
-        if (it == g_bestiary.end() && !raceKey.empty()) {
-            it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
-                return entry.name == displayName && entry.race == raceName && entry.raceKey.empty();
+        bool isDragon = false;
+        std::string dragonName;
+        {
+            const std::lock_guard lock{ g_bestiaryMutex };
+            auto it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
+                return entry.name == displayName && entry.race == raceName && entry.raceKey == raceKey;
             });
-        }
-        if (it == g_bestiary.end()) {
-            if (g_bestiary.size() >= kMaxBestiaryEntries) {
-                ++g_bestiaryDropped;
-                return;
+            if (it == g_bestiary.end() && !raceKey.empty()) {
+                it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
+                    return entry.name == displayName && entry.race == raceName && entry.raceKey.empty();
+                });
             }
-            BestiaryEntry entry;
-            entry.name = displayName;
-            entry.race = raceName;
-            entry.category = CreatureCategory(race);
-            entry.firstDays = days;
-            entry.firstDate = date;
-            entry.firstLocation = location;
-            g_bestiary.push_back(std::move(entry));
-            it = std::prev(g_bestiary.end());
+            if (it == g_bestiary.end()) {
+                if (g_bestiary.size() >= kMaxBestiaryEntries) {
+                    ++g_bestiaryDropped;
+                    return;
+                }
+                BestiaryEntry entry;
+                entry.name = displayName;
+                entry.race = raceName;
+                entry.category = CreatureCategory(race);
+                entry.firstDays = days;
+                entry.firstDate = date;
+                entry.firstLocation = location;
+                g_bestiary.push_back(std::move(entry));
+                it = std::prev(g_bestiary.end());
+            }
+            if (it->raceKey.empty() && !raceKey.empty()) it->raceKey = raceKey;
+            if (it->baseKey.empty() && !baseKey.empty()) {
+                it->baseKey = baseKey;
+                logger::info("DovahHub: bestiary: {} keyed {} (race {})", it->name, baseKey, it->raceKey);
+            }
+            if (it->category == "Dragons") {
+                isDragon = true;
+                dragonName = it->name;
+            }
+            it->maxLevel = (std::max)(it->maxLevel, level);
+            it->lastDays = days;
+            it->lastDate = date;
+            it->lastLocation = location;
+            ++it->kills;
+            AtlasImpl::NoteKill(victim);  // DHUB-98: where you fight
         }
-        ++it->kills;
-        AtlasImpl::NoteKill(victim);  // DHUB-98: where you fight
-        if (it->raceKey.empty() && !raceKey.empty()) it->raceKey = raceKey;
-        if (it->baseKey.empty() && !baseKey.empty()) {
-            it->baseKey = baseKey;
-            logger::info("DovahHub: bestiary: {} keyed {} (race {})", it->name, baseKey, it->raceKey);
-        }
-        if (it->category == "Dragons") {
+        if (isDragon) {
             // Every dragon slain goes in the journey log.
-            AddJourneyEntry("dragon", it->name, "", "");
+            AddJourneyEntry("dragon", dragonName, "", "");
         }
-        it->maxLevel = (std::max)(it->maxLevel, level);
-        it->lastDays = days;
-        it->lastDate = date;
-        it->lastLocation = location;
     }
 
     class DeathSink final : public RE::BSTEventSink<RE::TESDeathEvent>
@@ -157,27 +165,35 @@
             const RE::TESDeathEvent* a_event,
             RE::BSTEventSource<RE::TESDeathEvent>*) override
         {
-            if (!a_event || !a_event->actorDying || !a_event->actorKiller) {
+            if (!a_event || !a_event->actorDying || !a_event->actorKiller || !g_saveReady.load()) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!player || a_event->actorKiller.get() != player) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            auto* victim = a_event->actorDying->As<RE::Actor>();
-            if (!victim || victim == player) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            {
-                const std::lock_guard lock{ g_bestiaryMutex };
-                if (g_recordedDeaths.size() >= kMaxRecordedDeaths) {
-                    g_recordedDeaths.clear();
+            const auto killerId = a_event->actorKiller->GetFormID();
+            const auto victimId = a_event->actorDying->GetFormID();
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([killerId, victimId, generation]() {
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                    return;
                 }
-                if (!g_recordedDeaths.insert(victim->GetFormID()).second) {
-                    return RE::BSEventNotifyControl::kContinue;
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                if (!player || killerId != player->GetFormID() || victimId == killerId) {
+                    return;
                 }
-            }
-            RecordKill(victim);
+                auto* victim = RE::TESForm::LookupByID<RE::Actor>(victimId);
+                if (!victim || victim == player) {
+                    return;
+                }
+                {
+                    const std::lock_guard lock{ g_bestiaryMutex };
+                    if (g_recordedDeaths.size() >= kMaxRecordedDeaths) {
+                        g_recordedDeaths.clear();
+                    }
+                    if (!g_recordedDeaths.insert(victimId).second) {
+                        return;
+                    }
+                }
+                RecordKill(victim);
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
     };

@@ -158,7 +158,7 @@ namespace DovahHub::Homes::Storage
             for (const auto& [key, home] : state.confirmed)
                 record["confirmed"][key] = {{"name", home.name}, {"hold", home.hold}};
         }
-        const auto text = record.dump();
+        const auto text = record.dump(-1, ' ', false, Json::error_handler_t::replace);
         if (text.size() > kMaxCoSaveBytes) return false;
         output = text;
         return true;

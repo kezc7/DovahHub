@@ -17,7 +17,7 @@
         std::atomic<std::uint64_t> choicesVersion{ 0 };
         // Game thread only.
         std::vector<Part> choices;  // what the page's pickers offer, by token
-        bool working = false;
+        std::atomic<bool> working{ false };
         struct Restore
         {
             bool armed = false, sawDrawn = false;
@@ -278,6 +278,7 @@
             std::function<void(bool, const std::string&)> done;
         };
         std::shared_ptr<Operation> afterOutfit;  // waiting for the player's outfit to finish going on
+        std::shared_ptr<Operation> activeOp;
 
         void Dispatch(const Operation& a_op)
         {
@@ -290,9 +291,8 @@
 
         void Finish(const std::shared_ptr<Operation>& a_op, bool a_ok, std::string a_message)
         {
-            working = false;
-            if (a_ok) {
-                Dispatch(*a_op);
+            if (activeOp.get() == a_op.get()) { working = false; activeOp.reset(); }
+            if (a_ok) { Dispatch(*a_op);
                 logger::info("DovahHub: loadout '{}' equipped ({}), {} part(s) skipped", a_op->name, a_op->reason, a_op->plan.skipped.size());
             } else {
                 logger::info("DovahHub: loadout '{}' stopped: {}", a_op->name, a_message);
@@ -307,7 +307,7 @@
             PlayerOutfitEquipResultFrom(a_ok, a_message, "loadout");
             auto op = std::move(afterOutfit);
             afterOutfit.reset();
-            if (!op) return;
+            if (!op || op->epoch != epoch.load()) return;
             if (!a_ok) op->notes.push_back(DovahHub::Ui("The outfit wasn't changed: {0}", a_message));
             DovahHub::GameThread::After(DovahHub::GameThread::kFrame, [op]() { RunStep(op); });
         }
@@ -404,7 +404,10 @@
         void RunStep(const std::shared_ptr<Operation>& a_op)
         {
             if (a_op->epoch != epoch.load()) {
-                working = false;
+                if (activeOp.get() == a_op.get()) {
+                    working = false;
+                    activeOp.reset();
+                }
                 return;
             }
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -493,6 +496,7 @@
             op->reason = std::move(a_reason);
             op->plan = std::move(plan);
             op->done = std::move(a_done);
+            activeOp = op;
             working = true;
             if (a_loadout.id) {
                 const std::lock_guard lock{ mutex };
@@ -662,7 +666,7 @@
         {
             auto* player = RE::PlayerCharacter::GetSingleton();
             const bool ready = g_saveReady.load() && player && player->Is3DLoaded();
-            Json out = { { "available", ready && !PlayerOutfitInventoryBusy() }, { "epoch", epoch.load() }, { "choicesVersion", ++choicesVersion }, { "working", working },
+            Json out = { { "available", ready && !PlayerOutfitInventoryBusy() }, { "epoch", epoch.load() }, { "choicesVersion", ++choicesVersion }, { "working", working.load() },
                          { "loadouts", Json::array() }, { "held", Json::array() }, { "outfits", DovahHub::PlayerOutfits::Presets()["outfits"] },
                          { "choices", { { "right", Json::array() }, { "left", Json::array() }, { "ammo", Json::array() }, { "voice", Json::array() } } } };
             choices.clear();
@@ -983,9 +987,20 @@
             }
             epoch.fetch_add(1);
             working = false;
-            afterOutfit.reset();
-            restore = {};
-            DovahHub::GameThread::Defer([]() { SyncWheel(); });  // the last character's slices go
+            const auto clearMain = []() {
+                afterOutfit.reset();
+                activeOp.reset();
+                restore = {};
+                SyncWheel();
+            };
+            if (DovahHub::ModuleHost::OnGameThread()) {
+                afterOutfit.reset();
+                activeOp.reset();
+                restore = {};
+                DovahHub::GameThread::Defer([]() { SyncWheel(); });  // the last character's slices go
+            } else {
+                DovahHub::GameThread::Defer(clearMain);
+            }
         }
 
         void AfterLoad()

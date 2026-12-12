@@ -21,6 +21,12 @@ namespace DovahHub::Biography
         bool Unsigned(const Json& value, std::uint64_t max) {
             return value.is_number_integer() && value.get<double>() >= 0 && value.get<double>() <= static_cast<double>(max);
         }
+        std::string ClipUtf8(std::string_view value, std::size_t limit) {
+            if (value.size() <= limit) return std::string(value);
+            std::size_t end = limit;
+            while (end > 0 && (static_cast<unsigned char>(value[end]) & 0xC0) == 0x80) --end;
+            return std::string(value.substr(0, end));
+        }
     }
     unsigned CategoryOf(std::string_view kind) {
         if (kind == "level" || kind == "skill" || kind == "soul") return Progress;
@@ -167,7 +173,7 @@ namespace DovahHub::Biography
         if (!e.key.empty() && keys.contains(e.key)) return false;
         e.id=events.size()+1;
         const auto bytes=EventJson(e).dump(-1,' ',false,Json::error_handler_t::replace).size()+1;
-        if (events.size() >= kMaxEvents || bytes > kMaxBytes-encodedBytes) {
+        if (events.size() >= kMaxEvents || encodedBytes >= kMaxBytes || bytes > kMaxBytes - encodedBytes) {
             if (dropped < UINT32_MAX) ++dropped; ++revision; return false;
         }
         encodedBytes+=bytes; Index(e); events.push_back(std::move(e)); ++revision; return true;
@@ -178,12 +184,13 @@ namespace DovahHub::Biography
         const bool first=!baselined; baselined=true;
         for (const auto& fact:facts) {
             if (fact.key.empty() || fact.key.size()>320 || !(CategoryOf(fact.kind)&Life) || known.contains(fact.key)) continue;
-            if (known.size()>=kMaxKnown) break;
-            known.insert(fact.key); encodedBytes+=fact.key.size()+4;
+            const auto keyBytes = fact.key.size() + 4;
+            if (known.size()>=kMaxKnown || encodedBytes >= kMaxBytes || keyBytes > kMaxBytes - encodedBytes) break;
+            known.insert(fact.key); encodedBytes+=keyBytes;
             if (first) continue;  // already true when the story began: remembered, not told
-            Event e; e.kind=fact.kind; e.key="life:"+fact.key; e.subject=fact.subject.substr(0,192); e.subjectId=fact.subjectId.substr(0,320);
-            e.detail=fact.detail.substr(0,1024); e.value=(std::min)(fact.value,1000000u);
-            if (fact.days>=0 && std::isfinite(fact.days)) { e.days=fact.days; e.date=fact.date.substr(0,128); e.location=fact.place.substr(0,192); }
+            Event e; e.kind=fact.kind; e.key="life:"+fact.key; e.subject=ClipUtf8(fact.subject,192); e.subjectId=ClipUtf8(fact.subjectId,320);
+            e.detail=ClipUtf8(fact.detail,1024); e.value=(std::min)(fact.value,1000000u);
+            if (fact.days>=0 && std::isfinite(fact.days)) { e.days=fact.days; e.date=ClipUtf8(fact.date,128); e.location=ClipUtf8(fact.place,192); }
             out.push_back(std::move(e));
         }
         ++revision; return out;

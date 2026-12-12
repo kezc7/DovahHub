@@ -92,6 +92,7 @@ namespace DovahHub::Family
             }
             providers.push_back({{"name",editor},{"status",DovahHub::Ui("{0} occupied family aliases read",found)}});
         }
+        std::chrono::steady_clock::time_point lastFertilityScan{};
         RE::BSTSmartPointer<RE::BSScript::Object> FertilityStorage()
         {
             auto* data=RE::TESDataHandler::GetSingleton();
@@ -106,10 +107,9 @@ namespace DovahHub::Family
             };
             if (storageSearched) { (void)bind(RE::TESForm::LookupByID<RE::TESQuest>(storageQuest)); return object; }
             // Your Story reads Family often; don't rescan every quest each time while it's unbound.
-            static std::chrono::steady_clock::time_point lastScan{};
             const auto now=std::chrono::steady_clock::now();
-            if (lastScan.time_since_epoch().count() && now-lastScan<std::chrono::seconds(30)) return object;
-            lastScan=now;
+            if (lastFertilityScan.time_since_epoch().count() && now-lastFertilityScan<std::chrono::seconds(30)) return object;
+            lastFertilityScan=now;
             storageSearched=true;
             for (auto* quest:data->GetFormArray<RE::TESQuest>()) {
                 if (bind(quest)) { storageQuest=quest->GetFormID(); break; }
@@ -318,7 +318,7 @@ namespace DovahHub::Family
     }
     void Revert()
     {
-        const std::lock_guard lock{mutex}; state={}; ++epoch; candidates.reset(); storageSearched=false; storageQuest=0;
+        const std::lock_guard lock{mutex}; state={}; ++epoch; candidates.reset(); storageSearched=false; storageQuest=0; lastFertilityScan={};
     }
 
     std::string ApiJson()

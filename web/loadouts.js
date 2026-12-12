@@ -290,7 +290,7 @@
     if (state.epoch !== data.epoch) { draft = null; picking = -1; pending = false; armedDelete = 0; }
     else if (draft && draft.parts.some(function (p) { return p.kind === 'token'; }) && state.choicesVersion !== data.choicesVersion) {
       // The tokens belong to the last list of what you carry: keep the draft's other choices, drop those.
-      draft.parts = draft.parts.map(function (p) { return p.kind === 'token' ? { kind: 'same', view: (data.loadouts.find(function (l) { return l.id === draft.id; }) || { parts: [] }).parts[draft.parts.indexOf(p)] } : p; });
+      draft.parts = draft.parts.map(function (p, index) { return p.kind === 'token' ? { kind: 'same', view: (data.loadouts.find(function (l) { return l.id === draft.id; }) || { parts: [] }).parts[index] } : p; });
     }
     state = data;
     if (draft && draft.id) {
@@ -318,5 +318,11 @@
     const workspace = document.querySelector('.hearth-workspace--wardrobe');
     if (workspace) workspace.classList.toggle('is-loadouts', on);
     if (on) { ask(); render(); }
+  };
+  window.dovahhubLoadoutsReset = function () {
+    draft = null; picking = -1; pending = false; armedDelete = 0; search = '';
+    state = { available: false, working: false, epoch: 0, choicesVersion: 0, loadouts: [], outfits: [], choices: {}, cycleKey: null };
+    say('');
+    if (active) render();
   };
 })();

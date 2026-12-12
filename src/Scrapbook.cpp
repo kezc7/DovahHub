@@ -63,12 +63,19 @@ namespace DovahHub::Scrapbook
         void Finish(Frame frame, Shot taken)
         {
             std::thread([frame = std::move(frame), taken]() {
+                if (taken.epoch != epoch.load()) return;
                 std::uint32_t width = 0, height = 0;
                 const auto bgr = Shrink(frame, kWidth, width, height);
+                if (taken.epoch != epoch.load()) return;
                 const auto folder = helpers.folder ? helpers.folder() / kFolder : std::filesystem::path{};
                 std::error_code error;
                 std::filesystem::create_directories(folder, error);
-                const bool ok = !folder.empty() && WriteJpeg(folder / taken.file, bgr, width, height);
+                const auto path = folder / taken.file;
+                const bool ok = !folder.empty() && WriteJpeg(path, bgr, width, height);
+                if (ok && taken.epoch != epoch.load()) {
+                    std::filesystem::remove(path, error);
+                    return;
+                }
                 DovahHub::GameThread::Defer([ok, taken, width, height]() {
                     if (!ok) { logger::warn("DovahHub: scrapbook picture {} not written", taken.file); return; }
                     if (taken.epoch != epoch.load()) return;  // another save was loaded meanwhile
@@ -319,20 +326,23 @@ namespace DovahHub::Scrapbook
         const std::lock_guard lock{ mutex };
         if (loadedRecord || !data.is_object()) return;
         try {
-            token = data.value("token", std::string{});
-            if (token.size() != 16 || token.find_first_not_of("0123456789abcdef") != std::string::npos) token.clear();
-            enabled = data.value("enabled", true);
+            std::string parsedToken = data.value("token", std::string{});
+            if (parsedToken.size() != 16 || parsedToken.find_first_not_of("0123456789abcdef") != std::string::npos) parsedToken.clear();
+            const bool parsedEnabled = data.value("enabled", true);
+            std::map<std::uint64_t, std::string> parsedPhotos;
             const Json list = data.value("photos", Json::object());
             for (const auto& [id, file] : list.items()) {
                 const auto name = file.get<std::string>();
                 // Only names this code makes: <token>-<id>.jpg.
-                if (photos.size() < kMaxPhotos && name.size() < 64 && name.ends_with(".jpg") && name.find_first_of("/\\:") == std::string::npos) {
-                    photos[std::stoull(id)] = name;
+                if (parsedPhotos.size() < kMaxPhotos && name.size() < 64 && name.ends_with(".jpg") && name.find_first_of("/\\:") == std::string::npos) {
+                    parsedPhotos[std::stoull(id)] = name;
                 }
             }
+            token = std::move(parsedToken);
+            enabled = parsedEnabled;
+            photos = std::move(parsedPhotos);
             loadedRecord = true;
         } catch (const std::exception&) {
-            photos.clear();
             logger::warn("DovahHub: invalid scrapbook co-save record ignored");
         }
     }

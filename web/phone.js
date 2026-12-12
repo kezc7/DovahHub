@@ -21,7 +21,7 @@
   more.appendChild(sheet);
   more.addEventListener('click', function (event) { if (event.target === more) more.hidden = true; });
 
-  function tab(route) { return document.querySelector('.hearth-route-tab[data-route="' + route + '"]'); }
+  function tab(route) { return document.querySelector('.hearth-route-tab[data-route="' + CSS.escape(String(route)) + '"]'); }
   function available(button) { return button && !button.hidden && !button.classList.contains('wf-module-off'); }
   function open(route) {
     const button = tab(route);
@@ -49,7 +49,7 @@
   function fillMore() {
     sheet.replaceChildren();
     document.querySelectorAll('.wf-nav-group').forEach(function (group) {
-      const tabs = Array.from(document.querySelectorAll('.hearth-route-tab[data-group="' + group.dataset.group + '"]')).filter(available);
+      const tabs = Array.from(document.querySelectorAll('.hearth-route-tab[data-group="' + CSS.escape(String(group.dataset.group || '')) + '"]')).filter(available);
       if (!tabs.length) return;
       const title = document.createElement('div');
       title.className = 'wf-phone-more__group';

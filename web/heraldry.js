@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   let next = 0;
+  const pagePrefix = Math.random().toString(36).slice(2, 10) + '-';
   const pending = new Map();
 
   function clear(image) {
@@ -14,13 +15,13 @@
   window.dovahhubShowArms = function (image, actor, view) {
     if (!image) return;
     // DHUB-110: a gallery shield names its actor by its API key ("Skyrim.esm|0xA2C94").
-    const byKey = typeof actor === 'string' && /^[^|]{1,100}\|0x[0-9A-F]{1,8}$/.test(actor);
+    const byKey = typeof actor === 'string' && /^[^|]{1,100}\|0x[0-9A-Fa-f]{1,8}$/.test(actor);
     const key = actor === 'player' ? 'player' : byKey ? actor : Number.isInteger(actor) && actor > 0 ? String(actor) : '';
     const shown = key === 'player' && view === 'impaled' ? 'impaled' : '';
     if (image.dataset.heraldryActor !== key || (image.dataset.heraldryView || '') !== shown) clear(image);
     image.dataset.heraldryActor = key;
     image.dataset.heraldryView = shown;
-    const token = String(++next);
+    const token = pagePrefix + (++next);
     image.dataset.heraldryToken = token;
     if (!key || typeof window.dovahhubGetArms !== 'function') { clear(image); return; }
     // Redrawing the same card must not retain requests for its previous render.

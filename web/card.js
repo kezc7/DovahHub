@@ -11,7 +11,9 @@
   let picture = null;
   let hideLevel = false;
   let saving = false;
+  let saveTimer = 0;
   let pictureTimer = 0;
+  let cardGen = 0;
   let withArms = true;   // DHR-16: off only for a save this engine couldn't make with them
   let armsDrawn = false;
 
@@ -197,7 +199,7 @@
     }
     $('card-save').focus();
   }
-  function close() { modal.hidden = true; clearTimeout(pictureTimer); }
+  function close() { modal.hidden = true; clearTimeout(pictureTimer); clearTimeout(saveTimer); saving = false; picture = null; cardGen++; }
 
   function toBase64(bytes) {
     let binary = '';
@@ -235,6 +237,8 @@
     if (!made) { say(DovahHubI18n.message("s_990335a90c3c")); return; }
     const format = made.format, data = made.data;
     saving = true;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { if (saving) { saving = false; say(DovahHubI18n.message("s_fd4371bdde3b")); } }, 15000);
     say(DovahHubI18n.message("s_56a2285c5b11"));
     const id = String(Date.now());
     const size = 256 * 1024;
@@ -248,8 +252,10 @@
   // Native: the picture was saved, or why not.
   window.dovahhubCardPictureSaved = function (reply) {
     clearTimeout(pictureTimer);
+    if (modal.hidden) return;
+    const gen = cardGen;
     if (reply && typeof reply.picture === 'string') {
-      loadImage(reply.picture + '?t=' + Date.now()).then(function (image) { picture = image; draw(); say(image ? '' : DovahHubI18n.message("s_7a48c3e20ad6")); });
+      loadImage(reply.picture + '?t=' + Date.now()).then(function (image) { if (modal.hidden || gen !== cardGen) return; picture = image; draw(); say(image ? '' : DovahHubI18n.message("s_7a48c3e20ad6")); });
     } else {
       picture = null;
       draw();
@@ -257,7 +263,9 @@
     }
   };
   window.dovahhubCardSaved = function (reply) {
+    clearTimeout(saveTimer);
     saving = false;
+    if (modal.hidden) return;
     say(reply && reply.ok ? DovahHubI18n.message("s_7810f2d3f6a2", [reply.text]) : (reply && reply.text || DovahHubI18n.message("s_fd4371bdde3b")));
   };
 
@@ -270,6 +278,8 @@
     DovahHubI18n.setText($('card-hide-level'), (hideLevel ? DovahHubI18n.message("s_2ead4fe5f581") : DovahHubI18n.message("s_ae3d78c554a9")));
     draw();
   });
+  window.dovahhubCardOpen = function () { return !!modal && !modal.hidden; };
+  window.dovahhubCardClose = close;
   window.dovahhubCardClosed = close;
   window.addEventListener('dovahhubLanguageChanged', function () { if (!modal.hidden) draw(); });
   // New arms (or the first reply) while the card is open.

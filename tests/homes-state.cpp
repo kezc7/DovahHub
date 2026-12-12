@@ -153,5 +153,15 @@ int main()
     CHECK(OwnershipReason(unbought).empty());
     CHECK(KeyFor("Breezehome Key", "Breezehome") && KeyFor("key to myrwatch", "Myrwatch") && KeyFor("Proudspire Manor Key", "Proudspire Manor"));
     CHECK(!KeyFor("Honeyside Key", "Breezehome") && !KeyFor("Inn Key", "Inn") && !KeyFor("Breezehome Key", ""));
+    // Invalid UTF-8 bytes in home names encode safely without throwing nlohmann::json::type_error.
+    {
+        State s;
+        s.visits["Skyrim.esm|00000001"] = { 1.0, "\xFF\xFE\x80" };
+        s.hidden["Skyrim.esm|00000002"] = { "Bad\xFFName", "Hold\xFE" };
+        std::string out;
+        CHECK(Encode(s, 3, out));
+        State decoded;
+        CHECK(Decode(out, 3, decoded));
+    }
     std::cout << "PASS acquisition evidence: keys and a home's own quest count, default mod ownership still doesn't\n";
 }

@@ -493,24 +493,31 @@
         // The open combo: first control held while the second is pressed, with the open key's rules
         // (not in a game menu or dialogue, not while already open).
         bool _modifierHeld = false;
+        std::uint64_t _comboGeneration = 0;
 
         void HandleOpenCombo(const RE::ButtonEvent& a_button)
         {
-            if (!g_openComboArmed) {
+            const auto generation = g_openComboGeneration.load();
+            if (generation != _comboGeneration || !g_openComboArmed.load()) {
+                _comboGeneration = generation;
+                _modifierHeld = false;
+            }
+            if (!g_openComboArmed.load()) {
                 return;
             }
             const auto code = a_button.GetIDCode();
-            if (code == GamepadCodeFor(g_settings.openModifier)) {
+            if (code == g_openModifierCode.load()) {
                 _modifierHeld = a_button.IsPressed();
                 return;
             }
-            if (code != GamepadCodeFor(g_settings.openButton) || !a_button.IsDown() || !_modifierHeld || g_isOpen) {
+            if (code != g_openButtonCode.load() || !a_button.IsDown() || !_modifierHeld || g_isOpen.load()) {
                 return;
             }
             if (auto* ui = RE::UI::GetSingleton();
                 ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME))) {
                 return;
             }
+            _modifierHeld = false;
             logger::info("DovahHub: controller open combo pressed");
             OpenView();
         }
@@ -585,6 +592,7 @@
 
         g_viewApi = DovahHub::Web::Wrap(Host::View::Query());
         if (g_viewApi) {
+            DovahHub::ModuleHost::RefreshHostName();
             logger::info("DovahHub: UI host {} acquired during kInputLoaded", g_viewApi->Name());
         } else {
             logger::error("DovahHub: no UI host found (install Magelight UI 1.5+ or Prisma UI 1.5+)");
@@ -621,6 +629,9 @@
     {
         logger::info("DovahHub: DOM ready for view {}", view);
         DovahHub::GameThread::Defer([view]() {
+            if (!g_viewApi || !g_viewApi->IsValid(view) || view != g_view) {
+                return;
+            }
             // The view starts hidden, so no gamepad polling until the first open.
             if (!g_isOpen && g_viewApi) {
                 g_viewApi->ExecuteJavaScript(view, "window.dovahhubClosed && window.dovahhubClosed();");

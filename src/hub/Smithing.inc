@@ -11,6 +11,7 @@
     // button labels from MessageBoxMenu::GetCurrentMessageBoxData) is shown on the page and
     // answered the way the box would. a_followUp (UI thread) refreshes the station afterwards. ---
     std::function<void()> g_questionFollowUp;
+    int g_lastQuestionButton = -1;
 
     bool OfferGameQuestion(std::function<void()> a_followUp)
     {
@@ -46,6 +47,7 @@
         DovahHub::GameThread::Defer([index]() {
             auto followUp = std::move(g_questionFollowUp);
             g_questionFollowUp = nullptr;
+            g_lastQuestionButton = index;
             auto* data = RE::MessageBoxMenu::GetCurrentMessageBoxData();
             if (!data || index < 0 || static_cast<std::uint32_t>(index) >= data->buttonText.size()) {
                 logger::warn("DovahHub: game question answer {} ignored (no question, or no such button)", index);
@@ -219,15 +221,17 @@
             const std::string name = ImproveEntryName(smithing, i);
             std::string materials;
             bool canMake = true;
-            if (auto* cobj = recipe.constructibleObject) {
+            if (auto* cobj = recipe.constructibleObject; cobj && cobj->requiredItems.containerObjects) {
+                std::map<RE::FormID, std::int32_t> totalNeeded;
                 for (std::uint32_t m = 0; m < cobj->requiredItems.numContainerObjects; ++m) {
                     const auto* entry = cobj->requiredItems.containerObjects[m];
                     if (!entry || !entry->obj) {
                         continue;
                     }
                     const std::int32_t needed = std::abs(entry->count);
+                    const std::int32_t sumNeeded = (totalNeeded[entry->obj->GetFormID()] += needed);
                     const std::int32_t have = CraftMaterialCount(player, entry->obj);
-                    if (have < needed) {
+                    if (have < sumNeeded) {
                         canMake = false;
                     }
                     const char* materialName = entry->obj->GetName();
@@ -446,7 +450,13 @@
             const bool askedToConfirm = ui->IsMenuOpen(RE::MessageBoxMenu::MENU_NAME);
             logger::info("DovahHub: improve test: CraftButtonPress on '{}'{}", before,
                          askedToConfirm ? " -- the game opened a message box (confirmation?)" : "");
-            const auto finish = [index, before]() {
+            const auto generation = g_characterGeneration.load();
+            const auto finish = [index, before, generation](bool a_answered) {
+                if (a_answered && g_lastQuestionButton != 0) {
+                    SendImproveSnapshot("cancelled");
+                    SendCraftResult(false, "Cancelled.");
+                    return;
+                }
                 auto* ui = RE::UI::GetSingleton();
                 const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
                 auto* smithing = ImproveSubMenu(menu.get());
@@ -454,17 +464,21 @@
                     ? ImproveEntryName(smithing, static_cast<std::uint32_t>(index)) : std::string();
                 logger::info("DovahHub: improve test: after: '{}' -> '{}'", before, after);
                 SendImproveSnapshot("after improve");
-                // Again once the game has rebuilt its list.
-                std::thread([]() {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(700));
-                    DovahHub::GameThread::Defer([]() { SendImproveSnapshot("after rebuild"); });
-                }).detach();
+                // Again once the game has rebuilt its list, only if still at an improve station.
+                DovahHub::GameThread::After(std::chrono::milliseconds(700), [generation]() {
+                    if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
+                    auto* uiNow = RE::UI::GetSingleton();
+                    const auto menuNow = uiNow ? uiNow->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
+                    if (ImproveSubMenu(menuNow.get())) {
+                        SendImproveSnapshot("after rebuild");
+                    }
+                });
                 SendCraftResult(true, after.empty() || after == before
                     ? Ui("Improved {0}.", before) : Ui("{0} is now {1}.", before, after));
             };
             RunWhenContainerSettled([finish]() {
-                if (!OfferGameQuestion(finish)) {
-                    finish();
+                if (!OfferGameQuestion([finish]() { finish(true); })) {
+                    finish(false);
                 }
             });
         });

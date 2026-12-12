@@ -14,11 +14,11 @@
   function options() { return owner ? Array.from(owner.options) : []; }
   function rows() { return menu ? Array.from(menu.children) : []; }
 
-  function highlight(index) {
+  function highlight(index, dir) {
     const list = rows();
     if (!list.length) return;
     index = Math.max(0, Math.min(list.length - 1, index));
-    let step = index >= active ? 1 : -1;
+    let step = dir || (index >= active ? 1 : -1);
     while (list[index] && (list[index].classList.contains('is-disabled') || list[index].hidden)) index += step;
     if (!list[index]) return;
     if (list[active]) list[active].classList.remove('is-active');
@@ -108,8 +108,8 @@
     if (menu) {
       const keys = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 };
       if (keys[event.key]) highlight(active + keys[event.key]);
-      else if (event.key === 'Home') highlight(0);
-      else if (event.key === 'End') highlight(rows().length - 1);
+      else if (event.key === 'Home') highlight(0, 1);
+      else if (event.key === 'End') highlight(rows().length - 1, -1);
       else if (event.key === 'Enter' || event.key === ' ') choose(active);
       else if (event.key === 'Escape' || event.key === 'Tab') close(true);
       else return;
@@ -134,6 +134,9 @@
     .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
   // A controller press closes it; the controller changes a <select> with left/right instead.
   window.addEventListener('gamepadconnected', function () { close(false); });
+  if (window.MeridianInput && typeof window.MeridianInput.onAction === 'function') {
+    window.MeridianInput.onAction(function () { if (menu) close(false); });
+  }
 
   window.dovahhubCloseDropdown = function () { close(false); };
 }());

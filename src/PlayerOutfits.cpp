@@ -16,6 +16,7 @@ namespace DovahHub::PlayerOutfits
         using Json=nlohmann::json;
         State state;
         std::mutex mutex;
+        std::mutex opMutex;
         std::atomic<std::uint64_t> epoch{1};
         std::atomic<std::uint64_t> autoSettings{0};
         std::atomic_bool working{false};
@@ -124,28 +125,41 @@ namespace DovahHub::PlayerOutfits
         void InvalidateAutomaticSettings()
         {
             autoSettings.fetch_add(1);
+            const std::lock_guard opLock{opMutex};
             if(activeOperation && activeOperation->kind==OperationKind::Automatic) activeOperation->cancelled=true;
         }
         void AnnounceAutomaticFailure(int situation,std::uint64_t settings,std::uint64_t inventory,const std::string& message,Notify notify)
         {
-            ResetAutomaticFailureKey(situation,settings,inventory);
-            automaticProgress.Fail(); automaticFailure=message; automaticFailureBlocked=true;
+            {
+                const std::lock_guard opLock{opMutex};
+                ResetAutomaticFailureKey(situation,settings,inventory);
+                automaticProgress.Fail(); automaticFailure=message; automaticFailureBlocked=true;
+            }
             if(notify) notify(false,message);
         }
         void AutomaticSucceeded(int situation,std::uint64_t settings,bool wearing)
         {
-            automaticProgress.Request(situation,settings);
+            {
+                const std::lock_guard opLock{opMutex};
+                automaticProgress.Request(situation,settings);
+            }
             {
                 const std::lock_guard lock{mutex};
                 state.automatic.wearing=wearing;
                 if(!wearing) state.automatic.remembered.clear();
             }
+            const std::lock_guard opLock{opMutex};
             automaticProgress.Succeed(); automaticFailure.clear(); automaticFailureBlocked=false;
         }
         void Complete(const std::shared_ptr<Operation>& op,bool ok,bool retryable,const std::string& message)
         {
-            working=false;
-            if(activeOperation.get()==op.get()) activeOperation.reset();
+            {
+                const std::lock_guard opLock{opMutex};
+                if(activeOperation.get()==op.get()) {
+                    working=false;
+                    activeOperation.reset();
+                }
+            }
             if(ok){const std::lock_guard lock{mutex};lastWorn={op->preset,op->presetName,op->kind==OperationKind::Automatic};}
             if(op->kind==OperationKind::Automatic) {
                 if(ok) {
@@ -154,16 +168,27 @@ namespace DovahHub::PlayerOutfits
                         state.automatic.wearing=op->targetWearing;
                         if(!op->targetWearing) state.automatic.remembered.clear();
                     }
-                    automaticProgress.Succeed(); automaticFailure.clear(); automaticFailureBlocked=false;
+                    {
+                        const std::lock_guard opLock{opMutex};
+                        automaticProgress.Succeed(); automaticFailure.clear(); automaticFailureBlocked=false;
+                    }
                     if(op->notify) op->notify(true,op->done);
                 } else if(retryable) {
-                    automaticProgress.Fail();
-                    if(!automaticProgress.CanRetry(kAutomaticRetryLimit)) {
-                        automaticFailure=message; automaticFailureBlocked=true;
-                        if(op->notify) op->notify(false,message);
+                    bool notifyFail = false;
+                    {
+                        const std::lock_guard opLock{opMutex};
+                        automaticProgress.Fail();
+                        if(!automaticProgress.CanRetry(kAutomaticRetryLimit)) {
+                            automaticFailure=message; automaticFailureBlocked=true;
+                            notifyFail = true;
+                        }
                     }
+                    if(notifyFail && op->notify) op->notify(false,message);
                 } else {
-                    automaticProgress.Fail(); automaticFailure=message; automaticFailureBlocked=true;
+                    {
+                        const std::lock_guard opLock{opMutex};
+                        automaticProgress.Fail(); automaticFailure=message; automaticFailureBlocked=true;
+                    }
                     if(op->notify) op->notify(false,message);
                 }
                 return;
@@ -174,9 +199,12 @@ namespace DovahHub::PlayerOutfits
         {
             if(op->epoch!=epoch.load() || op->cancelled ||
                (op->kind==OperationKind::Automatic && op->settings!=autoSettings.load())) {
-                working=false;
-                if(activeOperation.get()==op.get()) activeOperation.reset();
-                if(op->kind==OperationKind::Automatic) automaticProgress.Cancel();
+                const std::lock_guard opLock{opMutex};
+                if(activeOperation.get()==op.get()) {
+                    working=false;
+                    activeOperation.reset();
+                    if(op->kind==OperationKind::Automatic) automaticProgress.Cancel();
+                }
                 return;
             }
             auto* player=Player(op->busy);auto* manager=RE::ActorEquipManager::GetSingleton();
@@ -194,7 +222,7 @@ namespace DovahHub::PlayerOutfits
             const bool remove=!plan.remove.empty();
             const auto index=remove ? plan.remove.front() : plan.equip.front();
             const auto& item=inventory.carried[index];
-            const std::string signature=std::string(remove ? "remove:" : "equip:")+PieceJson(item.piece).dump();
+            const std::string signature=std::string(remove ? "remove:" : "equip:")+PieceJson(item.piece).dump(-1,' ',false,Json::error_handler_t::replace);
             if(++op->steps>static_cast<int>(kMaxPieces*2+1) || signature==op->previous) {
                 Complete(op,false,op->kind==OperationKind::Automatic,"The game refused an equipment change. Check your equipment; no items were created.");
                 return;
@@ -255,8 +283,11 @@ namespace DovahHub::PlayerOutfits
             if(!state.automatic.wearing && state.automatic.remembered.empty()) state.automatic.remembered=std::move(worn);
         }
         const auto inventorySignature=InventorySignature(inventory.pieces);
-        ResetAutomaticFailureKey(situation,settings,inventorySignature);
-        if(automaticFailureBlocked) return;
+        {
+            const std::lock_guard opLock{opMutex};
+            ResetAutomaticFailureKey(situation,settings,inventorySignature);
+            if(automaticFailureBlocked) return;
+        }
         const auto plan=MakePlan(wanted,inventory.pieces,true);
         if(!plan.error.empty()) {
             logger::info("DovahHub: player outfit (automatic) for {} not changed: {}",situation,plan.error);
@@ -264,11 +295,18 @@ namespace DovahHub::PlayerOutfits
             return;
         }
         if(plan.remove.empty() && plan.equip.empty()){AutomaticSucceeded(situation,settings,situational);return;}
-        if(!automaticProgress.CanRetry(kAutomaticRetryLimit)) return;
+        {
+            const std::lock_guard opLock{opMutex};
+            if(!automaticProgress.CanRetry(kAutomaticRetryLimit)) return;
+        }
         logger::info("DovahHub: player outfit (automatic): situation {} -> {}",situation,name);
-        working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->settings=settings;op->situation=situation;
+        auto op=std::make_shared<Operation>();op->epoch=Epoch();op->settings=settings;op->situation=situation;
         op->kind=OperationKind::Automatic;op->targetWearing=situational;op->wanted=std::move(wanted);op->busy=busy;op->notify=announce;
-        op->keepProtected=true;op->done=DovahHub::Ui("Changed into {0}.",name);op->preset=id;op->presetName=name;automaticProgress.BeginAttempt();activeOperation=op;
+        op->keepProtected=true;op->done=DovahHub::Ui("Changed into {0}.",name);op->preset=id;op->presetName=name;
+        {
+            const std::lock_guard opLock{opMutex};
+            working=true;automaticProgress.BeginAttempt();activeOperation=op;
+        }
         DovahHub::GameThread::Defer([op](){Step(op);});
     }
     std::uint64_t Epoch(){return epoch.load();}
@@ -312,8 +350,11 @@ namespace DovahHub::PlayerOutfits
             out["presets"].push_back(std::move(row));
         }
         out["auto"]={{"enabled",state.automatic.enabled},{"slots",state.automatic.slots},{"remembered",state.automatic.remembered.size()},{"wearing",state.automatic.wearing}};
-        out["auto"]["message"]=automaticFailureBlocked ? DovahHub::Ui("Last attempt: {0}",automaticFailure) :
-            rawPlayer && rawPlayer->AsActorState()->IsWeaponDrawn() ? "Sheathe your weapon before changing outfits." : "";
+        {
+            const std::lock_guard opLock{opMutex};
+            out["auto"]["message"]=automaticFailureBlocked ? DovahHub::Ui("Last attempt: {0}",automaticFailure) :
+                rawPlayer && rawPlayer->AsActorState()->IsWeaponDrawn() ? "Sheathe your weapon before changing outfits." : "";
+        }
         return out;
     }
     void Change(std::string_view payload,BusyCheck busy,Notify notify)
@@ -335,7 +376,11 @@ namespace DovahHub::PlayerOutfits
                 if(!preset.id){notify(false,"That player outfit no longer exists.");return;}
                 auto inventory=ReadInventory(player);const auto plan=MakePlan(preset.pieces,inventory.pieces);
                 if(!plan.error.empty()){notify(false,DovahHub::Ui("{0} Nothing was changed.",plan.error));return;}
-                working=true;auto op=std::make_shared<Operation>();op->epoch=Epoch();op->preset=preset.id;op->presetName=preset.name;op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;activeOperation=op;
+                auto op=std::make_shared<Operation>();op->epoch=Epoch();op->preset=preset.id;op->presetName=preset.name;op->wanted=std::move(preset.pieces);op->busy=busy;op->notify=notify;
+                {
+                    const std::lock_guard opLock{opMutex};
+                    working=true;activeOperation=op;
+                }
                 DovahHub::GameThread::Defer([op](){Step(op);});return;
             }
             std::string error;
@@ -374,9 +419,9 @@ namespace DovahHub::PlayerOutfits
                         const auto found=FindPiece(lastInventory[i],inventory.pieces);if(found<0){notify(false,"A selected piece changed or left your inventory. Refresh.");return;}
                         preset.pieces.push_back(inventory.pieces[static_cast<std::size_t>(found)]);}
                 }
-                const auto plan=MakePlan(preset.pieces,inventory.pieces);
+                const auto plan=MakePlan(preset.pieces,inventory.pieces,true);
                 // Saving doesn't strip protected equipment, but reject invalid/overlapping selected pieces.
-                if(!plan.error.empty() && !plan.error.starts_with("Cannot remove protected")){notify(false,plan.error);return;}
+                if(!plan.error.empty()){notify(false,plan.error);return;}
                 const std::lock_guard lock{mutex};error=PutPreset(state,std::move(preset));
             } else {notify(false,"Unknown player outfit action.");return;}
             notify(error.empty(),error.empty() ? "Player outfit saved for this character. Save your game to keep it." : error);
@@ -384,8 +429,16 @@ namespace DovahHub::PlayerOutfits
     }
     void Save(SKSE::SerializationInterface* s)
     {
-        const std::lock_guard lock{mutex};const auto text=Encode(state);
-        if(text.size()>kMaxBytes || !s->OpenRecord(kRecord,1) || !s->WriteRecordData(text.data(),static_cast<std::uint32_t>(text.size())))logger::error("DovahHub: player outfit co-save write failed");
+        try {
+            std::string text;
+            {
+                const std::lock_guard lock{mutex};
+                text=Encode(state);
+            }
+            if(text.size()>kMaxBytes || !s->OpenRecord(kRecord,1) || !s->WriteRecordData(text.data(),static_cast<std::uint32_t>(text.size())))logger::error("DovahHub: player outfit co-save write failed");
+        } catch(const std::exception& e) {
+            logger::error("DovahHub: player outfit co-save encode failed: {}", e.what());
+        }
     }
     void Load(SKSE::SerializationInterface* s,std::uint32_t version,std::uint32_t length)
     {
@@ -405,11 +458,12 @@ namespace DovahHub::PlayerOutfits
                 state.presets.size(),state.automatic.enabled,state.automatic.slots[0],state.automatic.slots[1],state.automatic.slots[2],state.automatic.slots[3]);
         }
         epoch.fetch_add(1);
+        autoSettings.fetch_add(1);
+        const std::lock_guard opLock{opMutex};
         working=false;
         if(activeOperation) activeOperation->cancelled=true;
         activeOperation.reset();
         automaticProgress.Cancel(); automaticFailure.clear(); automaticFailureBlocked=false; automaticFailureKeySet=false;
-        autoSettings.fetch_add(1);
     }
     void Revert()
     {
@@ -417,10 +471,11 @@ namespace DovahHub::PlayerOutfits
             const std::lock_guard lock{mutex};state={};lastWorn={};
         }
         epoch.fetch_add(1);
+        inventoryVersion.fetch_add(1); appearanceRevision.fetch_add(1); autoSettings.fetch_add(1);
+        const std::lock_guard opLock{opMutex};
         working=false;
         if(activeOperation) activeOperation->cancelled=true;
         activeOperation.reset();
         automaticProgress.Cancel(); automaticFailure.clear(); automaticFailureBlocked=false; automaticFailureKeySet=false;
-        inventoryVersion.fetch_add(1); appearanceRevision.fetch_add(1); autoSettings.fetch_add(1);
     }
 }

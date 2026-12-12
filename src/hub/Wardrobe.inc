@@ -68,6 +68,7 @@
     bool g_wardrobeLoaded = false;
     std::unordered_map<RE::FormID, std::pair<RE::BGSOutfit*, RE::BGSOutfit*>> g_originalOutfits;  // base -> default, sleep
     std::unordered_map<RE::FormID, std::array<RE::BGSOutfit*, 2>> g_wardrobeOutfitForms;          // actor -> pair
+    std::unordered_set<RE::FormID> g_wardrobeTouchedNpcs;                                         // base NPCs modified in memory
     std::atomic<std::uint64_t> g_wardrobeGeneration{ 1 };
     // Assigned actors' FormIDs, for the cell sink (which may run off the
     // main thread): rebuilt whenever assignments change.
@@ -344,7 +345,7 @@
         for (const auto& [person, colour] : g_wardrobe.hair) {
             root["hair"][person] = colour;
         }
-        SetSaveWardrobe(root.dump());
+        SetSaveWardrobe(root.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
         RebuildWardrobeAssigned();
     }
 
@@ -422,6 +423,27 @@
         logger::info("DovahHub: wardrobe noted the default outfits of {} NPCs", g_originalOutfits.size());
     }
 
+    void RestoreOriginalOutfits()
+    {
+        for (const auto npcId : g_wardrobeTouchedNpcs) {
+            auto* npc = RE::TESForm::LookupByID<RE::TESNPC>(npcId);
+            const auto orig = g_originalOutfits.find(npcId);
+            if (!npc || orig == g_originalOutfits.end()) {
+                continue;
+            }
+            npc->SetDefaultOutfit(orig->second.first);
+            npc->SetSleepOutfit(orig->second.second);
+            npc->RemoveChange(RE::TESNPC::ChangeFlags::kDefaultOutfit);
+            npc->RemoveChange(RE::TESNPC::ChangeFlags::kSleepOutfit);
+        }
+        g_wardrobeTouchedNpcs.clear();
+        for (auto& [actorId, pair] : g_wardrobeOutfitForms) {
+            (void)actorId;
+            if (pair[0]) pair[0]->outfitItems.clear();
+            if (pair[1]) pair[1]->outfitItems.clear();
+        }
+    }
+
     // Puts a_outfit on the actor (null leaves them bare of outfit items) and
     // equips what it gives them. a_sleep is their sleep outfit to set.
     bool WardrobeDress(RE::Actor* a_actor, RE::BGSOutfit* a_outfit, RE::BGSOutfit* a_sleep, bool a_now)
@@ -432,6 +454,9 @@
         }
         a_actor->InitInventoryIfRequired();
         a_actor->RemoveOutfitItems(nullptr);
+        if (a_outfit || a_sleep) {
+            g_wardrobeTouchedNpcs.insert(npc->GetFormID());
+        }
         npc->SetDefaultOutfit(a_outfit);
         npc->SetSleepOutfit(a_sleep);
         // Runtime outfit forms have temporary FF FormIDs: never save them.
@@ -1162,13 +1187,22 @@
             if (!actor || actor->IsPlayerRef()) {
                 return RE::BSEventNotifyControl::kContinue;
             }
+            const auto actorId = actor->GetFormID();
             bool assigned = false;
             {
                 const std::lock_guard lock{ g_wardrobeAssignedMutex };
-                assigned = g_wardrobeAssigned.contains(actor->GetFormID());
+                assigned = g_wardrobeAssigned.contains(actorId);
             }
             if (assigned) {
-                QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach");
+                const auto generation = g_characterGeneration.load();
+                DovahHub::GameThread::Defer([actorId, generation]() {
+                    if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                        return;
+                    }
+                    if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(actorId); actor && actor->Is3DLoaded()) {
+                        QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach");
+                    }
+                });
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -1365,7 +1399,7 @@
             const std::lock_guard lock{ g_wardrobePendingMutex };
             g_wardrobePending.clear();
         }
-        g_wardrobeOutfitForms.clear();
+        RestoreOriginalOutfits();
         g_wardrobeWorn.clear();
         g_wardrobeRolls.clear();
         g_wardrobePreviewing.clear();

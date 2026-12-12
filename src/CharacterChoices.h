@@ -120,12 +120,16 @@ inline Merged MergeLegacy(const State& save, const State& legacy) {
 }
 
 inline std::optional<std::string> Encode(const State& state) {
-    const auto wardrobe = nlohmann::json::parse(state.wardrobe, nullptr, false);
-    if (!wardrobe.is_object()) return std::nullopt;
-    auto text = nlohmann::json{{"wardrobe", wardrobe}, {"ranks", state.ranks}}.dump();
-    State checked;
-    if (!Decode(text, 1, checked)) return std::nullopt;
-    return text;
+    try {
+        const auto wardrobe = nlohmann::json::parse(state.wardrobe, nullptr, false);
+        if (!wardrobe.is_object()) return std::nullopt;
+        auto text = nlohmann::json{{"wardrobe", wardrobe}, {"ranks", state.ranks}}.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        State checked;
+        if (!Decode(text, 1, checked)) return std::nullopt;
+        return text;
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
 }
 // What a co-save writes: the current choices, or, when they can't be encoded, the last record that
 // could be (read from this save or written by the last save), so one bad edit never drops them all.

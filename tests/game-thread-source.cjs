@@ -32,7 +32,8 @@ assert(/SKSE::Init\(a_skse\);\s*DovahHub::ModuleHost::MarkGameThread\(\);\s*logg
 // DovahHub's own helpers all post to it.
 assert(/inline void Defer\([^\n]*\)\s*\{\s*DovahGameThread::Post\(Place\(a_where\), std::move\(a_work\)\);/.test(gt), 'Defer posts to the pump');
 assert(/inline void Run\([^\n]*\)\s*\{\s*if \(Here\(a_fallback\)\) \{\s*a_work\(\);\s*return;\s*\}\s*Defer\(/.test(gt), 'Run runs in place on the game thread');
-assert(/inline void After\([\s\S]{0,300}\(std::max\)\(a_delay, kFrame\)[\s\S]{0,200}std::this_thread::sleep_for\(delay\);\s*Defer\(std::move\(work\), a_fallback, a_where\);/.test(gt), 'After waits at least a frame off the game thread, then posts');
+assert(/inline void After\([\s\S]{0,300}\(std::max\)\(a_delay, kFrame\)[\s\S]{0,200}Scheduler\(\)\.Schedule\(delay, Place\(a_where\), std::move\(a_work\)\);/.test(gt), 'After waits at least a frame off the game thread, then posts');
+assert(/DovahGameThread::Post\(item\.place, std::move\(item\.work\)\);/.test(gt), 'Scheduler posts due items to the pump');
 // The pump: one snapshot a frame, before the frame update, which it then calls.
 assert(/const auto batch = Take\(\);/.test(pump) && /for \(const auto& job : batch\)/.test(pump), 'a frame runs a snapshot');
 assert(/const auto drained = s\.queue\.Drain\(\);[\s\S]{0,400}reinterpret_cast<void \(\*\)\(void\*\)>\(s\.original\)\(a_main\);/.test(pump), 'work runs, then the frame update');

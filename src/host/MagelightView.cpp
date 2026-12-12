@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cstring>
+#include <exception>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -51,7 +52,13 @@ namespace Host::View
         void RunOnGameThread(void* a_user)
         {
             std::unique_ptr<Call> call(static_cast<Call*>(a_user));
-            call->callback(call->argument.c_str());
+            try {
+                call->callback(call->argument.c_str());
+            } catch (const std::exception& e) {
+                logger::error("DovahHub: uncaught exception in Magelight page call: {}", e.what());
+            } catch (...) {
+                logger::error("DovahHub: unknown uncaught exception in Magelight page call");
+            }
         }
 
         void Trampoline(ML::ViewId, const char* a_argument, void* a_user)
@@ -82,7 +89,13 @@ namespace Host::View
                     ready = g_domReady;
                 }
                 if (ready) {
-                    ready(a_event->view);
+                    try {
+                        ready(a_event->view);
+                    } catch (const std::exception& e) {
+                        logger::error("DovahHub: uncaught exception in Magelight DOM-ready callback: {}", e.what());
+                    } catch (...) {
+                        logger::error("DovahHub: unknown uncaught exception in Magelight DOM-ready callback");
+                    }
                 }
                 break;
             }
@@ -104,7 +117,13 @@ namespace Host::View
                     lost = g_focusLost;
                 }
                 if (was && lost) {
-                    lost(a_event->view);
+                    try {
+                        lost(a_event->view);
+                    } catch (const std::exception& e) {
+                        logger::error("DovahHub: uncaught exception in Magelight focus-lost callback: {}", e.what());
+                    } catch (...) {
+                        logger::error("DovahHub: unknown uncaught exception in Magelight focus-lost callback");
+                    }
                 }
                 break;
             }
@@ -118,7 +137,11 @@ namespace Host::View
                     console = g_console;
                 }
                 if (console) {
-                    console(a_event->x, a_event->detail ? a_event->detail : "");
+                    try {
+                        console(a_event->x, a_event->detail ? a_event->detail : "");
+                    } catch (const std::exception&) {
+                    } catch (...) {
+                    }
                 }
                 break;
             }
@@ -150,7 +173,8 @@ namespace Host::View
             wchar_t exe[MAX_PATH]{};
             GetModuleFileNameW(nullptr, exe, MAX_PATH);
             const auto path = std::filesystem::path(exe).parent_path() / L"Data" / L"PrismaUI" / L"views" / std::filesystem::path(a_page);
-            return path.string();
+            const auto u8 = path.u8string();
+            return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
         }
 
         class MagelightViewAPI final : public IViewAPI
@@ -158,8 +182,15 @@ namespace Host::View
         public:
             ViewHandle CreateView(const ViewCreateInfo* a_info) override
             {
-                if (!a_info || !a_info->page || g_view) {
+                if (!a_info || !a_info->page) {
                     return INVALID_VIEW_HANDLE;
+                }
+                {
+                    const std::lock_guard lock{ g_mutex };
+                    if (g_view) {
+                        return INVALID_VIEW_HANDLE;
+                    }
+                    g_domReady = a_info->onDOMReady;
                 }
                 const auto page = PagePath(a_info->page);
                 ML::ViewDesc desc{};
@@ -176,13 +207,29 @@ namespace Host::View
                 ML::ViewId view = 0;
                 const auto result = g_api->CreateViewEx(g_mod, &desc, &view);
                 if (result != ML::Result::Ok || !view) {
+                    {
+                        const std::lock_guard lock{ g_mutex };
+                        g_domReady = nullptr;
+                    }
                     logger::error("DovahHub: Magelight view refused ({}): {}", static_cast<int>(result), g_api->GetLastErrorMessage(g_mod));
                     return INVALID_VIEW_HANDLE;
                 }
+                bool readyAlready = false;
+                DOMReadyCallback readyCb = nullptr;
                 {
                     const std::lock_guard lock{ g_mutex };
                     g_view = view;
-                    g_domReady = a_info->onDOMReady;
+                    readyAlready = g_ready.load();
+                    readyCb = g_domReady;
+                }
+                if (readyAlready && readyCb) {
+                    try {
+                        readyCb(view);
+                    } catch (const std::exception& e) {
+                        logger::error("DovahHub: uncaught exception in Magelight DOM-ready callback: {}", e.what());
+                    } catch (...) {
+                        logger::error("DovahHub: unknown uncaught exception in Magelight DOM-ready callback");
+                    }
                 }
                 // The page handles Escape itself (dropdowns, dialogs, then close), as on PrismaUI.
                 g_api->SetEscapeCapture(view, true);
@@ -201,11 +248,20 @@ namespace Host::View
 
             void DestroyView(ViewHandle a_view) override
             {
-                if (a_view && a_view == g_view) {
-                    g_api->DestroyView(a_view);
+                ML::ViewId toDestroy = 0;
+                {
                     const std::lock_guard lock{ g_mutex };
-                    g_view = 0;
-                    g_ready = false;
+                    if (a_view && a_view == g_view) {
+                        toDestroy = g_view;
+                        g_view = 0;
+                        g_domReady = nullptr;
+                        g_console = nullptr;
+                        g_ready = false;
+                        g_focused = false;
+                    }
+                }
+                if (toDestroy) {
+                    g_api->DestroyView(toDestroy);
                 }
             }
 

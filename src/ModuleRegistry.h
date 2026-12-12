@@ -7,6 +7,7 @@
 #define DOVAHHUB_API_NO_LOADER
 #include "api/DovahHub_API.h"
 
+#include <condition_variable>
 #include <cstdint>
 #include <map>
 #include <mutex>
@@ -118,13 +119,50 @@ namespace DovahHub::Modules
         std::optional<Module> Get(ModuleId a_module) const;
         std::optional<Module> Find(std::string_view a_id) const;  // any case
         std::vector<Module> List() const;  // registration order
+
+        // Marks a module in-flight outside mutex_ so UnregisterModule waits before returning.
+        class CallGuard
+        {
+        public:
+            CallGuard() = default;
+            CallGuard(CallGuard&& a_other) noexcept;
+            CallGuard& operator=(CallGuard&& a_other) noexcept;
+            CallGuard(const CallGuard&) = delete;
+            CallGuard& operator=(const CallGuard&) = delete;
+            ~CallGuard();
+
+            explicit operator bool() const { return module_.has_value(); }
+            const Module* operator->() const { return &*module_; }
+            const Module& operator*() const { return *module_; }
+
+        private:
+            friend class Registry;
+            CallGuard(Registry* a_registry, Module a_module, ModuleId a_prevTls);
+            Registry* registry_ = nullptr;
+            std::optional<Module> module_;
+            ModuleId prevTls_ = 0;
+        };
+
+        CallGuard EnterCall(ModuleId a_module);
+        CallGuard FindAndEnterCall(std::string_view a_id);
+
         // Bumped by every change, so a sender can tell the page's copy is out of date.
         std::uint64_t Generation() const;
         void Clear();  // tests
 
     private:
+        struct CallSlot
+        {
+            std::size_t inFlight = 0;
+            bool removing = false;
+        };
+
+        void LeaveCall(ModuleId a_module, ModuleId a_prevTls);
+
         mutable std::mutex mutex_;
+        mutable std::condition_variable cv_;
         std::vector<Module> modules_;
+        std::map<ModuleId, CallSlot> slots_;
         ModuleId next_ = 1;
         std::uint64_t generation_ = 1;
     };

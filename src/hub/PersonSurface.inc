@@ -16,6 +16,7 @@
         bool pending = false;
         bool valid = false;
         int frames = 0;
+        int readyFrames = 0;
     };
     ItemFit g_itemFit;  // game thread
 
@@ -112,6 +113,7 @@
         bool attached = false;
         bool measured = false;
         int frames = 0;
+        int readyFrames = 0;
         int placedFrames = 0;
         std::uint32_t formId = 0;
         std::vector<RE::BSFadeNode*> fades;  // a body's fade nodes (owned by node)
@@ -1516,6 +1518,7 @@
         std::uint32_t outH = 0;
         std::string module;
         std::string moduleToken;  // the page's capture call to answer, when it came from the page
+        int readyFrames = 0;
     };
     PortraitRequest g_portraitRequest;  // game thread
     // Any thread: GetCaptureStatus and GetCapturePath read it.
@@ -1611,12 +1614,16 @@
         }
         const bool ready = g_person.measured && g_personStatus.load() == static_cast<int>(PersonStatus::Ready) &&
                            g_personBoxVisible.load() && g_item3DBox.valid && g_item3DBox.w >= 64 && g_item3DBox.h >= 64;
-        if (!ready || ++g_portraitRequest.frames < 4) {
-            if (!ready && ++g_portraitRequest.frames > 600) {
+        if (!ready) {
+            g_portraitRequest.readyFrames = 0;
+            if (++g_portraitRequest.frames > 600) {
                 const auto failed = g_portraitRequest;
                 g_portraitRequest = PortraitRequest{};
                 FailCapture(failed, "not taken in 600 frames: " + CaptureNotReadyReason());
             }
+            return;
+        }
+        if (++g_portraitRequest.readyFrames < 4) {
             return;
         }
         const auto request = g_portraitRequest;

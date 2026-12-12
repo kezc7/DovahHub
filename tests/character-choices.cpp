@@ -66,5 +66,13 @@ int main() {
    std::string none;
    CHECK(!RecordToWrite(State{"not json", ""}, none) && none.empty());
  }
+ // Invalid UTF-8 bytes in choices encode safely without throwing nlohmann::json::type_error.
+ {
+   const State badUtf8{R"({"outfits":[],"assignments":{}})", "NPC\t\xFF\xFE\t0\n"};
+   const auto encoded = Encode(badUtf8);
+   CHECK(encoded.has_value());
+   State decoded;
+   CHECK(Decode(*encoded, 1, decoded));
+ }
  std::cout<<"PASS character choices: save isolation, restoration, invalid/truncated/future/oversized records, legacy merge, last good record kept\n";
 }

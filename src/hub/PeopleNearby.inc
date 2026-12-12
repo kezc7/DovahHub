@@ -248,6 +248,9 @@
     // creature" state. Plain reads.
     bool IsSummonActor(const RE::Actor* actor, const RE::TESNPC* base)
     {
+        if (!actor || !base) {
+            return false;
+        }
         if (base->IsSummonable()) {
             return true;
         }

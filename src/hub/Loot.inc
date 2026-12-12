@@ -156,16 +156,23 @@
             const RE::TESContainerChangedEvent* a_event,
             RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
         {
-            if (!a_event || a_event->itemCount <= 0) {
+            if (!a_event || a_event->itemCount <= 0 || a_event->oldContainer == a_event->newContainer || !g_saveReady.load()) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!player || a_event->newContainer != player->GetFormID() ||
-                a_event->oldContainer == a_event->newContainer) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            RecordLoot(*a_event, player);
-            LogPlayerExtraLock("loot record", true);
+            const auto eventCopy = *a_event;
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([eventCopy, generation]() {
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                    return;
+                }
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                if (!player || eventCopy.newContainer != player->GetFormID() ||
+                    eventCopy.oldContainer == eventCopy.newContainer) {
+                    return;
+                }
+                RecordLoot(eventCopy, player);
+                LogPlayerExtraLock("loot record", true);
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
     };
@@ -177,50 +184,60 @@
             const RE::TESActivateEvent* a_event,
             RE::BSTEventSource<RE::TESActivateEvent>*) override
         {
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!a_event || !player || !a_event->objectActivated || a_event->actionRef.get() != player) {
+            if (!a_event || !a_event->objectActivated || !a_event->actionRef || !g_saveReady.load()) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            auto* base = a_event->objectActivated->GetBaseObject();
-            if (base && (base->Is(RE::FormType::Flora) || base->Is(RE::FormType::Tree))) {
-                const char* plant = a_event->objectActivated->GetDisplayFullName();
-                std::string plantName = plant && *plant ? plant : (base->GetName() ? base->GetName() : "");
-                const auto now = std::chrono::steady_clock::now();
+            auto activated = a_event->objectActivated;
+            auto actionRef = a_event->actionRef;
+            const auto now = std::chrono::steady_clock::now();
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([activated, actionRef, now, generation]() {
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                    return;
+                }
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                if (!player || actionRef.get() != player || !activated) {
+                    return;
+                }
+                auto* base = activated->GetBaseObject();
+                if (base && (base->Is(RE::FormType::Flora) || base->Is(RE::FormType::Tree))) {
+                    const char* plant = activated->GetDisplayFullName();
+                    std::string plantName = plant && *plant ? plant : (base->GetName() ? base->GetName() : "");
+                    const std::lock_guard lock{ g_lootMutex };
+                    // The harvest may already be recorded (either order).
+                    for (auto it = g_lootEvents.rbegin(); it != g_lootEvents.rend() && now - it->recordedAt <= kPickupMatchWindow; ++it) {
+                        if (std::string_view(it->sourceKind) == "unknown") {
+                            it->sourceKind = "harvested";
+                            it->sourceName = plantName;
+                        }
+                    }
+                    g_recentHarvests.push_back({ std::move(plantName), now });
+                    while (g_recentHarvests.size() > 16) {
+                        g_recentHarvests.pop_front();
+                    }
+                    return;
+                }
+                // Loose items only -- chests, bodies and people already name
+                // themselves as the container-changed event's oldContainer.
+                if (!base || !base->IsInventoryObject()) {
+                    return;
+                }
+                const auto baseId = base->GetFormID();
                 const std::lock_guard lock{ g_lootMutex };
-                // The harvest may already be recorded (either order).
-                for (auto it = g_lootEvents.rbegin(); it != g_lootEvents.rend() && now - it->recordedAt <= kPickupMatchWindow; ++it) {
-                    if (std::string_view(it->sourceKind) == "unknown") {
-                        it->sourceKind = "harvested";
-                        it->sourceName = plantName;
+                // The pickup may already have been recorded (event order isn't
+                // guaranteed): upgrade it rather than wait for another one.
+                if (!g_lootEvents.empty()) {
+                    auto& last = g_lootEvents.back();
+                    if (last.baseId == baseId && std::string_view(last.sourceKind) == "unknown" && now - last.recordedAt <= kPickupMatchWindow) {
+                        last.sourceKind = "picked";
+                        return;
                     }
                 }
-                g_recentHarvests.push_back({ std::move(plantName), now });
-                while (g_recentHarvests.size() > 16) {
-                    g_recentHarvests.pop_front();
+                g_recentActivations.push_back({ baseId, now });
+                while (g_recentActivations.size() > 16) {
+                    g_recentActivations.pop_front();
                 }
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            // Loose items only -- chests, bodies and people already name
-            // themselves as the container-changed event's oldContainer.
-            if (!base || !base->IsInventoryObject()) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            const auto baseId = base->GetFormID();
-            const auto now = std::chrono::steady_clock::now();
-            const std::lock_guard lock{ g_lootMutex };
-            // The pickup may already have been recorded (event order isn't
-            // guaranteed): upgrade it rather than wait for another one.
-            if (!g_lootEvents.empty()) {
-                auto& last = g_lootEvents.back();
-                if (last.baseId == baseId && std::string_view(last.sourceKind) == "unknown" && now - last.recordedAt <= kPickupMatchWindow) {
-                    last.sourceKind = "picked";
-                    return RE::BSEventNotifyControl::kContinue;
-                }
-            }
-            g_recentActivations.push_back({ baseId, now });
-            while (g_recentActivations.size() > 16) {
-                g_recentActivations.pop_front();
-            }
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
     };

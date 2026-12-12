@@ -194,8 +194,9 @@
       var next = el.selectedIndex + dir;
       while (next >= 0 && next < el.options.length && el.options[next].disabled) next += dir;
       if (next >= 0 && next < el.options.length) {
+        var selectLater = commitOnLeave(el);
         el.selectedIndex = next;
-        el.dispatchEvent(new Event('change', { bubbles: true }));
+        if (!selectLater) el.dispatchEvent(new Event('change', { bubbles: true }));
       }
     }
   }
@@ -295,6 +296,7 @@
   function startRepeat(control, action) {
     stopRepeat(control);
     repeatTimers[control] = setTimeout(function tick() {
+      if (paused) { stopRepeat(control); return; }
       dispatch(makeEvent(control, action, 'repeat'));
       repeatTimers[control] = setTimeout(tick, REPEAT_RATE);
     }, REPEAT_DELAY);
@@ -345,7 +347,9 @@
   var settleUntil = 0;
   global.dovahhubInputPaused = function (on) {
     paused = !!on;
-    if (!paused) {
+    if (paused) {
+      cancelAll();
+    } else {
       settleUntil = (global.performance ? global.performance.now() : Date.now()) + SETTLE_MS;
       startPolling();
     }
@@ -463,7 +467,7 @@
       if (editing && scope.root.contains(editing)) editing = null;
       if (wasTop) {
         var parent = top();
-        if (parent) { var selected = parent.selected; parent.selected = null; parent.initialFocus = selected; recover(parent); }
+        if (parent) { var selected = parent.selected; parent.selected = null; if (typeof parent.initialFocus !== 'function') parent.initialFocus = selected; recover(parent); }
       }
     };
   }

@@ -7,9 +7,12 @@
 #include "ModuleRegistry.h"
 #include "third_party/nlohmann/json.hpp"
 
+#include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <iostream>
 #include <string>
+#include <thread>
 
 using DovahHub::Modules::Registry;
 using DOVAHHUB_API::ModuleDesc;
@@ -303,6 +306,25 @@ int main()
     }
     std::cout << "PASS family gallery: \"familyGallery\" taken and near misses refused; shields cleaned (key forms, names, actions with labels, 40 at most, cut on a character)\n";
 
+    // Unregister waits for an in-flight CallGuard to release before returning.
+    {
+        ModuleDesc waitDesc = Stable();
+        waitDesc.id = "waitmod";
+        DOVAHHUB_API::ModuleId waitId = 0;
+        CHECK(registry.Register(&waitDesc, &waitId) == Result::Ok);
+        auto guard = registry.EnterCall(waitId);
+        CHECK(static_cast<bool>(guard));
+        std::atomic<bool> finished{ false };
+        std::thread releaser([&]() {
+            std::this_thread::sleep_for(std::chrono::milliseconds(80));
+            guard = {};
+        });
+        CHECK(registry.Unregister(waitId) == Result::Ok);
+        finished = true;
+        releaser.join();
+        CHECK(finished.load());
+        CHECK(!registry.Find("waitmod").has_value());
+    }
     // Callbacks are only ever called by the caller, with copies.
     CHECK(g_requests == 0);
     std::cout << "PASS module registry: register, duplicate, short descs, groups, settings, sections, statuses, unregister, order\n";

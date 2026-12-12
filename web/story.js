@@ -220,7 +220,7 @@
   window.dovahhubSetStory = function (data) {
     if (!active() || !data || data.generation !== generation || !Number.isSafeInteger(data.epoch)) return;
     const switched = epoch !== null && epoch !== data.epoch; epoch = data.epoch; pending = false;
-    if (switched) { state = null; view = 'overview'; page = chapter = 0; entity = search = ''; category = 0; byId('search').value = ''; byId('category').value = '0'; request(); return; }
+    if (switched) { exportText = ''; state = null; view = 'overview'; page = chapter = 0; entity = search = ''; category = 0; byId('search').value = ''; byId('category').value = '0'; request(); return; }
     state = Object.assign({ character: {}, options: {}, rows: [], latest: [], related: [], chapterList: [], counts: {}, pages: 1, totalEvents: 0 }, data);
     ['rows', 'latest', 'related', 'chapterList'].forEach(function (key) { if (!Array.isArray(state[key])) state[key] = []; });
     page = Number.isSafeInteger(state.page) ? state.page : 0; chapter = Number.isSafeInteger(state.chapter) ? state.chapter : 0;
@@ -234,7 +234,7 @@
   };
   window.dovahhubStoryEnter = function () { if (active()) request(); };
   window.dovahhubStoryResume = function () { if (active()) request(); };
-  window.dovahhubStoryClosed = function () { generation++; pending = false; state = null; content.replaceChildren(); byId('chapter').replaceChildren(); controls(); };
+  window.dovahhubStoryClosed = function () { generation++; exportText = ''; pending = false; state = null; content.replaceChildren(); byId('chapter').replaceChildren(); controls(); };
   document.querySelectorAll('[data-story-view]').forEach(function (node) {
     node.addEventListener('click', function () { if (pending) return; view = node.dataset.storyView; page = chapter = 0; entity = search = ''; byId('search').value = ''; request(); });
   });

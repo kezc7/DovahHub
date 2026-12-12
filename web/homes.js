@@ -103,8 +103,9 @@
       side.appendChild(button(DovahHubI18n.message("s_9e0a342f39a7"), function () {
         // DovahHub's own question box: window.confirm shows nothing in the game's web view.
         const text = P('Add {0} to your owned homes for this save?', [candidate.name]);
+        const confirmEpoch = data && data.epoch;
         (window.dovahhubConfirm ? window.dovahhubConfirm({ text: text, yes: P('Add') }) : Promise.resolve(window.confirm(String(text))))
-          .then(function (yes) { if (yes) action('confirm', candidate.key); });
+          .then(function (yes) { if (yes && data && data.epoch === confirmEpoch) action('confirm', candidate.key); });
       }, false));
     }
     if (message) side.appendChild(el('p', 'hearth-detail-note', N(message)));
@@ -144,6 +145,6 @@
     if (!route.hidden) render();
   };
   window.dovahhubHomesEnter = function () { render(); request(); };
-  window.dovahhubHomesReset = function () { data = null; selected = ''; };
+  window.dovahhubHomesReset = function () { data = null; selected = ''; message = ''; };
   window.dovahhubHomesResult = function (result) { message = result && result.message ? result.message : ''; if (result && result.ok) message = result.message; render(); };
 }());

@@ -17,29 +17,37 @@
 
     void ClearCharacterFileState()
     {
-        g_portraitMap.clear();
-        g_noteMap.clear();
-        g_personPrefs.clear();
-        g_customRanks.clear();
-        g_rankOrder.clear();
-        g_autoPortraits.clear();
-        g_autoPortraitsListed = false;
-
-        g_wardrobeLoaded = false;
-        g_wardrobe = {};
         ++g_wardrobeGeneration;
         {
             const std::lock_guard lock{ g_wardrobePendingMutex };
             g_wardrobePending.clear();
         }
-        g_wardrobeOutfitForms.clear();
-        g_wardrobeWorn.clear();
-        g_wardrobePreviewing.clear();
-        g_wardrobeSituational.clear();
-        g_wardrobeNaturalHair.clear();
         {
             const std::lock_guard lock{ g_wardrobeAssignedMutex };
             g_wardrobeAssigned.clear();
+        }
+        const auto clearMain = []() {
+            g_portraitMap.clear();
+            g_noteMap.clear();
+            g_personPrefs.clear();
+            g_customRanks.clear();
+            g_rankOrder.clear();
+            g_autoPortraits.clear();
+            g_autoPortraitsListed = false;
+
+            g_wardrobeLoaded = false;
+            g_wardrobe = {};
+            RestoreOriginalOutfits();
+            g_wardrobeWorn.clear();
+            g_wardrobePreviewing.clear();
+            g_wardrobeSituational.clear();
+            g_wardrobeNaturalHair.clear();
+            if (g_creatureCopies) g_creatureCopies->clear();
+        };
+        if (DovahHub::ModuleHost::OnGameThread()) {
+            clearMain();
+        } else {
+            DovahHub::GameThread::Defer(clearMain);
         }
     }
 
@@ -260,7 +268,8 @@
             return;
         }
         const nlohmann::json result{ { "ok", a_ok }, { "message", a_message } };
-        const std::string script = "window.dovahhubWardrobeResult && window.dovahhubWardrobeResult(" + result.dump() + ");";
+        const std::string script = "window.dovahhubWardrobeResult && window.dovahhubWardrobeResult(" +
+                                   result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
     }
 
@@ -268,7 +277,9 @@
     void OnWebWardrobeGet(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        DovahHub::GameThread::Defer([refId]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             if (!g_wardrobeLoaded) {
                 LoadWardrobe();
             }
@@ -288,7 +299,7 @@
     {
         // {wigs: true}: only hair-slot pieces that aren't helmets or bodies.
         const auto request = nlohmann::json::parse(a_payload ? a_payload : "", nullptr, false);
-        const bool wigs = request.is_object() && request.value("wigs", false);
+        const bool wigs = request.is_object() && request.contains("wigs") && request["wigs"].is_boolean() && request["wigs"].get<bool>();
         std::string query = ExtractJsonStringField(a_payload, "q");
         std::transform(query.begin(), query.end(), query.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         DovahHub::GameThread::Defer([query, wigs]() {
@@ -341,7 +352,8 @@
                 return;
             }
             const nlohmann::json result{ { "q", query }, { "wigs", wigs }, { "total", total }, { "items", items } };
-            const std::string script = "window.dovahhubWardrobeSearchResults && window.dovahhubWardrobeSearchResults(" + result.dump() + ");";
+            const std::string script = "window.dovahhubWardrobeSearchResults && window.dovahhubWardrobeSearchResults(" +
+                                       result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
             g_viewApi->ExecuteJavaScript(g_view, script.c_str());
         });
     }
@@ -354,19 +366,22 @@
             return;
         }
         WardrobeOutfit outfit;
-        outfit.id = root.value("id", 0);
-        outfit.name = root.value("name", std::string());
+        outfit.id = root.contains("id") && root["id"].is_number_integer() ? root["id"].get<int>() : 0;
+        outfit.name = root.contains("name") && root["name"].is_string() ? root["name"].get<std::string>() : std::string();
         if (outfit.name.size() > 80) {
             outfit.name.resize(80);
         }
         if (const auto items = root.find("items"); items != root.end() && items->is_array()) {
             for (const auto& item : *items) {
-                if (item.is_object() && item.contains("key") && outfit.items.size() < 32) {
-                    outfit.items.push_back({ item.value("key", std::string()), item.value("name", std::string()) });
+                if (item.is_object() && item.contains("key") && item["key"].is_string() && outfit.items.size() < 32) {
+                    const auto itemName = item.contains("name") && item["name"].is_string() ? item["name"].get<std::string>() : std::string();
+                    outfit.items.push_back({ item["key"].get<std::string>(), itemName });
                 }
             }
         }
-        DovahHub::GameThread::Defer([outfit]() mutable {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([outfit, generation]() mutable {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             if (!g_wardrobeLoaded) {
                 LoadWardrobe();
             }
@@ -420,7 +435,7 @@
         if (!root.is_object()) {
             return;
         }
-        const double refId = root.value("refId", 0.0);
+        const double refId = root.contains("refId") && root["refId"].is_number() ? root["refId"].get<double>() : 0.0;
         std::vector<std::string> keys;
         if (const auto items = root.find("items"); items != root.end() && items->is_array()) {
             for (const auto& key : *items) {
@@ -429,7 +444,9 @@
                 }
             }
         }
-        DovahHub::GameThread::Defer([refId, keys]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, keys, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -453,34 +470,36 @@
         const bool force = ExtractJsonBoolField(a_payload, "force", false);
         DovahHub::GameThread::Defer([refId, force]() {
             auto* actor = refId >= 1.0 ? RE::TESForm::LookupByID<RE::Actor>(static_cast<RE::FormID>(refId)) : nullptr;
+            const auto* dfc = DFC_API::RequestApi();
+            const bool inDfc = actor && dfc && dfc->IsInParty && dfc->IsInParty(actor->GetFormID());
             nlohmann::json result;
             if (!actor || actor->IsPlayerRef()) {
                 result = { { "ok", false }, { "route", "none" }, { "message", "They aren't here." } };
-            } else if (!actor->IsPlayerTeammate()) {
+            } else if (!actor->IsPlayerTeammate() && !inDfc) {
                 result = { { "ok", false }, { "route", "none" }, { "message", "They aren't following you." } };
             } else {
                 result = DovahHub::Dismiss::Companion(actor, force);
             }
             result["refId"] = static_cast<std::uint32_t>(refId);
             if (g_viewApi && g_viewApi->IsValid(g_view)) {
-                const std::string script = "window.dovahhubDismissResult && window.dovahhubDismissResult(" + result.dump() + ");";
+                const std::string script = "window.dovahhubDismissResult && window.dovahhubDismissResult(" +
+                                           result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
                 g_viewApi->ExecuteJavaScript(g_view, script.c_str());
             }
-            std::thread([]() {
-                std::this_thread::sleep_for(std::chrono::milliseconds(2500));
-                DovahHub::GameThread::Defer([]() {
-                    if (g_isOpen) {
-                        RefreshCompanions(g_view);
-                    }
-                });
-            }).detach();
+            DovahHub::GameThread::After(std::chrono::milliseconds(2500), []() {
+                if (g_isOpen) {
+                    RefreshCompanions(g_view);
+                }
+            });
         });
     }
 
     void OnWebWardrobeCancel(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        DovahHub::GameThread::Defer([refId]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::string why;
             if (auto* actor = WardrobeTarget(refId, &why)) {
                 WardrobeApplyAssigned(actor, true);
@@ -496,7 +515,9 @@
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
-        DovahHub::GameThread::Defer([refId, id]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, id, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -544,7 +565,9 @@
         if (name.size() > 80) {
             name.resize(80);
         }
-        DovahHub::GameThread::Defer([refId, key, name]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, key, name, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -590,7 +613,9 @@
                 colour = value;
             }
         }
-        DovahHub::GameThread::Defer([refId, colour]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, colour, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
             if (!actor) {
@@ -618,7 +643,9 @@
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
         const std::string which = ExtractJsonStringField(a_payload, "situation");
-        DovahHub::GameThread::Defer([refId, id, which]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([refId, id, which, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             const auto found = std::find(kWardrobeSituationNames.begin(), kWardrobeSituationNames.begin() + kWardrobeSlots, which);
             std::string why;
             auto* actor = WardrobeTarget(refId, &why);
@@ -651,7 +678,9 @@
     void OnWebWardrobeDelete(const char* a_payload)
     {
         const int id = static_cast<int>(ExtractJsonNumberField(a_payload, "id").value_or(0.0));
-        DovahHub::GameThread::Defer([id]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([id, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             std::erase_if(g_wardrobe.outfits, [id](const WardrobeOutfit& o) { return o.id == id; });
             std::vector<std::string> undressed;
             for (auto it = g_wardrobe.assignments.begin(); it != g_wardrobe.assignments.end();) {

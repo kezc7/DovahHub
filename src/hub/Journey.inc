@@ -82,18 +82,28 @@
     public:
         RE::BSEventNotifyControl ProcessEvent(const RE::LevelIncrease::Event* a_event, RE::BSTEventSource<RE::LevelIncrease::Event>*) override
         {
-            if (a_event && a_event->newLevel > 0) {
-                const auto level = std::to_string(a_event->newLevel);
-                AddJourneyEntry("level", level, "", "level:" + level);
+            if (a_event && a_event->newLevel > 0 && g_saveReady.load()) {
+                const auto newLevel = a_event->newLevel;
+                const auto generation = g_characterGeneration.load();
+                DovahHub::GameThread::Defer([newLevel, generation]() {
+                    if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
+                    const auto level = std::to_string(newLevel);
+                    AddJourneyEntry("level", level, "", "level:" + level);
+                });
             }
             return RE::BSEventNotifyControl::kContinue;
         }
 
         RE::BSEventNotifyControl ProcessEvent(const RE::LocationDiscovery::Event* a_event, RE::BSTEventSource<RE::LocationDiscovery::Event>*) override
         {
-            if (a_event && a_event->mapMarkerData) {
-                if (const char* name = a_event->mapMarkerData->locationName.GetFullName(); name && name[0] != '\0') {
-                    AddJourneyEntry("location", name, "", std::string("location:") + name);
+            if (a_event && a_event->mapMarkerData && g_saveReady.load()) {
+                if (const char* rawName = a_event->mapMarkerData->locationName.GetFullName(); rawName && rawName[0] != '\0') {
+                    std::string name(rawName);
+                    const auto generation = g_characterGeneration.load();
+                    DovahHub::GameThread::Defer([name = std::move(name), generation]() {
+                        if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
+                        AddJourneyEntry("location", name, "", std::string("location:") + name);
+                    });
                 }
             }
             return RE::BSEventNotifyControl::kContinue;
@@ -101,27 +111,36 @@
 
         RE::BSEventNotifyControl ProcessEvent(const RE::DragonSoulsGained::Event* a_event, RE::BSTEventSource<RE::DragonSoulsGained::Event>*) override
         {
-            if (a_event && a_event->souls > 0.0f) {
-                AddJourneyEntry("soul", "", "", "");
+            if (a_event && a_event->souls > 0.0f && g_saveReady.load()) {
+                const auto generation = g_characterGeneration.load();
+                DovahHub::GameThread::Defer([generation]() {
+                    if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
+                    AddJourneyEntry("soul", "", "", "");
+                });
             }
             return RE::BSEventNotifyControl::kContinue;
         }
 
         RE::BSEventNotifyControl ProcessEvent(const RE::SkillIncrease::Event* a_event, RE::BSTEventSource<RE::SkillIncrease::Event>*) override
         {
-            if (!a_event) {
+            if (!a_event || !g_saveReady.load()) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            const char* skill = SkillName(a_event->actorValue);
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!skill || !player) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            const auto value = static_cast<int>(player->AsActorValueOwner()->GetBaseActorValue(a_event->actorValue));
-            if (value == 25 || value == 50 || value == 75 || value == 100) {
-                const auto level = std::to_string(value);
-                AddJourneyEntry("skill", skill, "", std::string("skill:") + skill + ":" + level);
-            }
+            const auto av = a_event->actorValue;
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([av, generation]() {
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
+                const char* skill = SkillName(av);
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                if (!skill || !player) {
+                    return;
+                }
+                const auto value = static_cast<int>(player->AsActorValueOwner()->GetBaseActorValue(av));
+                if (value == 25 || value == 50 || value == 75 || value == 100) {
+                    const auto level = std::to_string(value);
+                    AddJourneyEntry("skill", skill, "", std::string("skill:") + skill + ":" + level);
+                }
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
 
@@ -129,11 +148,13 @@
         // the next task, once the stage has been applied.
         RE::BSEventNotifyControl ProcessEvent(const RE::TESQuestStageEvent* a_event, RE::BSTEventSource<RE::TESQuestStageEvent>*) override
         {
-            if (!a_event) {
+            if (!a_event || !g_saveReady.load()) {
                 return RE::BSEventNotifyControl::kContinue;
             }
             const auto formId = a_event->formID;
-            DovahHub::GameThread::Defer([formId]() {
+            const auto generation = g_characterGeneration.load();
+            DovahHub::GameThread::Defer([formId, generation]() {
+                if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
                 auto* quest = RE::TESForm::LookupByID<RE::TESQuest>(formId);
                 // Only quests the journal shows, as Your Story counts them: not scripted scenes.
                 if (!quest || !quest->IsCompleted() || quest->GetType() == RE::QUEST_DATA::Type::kNone ||

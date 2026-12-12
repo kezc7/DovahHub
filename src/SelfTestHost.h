@@ -24,6 +24,8 @@ namespace DovahHub::SelfTestHost
     // Game thread, from the page after its question was answered. "" when the run started, else why not:
     // "off" (bSelfTest=0) or "running".
     std::string Start();
+    // Stops any running self-test across save load / revert / new game.
+    void Abort();
     // {"enabled":true,"running":false,"runId":"...","file":"...","rows":[...],"summary":{...}} for Settings.
     std::string PageJson();
 

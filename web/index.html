@@ -3748,6 +3748,21 @@
       }
     };
 
+    function cssEsc(value) {
+      return typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(String(value)) : String(value);
+    }
+    function anyModalOpen() {
+      return !!(document.querySelector('.wf-module-confirm') ||
+        document.querySelector('.wf-select-menu') ||
+        (typeof gameQuestion !== 'undefined' && gameQuestion && !gameQuestion.hidden) ||
+        (window.dovahhubCardOpen && window.dovahhubCardOpen()) ||
+        (typeof rankOrderOpen === 'function' && rankOrderOpen()) ||
+        (typeof modDialogOpen === 'function' && modDialogOpen()) ||
+        (typeof chargeOpen === 'function' && chargeOpen()) ||
+        (typeof wheelOpen === 'function' && wheelOpen()) ||
+        (typeof containerQtyOpen === 'function' && containerQtyOpen()));
+    }
+
     // The game's menu has closed: native refreshes the inventory; the
     // preview comes back through DovahHub's own renderer.
     window.dovahhubChargeMenuClosed = function () {
@@ -3807,9 +3822,9 @@
     // Q left hand, R drop one, F favourite.
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
-      if (activeRoute() !== 'inventory') return;
+      if (activeRoute() !== 'inventory' || anyModalOpen()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if (event.key.toLowerCase() === 's') {
         event.preventDefault();
         if (event.shiftKey) reverseItemSort();
@@ -4749,9 +4764,9 @@
     // hand / both / power / shout), Q equip left, F favourite.
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
-      if (activeRoute() !== 'magic') return;
+      if (activeRoute() !== 'magic' || anyModalOpen()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if (event.key.toLowerCase() === 's') {
         event.preventDefault();
         if (event.shiftKey) reverseSpellSort();
@@ -9144,7 +9159,7 @@
 
     function restoreWheelFocus(key) {
       if (!wheelOpen()) return;
-      const target = (key && wheelEditor.querySelector('[data-wheel-key="' + key + '"]:not(:disabled)')) ||
+      const target = (key && wheelEditor.querySelector('[data-wheel-key="' + cssEsc(key) + '"]:not(:disabled)')) ||
         wheelEditor.querySelector('.wf-wheel__ringslot.is-selected') ||
         wheelEditor.querySelector('.wf-wheel__tab.is-active') ||
         document.getElementById('wheel-close');
@@ -9584,7 +9599,7 @@
         ? person.related.map(function (r) { return escapeHtml(r.name) + (r.label ? ' <small>(' + escapeHtml(r.label) + ')</small>' : ''); }).join('<br>')
         : "<span class=\"wf-rel-none\"><span data-i18n=\"s_54e5c8d017cc\">None recorded</span></span>";
       const text = document.createElement('div');
-      DovahHubI18n.setHTML(text, (((((((((((((((((((((((((("<div class=\"wf-rel-kicker\">" + escapeHtml(String(DovahHubI18n.ui(person.relationship || 'Acquaintance')))) + (person.relationshipAuto ? "" : (person.encounterLover ? " <small><span data-i18n=\"s_460cabb1e3c3\">(after an encounter)</span></small>" : ""))) + "</div>") + "<h2 class=\"wf-rel-name\">") + escapeHtml(person.name)) + "</h2>") + "<div class=\"wf-rel-sub\">") + escapeHtml([person.race, person.level ? 'level ' + person.level : ''].filter(Boolean).join(', '))) + "</div>") + "<div class=\"hearth-ornament\" aria-hidden=\"true\"><span></span><i></i><span></span></div>") + "<div class=\"wf-rel-chips\">") + relationshipChips(person)) + "</div>") + relationshipTrack(person)) + "<dl class=\"hearth-facts wf-rel-facts\">") + "<div><dt><span data-i18n=\"s_525f61b67292\">Where</span></dt><dd>") + escapeHtml(where) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_3bd32832287a\">Hold</span></dt><dd>") + escapeHtml(person.hold) || '—') + "</dd></div>") + "<div><dt><span data-i18n=\"s_4efb6cb7c018\">Family</span></dt><dd>") + family) + "</dd></div>") + (person.note ? (("<div><dt><span data-i18n=\"s_dcd3b715ebd6\">Your note</span></dt><dd>" + escapeHtml(person.note)) + "</dd></div>") : "")) + "</dl>"));
+      DovahHubI18n.setHTML(text, (((((((((((((((((((((((((("<div class=\"wf-rel-kicker\">" + escapeHtml(String(DovahHubI18n.ui(person.relationship || 'Acquaintance')))) + (person.relationshipAuto ? "" : (person.encounterLover ? " <small><span data-i18n=\"s_460cabb1e3c3\">(after an encounter)</span></small>" : ""))) + "</div>") + "<h2 class=\"wf-rel-name\">") + escapeHtml(person.name)) + "</h2>") + "<div class=\"wf-rel-sub\">") + escapeHtml([person.race, person.level ? 'level ' + person.level : ''].filter(Boolean).join(', '))) + "</div>") + "<div class=\"hearth-ornament\" aria-hidden=\"true\"><span></span><i></i><span></span></div>") + "<div class=\"wf-rel-chips\">") + relationshipChips(person)) + "</div>") + relationshipTrack(person)) + "<dl class=\"hearth-facts wf-rel-facts\">") + "<div><dt><span data-i18n=\"s_525f61b67292\">Where</span></dt><dd>") + (escapeHtml(where) || '—')) + "</dd></div>") + "<div><dt><span data-i18n=\"s_3bd32832287a\">Hold</span></dt><dd>") + (escapeHtml(person.hold) || '—')) + "</dd></div>") + "<div><dt><span data-i18n=\"s_4efb6cb7c018\">Family</span></dt><dd>") + family) + "</dd></div>") + (person.note ? (("<div><dt><span data-i18n=\"s_dcd3b715ebd6\">Your note</span></dt><dd>" + escapeHtml(person.note)) + "</dd></div>") : "")) + "</dl>"));
       const actions = document.createElement('div');
       actions.className = 'hearth-companion-portrait-actions';
       const openPeople = document.createElement('button');
@@ -11621,9 +11636,9 @@
     // E makes the selected recipe, as the vanilla menu's activate key does.
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
-      if (activeRoute() !== 'crafting' || event.key.toLowerCase() !== 'e') return;
+      if (activeRoute() !== 'crafting' || event.key.toLowerCase() !== 'e' || anyModalOpen()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       event.preventDefault();
       makeSelectedRecipe();
     });
@@ -11726,9 +11741,9 @@
         return;
       }
       // Message boxes may use simple HTML; show its text only.
-      const holder = document.createElement('div');
-      DovahHubI18n.setHTML(holder, String(question.text || ''));
-      DovahHubI18n.setText(gameQuestionText, ((holder.textContent || DovahHubI18n.message("s_084f33af9513"))));
+      const parsed = new DOMParser().parseFromString(String(question.text || ''), 'text/html');
+      const plain = parsed && parsed.body ? parsed.body.textContent : '';
+      DovahHubI18n.setText(gameQuestionText, ((plain || DovahHubI18n.message("s_084f33af9513"))));
       const labels = Array.isArray(question.buttons) && question.buttons.length ? question.buttons : [P('Yes'), P('No')];
       gameQuestionButtons.replaceChildren.apply(gameQuestionButtons, labels.map(function (label, index) {
         const button = document.createElement('button');
@@ -11910,7 +11925,7 @@
           header.addEventListener('click', function () {
             openModGroup = open ? null : group;
             renderModsRail();
-            const again = modsRail.querySelector('[data-meridian-id="mod-group-' + group + '"]');
+            const again = modsRail.querySelector('[data-meridian-id="' + cssEsc('mod-group-' + group) + '"]');
             if (again) moveHighlight(again);
           });
           modsRail.appendChild(header);
@@ -11918,7 +11933,7 @@
         });
       }
       if (focusedId) {
-        const again = modsRail.querySelector('[data-meridian-id="' + focusedId + '"]');
+        const again = modsRail.querySelector('[data-meridian-id="' + cssEsc(focusedId) + '"]');
         if (again && document.activeElement !== again) again.focus({ preventScroll: true });
       }
     }
@@ -12047,7 +12062,7 @@
       const focusedOption = document.activeElement && modsOptions.contains(document.activeElement) ? document.activeElement.dataset.meridianId : '';
       options.forEach(function (option) { modsOptions.appendChild(modOptionRow(option)); });
       if (focusedOption) {
-        const again = modsOptions.querySelector('[data-meridian-id="' + focusedOption + '"]');
+        const again = modsOptions.querySelector('[data-meridian-id="' + cssEsc(focusedOption) + '"]');
         if (again) moveHighlight(again);
       }
       const selected = modPage.options.find(function (o) { return o.index === selectedModOption; });
@@ -13003,6 +13018,19 @@
       museumTab.hidden = !on;
       if (!on && activeRoute() === 'museum') document.querySelector('.hearth-route-tab[data-route="people"]').click();
     }
+    function resetMuseum() {
+      clearTimeout(museumFirstTimer);
+      museumFirstTimer = 0;
+      if (museumIncoming) clearTimeout(museumIncoming.timer);
+      museumIncoming = null;
+      museumItems = [];
+      museumLoaded = false;
+      museumPartial = '';
+      museumMissing = [];
+      museumGaveUp = false;
+      renderMuseumProgress();
+      renderMuseumList(true);
+    }
 
     window.dovahhubSetLibraryText = function (payload) {
       if (!payload || typeof payload.formId !== 'string') return;
@@ -13327,6 +13355,8 @@
       if (window.dovahhubMilestonesReset) window.dovahhubMilestonesReset();
       clearPersonOBody();
       if (window.dovahhubStoryClosed) window.dovahhubStoryClosed();
+      if (window.dovahhubCloseDropdown) window.dovahhubCloseDropdown();
+      if (window.dovahhubStopCapture) window.dovahhubStopCapture();
       if (typeof window.dovahhubInputPaused === 'function') window.dovahhubInputPaused(true);
     };
     // The page stays loaded across saves: clear the last character's data before the next loads.
@@ -13341,6 +13371,14 @@
       if (window.dovahhubStoryClosed) window.dovahhubStoryClosed();
       if (window.dovahhubLedgerReset) window.dovahhubLedgerReset();
       if (window.dovahhubCardClosed) window.dovahhubCardClosed();
+      resetMuseum();
+      if (window.dovahhubAtlasReset) window.dovahhubAtlasReset();
+      if (window.dovahhubNowReset) window.dovahhubNowReset();
+      if (window.dovahhubLoadoutsReset) window.dovahhubLoadoutsReset();
+      if (window.dovahhubCloseDropdown) window.dovahhubCloseDropdown();
+      if (window.dovahhubCancelConfirm) window.dovahhubCancelConfirm();
+      if (window.dovahhubStopCapture) window.dovahhubStopCapture();
+      if (window.dovahhubClearLastPayloads) window.dovahhubClearLastPayloads();
       clearPersonOBody();
       containerLoading = true;
       containerItems = [];
@@ -14134,7 +14172,7 @@
     // Once the open refresh has filled the lists (settings arrive last),
     // bring the restored selection into view.
     function scrollRestoredSelection() {
-      const panel = document.querySelector('.hearth-route[data-route-panel="' + activeRoute() + '"]');
+      const panel = document.querySelector('.hearth-route[data-route-panel="' + cssEsc(activeRoute()) + '"]');
       const selected = panel && panel.querySelector('.is-selected:not(.hearth-rail-item):not(.hearth-filter-chip)');
       if (!selected) return;
       restoreScrollPending = false;
@@ -14532,7 +14570,7 @@
     function navigateWithinPage(direction) {
       const current = document.querySelector('[data-meridian-focused]');
       if (!current || current.classList.contains('hearth-route-tab')) return false;
-      const question = rankOrderOpen() ? rankOrderDialog : modDialogOpen() ? modDialog : chargeOpen() ? chargePicker : wheelOpen() ? wheelEditor : document.getElementById('game-question');
+      const question = rankOrderOpen() ? rankOrderDialog : modDialogOpen() ? modDialog : chargeOpen() ? chargePicker : wheelOpen() ? wheelEditor : (window.dovahhubCardOpen && window.dovahhubCardOpen()) ? document.getElementById('card-modal') : document.getElementById('game-question');
       const rowsRoot = !(question && !question.hidden) && current.closest('[data-pad-rows]');
       if (rowsRoot) {
         if (current === pageEditing && (direction === 'left' || direction === 'right')) return false;
@@ -14650,12 +14688,41 @@
           if (at >= 0) { sendModAction({ index: modDialogState.index, action: 'key', value: 266 + at }); closeModDialog(); }
           return true;
         }
-        if (event.phase === 'press' && event.action === 'cancel') { closeModDialog(); return true; }
-        if ((event.phase === 'press' || event.phase === 'repeat') && ['up', 'down'].includes(event.action)) {
+        const editingBefore = !!pageEditing;
+        trackEditing(event);
+        if (event.phase === 'press' && event.action === 'cancel') {
+          if (editingBefore) return false;
+          closeModDialog();
+          return true;
+        }
+        if ((event.phase === 'press' || event.phase === 'repeat') && ['up', 'down', 'left', 'right'].includes(event.action)) {
+          if (editingBefore) return false;
           navigateWithinPage(event.action);
           return true;
         }
-        return event.action !== 'accept' && event.action !== 'left' && event.action !== 'right';
+        return event.action !== 'accept';
+      }
+      if (window.dovahhubCardOpen && window.dovahhubCardOpen()) {
+        if (event.phase === 'press' && event.action === 'cancel') {
+          if (window.dovahhubCardClose) window.dovahhubCardClose();
+          return true;
+        }
+        if ((event.phase === 'press' || event.phase === 'repeat') && ['up', 'down', 'left', 'right'].includes(event.action)) {
+          navigateWithinPage(event.action);
+          return true;
+        }
+        return event.action !== 'accept';
+      }
+      if (gameQuestion && !gameQuestion.hidden) {
+        if (event.phase === 'press' && event.action === 'cancel') {
+          gameQuestion.hidden = true;
+          return true;
+        }
+        if ((event.phase === 'press' || event.phase === 'repeat') && ['up', 'down', 'left', 'right'].includes(event.action)) {
+          navigateWithinPage(event.action);
+          return true;
+        }
+        return event.action !== 'accept';
       }
       // The soul gem picker owns the buttons while open; B cancels.
       if (chargeOpen()) {
@@ -15076,6 +15143,7 @@
       const SKIP_UNCHANGED = ['dovahhubSetInventory', 'dovahhubSetSpells', 'dovahhubSetQuests', 'dovahhubSetBestiary',
         'dovahhubSetLibrary', 'dovahhubSetJourney'];
       const lastPayload = {};
+      window.dovahhubClearLastPayloads = function () { Object.keys(lastPayload).forEach(function (k) { delete lastPayload[k]; }); };
       Object.keys(window).filter(function (name) {
         return /^dovahhubSet[A-Z]/.test(name) && typeof window[name] === 'function';
       }).forEach(function (name) {
@@ -15124,6 +15192,15 @@
       if (event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
+      if (window.dovahhubStopCapture && window.dovahhubStopCapture()) return;
+      if (window.dovahhubCancelConfirm && window.dovahhubCancelConfirm()) return;
+      if (window.dovahhubCardOpen && window.dovahhubCardOpen()) {
+        if (window.dovahhubCardClose) window.dovahhubCardClose();
+        return;
+      }
+      if (gameQuestion && !gameQuestion.hidden) { gameQuestion.hidden = true; return; }
+      if (modDialogOpen()) { closeModDialog(); return; }
+      if (document.querySelector('.wf-select-menu') && window.dovahhubCloseDropdown) { window.dovahhubCloseDropdown(); return; }
       flushPlaceNotes();
       flushNote();
       sendViewState();

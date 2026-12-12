@@ -2,6 +2,7 @@
 #include "Together.h"
 #include "Biography.h"
 #include "GameThread.h"
+#include "api/DFC_API.h"
 #include <atomic>
 #include <mutex>
 
@@ -31,16 +32,19 @@ namespace DovahHub::Together
             return now;
         }
 
-        // Your party, as the Companions tab lists it: the game's teammate flag.
+        // Your party, as the Companions tab lists it: teammate or DFC party.
         std::map<std::string, std::string> Party()
         {
             std::map<std::string, std::string> party;
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* lists = RE::ProcessLists::GetSingleton();
             if (!player || !lists) return party;
+            auto* dfc = DFC_API::RequestApi();
             lists->ForAllActors([&](RE::Actor* actor) {
-                if (actor && actor != player && actor->IsPlayerTeammate() && !actor->IsDead() &&
-                    !(helpers.summon && helpers.summon(actor))) {
+                const bool inParty = actor && actor != player && !actor->IsDead() &&
+                                     !(helpers.summon && helpers.summon(actor)) &&
+                                     (actor->IsPlayerTeammate() || (dfc && dfc->IsInParty && dfc->IsInParty(actor->GetFormID())));
+                if (inParty) {
                     const auto name = Name(PersonName(actor));
                     const auto key = Key(actor);
                     if (!name.empty() && !key.empty()) party.emplace(key, name);
@@ -261,8 +265,14 @@ namespace DovahHub::Together
 
     void Save(SKSE::SerializationInterface* intfc)
     {
-        const std::lock_guard lock{ mutex };
-        const auto text = store.Encode();
+        std::string text;
+        try {
+            const std::lock_guard lock{ mutex };
+            text = store.Encode();
+        } catch (const std::exception& e) {
+            logger::error("DovahHub: Together co-save encode failed: {}", e.what());
+            return;
+        }
         if (text.size() > kMaxBytes || !intfc->OpenRecord(kRecord, kVersion) ||
             !intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
             logger::error("DovahHub: Together co-save write failed ({} bytes)", text.size());

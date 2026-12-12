@@ -226,9 +226,10 @@
         }
         script += "],\"player\":";
         if (playerPosition) {
+            const float heading = std::isfinite(playerPosition->second) ? playerPosition->second : 0.0f;
             script += "{\"x\":" + FormatWorldCoordinate(playerPosition->first.x) +
                       ",\"y\":" + FormatWorldCoordinate(playerPosition->first.y) +
-                      ",\"heading\":" + std::to_string(playerPosition->second) +
+                      ",\"heading\":" + std::to_string(heading) +
                       ",\"world\":" + EscapeJavaScriptString(playerWorld) + "}";
         } else {
             script += "null";

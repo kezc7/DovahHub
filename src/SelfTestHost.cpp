@@ -199,18 +199,21 @@ namespace DovahHub::SelfTestHost
             const auto summary = g_runner.Summarise(Now());
             const auto line = SelfTest::Runner::SummaryLine(summary);
             WriteLine(line);
+            std::string pathStr;
             {
                 const std::lock_guard lock(g_fileLock);
                 if (g_file.is_open()) g_file.close();
+                pathStr = g_path.string();
             }
             logger::info("DovahHub: self-test {} finished: {} passed, {} failed, {} skipped; written to {}", summary.runId, summary.totals.pass,
-                         summary.totals.fail, summary.totals.skip, g_path.string());
+                         summary.totals.fail, summary.totals.skip, pathStr);
             PushState();
         }
 
         // Every 100 ms while a run is on (the ticker below posts it): the time-out, then the next module's turn.
         void Tick()
         {
+            if (!g_ticking.load()) return;
             const auto now = Now();
             const auto timedOut = g_runner.Tick(now);
             if (!timedOut.empty()) {
@@ -242,7 +245,11 @@ namespace DovahHub::SelfTestHost
         // One worker thread per run: it sleeps and posts Tick to the game thread, so no task queues itself again.
         void StartTicker()
         {
-            std::thread([]() {
+            static std::mutex g_tickerMutex;
+            const auto runId = g_runs.load();
+            std::thread([runId]() {
+                const std::lock_guard tlock(g_tickerMutex);
+                if (runId != g_runs.load()) return;
                 while (g_ticking.load()) {
                     std::this_thread::sleep_for(std::chrono::milliseconds(100));
                     if (g_ticking.load()) GameThread::Defer([]() { Tick(); });
@@ -317,16 +324,20 @@ namespace DovahHub::SelfTestHost
         g_closing.clear();
         g_combat.Reset();
         g_runs.fetch_add(1);
+        bool opened = false;
+        std::string pathStr;
         {
             const std::lock_guard lock(g_fileLock);
             g_fileName = "DovahSuite-SelfTest-" + runId + ".log";
             g_path = folder / g_fileName;
             if (g_file.is_open()) g_file.close();
             g_file.open(g_path, std::ios::out | std::ios::trunc);
+            opened = g_file.is_open();
+            pathStr = g_path.string();
         }
-        if (!g_file.is_open()) logger::warn("DovahHub: self-test: {} couldn't be opened; the lines go to DovahHub.log only", g_path.string());
+        if (!opened) logger::warn("DovahHub: self-test: {} couldn't be opened; the lines go to DovahHub.log only", pathStr);
         WriteLine(std::format("# DovahSuite self-test {}: DovahHub {} on {}, language {}", runId, Plugin::VERSION_TEXT, Core::HostName(), Core::LanguageCode()));
-        logger::info("DovahHub: self-test {} started; writing {}", runId, g_path.string());
+        logger::info("DovahHub: self-test {} started; writing {}", runId, pathStr);
         logger::info("DovahHub: self-test: menus open at the start, never counted as left open: {}", MenuNames(g_atStart));
         g_ticking.store(true);
         PushState();
@@ -334,11 +345,30 @@ namespace DovahHub::SelfTestHost
         return {};
     }
 
+    void Abort()
+    {
+        const bool wasTicking = g_ticking.exchange(false);
+        g_hostTurn.store(0);
+        const auto records = g_runner.Abort("aborted", Now());
+        if (!records.empty()) {
+            Emit(records);
+        }
+        if (wasTicking || !records.empty()) {
+            const std::lock_guard lock(g_fileLock);
+            if (g_file.is_open()) g_file.close();
+        }
+    }
+
     std::string PageJson()
     {
         const auto summary = g_runner.Summarise(Now());
+        std::string fileName;
+        {
+            const std::lock_guard lock(g_fileLock);
+            fileName = g_fileName;
+        }
         Json out{ { "enabled", g_enabled.load() }, { "running", summary.running }, { "finished", summary.finished }, { "runId", summary.runId },
-                  { "current", summary.current }, { "file", g_fileName }, { "rows", summary.rows }, { "without", summary.without },
+                  { "current", summary.current }, { "file", fileName }, { "rows", summary.rows }, { "without", summary.without },
                   { "timedOut", summary.timedOut },
                   { "totals", { { "pass", summary.totals.pass }, { "fail", summary.totals.fail }, { "skip", summary.totals.skip } } },
                   { "modules", summary.modules }, { "ms", summary.ms } };

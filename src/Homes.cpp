@@ -89,17 +89,24 @@ namespace DovahHub::Homes
             }
         } sink;
 
-        const std::vector<RE::FormID>& ActorIds()
+        std::vector<RE::FormID> ActorIds()
         {
-            if (actorIds.empty()) {
-                const auto& [map, mapLock] = RE::TESForm::GetAllForms();
+            {
+                const std::lock_guard lock{ mutex };
+                if (!actorIds.empty()) return actorIds;
+            }
+            std::vector<RE::FormID> scanned;
+            const auto& [map, mapLock] = RE::TESForm::GetAllForms();
+            {
                 const RE::BSReadLockGuard guard{ mapLock };
                 if (map) {
                     for (const auto& entry : *map) {
-                        if (entry.second && entry.second->GetFormType() == RE::FormType::ActorCharacter) actorIds.push_back(entry.first);
+                        if (entry.second && entry.second->GetFormType() == RE::FormType::ActorCharacter) scanned.push_back(entry.first);
                     }
                 }
             }
+            const std::lock_guard lock{ mutex };
+            if (actorIds.empty()) actorIds = std::move(scanned);
             return actorIds;
         }
     }
@@ -430,7 +437,16 @@ namespace DovahHub::Homes
             state.confirmed = confirmed;
         }
         std::string text;
-        if (!Storage::Encode(state, kVersion, text) || !intfc->OpenRecord(kRecord, kVersion) ||
+        try {
+            if (!Storage::Encode(state, kVersion, text)) {
+                logger::error("DovahHub: Homes co-save write failed");
+                return;
+            }
+        } catch (const std::exception& e) {
+            logger::error("DovahHub: Homes co-save encode failed: {}", e.what());
+            return;
+        }
+        if (!intfc->OpenRecord(kRecord, kVersion) ||
             !intfc->WriteRecordData(text.data(), static_cast<std::uint32_t>(text.size()))) {
             logger::error("DovahHub: Homes co-save write failed");
         }
@@ -458,8 +474,8 @@ namespace DovahHub::Homes
     {
         ready = false;
         ++epoch;
-        actorIds.clear();  // runtime-created actors differ per save
         const std::lock_guard lock{ mutex };
+        actorIds.clear();  // runtime-created actors differ per save
         visits.clear();
         hidden.clear();
         confirmed.clear();

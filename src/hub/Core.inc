@@ -87,6 +87,11 @@ namespace DovahHub::Core
         RE::Actor* ReferenceOf(RE::TESNPC* a_npc)
         {
             static std::unordered_map<RE::FormID, RE::FormID> found;
+            static std::uint64_t cacheGeneration = 0;
+            if (const auto gen = g_characterGeneration.load(); cacheGeneration != gen) {
+                found.clear();
+                cacheGeneration = gen;
+            }
             if (const auto it = found.find(a_npc->GetFormID()); it != found.end()) {
                 if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(it->second); actor && actor->GetActorBase() == a_npc) {
                     return actor;
@@ -182,11 +187,13 @@ namespace DovahHub::Core
             bool ok = false;
             std::string message;
         };
-        PlayerReply g_playerReply;
+        std::shared_ptr<PlayerReply> g_playerReply;
 
         void PlayerApiNotify(bool a_ok, const std::string& a_message)
         {
-            g_playerReply = { true, a_ok, a_message };
+            if (g_playerReply) {
+                *g_playerReply = { true, a_ok, a_message };
+            }
             logger::info("DovahHub: player outfit (module API): {}", a_message);
             if (g_viewApi && g_viewApi->IsValid(g_view)) {
                 SendPlayerOutfitState();
@@ -195,7 +202,9 @@ namespace DovahHub::Core
 
         void PlayerApiEquipNotify(bool a_ok, const std::string& a_message)
         {
-            g_playerReply = { true, a_ok, a_message };
+            if (g_playerReply) {
+                *g_playerReply = { true, a_ok, a_message };
+            }
             logger::info("DovahHub: player outfit (module API): {}", a_message);
             PlayerOutfitEquipResultFrom(a_ok, a_message, "api");
         }
@@ -203,9 +212,12 @@ namespace DovahHub::Core
         PlayerReply PlayerChange(nlohmann::json a_request, DovahHub::PlayerOutfits::Notify a_notify)
         {
             a_request["epoch"] = DovahHub::PlayerOutfits::Epoch();
-            g_playerReply = {};
-            DovahHub::PlayerOutfits::Change(a_request.dump(), PlayerOutfitInventoryBusy, a_notify);
-            return g_playerReply;
+            auto reply = std::make_shared<PlayerReply>();
+            const auto prev = std::exchange(g_playerReply, reply);
+            DovahHub::PlayerOutfits::Change(a_request.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
+                PlayerOutfitInventoryBusy, a_notify);
+            g_playerReply = prev;
+            return *reply;
         }
 
         bool PlayerPresetExists(std::uint32_t a_id)
@@ -448,7 +460,11 @@ namespace DovahHub::Core
         }
         SaveWardrobe();
         const auto handle = target.actor->GetHandle();
-        DovahHub::GameThread::Defer([handle]() {
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([handle, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                return;
+            }
             const auto actor = handle.get();
             if (!actor) {
                 return;
@@ -676,7 +692,11 @@ namespace DovahHub::Core
     // DHUB-106: a sibling's Ledger entry.
     Result LedgerEntry(const std::string& a_module, const char* a_json) { return LedgerImpl::Accept(a_module, a_json); }
 
-    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run) { return RemoteImpl::Enqueue(std::move(a_title), std::move(a_device), std::move(a_run)); }
+    bool RemoteEnqueue(std::string a_title, std::string a_device, std::function<void()> a_run,
+                       std::function<void(const std::string&)> a_onDrop)
+    {
+        return RemoteImpl::Enqueue(std::move(a_title), std::move(a_device), std::move(a_run), std::move(a_onDrop));
+    }
     Result SaveLoadout(const char* a_actor, const char* a_name, std::uint32_t* a_outId) { return LoadoutsImpl::ApiSave(a_actor, a_name, a_outId); }
     Result EquipLoadout(const char* a_actor, std::uint32_t a_id) { return LoadoutsImpl::ApiEquip(a_actor, a_id); }
     std::string LoadoutsJson(const char* a_actor) { return LoadoutsImpl::ApiJson(a_actor); }
@@ -790,6 +810,7 @@ namespace DovahHub::Core
                 if (head[i] != 0xFF) break;
                 const auto marker = head[i + 1];
                 const auto length = be(i + 2, 2);
+                if (length < 2) break;
                 if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
                     return { be(i + 7, 2), be(i + 5, 2) };
                 }
@@ -909,7 +930,10 @@ namespace DovahHub::Core
         };
         ModuleLibraryEntry entry{ a_module, text("key", 120), text("title", 120), text("kind", 16), text("subject", 200) };
         if (entry.key.empty() || entry.title.empty()) return Result::InvalidArgument;
-        if (json.contains("days") && json["days"].is_number()) entry.days = json["days"].get<double>();
+        if (json.contains("days") && json["days"].is_number()) {
+            const double days = json["days"].get<double>();
+            if (std::isfinite(days)) entry.days = days;
+        }
         const std::lock_guard lock{ g_moduleLibraryMutex };
         const auto existing = std::ranges::find_if(g_moduleLibrary, [&](const ModuleLibraryEntry& e) { return e.module == a_module && e.key == entry.key; });
         const bool updated = existing != g_moduleLibrary.end();

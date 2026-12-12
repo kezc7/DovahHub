@@ -270,10 +270,14 @@ int main(int argc, char** argv)
         // Revoke signs that one device out.
         CHECK(DovahHub::Web::RevokeDevice(id) && !DovahHub::Web::RevokeDevice(id));
         CHECK(phone.Get("/", asPaired)->status == 302);
-        // A 0.98.8 pairing (the signed cookie) becomes a device of its own, read-only, without typing the code again.
+        // A 0.98.8 signed cookie cannot auto-pair or bypass per-device revocation; it redirects to /pair.
         const auto old = DovahHub::Web::Pairing::MakeCookie(key, "481516");
         const auto moved = phone.Get("/", httplib::Headers{ { "X-Test-Device", "1" }, { "Cookie", "dovahhub_pair=" + old } });
-        CHECK(moved->status == 200 && moved->get_header_value("Set-Cookie").starts_with("dovahhub_pair="));
+        CHECK(moved->status == 302 && moved->get_header_value("Set-Cookie").empty());
+        CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).empty());
+        // Re-pair to verify a new access code signs every device out.
+        const auto repaired = phone.Post("/pair", asPhone, "code=481516&name=Fresh", form);
+        CHECK(repaired && repaired->status == 302);
         CHECK(nlohmann::json::parse(DovahHub::Web::DevicesJson()).size() == 1);
         // A new access code signs every device out.
         DovahHub::Web::Apply({ true, 18713, true, "999999", key });

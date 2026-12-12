@@ -418,6 +418,8 @@
         bool loaded = false;
     };
 
+    bool IsSummonActor(const RE::Actor* actor, const RE::TESNPC* base);
+
     void RefreshCompanions(Host::View::ViewHandle view)
     {
         logger::info("DovahHub: companion refresh requested");
@@ -433,21 +435,29 @@
         if (!player) {
             logger::warn("DovahHub: companions unavailable because the player reference is unavailable");
         } else {
+            auto* dfc = DFC_API::RequestApi();
             RE::TESFaction* potentialFollowerFaction = nullptr;
+            RE::TESFaction* currentFollowerFaction = nullptr;
             if (auto* defaultObjects = RE::BGSDefaultObjectManager::GetSingleton()) {
                 potentialFollowerFaction =
                     defaultObjects->GetObject<RE::TESFaction>(RE::DEFAULT_OBJECT::kPotentialFollowerFaction);
             }
+            if (auto* data = RE::TESDataHandler::GetSingleton()) {
+                currentFollowerFaction = data->LookupForm<RE::TESFaction>(0x5C84E, "Skyrim.esm");
+            }
 
             if (auto* processLists = RE::ProcessLists::GetSingleton()) {
                 processLists->ForAllActors([&](RE::Actor* actor) {
-                    if (!actor || actor == player) {
+                    if (!actor || actor == player || actor->IsDead() ||
+                        IsSummonActor(actor, actor->GetActorBase())) {
                         return RE::BSContainer::ForEachResult::kContinue;
                     }
 
-                    // Party only: the game's teammate flag. People who could merely be recruited aren't listed
-                    // (People shows "Can be recruited" for anyone).
-                    const bool following = actor->IsPlayerTeammate();
+                    // Party only: teammate, DFC party, or CurrentFollowerFaction when DFC is absent.
+                    const bool inDfc = dfc && dfc->IsInParty && dfc->IsInParty(actor->GetFormID());
+                    const bool inFollowerFaction =
+                        !dfc && currentFollowerFaction && actor->GetFactionRank(currentFollowerFaction, false) >= 0;
+                    const bool following = actor->IsPlayerTeammate() || inDfc || inFollowerFaction;
                     if (!following) {
                         return RE::BSContainer::ForEachResult::kContinue;
                     }
@@ -563,20 +573,21 @@
             script += (row.recruitable ? "true" : "false");
             script += ",\"essential\":";
             script += (row.essential ? "true" : "false");
+            const auto safeNum = [](float v) { return std::isfinite(v) ? v : 0.0f; };
             script += ",\"health\":{\"current\":";
-            script += std::to_string(row.health.current);
+            script += std::to_string(safeNum(row.health.current));
             script += ",\"max\":";
-            script += std::to_string(row.health.max);
+            script += std::to_string(safeNum(row.health.max));
             script += '}';
             script += ",\"magicka\":{\"current\":";
-            script += std::to_string(row.magicka.current);
+            script += std::to_string(safeNum(row.magicka.current));
             script += ",\"max\":";
-            script += std::to_string(row.magicka.max);
+            script += std::to_string(safeNum(row.magicka.max));
             script += '}';
             script += ",\"stamina\":{\"current\":";
-            script += std::to_string(row.stamina.current);
+            script += std::to_string(safeNum(row.stamina.current));
             script += ",\"max\":";
-            script += std::to_string(row.stamina.max);
+            script += std::to_string(safeNum(row.stamina.max));
             script += '}';
             script += ",\"refId\":" + std::to_string(row.refId);
             script += row.loaded ? ",\"loaded\":true" : "";

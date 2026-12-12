@@ -87,6 +87,7 @@
             const auto key = id + "|" + a_world;
             const auto now = GetTickCount64();
             if (!a_fresh) {
+                const std::lock_guard lock{ mutex };
                 if (const auto it = answers.find(key); it != answers.end() && now - it->second.when < kAnswerFreshMs) return it->second.clean;
             }
             Json clean = DovahHub::MapLayers::Clean(Json());
@@ -98,6 +99,7 @@
                 clean = DovahHub::MapLayers::Clean(reply);
             }
             clean["id"] = id;
+            const std::lock_guard lock{ mutex };
             if (answers.size() > 256) answers.clear();
             answers[key] = { clean, now };
             return clean;
@@ -239,6 +241,7 @@
         {
             const std::lock_guard lock{ mutex };
             state = {};
+            answers.clear();
             epoch.fetch_add(1);
         }
 
@@ -246,6 +249,7 @@
         {
             auto* calendar = RE::Calendar::GetSingleton();
             const std::lock_guard lock{ mutex };
+            answers.clear();
             BeginSession(state, calendar ? calendar->GetDaysPassed() : 0.0);
             ticks = 0;
         }

@@ -142,8 +142,11 @@
   // taking its place). DovahHub's own question box; the controller stays inside it and starts on the
   // safe button, since window.confirm doesn't work with a pad.
   let openConfirm = null;
+  let activeCaptureStop = null;
   // DovahHub's own pages use it too: window.confirm shows nothing in the game's web view.
   window.dovahhubConfirm = function (options) { return confirmBox(options); };
+  window.dovahhubCancelConfirm = function () { if (openConfirm) { openConfirm(false); return true; } return false; };
+  window.dovahhubStopCapture = function () { if (activeCaptureStop) { activeCaptureStop(); return true; } return false; };
   function confirmBox(options) {
     const settings = options && typeof options === 'object' ? options : { text: options };
     if (openConfirm) openConfirm(false);
@@ -406,17 +409,24 @@
     return doc.body.innerHTML;
   }
 
+  function escHtml(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;';
+    });
+  }
+
   window.dovahhubModuleFilesLoaded = function (id, files) {
     const entry = modules.get(String(id));
     if (!entry || entry.loaded || !entry.body) return;
     entry.loaded = true;
     if (!files || files.error) warn(entry.id + ': ' + (files && files.error ? files.error : 'no files'));
-    DovahHubI18n.setHTML(entry.body, (files && files.html ? pageBody(files.html) : (("<p class=\"hearth-detail-note\"><span data-i18n=\"s_f2f69b332f9b\">This tab’s page wasn’t found (</span>" + entry.info.pageDir || '') + "index.html).</p>")));
+    DovahHubI18n.setHTML(entry.body, (files && files.html ? pageBody(files.html) : ("<p class=\"hearth-detail-note\"><span data-i18n=\"s_f2f69b332f9b\">This tab’s page wasn’t found (</span>" + escHtml(entry.info.pageDir || '') + "index.html).</p>")));
     (files && Array.isArray(files.css) ? files.css : []).forEach(function (file) {
       const style = document.createElement('style');
       style.dataset.moduleFiles = entry.id;
       // DHUB-99: a module's phone.css applies only in the phone layout.
       if (String(file.name || '').toLowerCase() === 'phone.css') style.media = window.dovahhubPhoneQuery || '(max-width: 760px)';
+      if (String(file.name || '').toLowerCase() === 'phone.css') style.disabled = !document.documentElement.classList.contains('is-web');
       DovahHubI18n.setText(style, String(file.text || ''));
       document.head.appendChild(style);
     });
@@ -684,8 +694,10 @@
     wrap.append(button, clear, owner);
     let current = null;
     let stop = null;
+    const cancelCapture = function () { finish(); };
     const show = function () { DovahHubI18n.setText(button, bindingName(current)); clear.hidden = !current; };
     const finish = function (value) {
+      if (activeCaptureStop === cancelCapture) activeCaptureStop = null;
       if (stop) stop();
       stop = null;
       wrap.classList.remove('is-capturing');
@@ -708,6 +720,8 @@
     };
     const capture = function () {
       if (stop) return;
+      if (activeCaptureStop) activeCaptureStop();
+      activeCaptureStop = cancelCapture;
       wrap.classList.add('is-capturing');
       DovahHubI18n.setText(button, (allow === 'gamepad' ? DovahHubI18n.message("s_ade59116d219") : (allow === 'keyboard' ? DovahHubI18n.message("s_9026d7b5829f") : DovahHubI18n.message("s_e35fe4eb6815"))));
       let lone = '';
@@ -730,8 +744,8 @@
         // A modifier pressed and let go on its own is the binding.
         if (lone && event.code === lone && allow !== 'gamepad') finish({ device: 'keyboard', code: DIK[lone], name: keyName(event), shift: false, ctrl: false, alt: false });
       };
-      document.addEventListener('keydown', onKey, true);
-      document.addEventListener('keyup', onKeyUp, true);
+      window.addEventListener('keydown', onKey, true);
+      window.addEventListener('keyup', onKeyUp, true);
       let padStop = null;
       if (allow !== 'keyboard' && window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function') {
         let modifier = '';
@@ -751,8 +765,8 @@
         } });
       }
       stop = function () {
-        document.removeEventListener('keydown', onKey, true);
-        document.removeEventListener('keyup', onKeyUp, true);
+        window.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('keyup', onKeyUp, true);
         if (padStop) padStop();
       };
     };
@@ -810,6 +824,7 @@
     return JSON.stringify(Array.from(modules.values()).map(function (entry) { return [entry.id, !!entry.settingsBox, entry.info.settings || null]; }));
   }
   function buildSettings(entry) {
+    if (window.dovahhubStopCapture) window.dovahhubStopCapture();
     entry.controls = {};
     if (!entry.settingsBox) return;
     entry.settingsBox.replaceChildren();
@@ -857,6 +872,7 @@
     const wanted = Array.from(modules.values()).some(function (entry) { return entry.info.sections && entry.info.sections[tab]; });
     if (!wanted || !who || typeof window.dovahhubModuleSections !== 'function') {
       delete sectionAsks[tab];
+      delete sectionWho[tab];
       host.replaceChildren();
       host.hidden = true;
       return;

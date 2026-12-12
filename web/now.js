@@ -47,13 +47,31 @@
     items.forEach(function (item) { host.appendChild(item); });
   }
 
+  function clearLive() {
+    DovahHubI18n.setText($('now-place'), P('Waiting for the game'));
+    DovahHubI18n.setText($('now-when'), P('Load a save; this page follows it live.'));
+    $('now-bars').replaceChildren();
+    $('now-effects').replaceChildren();
+    $('now-followers').replaceChildren();
+    DovahHubI18n.setText($('now-fight-state'), '');
+    $('now-fight').replaceChildren();
+    $('now-chronicle').replaceChildren();
+    $('now-chronicle-card').hidden = true;
+    $('now-actions').replaceChildren();
+    $('now-actions-card').hidden = true;
+    $('now-sections').replaceChildren();
+    $('now-confirm').hidden = true;
+    confirmAction = null;
+    $('now-notice').hidden = true;
+    clearTimeout(noticeTimer);
+  }
+
   function render() {
     if (!route || route.hidden) return;
     const s = state;
     $('now-live').classList.toggle('is-stale', Date.now() - seen > 5000);
     if (s.available === false) {
-      DovahHubI18n.setText($('now-place'), P('Waiting for the game'));
-      DovahHubI18n.setText($('now-when'), P('Load a save; this page follows it live.'));
+      clearLive();
       return;
     }
     DovahHubI18n.setText($('now-place'), s.place || '—');
@@ -155,5 +173,6 @@
     render();
   };
   window.dovahhubNowEnter = function () { render(); };
+  window.dovahhubNowReset = function () { state = { available: false }; seen = 0; clearLive(); };
   setInterval(function () { if (route && !route.hidden) $('now-live').classList.toggle('is-stale', Date.now() - seen > 5000); }, 2000);
 }());

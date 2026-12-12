@@ -60,7 +60,7 @@
                 return { false, Ui("{0} can't be equipped that way.", name) };
             }
             const auto instance = unwornInstance();
-            if (!instance) {
+            if (!instance || unwornCount <= 0) {
                 return { false, Ui("{0} is already equipped.", name) };
             }
             const std::uint32_t count = kind == ItemKind::Ammo ? static_cast<std::uint32_t>(unwornCount) : 1u;
@@ -129,8 +129,12 @@
                 if (spell && player->HasSpell(spell)) {
                     return { false, Ui("You already know {0}.", spellName) };
                 }
+                const auto beforeCount = player->GetItemCount(book);
                 book->Read(player);
                 if (spell && player->HasSpell(spell)) {
+                    if (player->GetItemCount(book) >= beforeCount) {
+                        player->RemoveItem(book, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+                    }
                     return { true, Ui("Learned {0}.", spellName) };
                 }
                 return { true, "Read " + name + "." };
@@ -153,13 +157,26 @@
                 player->DropObject(object, nullptr, take);
                 remaining -= take;
             }
-            for (const auto& [xList, stackCount] : inst.unworn) {
-                if (remaining <= 0) {
+            // Re-query inventory between extra-data DropObject calls so no sibling ExtraDataList* goes stale.
+            while (remaining > 0) {
+                auto freshInv = player->GetInventory([object](RE::TESBoundObject& o) { return &o == object; });
+                const auto freshIt = freshInv.find(object);
+                if (freshIt == freshInv.end() || !freshIt->second.second) {
                     break;
                 }
-                const auto take = (std::min)(remaining, stackCount);
-                player->DropObject(object, xList, take);
-                remaining -= take;
+                const auto freshInst = InspectInstances(*freshIt->second.second, freshIt->second.first);
+                if (freshInst.plainCount > 0) {
+                    const auto take = (std::min)(remaining, freshInst.plainCount);
+                    player->DropObject(object, nullptr, take);
+                    remaining -= take;
+                } else if (!freshInst.unworn.empty()) {
+                    const auto& [xList, stackCount] = freshInst.unworn.front();
+                    const auto take = (std::min)(remaining, stackCount);
+                    player->DropObject(object, xList, take);
+                    remaining -= take;
+                } else {
+                    break;
+                }
             }
             const auto dropped = count - remaining;
             return { true, dropped == 1 ? Ui("Dropped {0}.", name) : Ui("Dropped {0} × {1}.", dropped, name) };
@@ -246,7 +263,8 @@
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
             return;
         }
-        const std::string script = "window.dovahhubChargeResult && window.dovahhubChargeResult(" + a_result.dump() + ");";
+        const std::string script = "window.dovahhubChargeResult && window.dovahhubChargeResult(" +
+                                   a_result.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
         g_viewApi->ExecuteJavaScript(g_view, script.c_str());
     }
 
@@ -312,31 +330,34 @@
         return texts;
     }
 
+    void PollFinishChargeMenu(int a_tries)
+    {
+        auto* ui = RE::UI::GetSingleton();
+        if (!ui || !ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME) || a_tries <= 0) {
+            if (g_isOpen.load()) {
+                StartNativeItem3D();
+            }
+            g_chargeBusy = false;
+            if (g_viewApi && g_viewApi->IsValid(g_view)) {
+                RefreshInventory(g_view);  // the charge and the soul gems used
+                g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubChargeMenuClosed && window.dovahhubChargeMenuClosed();");
+            }
+            return;
+        }
+        DovahHub::GameThread::After(std::chrono::milliseconds(50), [a_tries]() {
+            PollFinishChargeMenu(a_tries - 1);
+        });
+    }
+
     void FinishChargeMenu()
     {
         if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
             queue->AddMessage(RE::InventoryMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kHide, nullptr);
         }
         // DovahHub's item 3D back once the game's menu has gone.
-        std::thread([]() {
-            for (int i = 0; i < 60; ++i) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(50));
-                auto* ui = RE::UI::GetSingleton();
-                if (!ui || !ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME)) {
-                    break;
-                }
-            }
-            DovahHub::GameThread::Defer([]() {
-                if (g_isOpen) {
-                    StartNativeItem3D();
-                }
-                g_chargeBusy = false;
-                if (g_viewApi && g_viewApi->IsValid(g_view)) {
-                    RefreshInventory(g_view);  // the charge and the soul gems used
-                    g_viewApi->ExecuteJavaScript(g_view, "window.dovahhubChargeMenuClosed && window.dovahhubChargeMenuClosed();");
-                }
-            });
-        }).detach();
+        DovahHub::GameThread::After(std::chrono::milliseconds(50), []() {
+            PollFinishChargeMenu(60);
+        });
     }
 
     // With the menu open: select the item, open the gem list, and either
@@ -467,7 +488,9 @@
             return;
         }
         if (g_chargeBusy.exchange(true)) {
-            SendChargeResult({ { "formId", text }, { "ok", false }, { "message", "Still busy with the last one." } });
+            DovahHub::GameThread::Defer([text]() {
+                SendChargeResult({ { "formId", text }, { "ok", false }, { "message", "Still busy with the last one." } });
+            });
             return;
         }
         DovahHub::GameThread::Defer([charge]() {
@@ -650,7 +673,8 @@
                     }
                 }
             }
-            const std::string script = "window.dovahhubSetItemDetail && window.dovahhubSetItemDetail(" + detail.dump() + ");";
+            const std::string script = "window.dovahhubSetItemDetail && window.dovahhubSetItemDetail(" +
+                                       detail.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace) + ");";
             g_viewApi->ExecuteJavaScript(g_view, script.c_str());
         });
     }
@@ -904,6 +928,26 @@
         });
     }
 
+    void PollOpenGameMenu(int a_tries)
+    {
+        auto* ui = RE::UI::GetSingleton();
+        const bool stillOpen = ui && ui->IsMenuOpen(g_viewApi ? g_viewApi->FocusMenuName() : Host::View::FOCUS_MENU_NAME);
+        if ((!stillOpen && !g_isOpen.load()) || a_tries <= 0) {
+            DovahHub::GameThread::After(std::chrono::milliseconds(100), []() {
+                if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
+                    queue->AddMessage(RE::JournalMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kShow, nullptr);
+                    logger::info("DovahHub: Journal menu show queued (after DovahHub's focus closed)");
+                } else {
+                    logger::error("DovahHub: Journal menu unavailable because the UI message queue is unavailable");
+                }
+            });
+            return;
+        }
+        DovahHub::GameThread::After(std::chrono::milliseconds(50), [a_tries]() {
+            PollOpenGameMenu(a_tries - 1);
+        });
+    }
+
     // Fallback: the game's Journal, where the player picks System, then Mod Configuration.
     void OnWebOpenGameMenu(const char*)
     {
@@ -912,24 +956,9 @@
             CloseView();
             // Ask for the Journal only once our focus menu has really closed; asking in the same frame
             // raced the close and left the game paused with no menu.
-            std::thread([]() {
-                for (int i = 0; i < 60; ++i) {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(50));
-                    auto* ui = RE::UI::GetSingleton();
-                    if (ui && !ui->IsMenuOpen(g_viewApi ? g_viewApi->FocusMenuName() : Host::View::FOCUS_MENU_NAME) && !g_isOpen) {
-                        break;
-                    }
-                }
-                std::this_thread::sleep_for(std::chrono::milliseconds(100));
-                DovahHub::GameThread::Defer([]() {
-                    if (auto* queue = RE::UIMessageQueue::GetSingleton()) {
-                        queue->AddMessage(RE::JournalMenu::MENU_NAME.data(), RE::UI_MESSAGE_TYPE::kShow, nullptr);
-                        logger::info("DovahHub: Journal menu show queued (after DovahHub's focus closed)");
-                    } else {
-                        logger::error("DovahHub: Journal menu unavailable because the UI message queue is unavailable");
-                    }
-                });
-            }).detach();
+            DovahHub::GameThread::After(std::chrono::milliseconds(50), []() {
+                PollOpenGameMenu(60);
+            });
         });
     }
 

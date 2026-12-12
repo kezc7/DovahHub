@@ -42,11 +42,12 @@
             return;
         }
 
-        // Read and encode off the CEF thread; hand the script to the game
+        // Read and encode on a bounded worker queue off the CEF thread; hand the script to the game
         // thread, where every other ExecuteJavaScript call runs.
         const auto generation = g_characterGeneration.load();
         const auto directory = folder == "portraits" ? GetPortraitDirectory() : GetWritableWebDirectory() / folder;
-        std::thread([path, folder, name, mime = std::string(mime), directory, generation]() {
+        static auto* pictureQueue = new DovahHub::WorkQueue(2, 64);
+        const bool queued = pictureQueue->TryPost([path, folder, name, mime = std::string(mime), directory, generation]() {
             constexpr std::uintmax_t kMaxBytes = 16u << 20;
             std::string dataUrl;
             std::error_code error;
@@ -72,6 +73,16 @@
                     }
                 });
             }
-        }).detach();
+        });
+        if (!queued) {
+            logger::warn("DovahHub: picture queue full, answering {} empty", path);
+            DovahHub::GameThread::Defer([path, generation]() {
+                if (generation != g_characterGeneration.load()) return;
+                if (g_viewApi && g_viewApi->IsValid(g_view)) {
+                    const std::string script = "window.dovahhubImageData({\"path\":" + EscapeJavaScriptString(path) + ",\"dataUrl\":null});";
+                    g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+                }
+            });
+        }
     }
 
