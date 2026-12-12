@@ -1,3 +1,20 @@
+# 0.99.43-beta
+Everything in 0.99.42-beta, and the fixes from a second review I had done before the public beta:
+- Wardrobe: saving a loadout, or changing your automatic outfits, while one of them had just been deleted could freeze the game. It now says the loadout or outfit no longer exists. Automatic outfits that point at a deleted outfit are cleared when the save loads.
+- A change you made on a page just before loading another save (a wardrobe or loadout change, a mod's tab, Track on map, a phone's action) no longer runs in the save that loaded. It's dropped, and a mod's tab is told why.
+- Keepsakes: if you went back to the old DovahHub Keepsakes mod for a while, a save can hold two histories, mine and the old mod's. DovahHub now picks one whole history, the old mod's if it's complete and has something in it, and never mixes the two. A save record that claims to be bigger than 256 MB is skipped before anything is read.
+- After a load that fails, DovahHub no longer brings in old records or runs its after-the-load work; it waits for the next load.
+- A phone's quick action that has waited 5 seconds is dropped, even if the game becomes ready at that moment, and it's checked again just before it runs.
+- The party card:
+  - It shows when your only companion is a summon or your horse.
+  - With a large, hurt party, members in danger who don't fit fold into "+N more" as flashing pips instead of being left off, and the whole card scales down if it would still pass its size limit.
+  - It no longer fades for being idle while someone is hurt, and it starts counting again after a load.
+  - Its key can't be one your loadouts or the loadout cycle use, and the choices in Set up leave those keys out. If DovahHub.ini gives it one anyway, your loadout keeps the key and the game tells you once after loading.
+  - Leaving Set up no longer leaves a listener behind each time.
+- Settings > Diagnostics shows a built-in feature as running only once it has really started, and a feature whose settings file can't be prepared still loads and saves its records.
+- Settings no longer says the list of mod menus opens with Home, or checks keys against it, when the list isn't running.
+- Keepsakes: ordering a portrait checks again that you have the gold and the painter has room just before paying, and the page says the order is waiting until the game confirms it.
+
 # 0.99.42-beta
 The first public beta of DovahHub with Damage, Mod menus, Heraldry and Keepsakes built in. Everything in 0.99.41-beta, and what I fixed while getting it ready:
 - A save made while the old DovahDamage.dll or DovahHeraldry.dll is still installed no longer gets a copy of Damage's or Heraldry's records from DovahHub. That copy hid what the old DLL recorded, so once you removed it, as DovahHub asks, the fights and arms recorded under it were lost.

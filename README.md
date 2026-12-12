@@ -14,7 +14,7 @@ Built for Skyrim AE 1.6.1170.
 - **Companions**: your current party, their gear and a history of your time together.
 - **Party card** (Magelight UI): your party's portraits, health, magicka and stamina on screen while
   you play, wherever you put it. Off until you turn it on in Settings > People; Set up there sizes,
-  moves and fills it in.
+  moves and fills it in. Its show or hide key can't be one that opens DovahHub or one your loadouts already use.
 - **Relationships**: everyone you're close to, grouped by relationship rank, with custom ranks
   if you want them.
 - **Family**: spouse and children, read from the marriage and adoption quests.
