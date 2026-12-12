@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Feature.h"
+#include "features/heraldry/core/PathText.h"
 
 #include "Api.h"
 #include "ArrowImpactHook.h"
@@ -17,6 +18,7 @@
 
 #include "DefaultIni.h"
 
+#include <atomic>
 #include <fstream>
 
 // DHUB-213: DovahDamage's main.cpp (161c5a4), less what DovahHub now does for it: the SKSE plugin declaration and
@@ -26,7 +28,7 @@ namespace dovah::feature
     namespace
     {
         dovah::HitEventSink g_hitSink;
-        bool g_initialised = false;
+        std::atomic<bool> g_initialised{ false };
         bool g_numbers = true;
         std::filesystem::path g_iniPath;
 
@@ -39,10 +41,10 @@ namespace dovah::feature
             std::filesystem::create_directories(path.parent_path(), ec);
             std::ofstream file(path, std::ios::binary);
             if (!file || !(file << dovah::kDefaultIni)) {
-                SKSE::log::warn("DovahDamage: could not write default INI to {}", path.string());
+                SKSE::log::warn("DovahDamage: could not write default INI to {}", ::dovah::PathText(path));
                 return;
             }
-            SKSE::log::info("DovahDamage: wrote default INI to {}", path.string());
+            SKSE::log::info("DovahDamage: wrote default INI to {}", ::dovah::PathText(path));
         }
 
         // older builds stored the language's English name; the suite stores codes
@@ -80,7 +82,7 @@ namespace dovah::feature
                 }
             }
             dovah::CombatCapture::GetSingleton().Initialise(config);
-            SKSE::log::info("DovahDamage: configuration loaded from {}", g_iniPath.string());
+            SKSE::log::info("DovahDamage: configuration loaded from {}", ::dovah::PathText(g_iniPath));
         }
 
         void ShowOverlay()
@@ -114,7 +116,7 @@ namespace dovah::feature
 
     bool Started() noexcept
     {
-        return g_initialised;
+        return g_initialised.load();
     }
 
     void Start(const Options& options)

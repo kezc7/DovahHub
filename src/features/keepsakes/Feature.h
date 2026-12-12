@@ -28,7 +28,8 @@ namespace keepsakes::feature
 
     // kPostLoad, once, on or off, after Decide: the co-save records (data), and while it runs its settings from a_ini
     // (DovahHub-Keepsakes.ini)
-    void Register(const std::filesystem::path& a_ini);
+    void Register();
+    void LoadSettings(const std::filesystem::path& a_ini);
 
     // kDataLoaded, once, when on: what DovahHub Keepsakes' kDataLoaded did
     void Start();

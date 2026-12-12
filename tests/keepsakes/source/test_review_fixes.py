@@ -148,7 +148,7 @@ class CoSave(unittest.TestCase):
         source = text("Saves.cpp")
         read = block(source, source.index("bool ReadRecord("))
         self.assertIn("if (a_bytes.size() > kLargestRecord)", read)
-        self.assertIn("kLargestRecord = 256u << 20", source)
+        self.assertIn("kLargestRecord = 256u << 20", text("Saves.h"))
 
 
 if __name__ == "__main__":

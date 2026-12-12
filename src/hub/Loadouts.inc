@@ -833,12 +833,12 @@
                     Loadout loadout;
                     {
                         const std::lock_guard lock{ mutex };
-                        const auto* found = Find(state, id);
-                        if (!found) {
-                            Reply(false, DovahHub::Ui("That loadout no longer exists."));
-                            return;
-                        }
-                        loadout = *found;
+                        if (const auto* found = Find(state, id)) loadout = *found;
+                    }
+                    // Reply sends a fresh snapshot, which takes the same mutex.
+                    if (!loadout.id) {
+                        Reply(false, DovahHub::Ui("That loadout no longer exists."));
+                        return;
                     }
                     std::string why;
                     const auto result = Start(loadout, DovahHub::JsonRead::Value(request, "origin", std::string()) == "remote" ? "remote" : "wardrobe", [](bool a_ok, const std::string& a_message) { Reply(a_ok, a_message); }, &why);
@@ -866,10 +866,10 @@
                     {
                         const std::lock_guard lock{ mutex };
                         if (const auto* existing = Find(state, id)) loadout = *existing;
-                        else if (id) {
-                            Reply(false, DovahHub::Ui("That loadout no longer exists."));
-                            return;
-                        }
+                    }
+                    if (id && !loadout.id) {
+                        Reply(false, DovahHub::Ui("That loadout no longer exists."));
+                        return;
                     }
                     loadout.id = id;
                     loadout.name = request.at("name").get<std::string>();
@@ -896,6 +896,10 @@
                     loadout.outfit = outfit;
                     loadout.temporary = DovahHub::JsonRead::Value(request, "temporary", false);
                     loadout.key = KeyFrom(DovahHub::JsonRead::Value(request, "key", Json()));
+                    if (BareKey(loadout.key) && loadout.key.code == static_cast<std::uint32_t>(g_settings.companionHudLook.key)) {
+                        Reply(false, DovahHub::Ui("{0} already uses that key.", DovahHub::Ui("Party card")));
+                        return;
+                    }
                     const std::lock_guard lock{ mutex };
                     error = Put(state, std::move(loadout));
                 } else if (action == "remove") {
@@ -903,6 +907,10 @@
                     if (!Remove(state, id)) error = "That loadout no longer exists.";
                 } else if (action == "cycleKey") {
                     const auto key = KeyFrom(DovahHub::JsonRead::Value(request, "key", Json()));
+                    if (BareKey(key) && key.code == static_cast<std::uint32_t>(g_settings.companionHudLook.key)) {
+                        Reply(false, DovahHub::Ui("{0} already uses that key.", DovahHub::Ui("Party card")));
+                        return;
+                    }
                     const std::lock_guard lock{ mutex };
                     for (const auto& loadout : state.loadouts) {
                         if (key.code && loadout.key.code == key.code && loadout.key.shift == key.shift && loadout.key.ctrl == key.ctrl && loadout.key.alt == key.alt) {
@@ -922,6 +930,24 @@
         }
 
         // ---- keys and the sheathe ----------------------------------------------------------------------
+        bool UsesBareKey(std::uint32_t a_code)
+        {
+            if (!a_code) return false;
+            const std::lock_guard lock{ mutex };
+            return ForKey(state, a_code, false, false, false) != 0;
+        }
+
+        std::vector<std::uint32_t> BareKeys()
+        {
+            std::vector<std::uint32_t> keys;
+            const std::lock_guard lock{ mutex };
+            if (BareKey(state.cycleKey)) keys.push_back(state.cycleKey.code);
+            for (const auto& entry : state.loadouts) {
+                if (BareKey(entry.key)) keys.push_back(entry.key.code);
+            }
+            return keys;
+        }
+
         // Game thread, a keyboard press outside menus. True when a loadout took it.
         bool OnKey(std::uint32_t a_code)
         {
@@ -1026,7 +1052,12 @@
 
         void AfterLoad()
         {
-            DovahHub::GameThread::Defer([]() { SyncWheel(); });
+            DovahHub::GameThread::Defer([]() {
+                SyncWheel();
+                if (g_settings.companionHud && UsesBareKey(g_settings.companionHudLook.key)) {
+                    Hud(DovahHub::Ui("{0} already uses that key.", DovahHub::Ui("Loadouts")));
+                }
+            });
         }
 
         // ---- the API (game thread) ----------------------------------------------------------------------

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "FeatureHost.h"
+#include "features/heraldry/core/PathText.h"
 
 #include "Boundary.h"
 #include "CosaveFile.h"
@@ -14,6 +15,7 @@
 #include "features/heraldry/Feature.h"
 #include "features/heraldry/Herald.h"
 #include "features/keepsakes/Feature.h"
+#include "features/keepsakes/Saves.h"
 #include "features/menu/Feature.h"
 #include "host/MagelightShared.h"
 #include "third_party/nlohmann/json.hpp"
@@ -49,6 +51,7 @@ namespace DovahHub::FeatureHost
         struct Pending
         {
             std::string save;
+            keepsakes::saves::Snapshot hubKeepsakes;  // only staged when DKSK also exists
             std::vector<CosaveFile::Chunk> chunks;
             std::vector<CosaveFile::Chunk> heraldry;  // DHUB-215: DHER's records
             std::vector<CosaveFile::Chunk> keepsakes;  // DHUB-217: DKSK's records
@@ -57,7 +60,7 @@ namespace DovahHub::FeatureHost
         Pending g_pending;
         bool g_sawDamageRecord = false;  // this load's 'WYFR' had a HIST record: it wins over the old chunk
         bool g_sawHeraldryRecord = false;  // DHUB-215: and a record of Heraldry's: they win over DHER's
-        bool g_sawKeepsakesRecord = false;  // DHUB-217: and a record of Keepsakes': they win over DKSK's
+        bool g_sawKeepsakesRecord = false;
         std::string g_preLoadSave;       // kPreLoadGame's save name
 
         std::filesystem::path GameFolder()
@@ -109,7 +112,7 @@ namespace DovahHub::FeatureHost
             }
         };
 
-        // the old chunk, when this load's 'WYFR' had no record of its own
+        // Use the legacy chunks for a first upgrade, or choose one history for a mixed Keepsakes save.
         void TakePending(const SKSE::SerializationInterface* a_intfc, const char* a_when)
         {
             Pending pending;
@@ -122,23 +125,25 @@ namespace DovahHub::FeatureHost
                 g_pending = {};
                 saw = g_sawDamageRecord;
                 sawHeraldry = g_sawHeraldryRecord;
-                sawKeepsakes = g_sawKeepsakesRecord;
+                sawKeepsakes = std::exchange(g_sawKeepsakesRecord, false);
             }
-            // DHUB-217: Keepsakes' records, through the same reads a load under DovahHub uses
             if (!pending.keepsakes.empty()) {
+                keepsakes::saves::Snapshot standalone;
+                for (const auto& chunk : pending.keepsakes) {
+                    if (!keepsakes::feature::OwnsRecord(chunk.type)) continue;
+                    std::vector<std::uint8_t> bytes(chunk.bytes.begin(), chunk.bytes.end());
+                    if (sawKeepsakes) standalone.records.push_back({ chunk.type, chunk.version, std::move(bytes) });
+                    else keepsakes::feature::LoadRecord(chunk.type, chunk.version, bytes);
+                }
                 if (sawKeepsakes) {
-                    logger::info("DovahHub: Keepsakes: save {} has its keepsakes under DovahHub; its older DovahHub Keepsakes copy was left unread", pending.save);
+                    const bool usedOld = keepsakes::saves::ReadMixed(standalone, pending.hubKeepsakes);
+                    logger::warn("DovahHub: Keepsakes: save {} has both histories; {}", pending.save,
+                                 usedOld ? "using the active standalone history" : "standalone history empty or incomplete, keeping DovahHub's");
                 } else {
-                    for (const auto& chunk : pending.keepsakes) {
-                        if (!keepsakes::feature::OwnsRecord(chunk.type)) continue;
-                        keepsakes::feature::LoadRecord(chunk.type, chunk.version, std::vector<std::uint8_t>(chunk.bytes.begin(), chunk.bytes.end()));
-                    }
-                    keepsakes::feature::FinishLoad(a_intfc);
-                    logger::info("DovahHub: Keepsakes: save {} is from before the merge; its DovahHub Keepsakes records were read from the save's own "
-                                 "co-save ({}), and are saved under DovahHub from the next save",
-                                 pending.save, a_when);
+                    logger::info("DovahHub: Keepsakes: importing standalone history for {} ({})", pending.save, a_when);
                 }
             }
+            if (sawKeepsakes || !pending.keepsakes.empty()) keepsakes::feature::FinishLoad(a_intfc);
             // DHUB-215: Heraldry's records, through the same LoadRecord a load under DovahHub uses
             if (!pending.heraldry.empty()) {
                 if (sawHeraldry) {
@@ -239,14 +244,15 @@ namespace DovahHub::FeatureHost
 
     void OnPostLoad()
     {
-        std::string text;
-        {
+        Features::Switches switches;
+        DovahHub::Boundary::Run("reading feature switches", [&]() {
+            std::string text;
             std::ifstream file(DovahHub::PageFolders::GetSettingsPath(), std::ios::binary);
             if (file) text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-        }
-        std::vector<std::string> bad;
-        const auto switches = Features::Read(text, &bad);
-        for (const auto& key : bad) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using its default", key);
+            std::vector<std::string> bad;
+            switches = Features::Read(text, &bad);
+            for (const auto& key : bad) logger::warn("DovahHub: DovahHub.ini {} is not true or false; using its default", key);
+        });
         const bool oldDamage = ::GetModuleHandleW(L"DovahDamage.dll") != nullptr;
         const bool oldMenu = ::GetModuleHandleW(L"DovahMenu.dll") != nullptr;
         const bool oldHeraldry = ::GetModuleHandleW(L"DovahHeraldry.dll") != nullptr;
@@ -266,6 +272,8 @@ namespace DovahHub::FeatureHost
         // DHUB-214: from here DovahMenu_RequestApi answers for the list, or nullptr while it is off (Magelight is
         // checked at kDataLoaded, and turns it off then)
         DovahMenu::Feature::Decide(g_running.menu);
+        // Register data even if an optional settings file cannot be prepared.
+        keepsakes::feature::Register();
         g_read = true;
         logger::info("DovahHub: features this session: Damage {} (DovahHub.ini [Features] Damage={}), damage numbers {} (DamageNumbers={})",
                      g_running.damage ? "on" : (oldDamage ? "off: the old DovahDamage.dll is still installed" : "off"), switches.damage,
@@ -299,85 +307,92 @@ namespace DovahHub::FeatureHost
                          "Untick the old DovahDamage mod in your mod manager.");
         }
 
-        // DovahHub-Damage.ini beside DovahHub.ini, from DovahDamage's own file once (MERGE-DESIGN section 5). Done
-        // whether or not Damage runs, so the file is there for the page and for the next start.
-        g_damageIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Damage.ini";
-        const auto old = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahDamage.ini";
-        std::string detail;
-        switch (Features::PrepareIni(g_damageIni, old, dovah::feature::DefaultIni(), detail)) {
-        case Features::IniStep::Kept: break;
-        case Features::IniStep::Copied:
-            logger::info("DovahHub: Damage: settings copied from {} to {} (the old file is left as it was)", old.string(), g_damageIni.string());
-            break;
-        case Features::IniStep::Default:
-            if (detail.empty()) logger::info("DovahHub: Damage: no DovahDamage.ini to copy; default settings written to {}", g_damageIni.string());
-            else logger::warn("DovahHub: Damage: {} could not be copied ({}); default settings written to {}", old.string(), detail, g_damageIni.string());
-            break;
-        case Features::IniStep::Failed:
-            logger::error("DovahHub: Damage: {} could not be written ({}); Damage uses its defaults", g_damageIni.string(), detail);
-            break;
-        }
-
-        // DHUB-215: DovahHub-Heraldry.ini beside DovahHub.ini, from DovahHeraldry's own file once. Without one, Heraldry
-        // starts with its defaults and writes the file when a setting is changed, as DovahHeraldry did.
-        g_heraldryIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Heraldry.ini";
-        {
-            const auto oldHeraldryIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahHeraldry.ini";
-            std::error_code heraldryError;
-            if (!std::filesystem::exists(g_heraldryIni, heraldryError) && std::filesystem::is_regular_file(oldHeraldryIni, heraldryError)) {
-                std::string heraldryDetail;
-                switch (Features::PrepareIni(g_heraldryIni, oldHeraldryIni, "", heraldryDetail)) {
-                case Features::IniStep::Copied:
-                    logger::info("DovahHub: Heraldry: settings copied from {} to {} (the old file is left as it was)", oldHeraldryIni.string(), g_heraldryIni.string());
-                    break;
-                case Features::IniStep::Kept: break;
-                default:
-                    logger::warn("DovahHub: Heraldry: {} could not be copied ({}); Heraldry starts with its defaults", oldHeraldryIni.string(), heraldryDetail);
-                    break;
-                }
-            }
-        }
-
-        // DHUB-217: DovahHub-Keepsakes.ini beside DovahHub.ini, from DovahHub Keepsakes' own file once. Without one, Keepsakes
-        // writes its defaults there when it starts (LoadSettings), as DovahHub Keepsakes did.
-        g_keepsakesIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Keepsakes.ini";
-        {
-            const auto oldKeepsakesIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahHubKeepsakes.ini";
-            std::error_code keepsakesError;
-            if (!std::filesystem::exists(g_keepsakesIni, keepsakesError) && std::filesystem::is_regular_file(oldKeepsakesIni, keepsakesError)) {
-                std::string keepsakesDetail;
-                switch (Features::PrepareIni(g_keepsakesIni, oldKeepsakesIni, "", keepsakesDetail)) {
-                case Features::IniStep::Copied:
-                    logger::info("DovahHub: Keepsakes: settings copied from {} to {} (the old file is left as it was)", oldKeepsakesIni.string(), g_keepsakesIni.string());
-                    break;
-                case Features::IniStep::Kept: break;
-                default:
-                    logger::warn("DovahHub: Keepsakes: {} could not be copied ({}); Keepsakes starts with its defaults", oldKeepsakesIni.string(), keepsakesDetail);
-                    break;
-                }
-            }
-        }
-        // its co-save records, on or off (data), and its settings while it runs
-        keepsakes::feature::Register(g_keepsakesIni);
-
-        // DHUB-214: DovahHub-Menu.ini beside DovahHub.ini, from DovahMenu's own file once. Without one, the list writes
-        // its own defaults when it starts (Settings::Load), so nothing is written here.
-        g_menuIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Menu.ini";
-        const auto oldMenuIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahMenu.ini";
-        std::error_code error;
-        if (!std::filesystem::exists(g_menuIni, error) && std::filesystem::is_regular_file(oldMenuIni, error)) {
-            std::string menuDetail;
-            switch (Features::PrepareIni(g_menuIni, oldMenuIni, "", menuDetail)) {
-            case Features::IniStep::Copied:
-                logger::info("DovahHub: Mod menus: settings copied from {} to {} (the old file is left as it was)", oldMenuIni.string(), g_menuIni.string());
-                break;
+        DovahHub::Boundary::Run("preparing Damage settings", []() {
+            // DovahHub-Damage.ini beside DovahHub.ini, from DovahDamage's own file once (MERGE-DESIGN section 5). Done
+            // whether or not Damage runs, so the file is there for the page and for the next start.
+            g_damageIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Damage.ini";
+            const auto old = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahDamage.ini";
+            std::string detail;
+            switch (Features::PrepareIni(g_damageIni, old, dovah::feature::DefaultIni(), detail)) {
             case Features::IniStep::Kept: break;
-            default:
-                // an empty file: the list writes its defaults into it
-                logger::warn("DovahHub: Mod menus: {} could not be copied ({}); the list starts with its defaults", oldMenuIni.string(), menuDetail);
+            case Features::IniStep::Copied:
+                logger::info("DovahHub: Damage: settings copied from {} to {} (the old file is left as it was)", ::dovah::PathText(old), ::dovah::PathText(g_damageIni));
+                break;
+            case Features::IniStep::Default:
+                if (detail.empty()) logger::info("DovahHub: Damage: no DovahDamage.ini to copy; default settings written to {}", ::dovah::PathText(g_damageIni));
+                else logger::warn("DovahHub: Damage: {} could not be copied ({}); default settings written to {}", ::dovah::PathText(old), detail, ::dovah::PathText(g_damageIni));
+                break;
+            case Features::IniStep::Failed:
+                logger::error("DovahHub: Damage: {} could not be written ({}); Damage uses its defaults", ::dovah::PathText(g_damageIni), detail);
                 break;
             }
-        }
+        });
+
+        DovahHub::Boundary::Run("preparing Heraldry settings", []() {
+            // DHUB-215: DovahHub-Heraldry.ini beside DovahHub.ini, from DovahHeraldry's own file once. Without one, Heraldry
+            // starts with its defaults and writes the file when a setting is changed, as DovahHeraldry did.
+            g_heraldryIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Heraldry.ini";
+            {
+                const auto oldHeraldryIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahHeraldry.ini";
+                std::error_code heraldryError;
+                if (!std::filesystem::exists(g_heraldryIni, heraldryError) && std::filesystem::is_regular_file(oldHeraldryIni, heraldryError)) {
+                    std::string heraldryDetail;
+                    switch (Features::PrepareIni(g_heraldryIni, oldHeraldryIni, "", heraldryDetail)) {
+                    case Features::IniStep::Copied:
+                        logger::info("DovahHub: Heraldry: settings copied from {} to {} (the old file is left as it was)", ::dovah::PathText(oldHeraldryIni), ::dovah::PathText(g_heraldryIni));
+                        break;
+                    case Features::IniStep::Kept: break;
+                    default:
+                        logger::warn("DovahHub: Heraldry: {} could not be copied ({}); Heraldry starts with its defaults", ::dovah::PathText(oldHeraldryIni), heraldryDetail);
+                        break;
+                    }
+                }
+            }
+        });
+
+        DovahHub::Boundary::Run("preparing Keepsakes settings", []() {
+            // DHUB-217: DovahHub-Keepsakes.ini beside DovahHub.ini, from DovahHub Keepsakes' own file once. Without one, Keepsakes
+            // writes its defaults there when it starts (LoadSettings), as DovahHub Keepsakes did.
+            g_keepsakesIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Keepsakes.ini";
+            {
+                const auto oldKeepsakesIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahHubKeepsakes.ini";
+                std::error_code keepsakesError;
+                if (!std::filesystem::exists(g_keepsakesIni, keepsakesError) && std::filesystem::is_regular_file(oldKeepsakesIni, keepsakesError)) {
+                    std::string keepsakesDetail;
+                    switch (Features::PrepareIni(g_keepsakesIni, oldKeepsakesIni, "", keepsakesDetail)) {
+                    case Features::IniStep::Copied:
+                        logger::info("DovahHub: Keepsakes: settings copied from {} to {} (the old file is left as it was)", ::dovah::PathText(oldKeepsakesIni), ::dovah::PathText(g_keepsakesIni));
+                        break;
+                    case Features::IniStep::Kept: break;
+                    default:
+                        logger::warn("DovahHub: Keepsakes: {} could not be copied ({}); Keepsakes starts with its defaults", ::dovah::PathText(oldKeepsakesIni), keepsakesDetail);
+                        break;
+                    }
+                }
+            }
+            keepsakes::feature::LoadSettings(g_keepsakesIni);
+        });
+
+        DovahHub::Boundary::Run("preparing Mod menus settings", []() {
+            // DHUB-214: DovahHub-Menu.ini beside DovahHub.ini, from DovahMenu's own file once. Without one, the list writes
+            // its own defaults when it starts (Settings::Load), so nothing is written here.
+            g_menuIni = DovahHub::PageFolders::GetDovahHubModuleDirectory() / "DovahHub-Menu.ini";
+            const auto oldMenuIni = std::filesystem::current_path() / "Data" / "SKSE" / "Plugins" / "DovahMenu.ini";
+            std::error_code error;
+            if (!std::filesystem::exists(g_menuIni, error) && std::filesystem::is_regular_file(oldMenuIni, error)) {
+                std::string menuDetail;
+                switch (Features::PrepareIni(g_menuIni, oldMenuIni, "", menuDetail)) {
+                case Features::IniStep::Copied:
+                    logger::info("DovahHub: Mod menus: settings copied from {} to {} (the old file is left as it was)", ::dovah::PathText(oldMenuIni), ::dovah::PathText(g_menuIni));
+                    break;
+                case Features::IniStep::Kept: break;
+                default:
+                    // an empty file: the list writes its defaults into it
+                    logger::warn("DovahHub: Mod menus: {} could not be copied ({}); the list starts with its defaults", ::dovah::PathText(oldMenuIni), menuDetail);
+                    break;
+                }
+            }
+        });
     }
 
     void OnDataLoaded()
@@ -387,11 +402,23 @@ namespace DovahHub::FeatureHost
         DovahHub::Boundary::Run("starting Mod menus", []() { StartMenu(); });
         DovahHub::Boundary::Run("starting Heraldry", []() { StartHeraldry(); });
         DovahHub::Boundary::Run("starting Keepsakes", []() { StartKeepsakes(); });
-        if (!g_running.damage) {
+        if (Running().damage) {
+            DovahHub::Boundary::Run("starting Damage", []() { dovah::feature::Start({ g_damageIni, Running().damageNumbers }); });
+        } else {
             logger::info("DovahHub: Damage is off this session: no hooks, no tab and no API; its saved fight history still loads and saves");
-            return;
         }
-        DovahHub::Boundary::Run("starting Damage", []() { dovah::feature::Start({ g_damageIni, g_running.damageNumbers }); });
+
+        // An attempted start can throw or return without a view. Only completed starts serve the API.
+        DovahMenu::Feature::Decide(DovahMenu::Feature::Started());
+        dovah::Herald::Feature::Decide(dovah::Herald::Feature::Started());
+        keepsakes::feature::Decide(keepsakes::feature::Started());
+        dovah::api::SetServing(dovah::feature::Started());
+        const std::lock_guard lock{ g_lock };
+        g_running.menu = DovahMenu::Feature::Started();
+        g_running.heraldry = dovah::Herald::Feature::Started();
+        g_running.keepsakes = keepsakes::feature::Started();
+        g_running.damage = dovah::feature::Started();
+        if (!g_running.damage) g_running.damageNumbers = false;
     }
 
     void StartHeraldry()
@@ -457,6 +484,7 @@ namespace DovahHub::FeatureHost
         Pending pending;
         {
             const std::lock_guard lock{ g_pendingLock };
+            g_pending = {};
             pending.save = std::exchange(g_preLoadSave, std::string());
         }
         if (!pending.save.empty()) {
@@ -473,7 +501,7 @@ namespace DovahHub::FeatureHost
                     break;
                 case CosaveFile::Status::Malformed:
                     logger::warn("DovahHub: Keepsakes: the co-save {} couldn't be read ({}); keepsakes from before the merge aren't brought in",
-                                 path.string(), keepsakesChunk.why);
+                                 ::dovah::PathText(path), keepsakesChunk.why);
                     break;
                 default: break;
                 }
@@ -489,7 +517,7 @@ namespace DovahHub::FeatureHost
                 break;
             case CosaveFile::Status::Malformed:
                 logger::warn("DovahHub: Heraldry: the co-save {} couldn't be read ({}); arms from before the merge aren't brought in",
-                             path.string(), heraldry.why);
+                             ::dovah::PathText(path), heraldry.why);
                 break;
             default: break;
             }
@@ -502,11 +530,11 @@ namespace DovahHub::FeatureHost
                 break;
             case CosaveFile::Status::Absent: break;
             case CosaveFile::Status::Missing:
-                logger::info("DovahHub: Damage: no co-save at {} to look for DovahDamage's records in", path.string());
+                logger::info("DovahHub: Damage: no co-save at {} to look for DovahDamage's records in", ::dovah::PathText(path));
                 break;
             case CosaveFile::Status::Malformed:
                 logger::warn("DovahHub: Damage: the co-save {} couldn't be read ({}); a fight history from before the merge isn't brought in",
-                             path.string(), read.why);
+                             ::dovah::PathText(path), read.why);
                 break;
             }
         }
@@ -530,6 +558,14 @@ namespace DovahHub::FeatureHost
 
     void OnPostLoadGame(bool a_loaded)
     {
+        if (!a_loaded) {
+            {
+                const std::lock_guard lock{ g_pendingLock };
+                g_pending = {};
+            }
+            keepsakes::feature::OnPostLoadGame(false);
+            return;
+        }
         // A save whose co-save has nothing of DovahHub's: SKSE called no load callback, so the old chunk is read now.
         // Engine-dependent: SKSE's ResolveFormID still knows this save's plugin list after its load.
         TakePending(SKSE::GetSerializationInterface(), "after the load");
@@ -544,7 +580,8 @@ namespace DovahHub::FeatureHost
     void Save(SKSE::SerializationInterface* a_intfc)
     {
         // DHUB-233: not while the old DLL is installed. It keeps its own record in its own chunk then, and a copy here
-        // would be read first on a later load and hide whatever the old DLL recorded meanwhile (as Keepsakes, below).
+        // would be read first on a later load and hide whatever the old DLL recorded meanwhile.
+        // Keepsakes retains a Hub backup for the case where the old DLL has no usable history (ReadMixed).
         const auto running = Running();
         if (!running.oldDamageDll) dovah::fights::SaveRecord(a_intfc);
         if (!running.oldHeraldryDll) dovah::Herald::OnSave(a_intfc);  // DHUB-215: on or off
@@ -560,15 +597,24 @@ namespace DovahHub::FeatureHost
             return true;
         }
         if (keepsakes::feature::OwnsRecord(a_type)) {
-            // DHUB-217: Keepsakes' own size check is in its read
+            if (a_length > keepsakes::saves::kLargestRecord) {
+                logger::error("DovahHub: Keepsakes: skipped oversized record ({} bytes)", a_length);
+                return true;
+            }
             std::vector<std::uint8_t> bytes(a_length);
             if (a_length && a_intfc->ReadRecordData(bytes.data(), a_length) != a_length) {
                 logger::error("DovahHub: Keepsakes: a record of {} bytes was cut short", a_length);
                 return true;
             }
+            {
+                const std::lock_guard lock{ g_pendingLock };
+                g_sawKeepsakesRecord = true;
+                if (!g_pending.keepsakes.empty()) {
+                    g_pending.hubKeepsakes.records.push_back({ a_type, a_version, std::move(bytes) });
+                    return true;
+                }
+            }
             keepsakes::feature::LoadRecord(a_type, a_version, bytes);
-            const std::lock_guard lock{ g_pendingLock };
-            g_sawKeepsakesRecord = true;
             return true;
         }
         if (a_type != dovah::fights::kRecord) return false;
@@ -582,7 +628,6 @@ namespace DovahHub::FeatureHost
     void FinishLoad(SKSE::SerializationInterface* a_intfc)
     {
         dovah::Herald::FinishLoad();  // DHUB-215: the records read above, applied together
-        keepsakes::feature::FinishLoad(a_intfc);  // DHUB-217: and Keepsakes' placed things matched to this load order
         TakePending(a_intfc, "during the load");
     }
 
@@ -595,6 +640,7 @@ namespace DovahHub::FeatureHost
         g_sawDamageRecord = false;
         g_sawHeraldryRecord = false;
         g_sawKeepsakesRecord = false;
+        g_pending.hubKeepsakes = {};
     }
 
     Features::Running Running()
@@ -605,7 +651,7 @@ namespace DovahHub::FeatureHost
 
     bool DamageRunning()
     {
-        return g_read.load() && Running().damage;
+        return g_read.load() && dovah::feature::Started();
     }
 
     const DOVAHDAMAGE_API::DovahDamageApi2* DamageApi2()

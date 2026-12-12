@@ -372,6 +372,11 @@ namespace DovahHub::CompanionHudModel
     }
 
     // In danger, for the fold and "When hurt": down, or under the threshold.
+    inline bool PreventsIdle(const Row& a_row)
+    {
+        return a_row.state == State::Down || (a_row.state == State::Active && a_row.health <= 90);
+    }
+
     inline bool InDanger(const Row& a_row) { return a_row.state == State::Down || a_row.low; }
 
     // What changed since the last send: rows that are new or differ, rows gone, and whether the order moved. An empty

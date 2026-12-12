@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -7,12 +8,16 @@
 
 #include "core/CoSave.h"
 
+namespace SKSE { class SerializationInterface; }
+
 // Keepsakes' co-save (DKS-5): one record per feature, each with its own version (core/CoSave.h has the byte format).
 // DHUB-217: under DovahHub's 'WYFR' (src/FeatureHost.cpp routes them here); a save from before the merge has them under
 // Keepsakes' own 'DKSK', read once. Features register at kPostLoad, whether Keepsakes runs or not, so the records load
 // and save as data either way; the placed objects' table lives here because every feature places things.
 namespace keepsakes::saves
 {
+    inline constexpr std::uint32_t kLargestRecord = 256u << 20;  // 256 MiB
+
     struct Section
     {
         std::uint32_t                                           type;     // the record's four characters
@@ -20,6 +25,8 @@ namespace keepsakes::saves
         std::function<std::vector<std::uint8_t>()>              write;    // game thread (SKSE's save); empty for a retired record
         std::function<bool(const std::vector<std::uint8_t>&, std::uint32_t)> read;  // false: unreadable, logged by the caller
         std::function<void()>                                   revert;   // a new game or another save: forget everything
+        // Background scans populate some sections even in a fresh save.
+        bool countsAsHistory = true;
     };
 
     // kPostLoad, on or off: the placed table's own section
@@ -69,6 +76,29 @@ namespace keepsakes::saves
         };
         std::vector<Record> records;
     };
+    // When both owners wrote this save, DKSK was the active one. Try its entire table against
+    // the reset sections before applying any WYFR data. Never mix IDs from two histories.
+    inline bool TryStandalone(const std::vector<Section>& a_sections, const Snapshot& a_old)
+    {
+        bool changed = false;
+        for (const auto& section : a_sections) {
+            if (!section.write) continue;  // retired
+            const auto& records = a_old.records;
+            const auto it = std::ranges::find(records, section.type, &Snapshot::Record::type);
+            const auto empty = section.countsAsHistory && !changed ? section.write() : std::vector<std::uint8_t>{};
+            if (it == records.end() || std::ranges::count(records, section.type, &Snapshot::Record::type) != 1 ||
+                it->version > section.version || it->bytes.size() > kLargestRecord || !section.read(it->bytes, it->version)) {
+                for (const auto& item : a_sections) item.revert();
+                return false;
+            }
+            if (section.countsAsHistory && !changed && section.write() != empty) changed = true;
+        }
+        if (!changed) {
+            for (const auto& item : a_sections) item.revert();
+        }
+        return changed;
+    }
+    bool ReadMixed(const Snapshot& a_old, const Snapshot& a_hub);
     Snapshot    Take();
     std::string PutBack(const Snapshot& a_snapshot);
 

@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "Plugin.h"
+#include "features/heraldry/core/PathText.h"
 
 #include "Hub.h"
 #include "GameThread.h"
@@ -63,7 +64,7 @@ namespace keepsakes::hub
             std::filesystem::create_directories(path.parent_path(), ec);
             std::ofstream out(path, std::ios::binary | std::ios::trunc);
             if (!out || !(out << a_settings.ToIni())) {
-                logger::warn("Settings: could not write {}", path.string());
+                logger::warn("Settings: could not write {}", ::dovah::PathText(path));
                 return false;
             }
             return true;
@@ -172,7 +173,7 @@ namespace keepsakes::hub
         if (std::ifstream in(path, std::ios::binary); in) text.assign(std::istreambuf_iterator<char>(in), {});
         const bool first = text.empty();
         auto       settings = Settings::FromIni(text);
-        if (settings.ToIni() != text && WriteIni(settings)) logger::info("Settings: {} {}", first ? "wrote a new" : "brought up to date", path.string());
+        if (settings.ToIni() != text && WriteIni(settings)) logger::info("Settings: {} {}", first ? "wrote a new" : "brought up to date", ::dovah::PathText(path));
         logger::info("Settings: posters {}, trophies {}, letters {}; language {}", settings.posters ? "on" : "off", settings.trophies ? "on" : "off",
             settings.letters ? "on" : "off", settings.language);
         std::scoped_lock lock(g_lock);

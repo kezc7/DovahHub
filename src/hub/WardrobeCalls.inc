@@ -55,7 +55,7 @@
                 }
             }
         }
-        const auto generation = g_characterGeneration.load();  // DHUB-154
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();  // DHUB-154
         DovahHub::GameThread::Defer([generation, refId, slot, asked]() {
             if (WardrobeCallStale(generation)) return;
             std::string why;
@@ -90,7 +90,7 @@
     void OnWebWardrobeReroll(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        const auto generation = g_characterGeneration.load();  // DHUB-154
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();  // DHUB-154
         DovahHub::GameThread::Defer([generation, refId]() {
             if (WardrobeCallStale(generation)) return;
             std::string why;
@@ -118,7 +118,7 @@
     void OnWebWardrobeSettings(const char* a_payload)
     {
         const auto json = WardrobePayload(a_payload);
-        const auto generation = g_characterGeneration.load();  // DHUB-154
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();  // DHUB-154
         DovahHub::GameThread::Defer([generation, json]() {
             if (WardrobeCallStale(generation)) return;
             using namespace DovahHub::WardrobeRules;
@@ -152,7 +152,7 @@
     void OnWebWardrobeSaveWorn(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        const auto generation = g_characterGeneration.load();  // DHUB-154
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();  // DHUB-154
         DovahHub::GameThread::Defer([generation, refId]() {
             if (WardrobeCallStale(generation)) return;
             std::string why;
@@ -217,7 +217,7 @@
     void OnWebWardrobeMovable(const char* a_payload)
     {
         const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        const auto generation = g_characterGeneration.load();  // DHUB-154
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();  // DHUB-154
         DovahHub::GameThread::Defer([generation, refId]() {
             if (WardrobeCallStale(generation)) return;
             std::string why;
@@ -260,7 +260,7 @@
                 }
             }
         }
-        const auto generation = g_characterGeneration.load();  // DHUB-154
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();  // DHUB-154
         DovahHub::GameThread::Defer([generation, refId, wanted]() {
             if (WardrobeCallStale(generation)) return;
             std::string why;
@@ -314,7 +314,7 @@
         const auto json = WardrobePayload(a_payload);
         const double refId = DovahHub::JsonRead::Value(json, "refId", 0.0);
         const bool giveBack = DovahHub::JsonRead::Value(json, "giveBack", true);
-        const auto generation = g_characterGeneration.load();  // DHUB-154
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();  // DHUB-154
         DovahHub::GameThread::Defer([generation, refId, giveBack]() {
             if (WardrobeCallStale(generation)) return;
             std::string why;

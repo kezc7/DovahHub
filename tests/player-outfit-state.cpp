@@ -74,6 +74,8 @@ int main()
         a.automatic.slots[0]=gearId;
         CHECK(AutoPreset(a,1)==gearId && AutoPreset(a,0)==gearId && AutoPreset(a,2)==homeId);
         a.automatic.slots[2]=999;CHECK(AutoPreset(a,2)==gearId);                  // a deleted outfit falls back to Everyday
+        State cleaned;CHECK(Decode(Encode(a),cleaned));
+        CHECK(cleaned.automatic.slots[2]==0 && cleaned.automatic.slots[0]==gearId);
         a.automatic.slots[2]=homeId;a.automatic.enabled=true;a.automatic.wearing=true;a.automatic.remembered={armor,boots};
         State b;CHECK(Decode(Encode(a),b));
         CHECK(b.automatic.enabled && b.automatic.wearing && b.automatic.slots==a.automatic.slots && b.automatic.remembered.size()==2 && Matches(armor,b.automatic.remembered[0]));

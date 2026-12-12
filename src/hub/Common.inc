@@ -29,6 +29,8 @@
         void Load(SKSE::SerializationInterface* a_intfc, std::uint32_t a_version, std::uint32_t a_length);
         void Revert();
         bool OnKey(std::uint32_t a_code);
+        bool UsesBareKey(std::uint32_t a_code);
+        std::vector<std::uint32_t> BareKeys();
         void Tick();
         void AfterLoad();  // a save loaded or a new game began: DovahWheel's slices (DHUB-93)
     }

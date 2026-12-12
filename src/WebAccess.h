@@ -31,6 +31,7 @@ namespace DovahHub::Web
         // it only when the game allows. a_device is the device's name. Any thread. Unset: the call runs as it is.
         std::function<void(Host::View::ListenerCallback, std::string a_payload, std::string a_name, std::string a_device)> remoteCall;
         std::function<std::uint64_t()> saveGeneration;  // the current save at receipt, or 0 while loading
+        Host::View::ListenerCallback rejectModuleCall = nullptr;
     };
 
     void Configure(Hooks hooks);

@@ -17,6 +17,7 @@ namespace DovahMenu::Feature
     {
         std::atomic<bool> g_decided{ false };
         std::atomic<bool> g_on{ false };
+        std::atomic<bool> g_attempted{ false };
         std::atomic<bool> g_started{ false };
         Host g_host;
     }
@@ -34,7 +35,7 @@ namespace DovahMenu::Feature
 
     void Start(const std::filesystem::path& a_ini, Host a_host)
     {
-        if (!g_on.load() || g_started.exchange(true)) {
+        if (!g_on.load() || g_attempted.exchange(true)) {
             return;
         }
         g_host = std::move(a_host);
@@ -59,8 +60,10 @@ namespace DovahMenu::Feature
         }
         Hub::Rebuild("data loaded");
         Hub::Init();
+        if (!Hub::Available()) return;
         HubLink::Connect();  // DovahHub's Settings tab: DovahMenu's settings, its self-test and the language
         Input::Init();
+        g_started = true;
     }
 
     // A load or a new game: no controller state may survive it (DMN-18).

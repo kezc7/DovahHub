@@ -78,6 +78,29 @@ int main()
     noStale();
     CHECK(worked == 2);
 
+    Registry page;
+    const auto initial = page.PageEpoch();
+    CHECK(page.AcceptPage(initial));
+    CHECK(page.Add("save", "advance", Phase::PreLoad, 1, [&]() { ++page.Epoch(); }));
+    page.Run(Phase::PreLoad);
+    const auto during = page.PageEpoch();
+    CHECK(!page.AcceptPage(initial) && !page.AcceptPage(during));
+    page.Run(Phase::Revert);
+    page.Run(Phase::PostLoad);
+    CHECK(!page.AcceptPage(initial) && !page.AcceptPage(during));
+    CHECK(page.AcceptPage(page.PageEpoch()));
+
+    std::function<void()> second;
+    {
+        const PageCall scope(page.PageEpoch());
+        ++page.Epoch();  // a revert during parsing on a browser thread
+        CHECK(page.OriginEpoch() != page.Epoch().load());
+        second = page.ForSaveOr([&]() { ++worked; }, [&]() { ++refused; });
+    }
+    CHECK(page.OriginEpoch() == page.Epoch().load());
+    second();
+    CHECK(worked == 2 && refused == 2);
+
     // The shared registry is one object.
     CHECK(&Lifecycle() == &Lifecycle());
 

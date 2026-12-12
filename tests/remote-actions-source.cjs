@@ -24,6 +24,10 @@ assert(web.includes('call["saveGeneration"] = hooks.saveGeneration();') &&
 assert(remote.includes('Value(request, "saveGeneration", RequestGeneration())') &&
   /\[id, mayAct, device, confirmed, generation, shown\]\(\) \{\s*if \(!SameSave\(generation\)/.test(remote) &&
   remote.includes('Enqueue(generation, name, device') && remote.includes('Enqueue(generation, title, device'), 'a deferred quick action retains the original generation');
+assert(drain.indexOf('now - job.queued >= kExpiry') > 0 && drain.indexOf('now - job.queued >= kExpiry') < drain.indexOf('ready.push_back'),
+  'a late drain expires a job even when the game has just become available');
+assert(/for \(auto& job : ready\)[^]*?steady_clock::now\(\) - job.queued >= kExpiry[^]*?continue;[^]*?job.run/.test(drain),
+  'a second job cannot run after the first has exhausted its deadline');
 const revertReady = lifecycle.match(/"save not ready", Phase::Revert, (\d+),/);
 const revertEpoch = lifecycle.match(/"save epoch moved on", Phase::Revert, (\d+),/);
 const newGameReady = lifecycle.match(/"save ready", Phase::NewGame, (\d+),/);
@@ -32,7 +36,7 @@ assert(Number(revertReady[1]) < Number(revertEpoch[1]) && Number(newGameEpoch[1]
   'an intake cannot observe a new generation with the previous save still ready');
 const drop = remote.slice(remote.indexOf('void DropForSaveChange'), remote.indexOf('std::string Why()'));
 assert(drop.includes('Tell(false, message);') && drop.includes('if (a_job.drop) a_job.drop(message);'), 'a cancelled job shows a result and settles any module callback');
-assert(main.includes('}, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration });'), 'a device\'s core call that changes something goes through the queue');
+assert(main.includes('}, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration, DovahHub::ModuleHost::RejectPageCall });'), 'a device\'s core call that changes something goes through the queue');
 assert(/if \(!caller\.local && !kBrowserReads\.contains\(name\) && hooks\.remoteCall\)/.test(web), 'this PC\'s browser and reads go straight through');
 // The module relay from a phone.
 const gate = host.slice(host.indexOf('if (text("origin") == "remote") {'), host.indexOf('Later(DovahHub::SaveLifecycle::Lifecycle().ForSaveOr([token, module, request, sent]() {'));

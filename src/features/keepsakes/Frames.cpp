@@ -351,9 +351,12 @@ namespace keepsakes::walls
                     }
                     auto* player = RE::PlayerCharacter::GetSingleton();
                     auto* gold = RE::TESForm::LookupByID<RE::TESBoundObject>(kGold);
-                    if (!ok || !player || !gold || util::Gold(player) < frames::kPortraitCost || g_table.PortraitOf(key)) {
-                        logger::warn("Frames: the portrait of {} was not ordered ({})", name, ok ? "no gold, or one already" : "its picture could not be read");
-                        util::Notify(ok ? "The portrait couldn't be ordered." : "DovahHub has no picture of them to paint from.");
+                    // Other portraits may have finished while the worker was reading the picture.
+                    const auto refusal = frames::CannotCommission(player ? util::Gold(player) : 0, g_table.Portraits().size(), ok,
+                        g_table.PortraitOf(key) != nullptr);
+                    if (!player || !gold || !refusal.empty()) {
+                        logger::warn("Frames: the portrait of {} was not ordered ({})", name, refusal);
+                        util::Notify(refusal.empty() ? "The portrait couldn't be ordered." : refusal);
                         hub::Refresh();
                         return;
                     }

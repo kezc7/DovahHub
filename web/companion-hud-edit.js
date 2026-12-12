@@ -64,11 +64,13 @@
       ];
       return { rows: rows, frame: { order: [1, 2, 3], count: 3 } };
     }
-    function isSample() { return !party || !(party.frame && party.frame.order && party.frame.order.length); }
+    function isSample() {
+      return !party || !(party.rows.length || (party.frame.more || []).length || (party.frame.away || []).length);
+    }
     // The state to draw, with the size the Size setting gives (native's ChooseSize: Auto is Full to 4, Compact to 8).
     function drawState(map) {
       const source = isSample() ? sampleParty() : party;
-      const frame = Object.assign({ more: [], away: [], fight: false, idle: false }, source.frame);
+      const frame = Object.assign({ order: [], more: [], away: [], fight: false, idle: false }, source.frame);
       const count = frame.order.length;  // the rows drawn, as native counts them (DHUB-233): folded members don't count
       frame.size = map.Size !== 'auto' ? map.Size : count <= 4 ? 'full' : count <= 8 ? 'compact' : 'minimal';
       return { reset: true, rows: source.rows, frame: frame };
@@ -162,9 +164,10 @@
     }
     function kicker(text) { const k = el('div', 'hearth-detail-kicker'); k.appendChild(el('span', '', text)); return k; }
 
+    let loadoutKeys = [];
     function keyChoices() {
       const open = deps.openKey();
-      return [{ value: '0', label: P('Not set') }].concat(deps.keys.filter(k => k.code !== open).map(k => ({ value: String(k.code), label: k.label })));
+      return [{ value: '0', label: P('Not set') }].concat(deps.keys.filter(k => k.code !== open && (!loadoutKeys.includes(k.code) || k.code === Number(saved.Key))).map(k => ({ value: String(k.code), label: k.label })));
     }
 
     // the toolbar
@@ -206,8 +209,12 @@
     const keyRow = row(P('Show or hide key'), P('Press to hide or show it; hold for a second to move it.'), el('span'));
     let keyListFor = -1;
     function makeKeyChoice() {
-      if (keyListFor === deps.openKey()) return;
-      keyListFor = deps.openKey();
+      const conflict = loadoutKeys.includes(Number(saved.Key));
+      const signature = [deps.openKey(), conflict ? saved.Key : 0, ...loadoutKeys].join(',');
+      if (keyListFor === signature) return;
+      keyListFor = signature;
+      setText(keyRow.querySelector('small span'), conflict ? P('{0} already uses that key.', [P('Loadouts')]) :
+        P('Press to hide or show it; hold for a second to move it.'));
       keyRow.lastChild.replaceWith(choice(P('Show or hide key'), 'key', keyChoices()));
     }
     body.append(keyRow,
@@ -406,7 +413,7 @@
         setText(value.place, placeName(look));
         setText(value.scale, P('{0}%', [look.scale]));
         setText(value.layout, look.horizontal ? P('Horizontal') : P('Vertical'));
-        setText(value.party, isSample() ? P('A sample party') : P('Your party now ({0})', [party.frame.count || party.frame.order.length]));
+        setText(value.party, isSample() ? P('A sample party') : P('Your party now ({0})', [party.frame.count || (party.frame.order || []).length]));
         const at = presetIndex(look);
         points.forEach((p, i) => p.classList.toggle('is-on', i === at));
         miniCard.style.left = (r.left / s.width * 100) + '%';
@@ -540,6 +547,7 @@
         window.removeEventListener('mouseup', onUp, true);
         window.removeEventListener('resize', draw);
         if (pop) pop();
+        card.dispose();
         layer.remove();
         document.documentElement.classList.remove('is-party-edit');
         edit = null;
@@ -649,6 +657,7 @@
         available = payload.companionHudAvailable === true && typeof window.dovahhubSetCompanionHud === 'function';
         on = payload.companionHud === true;
         damageRunning = payload.partyCardDamage === true;
+        loadoutKeys = Array.isArray(payload.loadoutKeys) ? payload.loadoutKeys : [];
         if (payload.partyCard && typeof payload.partyCard === 'object') saved = Object.assign({}, DEFAULTS, payload.partyCard);
         setUp.hidden = !available;
         if (!available) { closePage(false); return; }

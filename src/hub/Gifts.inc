@@ -507,6 +507,8 @@
         if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) || ui->IsMenuOpen(RE::Console::MENU_NAME)) return false;
         const auto held = [](int a_vk) { return (GetAsyncKeyState(a_vk) & 0x8000) != 0; };
         if (held(VK_SHIFT) || held(VK_CONTROL) || held(VK_MENU)) return false;
+        // The global INI may overlap this character's binding. Preserve the character's shortcut.
+        if (LoadoutsImpl::UsesBareKey(key)) return false;
         if (a_button.IsDown()) {
             g_partyKeyHoldOpened = false;
         } else if (a_button.IsHeld() && a_button.HeldDuration() >= 1.0f && !g_partyKeyHoldOpened) {

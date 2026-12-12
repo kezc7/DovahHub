@@ -431,7 +431,7 @@ namespace keepsakes::placement
                 g_savedPreview = *ref;
                 return true;
             },
-            [] { g_savedPreview = 0; } });
+            [] { g_savedPreview = 0; }, false });  // a transient preview is not a collection
         // DKS-46: another save loading ends a session of the last one. The menu sink's cancel is a pump job the load
         // can drop, so it is forgotten here too: neither its confirm nor its cancel is the loaded save's, and its preview
         // (never persistent) went with the last save's world.

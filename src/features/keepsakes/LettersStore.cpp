@@ -100,7 +100,7 @@ namespace keepsakes::letters::detail
                 reading::ClearTexts();  // no page of the last save survives a load or a new game
                 g_ready = false;
             } });
-        saves::Register({ kWatchRecord, kWatchVersion, WriteWatch, ReadWatch, [] { g_watch = {}; } });
+        saves::Register({ kWatchRecord, kWatchVersion, WriteWatch, ReadWatch, [] { g_watch = {}; }, false });  // daily snapshot
         saves::Register({ kOutboxRecord, mail::Outbox::kVersion, [] { return g_outbox.Write(); },
             [](const std::vector<std::uint8_t>& a_bytes, std::uint32_t a_version) { return g_outbox.Read(a_bytes, a_version); },
             [] { g_outbox.Clear(); } });

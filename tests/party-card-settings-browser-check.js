@@ -89,7 +89,7 @@ module.exports = async function () {
 
   // read back: what native sends next is what every control shows
   Object.assign(partyCard, { Layout: 'horizontal', Scale: '140', Key: '35', DamageLine: 'false', ShowYourself: 'true' });
-  settings({ partyCardDamage: false });
+  settings({ partyCardDamage: false, loadoutKeys: [35, 36, 37] });
   setUp.click();
   await frames(2);
   check(control('Layout').textContent === 'Horizontal' && control('Scale').value === '140' && control('Show or hide key').textContent === 'H' &&
@@ -100,6 +100,8 @@ module.exports = async function () {
   await frames(2);
   const keys = Array.from(document.querySelectorAll('.wf-select-menu [role=option], .wf-select-menu button')).map(o => o.textContent.trim());
   check(keys.includes('Not set') && keys.includes('H') && !keys.includes('N'), 'the key list offers no key and leaves out DovahHub’s own');
+  check(!keys.includes('J') && !keys.includes('K') && control('Show or hide key').closest('.hearth-setting-row').textContent.includes('Loadouts already uses that key.'),
+    'loadout and cycle bindings are unavailable and an existing clash is explained');
   window.dovahhubCloseDropdown();
   await frames(2);
 
@@ -159,6 +161,29 @@ module.exports = async function () {
   check(panelRow('Place') === 'Top left' && panelRow('Scale') === '100%', 'Start puts it back to its default');
   await press('a');
   check(!layer() && sent.length === 1 && JSON.stringify(sent[0]) === '{"Anchor":"topLeft"}', 'A saves it, only what changed');
+
+  const add = window.addEventListener, remove = window.removeEventListener;
+  const resizes = new Set();
+  try {
+    window.addEventListener = function (type, fn, ...args) {
+      if (type === 'resize') resizes.add(fn);
+      return add.call(this, type, fn, ...args);
+    };
+    window.removeEventListener = function (type, fn, ...args) {
+      if (type === 'resize') resizes.delete(fn);
+      return remove.call(this, type, fn, ...args);
+    };
+    for (let i = 0; i < 20; i++) {
+      moveButton.click();
+      if (!layer() || !resizes.size) throw Error('editor did not start');
+      key(i % 2 ? 'Enter' : 'Escape');
+      if (layer() || resizes.size) throw Error('a resize listener survived visit ' + i);
+    }
+    check(true, 'twenty visits release the editor and renderer resize listeners');
+  } finally {
+    window.addEventListener = add;
+    window.removeEventListener = remove;
+  }
 
   // opened by the card's key: Move and size at once, and DovahHub closes after it
   document.querySelector('.hearth-route-tab[data-route="inventory"]').click();

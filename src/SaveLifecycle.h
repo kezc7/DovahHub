@@ -26,6 +26,22 @@
 
 namespace DovahHub::SaveLifecycle
 {
+    // The host callback ABI carries only text. Keep the original epoch on the dispatching
+    // thread while it parses that text and queues a second job, even if SKSE reverts concurrently.
+    class PageCall
+    {
+    public:
+        explicit PageCall(std::uint64_t a_epoch) : previous_(std::exchange(origin_, a_epoch)) {}
+        PageCall(const PageCall&) = delete;
+        PageCall& operator=(const PageCall&) = delete;
+        ~PageCall() { origin_ = previous_; }
+        static std::uint64_t Origin() { return origin_; }
+
+    private:
+        static inline thread_local std::uint64_t origin_ = 0;
+        std::uint64_t previous_;
+    };
+
     enum class Phase : std::uint8_t { PreLoad, Revert, PostLoad, NewGame };
 
     inline const char* PhaseName(Phase a_phase)
@@ -63,8 +79,9 @@ namespace DovahHub::SaveLifecycle
         }
 
         // Runs the phase's steps by order. Returns how many threw (each logged through Boundary).
-        int Run(Phase a_phase) const
+        int Run(Phase a_phase)
         {
+            if (a_phase == Phase::PreLoad || a_phase == Phase::NewGame) changing_ = true;
             // Copied under the lock and run outside it, so a step may queue work or read the registry.
             std::vector<Step> steps;
             {
@@ -79,6 +96,7 @@ namespace DovahHub::SaveLifecycle
                 if (!step.run) continue;
                 if (!Boundary::Run(step.what.c_str(), step.run)) ++failed;
             }
+            if (a_phase == Phase::PostLoad || a_phase == Phase::NewGame) changing_ = false;
             return failed;
         }
 
@@ -119,6 +137,22 @@ namespace DovahHub::SaveLifecycle
         // The save epoch: bumped by a step in PreLoad, Revert and NewGame (as the character generation always was).
         std::atomic<std::uint64_t>& Epoch() { return epoch_; }
 
+        // Capture before the first host handoff. Zero stays invalid even after loading finishes.
+        // Main-menu settings can run outside a transition without a loaded character.
+        std::uint64_t PageEpoch() const
+        {
+            const auto epoch = epoch_.load();
+            return changing_.load() ? 0 : epoch;
+        }
+
+        std::uint64_t OriginEpoch() const
+        {
+            const auto origin = PageCall::Origin();
+            return origin ? origin : epoch_.load();
+        }
+
+        bool AcceptPage(std::uint64_t a_epoch) const { return a_epoch && a_epoch == PageEpoch(); }
+
         // Wraps work queued for the save that's current now: when it runs after another save has begun, it does nothing.
         std::function<void()> ForSave(std::function<void()> a_work)
         {
@@ -132,7 +166,7 @@ namespace DovahHub::SaveLifecycle
         // PreLoad, Revert and NewGame steps bump, so a load in between always counts as a change.
         std::function<void()> ForSaveOr(std::function<void()> a_work, std::function<void()> a_stale)
         {
-            return [this, epoch = epoch_.load(), work = std::move(a_work), stale = std::move(a_stale)]() {
+            return [this, epoch = OriginEpoch(), work = std::move(a_work), stale = std::move(a_stale)]() {
                 if (epoch_.load() == epoch) {
                     if (work) work();
                 } else if (stale) {
@@ -144,6 +178,7 @@ namespace DovahHub::SaveLifecycle
     private:
         mutable std::mutex mutex_;
         std::vector<Step> steps_;
+        std::atomic<bool> changing_{ false };
         std::atomic<std::uint64_t> epoch_{ 1 };
     };
 

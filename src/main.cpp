@@ -471,7 +471,7 @@ namespace
                 }
                 DovahHub::Web::BrowsersOnly(false);
             });
-        }, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration });
+        }, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration, DovahHub::ModuleHost::RejectPageCall });
         NowImpl::g_quickActions = RemoteImpl::QuickActions;
         // HUD lines and the browser pairing page, in DovahHub's language, from the page's catalogue.
         DovahHub::NativeText::Configure({ GetWritableWebDirectory, []() { return std::string(DovahHub::Core::LanguageCode()); } });

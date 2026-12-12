@@ -31,6 +31,7 @@ namespace keepsakes::feature
     {
         std::atomic<bool> g_decided{ false };
         std::atomic<bool> g_on{ false };
+        std::atomic<bool> g_attempted{ false };
         std::atomic<bool> g_started{ false };
 
         bool IsFeatureOn(const char* a_feature)
@@ -63,13 +64,16 @@ namespace keepsakes::feature
     bool Decided() noexcept { return g_decided.load(); }
     bool On() noexcept { return g_on.load(); }
 
-    void Register(const std::filesystem::path& a_ini)
+    void LoadSettings(const std::filesystem::path& a_ini)
     {
-        // the order DovahHub Keepsakes' SKSEPlugin_Load had: the records are written in it
         if (On()) {
             hub::SetIniPath(a_ini);
             hub::LoadSettings();
         }
+    }
+
+    void Register()
+    {
         saves::Install();
         bounties::Register();
         posters::Register();
@@ -82,7 +86,7 @@ namespace keepsakes::feature
 
     void Start()
     {
-        if (!On() || g_started.exchange(true)) return;
+        if (!On() || g_attempted.exchange(true)) return;
         // kPostLoad's pump: DovahHub's own (GameThread.cpp)
         gamethread::Install();
         textures::Init();
@@ -99,6 +103,7 @@ namespace keepsakes::feature
         if (records::Check()) records::ApplyNames(hub::Current().Effective());
         hub::Install();
         selftest::Install();  // after the module is registered: DovahHub's runner takes our module id
+        g_started = true;
     }
 
     bool Started() noexcept { return g_started.load(); }
@@ -114,9 +119,10 @@ namespace keepsakes::feature
 
     void OnPostLoadGame(bool a_loaded)
     {
-        if (Started()) logger::info("Keepsakes: game ready (save loaded)");
         saves::AfterLoad(a_loaded);
-        if (Started()) gamethread::AtLoad();
+        if (!a_loaded || !Started()) return;
+        logger::info("Keepsakes: game ready (save loaded)");
+        gamethread::AtLoad();
     }
 
     void OnNewGame()

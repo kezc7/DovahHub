@@ -39,16 +39,20 @@ assert(!/dllexport\)[^;{]*\)\s*\{/.test(read('src/features/keepsakes/Hub.cpp')),
 
 // Registered at kPostLoad (its settings only while on), started at kDataLoaded only while on.
 assert.match(host, /keepsakes::feature::Decide\(g_running\.keepsakes\);/, 'decided with the other features');
-assert.match(feature, /void Register\(const std::filesystem::path& a_ini\)\n\s+\{\n(\s+\/\/[^\n]*\n)*\s+if \(On\(\)\) \{\n\s+hub::SetIniPath\(a_ini\);\n\s+hub::LoadSettings\(\);/,
+assert.match(feature, /void LoadSettings\(const std::filesystem::path& a_ini\)\n\s+\{\n(\s+\/\/[^\n]*\n)*\s+if \(On\(\)\) \{\n\s+hub::SetIniPath\(a_ini\);\n\s+hub::LoadSettings\(\);/,
   'its settings are read only while on');
 assert.match(host, /if \(!Running\(\)\.keepsakes\) \{[\s\S]{0,200}return;\n\s+\}\n\s+keepsakes::feature::Start\(\);/, 'started only while on');
 
 // The co-save: Keepsakes' records in WYFR, saved while it runs or when this load brought some; DKSK read before the load
-// and taken only when WYFR had none, and never while the old DLL is loaded (its own chunk is its to read).
+// and checked against WYFR when both exist, and never while the old DLL is loaded (its own chunk is its to read).
 assert(host.includes("kOldKeepsakesId = 'DKSK'"), 'DovahHub Keepsakes\' chunk id');
 assert.match(host, /if \(!Running\(\)\.oldKeepsakesDll\) \{\n\s+const auto keepsakesChunk = CosaveFile::ReadFile\(path, kOldKeepsakesId\);/, 'DKSK is read only without the old DLL');
-assert.match(host, /if \(sawKeepsakes\) \{[\s\S]{0,200}left unread[\s\S]{0,40}\} else \{\n\s+for \(const auto& chunk : pending\.keepsakes\)/,
-  'DKSK is taken only when the save had none of Keepsakes\' records under DovahHub');
+assert(host.includes('keepsakes::saves::ReadMixed(standalone, pending.hubKeepsakes)'));
+assert(host.includes('g_pending.hubKeepsakes.records.push_back'));
+assert(host.indexOf('keepsakes::feature::Register();') > 0 &&
+  host.indexOf('keepsakes::feature::Register();') < host.indexOf('Features::PrepareIni('));
+assert(host.includes('a_length > keepsakes::saves::kLargestRecord') &&
+  host.indexOf('a_length > keepsakes::saves::kLargestRecord') < host.indexOf('bytes(a_length)'));
 assert.match(saves, /if \(!feature::On\(\) && !g_readAny\) return;|feature::On\(\) \|\| g_readAny/, 'saved while on, or when this load read its records');
 assert(!/SKSE::GetSerializationInterface|SetUniqueID/.test(saves), 'no co-save of its own');
 

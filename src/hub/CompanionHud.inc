@@ -57,7 +57,6 @@
         inline constexpr std::uint32_t kRosterBeats = 7;  // the walk of loaded actors: about every 2 s
         inline constexpr std::uint32_t kCalmBeats = 3;    // calm: every third beat (900 ms)
         inline constexpr double kIdleSeconds = 10.0;
-        inline constexpr int kIdleHealth = 90;
 
         // What the page drew last (dovahhubHudDrawn): its size after Auto and the hard limit, and the screen it's on.
         Model::Size drawnSize = Model::Size::Full;
@@ -162,6 +161,7 @@
         {
             rosterDue = true;
             DovahHub::GameThread::Defer([]() {
+                calmSince.reset();
                 joinOrder.Clear();
                 visibility.Reset();
                 fights.clear();
@@ -421,6 +421,7 @@
         {
             State state;
             const auto saves = faceSaves.load();
+            bool calm = true;
             std::vector<Model::Row> members;
             std::unordered_map<std::uint32_t, RE::Actor*> actors;
             for (const auto id : roster.members) {
@@ -437,6 +438,7 @@
                 row.faceVersion = saves;
                 if (row.state == Model::State::Active || row.state == Model::State::Down) AddDamage(row, a_now);
                 state.anyCombat = state.anyCombat || row.inCombat;
+                if (Model::PreventsIdle(row)) calm = false;
                 state.anyHurt = state.anyHurt || Model::InDanger(row);
                 actors[row.id] = actor;
                 members.push_back(std::move(row));
@@ -453,6 +455,7 @@
                 auto self = RowFor(a_player, a_player, Model::Kind::Player, 0);
                 self.face = FaceFor(a_player);
                 self.faceVersion = saves;
+                if (Model::PreventsIdle(self)) calm = false;
                 state.anyHurt = state.anyHurt || Model::InDanger(self);
                 state.shown.push_back(self.id);
                 state.rows.push_back(std::move(self));
@@ -480,11 +483,7 @@
             state.size = Model::ChooseSize(look.size, state.shown.size());
 
             // Fade when idle: out of a fight, with the whole party above 90%, for 10 seconds.
-            bool calm = !state.anyCombat;
-            for (const auto& row : state.rows) {
-                if (row.kind != Model::Kind::Summon && row.kind != Model::Kind::Mount && row.state == Model::State::Active && row.health < kIdleHealth) calm = false;
-            }
-            if (!calm) calmSince.reset();
+            if (state.anyCombat || !calm) calmSince.reset();
             else if (!calmSince) calmSince = a_now;
             state.idle = look.fadeIdle && calmSince && a_now - *calmSince >= kIdleSeconds;
             return state;

@@ -363,18 +363,21 @@ namespace DovahHub::PlayerOutfits
                 const auto& slots=request.at("slots");
                 if(!request.at("enabled").is_boolean() || !slots.is_array() || slots.size()!=4) throw std::runtime_error("invalid auto");
                 Auto next;
+                bool missing=false;
                 {
                     const std::lock_guard lock{mutex};next=state.automatic;next.enabled=request.at("enabled");
                     for(std::size_t i=0;i<4;++i) {
                         if(!slots[i].is_number_unsigned() || slots[i].get<std::uint64_t>()>UINT32_MAX) throw std::runtime_error("invalid slot");
                         const auto wanted=slots[i].get<std::uint32_t>();
-                        if(wanted && std::none_of(state.presets.begin(),state.presets.end(),[&](const auto& p){return p.id==wanted;})){notify(false,"That player outfit no longer exists.");return;}
+                        if(wanted && std::none_of(state.presets.begin(),state.presets.end(),[&](const auto& p){return p.id==wanted;})){missing=true;break;}
                         next.slots[i]=wanted;
                     }
-                    state.automatic=std::move(next);
-                    logger::info("DovahHub: player automatic outfits configured: enabled {}, Everyday {}, Town {}, Home {}, Bed {}",
-                        state.automatic.enabled,state.automatic.slots[0],state.automatic.slots[1],state.automatic.slots[2],state.automatic.slots[3]);
+                    if(!missing) state.automatic=next;
                 }
+                // The page refreshes its snapshot in notify, and takes the preset mutex there.
+                if(missing){notify(false,"That player outfit no longer exists.");return;}
+                logger::info("DovahHub: player automatic outfits configured: enabled {}, Everyday {}, Town {}, Home {}, Bed {}",
+                    next.enabled,next.slots[0],next.slots[1],next.slots[2],next.slots[3]);
                 InvalidateAutomaticSettings();
                 notify(true,request.at("enabled").get<bool>() ? "Automatic outfits are on: they change when you close DovahHub and as you move about." : "Automatic outfits are off.");
                 return;

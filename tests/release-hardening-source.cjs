@@ -35,9 +35,9 @@ assert(menuDumps > 0 && /a_out \+= "\\\\ufffd";/.test(menuJson) && !/throw\b/.te
   'the list\'s JSON writer puts U+FFFD for a byte that isn\'t UTF-8 and never throws');
 
 const magelight = read('src/host/MagelightView.cpp');
-assert(/void RunOnGameThread\(void\* a_user\)\s*\{[^}]*try \{\s*call->callback\(call->argument\.c_str\(\)\);\s*\} catch \(const std::exception& e\)/.test(magelight), 'Magelight: a page call is caught');
+assert(/void RunOnGameThread\(void\* a_user\)\s*\{[^}]*try \{\s*if \([^\n]*AcceptPage\(call->epoch\)\) \{\s*const [^\n]*PageCall scope\(call->epoch\);\s*call->callback\(call->argument\.c_str\(\)\);[^]*?RejectPageCall\([^;]*;\s*\}\s*\} catch \(const std::exception& e\)/.test(magelight), 'Magelight: a page call is caught');
 const prisma = read('src/host/HostView.cpp');
-assert(/void SafeListener\(const char\* a_argument\)\s*\{\s*try \{\s*g_slotCallbacks\[I\]\(a_argument\);\s*\} catch \(const std::exception& e\)/.test(prisma), 'PrismaUI: each listener is called through a catching thunk');
+assert(/void SafeListener\(const char\* a_argument\)\s*\{\s*try \{\s*if \([^\n]*PageEpoch\(\)\) \{\s*const [^\n]*PageCall scope\(epoch\);\s*g_slotCallbacks\[I\]\(a_argument\);[^]*?RejectPageCall\([^;]*;\s*\}\s*\} catch \(const std::exception& e\)/.test(prisma), 'PrismaUI: each listener is called through a catching thunk');
 assert(/callback = kSafeListeners\[g_slotsUsed\+\+\];[\s\S]*?_prisma->RegisterJSListener\(a_view, a_name, callback\);/.test(prisma), 'PrismaUI: the thunk is what is registered');
 const main = read('src/main.cpp');
 const listeners = (main.match(/\{ "dovahhub[A-Za-z]+", /g) || []).length;

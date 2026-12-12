@@ -6,6 +6,7 @@
 #include "host/magelight/MagelightUI_API.h"
 #include "Boundary.h"
 #include "ModuleHost.h"
+#include "SaveLifecycle.h"
 #include "api/DovahGameThread.h"
 #include "ScriptChunks.h"
 
@@ -90,6 +91,7 @@ namespace Host::View
         struct Call
         {
             ListenerCallback callback;
+            std::uint64_t epoch;
             std::string argument;
         };
 
@@ -98,7 +100,12 @@ namespace Host::View
         {
             std::unique_ptr<Call> call(static_cast<Call*>(a_user));
             try {
-                call->callback(call->argument.c_str());
+                if (DovahHub::SaveLifecycle::Lifecycle().AcceptPage(call->epoch)) {
+                    const DovahHub::SaveLifecycle::PageCall scope(call->epoch);
+                    call->callback(call->argument.c_str());
+                } else if (call->callback == DovahHub::ModuleHost::OnModuleCall) {
+                    DovahHub::ModuleHost::RejectPageCall(call->argument.c_str());
+                }
             } catch (const std::exception& e) {
                 logger::error("DovahHub: a page call failed and was dropped: {}", e.what());
             } catch (...) {
@@ -109,7 +116,7 @@ namespace Host::View
         void Trampoline(ML::ViewId, const char* a_argument, void* a_user)
         {
             auto* listener = static_cast<Listener*>(a_user);
-            auto* call = new Call{ listener->callback, a_argument ? a_argument : "" };
+            auto* call = new Call{ listener->callback, DovahHub::SaveLifecycle::Lifecycle().PageEpoch(), a_argument ? a_argument : "" };
             if (DovahGameThread::Pumping()) {
                 if (!DovahGameThread::detail::Send({ &RunOnGameThread, call, "a Magelight page call" })) delete call;
                 return;

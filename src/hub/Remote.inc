@@ -23,7 +23,7 @@
         constexpr std::size_t kMaxJobs = 32;
         std::uint64_t RequestGeneration()
         {
-            const auto generation = g_characterGeneration.load();
+            const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();
             return g_saveReady.load() ? generation : 0;
         }
 
@@ -80,11 +80,11 @@
                     auto& job = jobs.front();
                     if (!SameSave(job.generation)) {
                         stale.push_back(std::move(job));
+                    } else if (now - job.queued >= kExpiry) {
+                        if (!why.empty()) job.lastWhy = why;
+                        expired.push_back(std::move(job));
                     } else if (why.empty()) {
                         ready.push_back(std::move(job));
-                    } else if (now - job.queued >= kExpiry) {
-                        job.lastWhy = why;
-                        expired.push_back(std::move(job));
                     } else {
                         break;  // in order: the rest wait behind it
                     }
@@ -97,12 +97,17 @@
                     DropForSaveChange(job);
                     continue;
                 }
+                if (std::chrono::steady_clock::now() - job.queued >= kExpiry) {
+                    expired.push_back(std::move(job));
+                    continue;
+                }
                 logger::info("DovahHub: remote action {} from {}", job.title, job.device);
                 DovahHub::Boundary::Run("a phone action", job.run);
             }
             for (auto& job : expired) {
                 logger::info("DovahHub: remote action {} from {} dropped: {}", job.title, job.device, job.lastWhy);
-                const auto message = DovahHub::Ui("{0} didn't run: {1} for 5 seconds.", job.title, job.lastWhy);
+                const auto message = job.lastWhy.empty() ? DovahHub::Ui("The game is busy — try again in a moment.") :
+                                     DovahHub::Ui("{0} didn't run: {1} for 5 seconds.", job.title, job.lastWhy);
                 Tell(false, message);
                 if (job.drop) job.drop(message);
             }

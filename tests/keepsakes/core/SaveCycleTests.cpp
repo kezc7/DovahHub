@@ -1,4 +1,5 @@
 #include "Harness.h"
+#include "Saves.h"
 
 #include <vector>
 
@@ -133,4 +134,33 @@ TEST("save cycle: records put back run the ready listeners again, only in a read
     c.Forget();  // another save is loading
     c.Again();
     CHECK(f.readyRuns == 2 && !f.ready);
+}
+
+TEST("mixed save: prefer complete standalone progress or leave a clean slate for the Hub backup")
+{
+    using namespace keepsakes::saves;
+    std::uint8_t first = 0, second = 0;
+    const auto make = [](std::uint32_t type, std::uint8_t& value) {
+        return Section{ type, 1, [&] { return std::vector<std::uint8_t>{ value }; },
+            [&](const auto& bytes, auto) { if (bytes.size() != 1) return false; value = bytes.front(); return true; },
+            [&] { value = 0; } };
+    };
+    std::vector<Section> tables{ make(1, first), make(2, second) };
+    tables.front().countsAsHistory = false;
+    Snapshot old{ { { 1, 1, { 7 } } } };
+    CHECK(!TryStandalone(tables, old));
+    CHECK(!first && !second);
+    old.records.push_back({ 2, 1, {} });
+    CHECK(!TryStandalone(tables, old));
+    CHECK(!first && !second);
+    old.records[0].bytes = { 0 };
+    old.records[1].bytes = { 0 };
+    CHECK(!TryStandalone(tables, old));
+    old.records[0].bytes = { 9 };  // background polling alone must leave the backup intact
+    CHECK(!TryStandalone(tables, old));
+    CHECK(!first && !second);
+    old.records[0].bytes = { 0 };
+    old.records[1].bytes = { 8 };
+    CHECK(TryStandalone(tables, old));
+    CHECK(!first && second == 8);
 }

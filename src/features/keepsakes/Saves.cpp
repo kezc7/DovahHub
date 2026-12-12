@@ -11,7 +11,6 @@ namespace keepsakes::saves
     namespace
     {
         constexpr std::uint32_t kPlacedRecord = 'PLCD';
-        constexpr std::uint32_t kLargestRecord = 256u << 20;  // 256 MiB
 
         std::vector<Section>&               Sections() { static std::vector<Section> s; return s; }
         savecycle::Cycle&                   Cycle() { static savecycle::Cycle c; return c; }
@@ -49,12 +48,12 @@ namespace keepsakes::saves
 
     void OnLoaded(std::function<void()> a_listener)
     {
-        if (feature::On()) Cycle().OnReady(std::move(a_listener));
+        if (feature::On()) Cycle().OnReady([listener = std::move(a_listener)] { if (feature::Started()) listener(); });
     }
 
     void OnForget(std::function<void()> a_forget)
     {
-        if (feature::On()) Cycle().OnForget(std::move(a_forget));
+        if (feature::On()) Cycle().OnForget([forget = std::move(a_forget)] { if (feature::Started()) forget(); });
     }
 
     bool Owns(std::uint32_t a_type) { return std::ranges::find(Sections(), a_type, &Section::type) != Sections().end(); }
@@ -89,6 +88,16 @@ namespace keepsakes::saves
             return false;
         }
         return true;
+    }
+
+    bool ReadMixed(const Snapshot& a_old, const Snapshot& a_hub)
+    {
+        if (TryStandalone(Sections(), a_old)) {
+            g_readAny = true;
+            return true;
+        }
+        for (const auto& record : a_hub.records) ReadRecord(record.type, record.version, record.bytes);
+        return false;
     }
 
     void FinishLoad(const SKSE::SerializationInterface* a_intfc)

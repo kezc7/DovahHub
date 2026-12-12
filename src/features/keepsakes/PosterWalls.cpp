@@ -730,7 +730,7 @@ namespace keepsakes::posterwalls
             [] {
                 g_states.Clear();
                 g_ready = false;
-            } });
+            }, false });  // includes empty spots visited by the poll
         saves::Register({ kKeepsakes, spots::Keepsakes::kVersion, [] { return g_keepsakes.Write(); },
             [](const std::vector<std::uint8_t>& a_bytes, std::uint32_t a_version) { return g_keepsakes.Read(a_bytes, a_version); },
             [] { g_keepsakes.Clear(); } });

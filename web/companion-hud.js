@@ -247,14 +247,16 @@
       parts.fight.hidden = !(frame.fight && look.combatState);
       if (!parts.fight.hidden) setText(parts.fightText, P('In combat'));
 
-      // the members drawn; the hard limit folds the last ones that aren't in danger (never the player's row)
+      // Fold healthy members first, then keep any excess danger rows as flashing pips. Never fold the player.
       let order = (frame.order || []).filter(id => rows.has(id));
       const folded = [];
       for (let n = 0; n < trim && order.length > 1; n++) {
         let at = -1;
         for (let i = order.length - 1; i >= 0; i--) {
           const row = rows.get(order[i]);
-          if (row.kind !== 'player' && !(row.state === 'down' || row.low)) { at = i; break; }
+          if (row.kind === 'player') continue;
+          if (at < 0) at = i;
+          if (row.state !== 'down' && !row.low) { at = i; break; }
         }
         if (at < 0) break;
         folded.unshift(rows.get(order[at]));
@@ -285,7 +287,7 @@
       subs.forEach(function (s, id) { if (!lines.has(id)) { s.element.remove(); if (!rows.has(id)) subs.delete(id); } });
       parts.alone.hidden = !parts.alone.children.length;
 
-      const more = folded.map(r => ({ id: r.id, name: r.name, health: r.health, danger: false })).concat(frame.more || []);
+      const more = folded.map(r => ({ id: r.id, name: r.name, health: r.health, danger: r.state === 'down' || !!r.low })).concat(frame.more || []);
       parts.more.hidden = !more.length;
       if (more.length) {
         setText(parts.moreLabel, P('+{0} more', [more.length]));
@@ -312,6 +314,7 @@
     }
 
     // Draws, then keeps within the hard limit and puts the card at its place.
+    let fit = 1;
     function layout() {
       card.style.setProperty('--pc-scale', String((look.scale || 100) / 100));
       const fill = Math.max(0.3, Math.min(1, (look.opacity || 90) / 100));
@@ -331,8 +334,11 @@
         trim += 1;
         draw(size, trim);
       }
-      const at = place(look, card.offsetWidth, card.offsetHeight, s.width, s.height);
-      card.style.transform = 'translate(' + Math.round(at.left) + 'px,' + Math.round(at.top) + 'px)';
+      // A single protected row, its summons or a long translation may still exceed the limit.
+      fit = Math.min(1, s.width * 0.6 / Math.max(1, card.offsetWidth), s.height * 0.45 / Math.max(1, card.offsetHeight));
+      const at = place(look, card.offsetWidth * fit, card.offsetHeight * fit, s.width, s.height);
+      card.style.transformOrigin = '0 0';
+      card.style.transform = 'translate(' + Math.round(at.left) + 'px,' + Math.round(at.top) + 'px) scale(' + fit + ')';
       // Told only while it shows, and again after each time it was hidden: native may not be listening when the page
       // first loads, and a hidden card wants no faces.
       if (card.hidden) { drawn = ''; return; }
@@ -344,6 +350,9 @@
     }
 
     function hasAnything() {
+      for (const row of rows.values()) {
+        if ((row.kind === 'summon' || row.kind === 'mount') && !rows.has(row.owner)) return true;
+      }
       return (frame.order || []).some(id => rows.has(id)) || (frame.more || []).length > 0 || (frame.away || []).length > 0;
     }
 
@@ -382,11 +391,15 @@
           if (dataUrl) m.image.src = dataUrl;
         });
       },
+      dispose: function () {
+        window.removeEventListener('resize', layout);
+        members.forEach(m => clearTimeout(m.healTimer));
+      },
       relayout: layout,
       rect: function () { return card.getBoundingClientRect(); },
-      size: function () { return { width: card.offsetWidth, height: card.offsetHeight }; }
+      size: function () { return { width: card.offsetWidth * fit, height: card.offsetHeight * fit }; }
     };
-    window.addEventListener('resize', function () { if (options.place) layout(); });
+    if (options.place) window.addEventListener('resize', layout);
     return api;
   }
 

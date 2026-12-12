@@ -54,6 +54,11 @@ namespace DovahHub::Loadouts
         std::string name;  // as the page showed it: "Shift + 1"
     };
 
+    inline bool BareKey(const Key& a_key)
+    {
+        return a_key.code && !a_key.shift && !a_key.ctrl && !a_key.alt;
+    }
+
     struct Loadout
     {
         std::uint32_t id = 0;

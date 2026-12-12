@@ -145,7 +145,8 @@ namespace DovahHub::PlayerOutfits
                 for(std::size_t i=0;i<4;++i) {
                     const auto& n=a.at("slots")[i];
                     if(!n.is_number_unsigned() || n.get<std::uint64_t>()>UINT32_MAX) return false;
-                    loaded.automatic.slots[i]=n.get<std::uint32_t>();
+                    const auto id=n.get<std::uint32_t>();
+                    loaded.automatic.slots[i]=ids.contains(id) ? id : 0;
                 }
                 for(const auto& item:a.at("remembered")) {Piece x;if(!piece(item,x)) return false;loaded.automatic.remembered.push_back(std::move(x));}
             }

@@ -206,6 +206,8 @@ test('a reply that couldn\'t be done is said in words; one that was done says no
   assert.equal(replyWords('trophyTakeDown', {}), '');
   assert.equal(replyWords('trophyTakeDown', { ok: true }), '');
   assert.equal(replyWords('trophyMount', { queued: true }), '');
+  assert.equal(replyWords('portraitOrder', { queued: true }), 'Waiting');
+  assert.equal(replyWords('portraitOrder', { error: 'Full' }), 'Full');
   assert.equal(replyWords('trophyTakeDown', { error: 'Try again in a moment.' }), 'Try again in a moment.');
   assert.equal(replyWords('trophyMount', { message: 'home' }), 'Trophies are hung in a home you own. Go home first.');
   assert.equal(replyWords('trophyMount', { message: 'busy' }), 'Something else is being placed. Finish that first.');

@@ -1,4 +1,5 @@
 #include "Settings.h"
+#include "features/heraldry/core/PathText.h"
 
 #include "features/menu/core/Ini.h"
 #include "features/menu/core/Keys.h"
@@ -136,10 +137,10 @@ namespace DovahMenu::Settings
             std::error_code error;
             std::filesystem::create_directories(path.parent_path(), error);
             if (!DovahMenu::Core::AtomicWrite(path, DovahMenu::Core::Ini::SetValue(text, a_section, a_key, a_value))) {
-                logger::error("DovahMenu: could not write {}", path.string());
+                logger::error("DovahMenu: could not write {}", ::dovah::PathText(path));
                 return false;
             }
-            logger::info("DovahMenu: saved {}={} in {}", a_key, a_value, path.string());
+            logger::info("DovahMenu: saved {}={} in {}", a_key, a_value, ::dovah::PathText(path));
             return true;
         }
     }
@@ -171,10 +172,10 @@ namespace DovahMenu::Settings
             std::error_code error;
             std::filesystem::create_directories(path.parent_path(), error);
             if (DovahMenu::Core::AtomicWrite(path, kDefaultIni)) {
-                logger::info("DovahMenu: created {} with the defaults", path.string());
+                logger::info("DovahMenu: created {} with the defaults", ::dovah::PathText(path));
                 text = kDefaultIni;
             } else {
-                logger::warn("DovahMenu: could not create {}; using the defaults", path.string());
+                logger::warn("DovahMenu: could not create {}; using the defaults", ::dovah::PathText(path));
             }
         }
         const auto ini = DovahMenu::Core::Ini::Parse(text);

@@ -599,7 +599,10 @@
         auto text = ExtractJsonStringField(a_payload, "text");
         if (text.size() > 200) text.resize(200);
         const bool valid = std::isfinite(ref) && ref >= 1 && ref <= 4294967295.0 && ref == std::floor(ref);
-        DovahHub::GameThread::Defer([stop, valid, refId = valid ? static_cast<RE::FormID>(ref) : 0, text]() {
+        const auto generation = DovahHub::SaveLifecycle::Lifecycle().OriginEpoch();
+        if (!g_saveReady.load()) return;
+        DovahHub::GameThread::Defer([generation, stop, valid, refId = valid ? static_cast<RE::FormID>(ref) : 0, text]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) return;
             if (stop) {
                 StopTracking();
                 SendPeopleReply("dovahhubTrackState", TrackStateJson("stopped"));

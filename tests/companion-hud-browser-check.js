@@ -117,6 +117,27 @@ module.exports = async function () {
     r = card.getBoundingClientRect();
     check(card.classList.contains('pc--h') && r.width <= 800 * 0.6 + 1, 'horizontal tiles keep to the limit too');
 
+    for (const horizontal of [false, true]) {
+      win.dovahhubHudSettings({ ...look, scale: 160, horizontal, mostRows: 12 });
+      for (const down of [false, true]) {
+        const hurt = many.map(m => ({ ...m, health: down ? 0 : 5, low: !down, state: down ? 'down' : 'active' }));
+        if (down) hurt.unshift({ ...hurt[0], id: 42, kind: 'player', name: 'Player' });
+        win.dovahhubHudPatch({ reset: true, rows: hurt, frame: { order: hurt.map(m => m.id), count: 12, size: 'full' } });
+        r = card.getBoundingClientRect();
+        check(r.height <= 271 && r.width <= 481 && r.left >= 0 && r.top >= 0 && r.right <= 800 && r.bottom <= 600,
+          'twelve hurt companions fit at 160%, horizontal=' + horizontal + ', down=' + down + ' (' + r.width + ' x ' + r.height + ')');
+        if (horizontal) check(rows().length >= 2, 'long folded names leave space for multiple tiles');
+        check(rows().length + card.querySelectorAll('.pc-pip.is-danger').length === hurt.length, 'every hidden danger row has a warning pip');
+        if (down) check(rows()[0].querySelector('.pc-name').textContent === 'Player', 'the player stays visible');
+      }
+    }
+    for (const kind of ['summon', 'mount']) {
+      win.dovahhubHudPatch({ reset: true, rows: [{ id: 8, owner: 42, name: kind, kind, health: 50 }], frame: { order: [], size: 'minimal' } });
+      check(!card.hidden && card.querySelector('.pc-subs-alone .pc-sub').offsetHeight > 0, kind + ' alone is visible without a player row');
+      win.dovahhubHudPatch({ removed: [8] });
+      check(card.hidden, 'removing the last ' + kind + ' hides the card');
+    }
+
     // DHUB-201's whole-list call
     win.dovahhubHudSettings(look);
     win.dovahhubHudUpdate([{ id: 1, name: 'Lydia', portrait: '', health: 50, magicka: 10, stamina: 20 }]);

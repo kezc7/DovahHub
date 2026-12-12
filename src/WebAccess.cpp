@@ -1,4 +1,5 @@
 #include "WebAccess.h"
+#include "SaveLifecycle.h"
 #include "UiText.h"
 #include "NativeText.h"
 #include "third_party/nlohmann/json.hpp"
@@ -230,14 +231,21 @@ namespace DovahHub::Web
 
         std::mutex callsMutex;
         std::condition_variable callsWake;
-        std::deque<std::pair<Host::View::ListenerCallback, std::string>> calls;
+        struct BrowserCall
+        {
+            Host::View::ListenerCallback callback;
+            Host::View::ListenerCallback stale;
+            std::uint64_t epoch;
+            std::string payload;
+        };
+        std::deque<BrowserCall> calls;
         std::once_flag dispatcherStarted;
         constexpr std::size_t kMaxQueuedCalls = 256;
 
         void Dispatch()
         {
             for (;;) {
-                std::pair<Host::View::ListenerCallback, std::string> call;
+                BrowserCall call{};
                 {
                     std::unique_lock lock{ callsMutex };
                     callsWake.wait(lock, [] { return !calls.empty(); });
@@ -245,7 +253,11 @@ namespace DovahHub::Web
                     calls.pop_front();
                 }
                 try {
-                    call.first(call.second.c_str());
+                    const auto deliver = SaveLifecycle::Lifecycle().AcceptPage(call.epoch) ? call.callback : call.stale;
+                    if (deliver) {
+                        const SaveLifecycle::PageCall scope(call.epoch);
+                        deliver(call.payload.c_str());
+                    }
                 } catch (const std::exception& e) {
                     logger::warn("DovahHub: web call failed: {}", e.what());
                 } catch (...) {
@@ -254,7 +266,7 @@ namespace DovahHub::Web
             }
         }
 
-        bool Queue(std::string_view a_name, std::string a_payload)
+        bool Queue(std::string_view a_name, std::string a_payload, std::uint64_t a_epoch, Host::View::ListenerCallback a_stale)
         {
             Host::View::ListenerCallback callback = nullptr;
             {
@@ -270,7 +282,7 @@ namespace DovahHub::Web
             if (calls.size() >= kMaxQueuedCalls) {
                 return false;
             }
-            calls.emplace_back(callback, std::move(a_payload));
+            calls.push_back({ callback, a_stale, a_epoch, std::move(a_payload) });
             callsWake.notify_one();
             return true;
         }
@@ -790,6 +802,7 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             });
 
             a_server.Post("/api/call", [](const httplib::Request& a_req, httplib::Response& a_res) {
+                const auto epoch = SaveLifecycle::Lifecycle().PageEpoch();
                 if (!Pairing::SameSecret(a_req.get_header_value("X-DovahHub-Token"), Token()) || a_req.body.size() > kMaxBody) {  // DHUB-188
                     a_res.status = 401;
                     return;
@@ -840,11 +853,17 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
                         a_res.status = 404;
                         return;
                     }
+                    if (!SaveLifecycle::Lifecycle().AcceptPage(epoch)) {
+                        a_res.status = 409;
+                        return;
+                    }
+                    const SaveLifecycle::PageCall scope(epoch);
                     hooks.remoteCall(callback, std::move(payload), name, caller.name);
                     a_res.status = 204;
                     return;
                 }
-                a_res.status = Queue(name, std::move(payload)) ? 204 : 404;
+                const auto stale = name == "dovahhubModuleCall" ? hooks.rejectModuleCall : nullptr;
+                a_res.status = Queue(name, std::move(payload), epoch, stale) ? 204 : 404;
             });
 
             a_server.Post("/api/refresh", [](const httplib::Request& a_req, httplib::Response& a_res) {

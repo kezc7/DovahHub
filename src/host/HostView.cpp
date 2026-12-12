@@ -1,6 +1,8 @@
 #include "pch.h"
 
 #include "host/HostView.h"
+#include "ModuleHost.h"
+#include "SaveLifecycle.h"
 #include "host/PrismaUI_API.h"
 
 #include <array>
@@ -47,7 +49,12 @@ namespace Host::View
         void SafeListener(const char* a_argument)
         {
             try {
-                g_slotCallbacks[I](a_argument);
+                if (const auto epoch = DovahHub::SaveLifecycle::Lifecycle().PageEpoch()) {
+                    const DovahHub::SaveLifecycle::PageCall scope(epoch);
+                    g_slotCallbacks[I](a_argument);
+                } else if (g_slotCallbacks[I] == DovahHub::ModuleHost::OnModuleCall) {
+                    DovahHub::ModuleHost::RejectPageCall(a_argument);
+                }
             } catch (const std::exception& e) {
                 logger::error("DovahHub: page call {} failed and was dropped: {}", g_slotNames[I], e.what());
             } catch (...) {

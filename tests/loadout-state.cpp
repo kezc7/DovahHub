@@ -105,6 +105,10 @@ int main()
     CHECK(Put(state, two) == "That key is the Next loadout key.");
     CHECK(ForKey(state, 0x02, false, false, false) == 2 && ForKey(state, 0x02, true, false, false) == 0 && ForKey(state, 0x26, false, false, false) == UINT32_MAX);
     CHECK(ForKey(state, 0x03, false, false, false) == 0);
+    CHECK(BareKey(state.cycleKey) && !BareKey(Key{}));
+    auto chord = state.cycleKey;
+    chord.ctrl = true;
+    CHECK(!BareKey(chord));
     CHECK(Next(state, 0) == 1 && Next(state, 1) == 2 && Next(state, 2) == 1 && Next(State{}, 0) == 0);
     std::cout << "PASS keys need their exact modifiers, belong to one loadout, never the cycle key's; the cycle wraps" << std::endl;
 

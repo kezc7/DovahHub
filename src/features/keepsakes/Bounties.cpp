@@ -143,7 +143,7 @@ namespace keepsakes::bounties
     {
         saves::Register({ kRecord, bounty::Table::kVersion, [] { return g_table.Write(); },
             [](const std::vector<std::uint8_t>& a_bytes, std::uint32_t a_version) { return g_table.Read(a_bytes, a_version); },
-            [] { g_table.Clear(); g_ready = false; g_lastKill = 0; } });
+            [] { g_table.Clear(); g_ready = false; g_lastKill = 0; }, false });  // every hold is sampled, even with zero bounty
         saves::OnLoaded([] {
             g_ready = true;
             std::size_t posted = 0;

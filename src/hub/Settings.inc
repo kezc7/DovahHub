@@ -745,6 +745,8 @@
         // Damage line needs it)
         script += ",\"partyCard\":";
         script += PartyCardSettingsJson(g_settings.companionHudLook).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+        script += ",\"loadoutKeys\":";
+        script += nlohmann::json(LoadoutsImpl::BareKeys()).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         script += ",\"partyCardDamage\":";
         script += DovahHub::FeatureHost::DamageRunning() ? "true" : "false";
         script += ",\"autoPortraits\":";
@@ -1139,6 +1141,10 @@
             if (!bad.empty()) {
                 logger::warn("DovahHub: party card settings rejected: {} is not allowed", bad.front());
                 RefreshSettings(g_view, "invalid");
+                return;
+            }
+            if (json["changes"].contains("Key") && LoadoutsImpl::UsesBareKey(next.key)) {
+                RefreshSettings(g_view, "conflict");
                 return;
             }
             const auto beforeLook = g_settings.companionHudLook;

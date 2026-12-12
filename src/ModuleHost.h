@@ -46,6 +46,7 @@ namespace DovahHub::ModuleHost
     void LogSuite();
 
     // Listeners (any thread; the work is queued to the game thread or a worker).
+    void RejectPageCall(const char* a_payload);  // a module request overtaken by a save change
     void OnModuleCall(const char* a_payload);   // {module, request, payload, token}
     void OnModuleFiles(const char* a_payload);  // {module}: its index.html, css and js
     // {tab, token, refId (companions), name and race (bestiary)}: every module's AddSection block for

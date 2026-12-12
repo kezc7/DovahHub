@@ -174,11 +174,14 @@ int main()
         auto row = MakeRow(s, 25);
         CHECK(row.health == 18 && row.magicka == 50 && row.stamina == 100);
         CHECK(row.low && row.inCombat && InDanger(row));
+        CHECK(PreventsIdle(MakeRow(Near(2, "Folded", 50.0f), 25)));
+        CHECK(PreventsIdle(MakeRow(Near(2, "Folded", 90.0f), 25)));
+        CHECK(!PreventsIdle(MakeRow(Near(2, "Folded", 91.0f), 25)));
         CHECK(row.arrow == -1);
         // down: health reads empty, no pulse, still in danger
         s.bleedout = true;
         row = MakeRow(s, 25);
-        CHECK(row.state == State::Down && row.health == 0 && !row.low && InDanger(row));
+        CHECK(row.state == State::Down && row.health == 0 && !row.low && InDanger(row) && PreventsIdle(row));
         // fallen: empty, not fighting, not in danger
         s.bleedout = false;
         s.dead = true;

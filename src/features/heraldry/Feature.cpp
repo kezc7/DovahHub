@@ -16,6 +16,7 @@ namespace dovah::Herald::Feature
     {
         std::atomic<bool> g_decided{ false };
         std::atomic<bool> g_on{ false };
+        std::atomic<bool> g_attempted{ false };
         std::atomic<bool> g_started{ false };
         std::atomic<void (*)()> g_armsChanged{ nullptr };
         std::atomic<void (*)(const std::string&)> g_textureReady{ nullptr };  // DHUB-217
@@ -34,10 +35,11 @@ namespace dovah::Herald::Feature
 
     void Start(const std::filesystem::path& a_ini)
     {
-        if (!On() || g_started.exchange(true)) return;
+        if (!On() || g_attempted.exchange(true)) return;
         detail::SetIniPath(a_ini);
         Herald::Install();
         SelfTest::Install();  // DHR-47
+        g_started = true;
     }
 
     bool Started() noexcept { return g_started.load(); }

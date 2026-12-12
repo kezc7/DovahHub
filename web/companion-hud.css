@@ -109,7 +109,7 @@
 /* Minimal: the name and one health bar on one line */
 .pc--minimal .pc-m { grid-template-columns: minmax(0, 1fr); padding: .16em .45em .16em .55em; }
 .pc--minimal .pc-m > div { display: grid; grid-template-columns: minmax(0, 1fr) 5em; align-items: center; gap: .5em; }
-.pc--minimal .pc-face, .pc--minimal .pc-lv, .pc--minimal .pc-dmg, .pc--minimal .pc-sub, .pc--minimal .pc-bar.mg, .pc--minimal .pc-bar.st { display: none; }
+.pc--minimal .pc-face, .pc--minimal .pc-lv, .pc--minimal .pc-dmg, .pc--minimal .pc-m .pc-sub, .pc--minimal .pc-bar.mg, .pc--minimal .pc-bar.st { display: none; }
 .pc--minimal .pc-line { margin: 0; }
 .pc--minimal .pc-name { font-size: .86em; }
 .pc--minimal .pc-bar.h { height: .3em; }
@@ -123,7 +123,7 @@
 .pc-more, .pc-away { display: flex; flex-wrap: wrap; align-items: center; gap: .3em .6em; padding: .34em .45em .1em .55em; font: 600 .7em/1 var(--dv-font);
   letter-spacing: .26em; text-transform: uppercase; color: var(--dv-muted); }
 .pc-more[hidden], .pc-away[hidden] { display: none; }
-.pc-pips { display: inline-flex; gap: .38em; }
+.pc-pips { display: inline-flex; flex-wrap: wrap; max-width: 100%; gap: .38em; }
 .pc-pip { width: .66em; height: .66em; transform: rotate(45deg); border: 1px solid rgba(0, 0, 0, .5); }
 .pc-pip.b2 { background: var(--dv-good); }
 .pc-pip.b1 { background: var(--dv-warn); }
@@ -136,6 +136,8 @@
 /* Horizontal: tiles in a line, five to a line by default (--pc-columns) */
 .pc--h .pc-list { grid-template-columns: repeat(var(--pc-columns, 5), 11.2em); gap: .3em .42em; }
 .pc--h .pc-m { border: 1px solid rgba(var(--dv-line-rgb), .14); background-color: rgba(0, 0, 0, .16); }
+/* The tiles set the width, even with a long list of folded names. Include gaps, padding and border. */
+.pc--h.pc--minimal .pc-panel { width: calc(var(--pc-columns, 5) * 9.42em + .98em + 2px); min-width: 14em; }
 .pc--h.pc--minimal .pc-list { grid-template-columns: repeat(var(--pc-columns, 5), 9em); }
 
 /* the panel's width: a column is as wide as its rows want, within reason */

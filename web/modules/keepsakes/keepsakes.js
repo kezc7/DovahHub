@@ -60,6 +60,7 @@
   function replyWords(request, reply) {
     if (!reply || typeof reply !== 'object') return t("I couldn't reach DovahHub Keepsakes. Is it installed and loaded?");
     if (typeof reply.error === 'string' && reply.error) return reply.error;
+    if (request === 'portraitOrder' && reply.queued) return t('Waiting');
     if (reply.message === 'home' && NOT_HOME[request]) return t(NOT_HOME[request]);
     if (reply.message === 'busy') return t('Something else is being placed. Finish that first.');
     if (reply.message === 'off') return t('Letters are turned off in Settings.');
@@ -556,7 +557,7 @@
     mod.call('portraitOrder', { key: pick('portrait-who').value }).then(function (reply) {
       if (asked !== view.generation) return;
       const words = replyWords('portraitOrder', reply);
-      portraitNote(words || t('The painter has your order. The portrait will be ready in a day.'));
+      portraitNote(words);
       setTimeout(loadSitters, 1500);  // the order is paid for a moment later, on the game thread
     });
   });

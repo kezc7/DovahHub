@@ -1271,7 +1271,7 @@ namespace DovahHub::ModuleHost
         }
     }
 
-    void OnModuleCall(const char* a_payload)
+    static void ModuleCall(const char* a_payload, bool a_stale)
     {
         const auto call = Json::parse(a_payload ? a_payload : "", nullptr, false);
         if (!call.is_object()) {
@@ -1281,6 +1281,13 @@ namespace DovahHub::ModuleHost
         std::string token = call.contains("token") && call["token"].is_number_unsigned() ? std::to_string(call["token"].get<std::uint64_t>()) : text("token");
         if (token.empty() || token.size() > 64 ||
             !std::all_of(token.begin(), token.end(), [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_'; })) {
+            return;
+        }
+        if (a_stale) {
+            Later([token]() {
+                Core::RunScript("window.dovahhubModuleReply && window.dovahhubModuleReply(" + Dump(token) + "," +
+                                Dump(Json{ { "error", "the save changed" }, { "refused", true } }) + ");");
+            });
             return;
         }
         const auto module = text("module").substr(0, 40);
@@ -1376,6 +1383,9 @@ namespace DovahHub::ModuleHost
         }));
     }
 
+    void OnModuleCall(const char* a_payload) { ModuleCall(a_payload, false); }
+    void RejectPageCall(const char* a_payload) { ModuleCall(a_payload, true); }
+
     void OnKeyOwner(const char* a_payload)
     {
         const auto request = Json::parse(a_payload ? a_payload : "", nullptr, false);
@@ -1387,7 +1397,7 @@ namespace DovahHub::ModuleHost
         Later([chord, token]() {
             // DovahMenu 0.2.3 added FindKeyOwner and GetHotkey at the end of its table. An empty chord
             // only asks for DovahMenu's own key.
-            const auto* menu = g_menu.api ? g_menu.api : DOVAHMENU_API::RequestApi();
+            const auto* menu = DOVAHMENU_API::RequestApi();  // the built-in list may have been disabled after registration
             const bool available = menu && menu->hostVersionNumber >= 203 && menu->FindKeyOwner;
             const char* owner = available && !chord.empty() ? menu->FindKeyOwner(chord.c_str()) : nullptr;
             const char* hubKey = available && menu->GetHotkey ? menu->GetHotkey() : nullptr;

@@ -85,6 +85,22 @@ TEST("portraits: who can sit for one, and what it costs (DKS-62)")
     CHECK(!p.Ready(9.5) && p.Ready(10.0));
 }
 
+TEST("portraits: two orders competing for the final place can only charge once")
+{
+    std::size_t portraits = frames::kMostPortraits - 1;
+    std::int32_t gold = 2 * frames::kPortraitCost;
+    const auto finish = [&](bool picture) {
+        if (!frames::CannotCommission(gold, portraits, picture, false).empty()) return;
+        ++portraits;
+        gold -= frames::kPortraitCost;
+    };
+    finish(false);
+    CHECK(gold == 2 * frames::kPortraitCost);
+    finish(true);
+    finish(true);
+    CHECK(portraits == frames::kMostPortraits && gold == frames::kPortraitCost);
+}
+
 TEST("charters: a Thane's and a deed, with the arms or a seal, in every language (DKS-63)")
 {
     const auto           fonts = Fonts("en");
