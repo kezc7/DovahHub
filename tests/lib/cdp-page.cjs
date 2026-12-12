@@ -151,7 +151,7 @@ const KEYS = {
 
 const wire = value => value instanceof RegExp ? { re: value.source, flags: value.flags } : value;
 
-function makePage({ send, onEvent, root }) {
+function makePage({ send, onEvent, root, afterReload }) {
   let timeout = 5000;
   const errorHandlers = [];
   const routes = [];
@@ -393,6 +393,7 @@ function makePage({ send, onEvent, root }) {
       await loaded;
       await sleep(1500);
       await inject();
+      if (afterReload) await afterReload();  // DHUB-237: the harness's simulated native, put back
     },
     async route(glob, handler) {
       // Every request pauses while a route is set; the ones no route matches go on unchanged.

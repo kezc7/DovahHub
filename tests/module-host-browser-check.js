@@ -7,12 +7,48 @@
 // Serves web/ with the sample module (tests/fixtures/modules/sample) at modules/sample/, stubs
 // dovahhubModuleCall / dovahhubModuleFiles the way native answers them, and checks the tab, its
 // group, the relay, a push, the tab events, LB/RB order, module settings and the Dovah suite table.
+// DHUB-237: another mod's page and its native side can be checked here too (DovahPad's page):
+//   --module <id>=<folder>     serves that folder's index.html, *.css and *.js as the module's page, in name order,
+//                              as native reads a pageDir
+//   --native <id>=<program>    answers that module's calls from a program speaking JSON lines: it reads
+//                              {"type":"request","request":...,"json":"<payload as JSON text>","token":...} and writes
+//                              {"type":"reply","token":...,"reply":<JSON or null>} or {"type":"push","json":<JSON>}
+//   --native-arg <arg>         an argument for the last --native program (repeatable)
+// A snippet check gets a second argument, harness: restartNative(id) stops the program and starts it again (a game
+// restart, as far as the module's files go); page.reload() keeps the simulated native.
 const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
 const { makePage, readSnippet, isSnippet } = require('./lib/cdp-page.cjs');
+
+// DHUB-237: --module, --native and --native-arg come out of the arguments first, so the rest read as before.
+const OUTSIDE = new Map();  // id -> folder
+const NATIVE = new Map();   // id -> { program, args, child }
+{
+  const rest = [];
+  let lastNative = null;
+  for (let i = 2; i < process.argv.length; i++) {
+    const arg = process.argv[i];
+    const pair = (value) => { const at = String(value || '').indexOf('='); if (at < 1) throw new Error(arg + ' needs <id>=<path>'); return [value.slice(0, at).toLowerCase(), value.slice(at + 1)]; };
+    if (arg === '--module') { const [id, dir] = pair(process.argv[++i]); OUTSIDE.set(id, path.resolve(dir)); }
+    else if (arg === '--native') { const [id, program] = pair(process.argv[++i]); lastNative = { program: path.resolve(program), args: [], child: null }; NATIVE.set(id, lastNative); }
+    else if (arg === '--native-arg') { if (!lastNative) throw new Error('--native-arg before --native'); lastNative.args.push(process.argv[++i]); }
+    else rest.push(arg);
+  }
+  process.argv.splice(2, process.argv.length - 2, ...rest);
+}
+// What native's module file read gives for a pageDir: index.html, then *.css and *.js in name order (no subfolders).
+function moduleFiles(dir) {
+  const names = fs.readdirSync(dir).filter((n) => fs.statSync(path.join(dir, n)).isFile()).sort();
+  const read = (n) => fs.readFileSync(path.join(dir, n), 'utf8');
+  return {
+    html: names.includes('index.html') ? read('index.html') : '',
+    css: names.filter((n) => n.toLowerCase().endsWith('.css')).map((n) => ({ name: n, text: read(n) })),
+    js: names.filter((n) => n.toLowerCase().endsWith('.js')).map((n) => ({ name: n, text: read(n) }))
+  };
+}
 
 const ROOT = path.join(__dirname, '..');
 const WEB = path.join(ROOT, 'web');
@@ -35,6 +71,23 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
+  const outside = /^\/modules\/([a-z0-9_-]+)\/(.*)$/.exec(url);
+  if (outside && OUTSIDE.has(outside[1])) {
+    const dir = OUTSIDE.get(outside[1]);
+    if (outside[2] === '__files.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(moduleFiles(dir)));
+      return;
+    }
+    const file = path.join(dir, outside[2]);
+    if (!file.startsWith(dir)) { res.writeHead(404); res.end(); return; }
+    fs.readFile(file, (error, data) => {
+      if (error) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      res.end(data);
+    });
+    return;
+  }
   const file = url.startsWith('/modules/sample/') ? path.join(SAMPLE, url.slice('/modules/sample/'.length)) : path.join(WEB, url === '/' ? 'index.html' : url);
   fs.readFile(file, (error, data) => {
     if (error) { res.writeHead(404); res.end(); return; }
@@ -73,6 +126,26 @@ const STUB = `
       window.dovahhubModuleReply(call.token, reply);
     }, 10);
   };
+`;
+// DHUB-237: modules served with --module read their files from the folder, and those with --native ask the program.
+const OUTSIDE_STUB = () => `
+  window.__moduleTest.outside = ${JSON.stringify(Array.from(OUTSIDE.keys()))};
+  window.__moduleTest.native = ${JSON.stringify(Array.from(NATIVE.keys()))};
+  (function () {
+    const files = window.dovahhubModuleFiles, call = window.dovahhubModuleCall;
+    window.dovahhubModuleFiles = function (raw) {
+      const module = JSON.parse(raw).module;
+      if (__moduleTest.outside.indexOf(module) < 0) return files(raw);
+      __moduleTest.files += 1;
+      fetch('/modules/' + module + '/__files.json').then(function (r) { return r.json(); }).then(function (f) { window.dovahhubModuleFilesLoaded(module, f); });
+    };
+    window.dovahhubModuleCall = function (raw) {
+      const parsed = JSON.parse(raw);
+      if (__moduleTest.native.indexOf(parsed.module) < 0) return call(raw);
+      __moduleTest.calls.push(parsed);
+      window.dovahhubTestNative(raw);
+    };
+  })();
 `;
 
 const CHECKS = `
@@ -352,6 +425,7 @@ async function main() {
   // On Windows the process spawned here hands over to a browser that runs as a tree of its own, so killing it left
   // about ten Edge processes behind every run. End every Edge using this run's profile, then remove the profile.
   const done = (code) => {
+    NATIVE.forEach((native) => { if (native.child) { try { native.child.kill(); } catch (e) { /* gone */ } } });
     try { edge.kill(); } catch (e) { /* gone */ }
     if (process.platform === 'win32') {
       const mine = "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*" + profile.replace(/'/g, "''") +
@@ -395,6 +469,60 @@ async function main() {
       }
     });
     const send = (method, params = {}) => new Promise((resolve) => { const n = ++id; waiting.set(n, resolve); ws.send(JSON.stringify({ id: n, method, params })); });
+    // DHUB-237: the --native programs. A page call goes to the program by a binding; its replies and pushes go back
+    // into the page as native's would.
+    const nativeLog = [];
+    const startNative = (moduleId) => {
+      const native = NATIVE.get(moduleId);
+      const child = spawn(native.program, native.args, { stdio: ['pipe', 'pipe', 'pipe'] });
+      native.child = child;
+      let buffer = '';
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        buffer += chunk;
+        let at;
+        while ((at = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, at).trim();
+          buffer = buffer.slice(at + 1);
+          if (!line) continue;
+          let message;
+          try { message = JSON.parse(line); } catch (e) { nativeLog.push(moduleId + ' wrote: ' + line); continue; }
+          if (message.type === 'reply') {
+            const reply = message.reply === null || message.reply === undefined ? { error: 'unknown request' } : message.reply;
+            send('Runtime.evaluate', { expression: 'window.dovahhubModuleReply(' + JSON.stringify(String(message.token)) + ', ' + JSON.stringify(reply) + ')' });
+          } else if (message.type === 'push') {
+            send('Runtime.evaluate', { expression: 'window.dovahhubModulePush(' + JSON.stringify(moduleId) + ', ' + JSON.stringify(message.json) + ')' });
+          }
+        }
+      });
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (chunk) => nativeLog.push(moduleId + ': ' + chunk.trim()));
+      child.on('exit', (code) => { if (native.child === child) { native.child = null; nativeLog.push(moduleId + ' exited (' + code + ')'); } });
+    };
+    const stopNative = (moduleId) => new Promise((resolve) => {
+      const native = NATIVE.get(moduleId);
+      const child = native && native.child;
+      if (!child) { resolve(); return; }
+      native.child = null;
+      child.once('exit', () => resolve());
+      child.stdin.end();
+      setTimeout(() => { try { child.kill(); } catch (e) { /* gone */ } }, 3000);
+    });
+    onEvent((d) => {
+      if (d.method !== 'Runtime.bindingCalled' || d.params.name !== 'dovahhubTestNative') return;
+      const call = JSON.parse(d.params.payload);
+      const native = NATIVE.get(String(call.module));
+      if (!native || !native.child) {
+        send('Runtime.evaluate', { expression: 'window.dovahhubModuleReply(' + JSON.stringify(String(call.token)) + ', {"error":"no such module"})' });
+        return;
+      }
+      native.child.stdin.write(JSON.stringify({ type: 'request', request: String(call.request), json: JSON.stringify(call.payload === undefined ? {} : call.payload), token: String(call.token) }) + '\n');
+    });
+    for (const moduleId of NATIVE.keys()) startNative(moduleId);
+    const harness = {
+      restartNative: async (moduleId) => { await stopNative(moduleId); startNative(moduleId); },
+      nativeLog: () => nativeLog.slice()
+    };
     const run = async (body) => {
       const r = await send('Runtime.evaluate', { expression: '(async () => {' + body + '})()', awaitPromise: true, returnByValue: true });
       if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception ? r.result.exceptionDetails.exception.description : JSON.stringify(r.result.exceptionDetails));
@@ -403,6 +531,7 @@ async function main() {
     await send('Emulation.setDeviceMetricsOverride', { width: Number(process.env.DHUB_TEST_WIDTH) || 2560, height: Number(process.env.DHUB_TEST_HEIGHT) || 1440, deviceScaleFactor: 1, mobile: false });
     await send('Runtime.enable');
     await send('Page.enable');
+    if (NATIVE.size) await send('Runtime.addBinding', { name: 'dovahhubTestNative' });
     // Kept in front and focused, so the page stays visible and animation frames keep coming however long a check runs,
     // even while the desktop is locked (Windows reports the headless window as occluded then).
     await send('Emulation.setFocusEmulationEnabled', { enabled: true });
@@ -410,16 +539,18 @@ async function main() {
     await send('Page.navigate', { url: 'http://localhost:' + PORT + '/index.html' });
     await sleep(2500);
     await run(STUB);
+    await run(OUTSIDE_STUB());
     if (process.env.DHUB_TEST_LANGUAGE) await run('await DovahHubI18n.setLanguage(' + JSON.stringify(process.env.DHUB_TEST_LANGUAGE) + ', false);');
     const checkFile = process.argv[2] === '--check' ? process.argv[3] : '';
     const shotPath = checkFile ? process.argv[4] : process.argv[2];
     let checks;
     if (checkFile && isSnippet(checkFile)) {
-      const { page } = makePage({ send, onEvent, root: ROOT });
+      // DHUB-237: a reload puts the simulated native back, as the game's host does for a reloaded page.
+      const { page } = makePage({ send, onEvent, root: ROOT, afterReload: async () => { await run(STUB); await run(OUTSIDE_STUB()); } });
       const snippet = readSnippet(path.resolve(checkFile));
-      for (const setup of snippet.setups) await readSnippet(setup).fn(page);
+      for (const setup of snippet.setups) await readSnippet(setup).fn(page, harness);
       if (snippet.tab) await run('document.querySelector(\'.hearth-route-tab[data-route="' + snippet.tab + '"]\').click(); await new Promise((r) => setTimeout(r, 300));');
-      const result = await snippet.fn(page);
+      const result = await snippet.fn(page, harness);
       checks = Array.isArray(result) ? result : result && Array.isArray(result.checks) ? result.checks : [String(result)];
     } else {
       checks = await run(checkFile ? 'return await (' + require(path.resolve(checkFile)).toString() + ')();' : CHECKS);
@@ -430,6 +561,8 @@ async function main() {
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       fs.writeFileSync(shotPath, Buffer.from(shot.result.data, 'base64'));
     }
+    for (const moduleId of NATIVE.keys()) await stopNative(moduleId);
+    if (nativeLog.length) console.log('native: ' + nativeLog.join(' | '));
     if (ignored.length) console.log('note: not from the page itself, not counted: ' + ignored.join(' | '));
     if (errors.length) throw new Error('page errors: ' + errors.join(' | '));
     console.log('PASS ' + (checkFile ? path.basename(checkFile) : 'module host page') + ': ' + checks.length + ' checks (simulated native)');
