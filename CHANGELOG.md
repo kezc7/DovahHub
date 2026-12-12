@@ -1,3 +1,10 @@
+# 0.99.44-beta
+Everything in 0.99.43-beta, and what I added so DovahPad's settings page can live in DovahHub:
+- A mod's tab can put its own buttons in the prompt bar at the bottom, in both its controller and keyboard forms. LB and RB always stay the tab switch. B and Esc still close DovahHub unless the tab uses them.
+- A mod's tab can read the next buttons you press, for example to set up a controller binding. While it does, DovahHub ignores those presses, so A clicks nothing and LB switches no tab. Hold B for two seconds, or press Esc, to stop. The prompt bar says so.
+- With DovahPad 0.2.0 installed, its settings are a DovahPad tab under Integrations.
+- DovahHub has no on-screen keyboard. Where a mod's page would need you to type a name, it makes one for you, such as a copied DovahPad profile.
+
 # 0.99.43-beta
 Everything in 0.99.42-beta, and the fixes from a second review I had done before the public beta:
 - Wardrobe: saving a loadout, or changing your automatic outfits, while one of them had just been deleted could freeze the game. It now says the loadout or outfit no longer exists. Automatic outfits that point at a deleted outfit are cleared when the save loads.
