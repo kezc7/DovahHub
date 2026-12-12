@@ -26,6 +26,8 @@
 // DovahHub 0.99.0 appends the player's loadouts (HasLoadouts), what phones may ask of a module (SetRemote, HasRemote),
 // map layers and Ledger entries (AddMapLayer, AddLedgerEntry, HasAtlas), the "now" section tab, the bestiary section's
 // foe keys, kMsgLoadoutChanged, and the Family page's "familyGallery" section tab (kHostWithFamilyGallery).
+// DovahHub 0.99.44 gives a module's page its own prompt bar (mod.setPrompts) and capture mode (mod.capture), below and in
+// MODULE-STYLE.md (kHostWithModuleInput). Nothing in the table changes.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -74,6 +76,10 @@
 //   mod.onEvent(name => ...)         // "tabShown", "tabHidden"
 //   mod.confirm({text, yes, no, danger}).then(yes => ...)   // 0.95.1+: DovahHub's question box, works with a
 //                                    // controller (window.confirm doesn't); false for cancel or B
+//   mod.setPrompts([{pad, key, text, run}])  // 0.99.44+: the prompt bar while your tab is open, pad and keyboard forms;
+//                                    // a prompt's run takes its pad button on your tab (never LB/RB); null gives it back
+//   mod.capture({onButton, onKey, onEnd}).end()  // 0.99.44+: DovahHub acts on no press while your page reads the next
+//                                    // buttons or keys itself; it ends on end(), B held 2 s, Escape, a tab change or a close
 //
 // Rows and buttons that should take the controller's highlight use the same .wf-* classes and plain
 // <button>s as DovahHub's own tabs; the panel is an ordinary tab for LB/RB and the D-pad. MODULE-STYLE.md,
@@ -233,6 +239,9 @@ namespace DOVAHHUB_API
     //     reply {} or {"message":"..."}. The gallery is then asked again.
     //   - Older hosts return InvalidArgument for "familyGallery".
     inline constexpr std::uint32_t kHostWithFamilyGallery = 9900;
+    // PackVersion(0, 99, 44): the page's mod.setPrompts (a module tab's own prompt bar) and mod.capture (DovahHub acts on no
+    // press while the page reads buttons itself). Page-side only; a page checks typeof mod.setPrompts === 'function'.
+    inline constexpr std::uint32_t kHostWithModuleInput = 9944;
 
     // A module that hasn't called FinishSelfTest this many seconds after its start gets one FAIL "timed out".
     inline constexpr std::uint32_t kSelfTestTimeoutSeconds = 180;

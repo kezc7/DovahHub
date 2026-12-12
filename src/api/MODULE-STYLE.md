@@ -136,6 +136,33 @@ if (typeof mod.confirm === 'function') {
 
 `text` is required; `yes` defaults to "Yes" and `no` to "Cancel"; `danger: true` shows the yes button in the destructive style. On an older DovahHub `mod.confirm` is missing. Check for it and, if it isn't there, do the action only from a second press (a "Press again to let go" note) rather than at once.
 
+## Your own prompt bar
+
+From DovahHub 0.99.44, `mod.setPrompts(list)` sets the prompt bar at the bottom while your tab is open, in its pad and keyboard forms. Each entry is `{ pad, key, text, run, keys }`:
+
+- `pad`: the button in the pad form (`'south'`, `'west'`, `'north'`, `'east'`, `'leftTrigger'`, `'rightTrigger'`, `'back'`, `'start'`, `'leftThumb'`, `'rightThumb'`, `'dpadUp'`...), a list of them (shown as "LT / RT"), or `null` to leave the entry out of the pad form. DovahHub draws each button's own name for the player's pad.
+- `key`: the keyboard form's text (`'E'`, `'ESC'`, `'← / →'`), or `null` to leave it out there.
+- `text`: what it does, in your page's language; shown as it is.
+- `run`: a function. The prompt becomes clickable, and on your tab its pad button runs `run` instead of what DovahHub would do with it (A, X, Y, the triggers, View, Menu, a stick's click, and B: so B can close a dialog of your own before it closes DovahHub). LB and RB stay DovahHub's tab switch whatever you set.
+- `keys`: the `KeyboardEvent.key` values that run it from the keyboard (`['Escape']`). A one-letter `key` needs none.
+
+DovahHub adds B Close and LB / RB Switch tab to the pad form (ESC Close to the keyboard form) when your list has none. `mod.setPrompts(null)` gives the bar back to DovahHub. Set it again whenever what the buttons do changes (a dialog opens). Check for it first: `if (typeof mod.setPrompts === 'function')`.
+
+## Reading a button or key (capture mode)
+
+From DovahHub 0.99.44, `mod.capture({ onButton, onKey, onEnd, prompts })` lets your page read the next presses itself, for a page that binds buttons (DovahPad's Add binding). While it runs DovahHub acts on nothing: every pad button, B included, goes to `onButton({ control, phase })` (`phase` `'press'` or `'release'`, `control` as for `setPrompts`), and every key to `onKey({ code, key, dik, phase })` (`dik`: the game's scan code). It returns `{ end(), active }`. It ends:
+
+- when you call `end()`: `onEnd('done')`;
+- when B is held for two seconds: `onEnd('held')` (a tap of B is a button like any other);
+- on Escape: `onEnd('escape')`;
+- when the tab changes, DovahHub closes or another capture starts: `onEnd('closed')`.
+
+Its prompt bar is `prompts` (as for `setPrompts`), by default "B Hold to stop". The highlight stays where it was.
+
+## Names without a keyboard
+
+DovahHub has no on-screen keyboard yet (DHUB-238), so a player on a pad can't type. Don't make a pad player type a name to finish something: make the name for them ("My Layout 2", "Gamepad++ import"), never one that's taken, and leave renaming to the keyboard.
+
 ## 3D previews and stills
 
 DovahHub draws one live 3D view at a time, shared by its own People, Companions, Family, Wardrobe and Character pages and by every module. A module's view lives on its own tab: leaving the tab ends it.

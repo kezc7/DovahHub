@@ -11097,6 +11097,7 @@
       containerQtyCancel: function () { closeContainerQty(false); }
     };
 
+    // DHUB-236: action is a PROMPT_ACTIONS name, or a module's own function (its text is then shown as it is).
     function prompt(glyph, text, action) {
       const el = document.createElement(action ? 'button' : 'span');
       el.className = 'hearth-controller-prompt';
@@ -11105,18 +11106,26 @@
         el.tabIndex = -1;
         el.classList.add('is-clickable');
         el.addEventListener('mousedown', function (event) { event.preventDefault(); });
-        el.addEventListener('click', PROMPT_ACTIONS[action]);
+        el.addEventListener('click', typeof action === 'function' ? function () { action(); } : PROMPT_ACTIONS[action]);
       }
       const cap = document.createElement('span');
       cap.className = 'hearth-controller-prompt__glyph';
       DovahHubI18n.setText(cap, glyph);
-      el.append(cap, DovahHubI18n.textNode(DovahHubI18n.ui(text)));
+      el.append(cap, DovahHubI18n.textNode(typeof action === 'function' ? text : DovahHubI18n.ui(text)));
       return el;
     }
 
     function renderPrompts() {
       const state = inputState();
       const gamepad = state && state.device === 'gamepad' && latestSettings.controllerEnabled;
+      // DHUB-236: a module tab that set its own prompts shows them (modules.js adds Close and Switch tab).
+      const own = typeof window.dovahhubModulePrompts === 'function' ? window.dovahhubModulePrompts(activeRoute(), !!gamepad, controlLabel) : null;
+      if (own) {
+        footerPrompts.replaceChildren.apply(footerPrompts, own.map(function (p) {
+          return p.run ? prompt(p.glyph, p.text, p.run) : p.hub ? prompt(p.glyph, p.text, p.hub) : prompt(p.glyph, p.text);
+        }));
+        return;
+      }
       const onInventory = activeRoute() === 'inventory';
       const onMagic = activeRoute() === 'magic';
       if (document.documentElement.classList.contains('is-station')) {
@@ -11555,6 +11564,8 @@
       if (!document.getElementById('card-modal').hidden || document.querySelector('.wf-module-confirm')) {
         return !['accept', 'cancel', 'up', 'down', 'left', 'right'].includes(event.action);
       }
+      // DHUB-236: on a module's tab, a button its prompts gave an action to is the module's.
+      if (typeof window.dovahhubModulePadAction === 'function' && window.dovahhubModulePadAction(event)) return true;
       // The soul gem picker owns the buttons while open; B cancels.
       if (chargeOpen()) {
         if (event.phase === 'press' && event.action === 'cancel') { cancelCharge(); return true; }

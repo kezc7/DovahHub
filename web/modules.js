@@ -76,7 +76,24 @@
       // stays when DovahHub has no icon for it (no such item, or outside the game). Promise of true when it found one.
       itemIcon: function (element, formKey, className) {
         return itemIconInto(element, formKey, className);
-      }
+      },
+      // DHUB-236 (DovahHub 0.99.44): the prompt bar while this module's tab is open. setPrompts([{pad, key, text, run}]):
+      // pad is a control name ('south', 'west', 'north', 'east', 'leftTrigger', 'rightTrigger', 'back', 'start',
+      // 'leftThumb', 'rightThumb', 'dpadUp'...), a list of them (shown "LT / RT"), or null for none in the pad form; key
+      // is the keyboard form's text ('E', 'Esc', '← / →'), or null. text is shown as it is (in your own language). run,
+      // a function, makes the prompt clickable, and pressing its pad button on your tab runs it instead of what DovahHub
+      // would do with that button (A, X, Y, the triggers, View, Menu, the sticks' clicks; B too, so B can close your own
+      // dialog before DovahHub). LB and RB always stay DovahHub's tab switch. keys: KeyboardEvent.key values that run it
+      // from the keyboard ('Escape', 'e'); a one-letter key does without. DovahHub adds B Close and LB / RB Switch tab
+      // (Esc Close on the keyboard) when your list has none. setPrompts(null) gives the bar back to DovahHub.
+      setPrompts: function (list) { setModulePrompts(entry, list); },
+      // DHUB-237 (DovahHub 0.99.44): capture mode, for a module reading the next button or key itself (DovahPad's binding
+      // capture). capture({onButton, onKey, onEnd, prompts}) -> {end()}. While it runs DovahHub acts on no press: every pad
+      // button reaches onButton({control, phase: 'press'|'release'}), B included, and every key onKey({code, key, dik,
+      // phase}). It ends when you call end() (onEnd('done')), when B is held for two seconds (onEnd('held')), on Escape
+      // (onEnd('escape')), or when the tab changes, DovahHub closes or another capture starts (onEnd('closed')). prompts,
+      // as setPrompts, show while it runs (the default: hold B, Stop).
+      capture: function (options) { return startModuleCapture(entry, options); }
     });
   }
 
@@ -259,6 +276,8 @@
 
   // index.html's route switch calls this after every tab change.
   window.dovahhubModulesRouteChanged = function (route) {
+    // DHUB-237: a capture belongs to its tab.
+    if (activeCapture && PREFIX + activeCapture.entry.id !== route) activeCapture.finish('closed');
     if (onScreen && activeModuleRoute && activeModuleRoute !== route) fire(activeModuleRoute, 'tabHidden');
     const next = route && route.indexOf(PREFIX) === 0 ? route : '';
     if (onScreen && next && next !== activeModuleRoute) fire(next, 'tabShown');
@@ -291,6 +310,7 @@
   window.dovahhubClosed = function () {
     const was = onScreen;
     onScreen = false;
+    if (activeCapture) activeCapture.finish('closed');  // DHUB-237
     // API review L12: the add-on still hears tabHidden if a step of the page's own close throws.
     try {
       if (typeof closed === 'function') closed();
@@ -858,6 +878,141 @@
   }
   // DHUB-91: Wardrobe > Loadouts sets its keys with the same control.
   window.dovahhubBindingControl = bindingControl;
+
+  // ---- DHUB-236: a module's own prompt bar, while its tab is open ----
+  const PROMPT_CONTROLS = ['south', 'east', 'west', 'north', 'leftTrigger', 'rightTrigger', 'back', 'start', 'leftThumb', 'rightThumb',
+    'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight', 'leftShoulder', 'rightShoulder'];
+  const HUB_CONTROLS = ['leftShoulder', 'rightShoulder'];  // always DovahHub's tab switch
+  function cleanPrompts(list) {
+    if (!Array.isArray(list)) return null;
+    return list.slice(0, 12).map(function (item) {
+      if (!item || typeof item !== 'object') return null;
+      const pads = (Array.isArray(item.pad) ? item.pad : item.pad ? [item.pad] : []).map(String).filter(function (c) { return PROMPT_CONTROLS.indexOf(c) >= 0; });
+      const text = String(item.text == null ? '' : item.text).slice(0, 60);
+      if (!text || (!pads.length && item.key == null)) return null;
+      const keys = (Array.isArray(item.keys) ? item.keys : item.keys ? [item.keys] : []).map(String);
+      const key = item.key == null ? null : String(item.key).slice(0, 16);
+      if (key && key.length === 1 && !keys.length) keys.push(key);
+      return { pad: pads, key: key, keys: keys, text: text, run: typeof item.run === 'function' ? item.run : null };
+    }).filter(Boolean);
+  }
+  function setModulePrompts(entry, list) {
+    entry.prompts = cleanPrompts(list);
+    if (activeModuleRoute === PREFIX + entry.id && typeof renderPrompts === 'function') renderPrompts();
+  }
+  function promptsShown(entry) {
+    return entry.capture ? entry.capture.prompts : entry.prompts;
+  }
+  // index.html's renderPrompts asks this first: [{glyph, text, run}] for the open module tab, or null for DovahHub's own.
+  window.dovahhubModulePrompts = function (route, gamepad, label) {
+    const entry = route && route.indexOf(PREFIX) === 0 ? modules.get(route.slice(PREFIX.length)) : null;
+    const list = entry && promptsShown(entry);
+    if (!list) return null;
+    const name = typeof label === 'function' ? label : function (c) { return c; };
+    const out = [];
+    list.forEach(function (item) {
+      if (gamepad && item.pad.length) out.push({ glyph: item.pad.map(name).join(' / '), text: item.text, run: item.run });
+      else if (!gamepad && item.key) out.push({ glyph: item.key, text: item.text, run: item.run });
+    });
+    if (entry.capture) return out;
+    const has = function (control) { return list.some(function (item) { return item.pad.indexOf(control) >= 0; }); };
+    if (gamepad) {
+      if (!has('east')) out.push({ glyph: name('east'), text: DovahHubI18n.phrase('Close'), run: null, hub: 'close' });
+      if (!has('leftShoulder') && !has('rightShoulder')) out.push({ glyph: name('leftShoulder') + ' / ' + name('rightShoulder'), text: DovahHubI18n.phrase('Switch tab'), run: null });
+    } else if (!list.some(function (item) { return item.keys.indexOf('Escape') >= 0; })) {
+      out.push({ glyph: 'ESC', text: DovahHubI18n.phrase('Close'), run: null, hub: 'close' });
+    }
+    return out;
+  };
+  function openModuleEntry() {
+    if (!activeModuleRoute || !onScreen) return null;
+    return modules.get(activeModuleRoute.slice(PREFIX.length)) || null;
+  }
+  // index.html's controller handler asks this first: true when the open module tab's prompt owns the button.
+  window.dovahhubModulePadAction = function (event) {
+    const entry = openModuleEntry();
+    if (!entry || !entry.prompts || entry.capture || HUB_CONTROLS.indexOf(event.control) >= 0) return false;
+    const item = entry.prompts.find(function (p) { return p.run && p.pad.indexOf(event.control) >= 0; });
+    if (!item) return false;
+    if (event.phase === 'press') safe(item.run, entry.id + ' prompt', event.control);
+    return true;
+  };
+  window.addEventListener('keydown', function (event) {
+    const entry = openModuleEntry();
+    if (!entry || !entry.prompts || entry.capture || event.repeat) return;
+    const target = event.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) && event.key !== 'Escape') return;
+    if (window.DovahHubOverlays && window.DovahHubOverlays.top()) return;  // a list or dialog of DovahHub's has the keys
+    const item = entry.prompts.find(function (p) {
+      return p.run && p.keys.some(function (k) { return k === event.key || (k.length === 1 && k.toLowerCase() === String(event.key).toLowerCase()); });
+    });
+    if (!item) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    safe(item.run, entry.id + ' prompt', event.key);
+  }, true);
+
+  // ---- DHUB-237: capture mode ----
+  const CAPTURE_HOLD_MS = 2000;
+  let activeCapture = null;
+  window.dovahhubModuleCaptureActive = function () { return !!activeCapture; };
+  function startModuleCapture(entry, options) {
+    const o = options && typeof options === 'object' ? options : {};
+    if (activeCapture) activeCapture.finish('closed');
+    const capture = { entry: entry, ended: false, prompts: cleanPrompts(o.prompts) || [{ pad: ['east'], key: 'ESC', keys: [], text: DovahHubI18n.phrase('Hold to stop'), run: null }] };
+    let holdTimer = 0;
+    let navStop = null;
+    const tell = function (fn, what, value) { if (typeof fn === 'function') safe(fn, entry.id + ' capture ' + what, value); };
+    const onKey = function (event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.type === 'keydown' && event.key === 'Escape') { capture.finish('escape'); return; }
+      if (event.repeat) return;
+      tell(o.onKey, 'key', { code: String(event.code || ''), key: String(event.key || ''), dik: DIK[event.code] || 0, phase: event.type === 'keydown' ? 'press' : 'release' });
+    };
+    capture.finish = function (reason) {
+      if (capture.ended) return;
+      capture.ended = true;
+      if (activeCapture === capture) activeCapture = null;
+      entry.capture = null;
+      clearTimeout(holdTimer);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKey, true);
+      if (navStop) navStop();
+      popOverlay();
+      document.documentElement.classList.remove('is-module-capture');
+      if (typeof renderPrompts === 'function') renderPrompts();
+      tell(o.onEnd, 'end', reason);
+    };
+    // A list or dialog of DovahHub's that was open goes first; the capture is then the top overlay.
+    const popOverlay = window.DovahHubOverlays ? window.DovahHubOverlays.push({ name: 'module capture', escape: 'own', close: function () { capture.finish('closed'); }, closeOnHubClose: true, closeOnTabSwitch: true }) : function () {};
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKey, true);
+    if (window.MeridianInput && typeof window.MeridianInput.attachNavigation === 'function' && entry.panel) {
+      const here = document.querySelector('[data-meridian-focused]');
+      navStop = window.MeridianInput.attachNavigation({
+        root: entry.panel,
+        initialFocus: here && entry.panel.contains(here) ? here : null,
+        onBack: function () { return true; },
+        onAction: function (event) {
+          const control = String(event.control || '');
+          if (event.phase !== 'press' && event.phase !== 'release') return true;  // repeats, sticks, trigger travel
+          if (PROMPT_CONTROLS.indexOf(control) < 0) return true;
+          if (control === 'east') {
+            clearTimeout(holdTimer);
+            if (event.phase === 'press') holdTimer = setTimeout(function () { capture.finish('held'); }, CAPTURE_HOLD_MS);
+          }
+          tell(o.onButton, 'button', { control: control, phase: event.phase });
+          return true;
+        }
+      });
+    }
+    entry.capture = capture;
+    activeCapture = capture;
+    document.documentElement.classList.add('is-module-capture');
+    if (typeof renderPrompts === 'function') renderPrompts();
+    return Object.freeze({ end: function () { capture.finish('done'); }, get active() { return !capture.ended; } });
+  }
 
   function hasSettings(entry) {
     const schema = entry.info.settings;
