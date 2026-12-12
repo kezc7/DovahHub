@@ -431,6 +431,7 @@ function readSnippet(file) {
     tab: (steps.find(s => s.startsWith('tab ')) || '').slice(4).trim()
   };
 }
-const isSnippet = file => /^(\s*\/\/[^\n]*\n)*\s*async\s+page\s*=>/.test(fs.readFileSync(file, 'utf8'));
+// DHUB-237: "async (page, harness) =>" too, for a check that restarts the simulated native.
+const isSnippet = file => /^(\s*\/\/[^\n]*\n)*\s*async\s+(page|\(\s*page\s*(,\s*harness\s*)?\))\s*=>/.test(fs.readFileSync(file, 'utf8'));
 
 module.exports = { makePage, readSnippet, isSnippet };
