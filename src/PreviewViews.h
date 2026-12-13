@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "PreviewIdle.h"  // DHUB-231
+
 namespace DovahHub::PreviewViews
 {
     inline constexpr std::size_t kMaxViews = 4;         // live views at once

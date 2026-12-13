@@ -438,6 +438,7 @@ local native_tests = {
     { 'pump-hook-site' },
     { 'preview-lifetime' },
     { 'preview-views' },  -- DHUB-225, DHUB-227: own person views (src/PreviewViews.h)
+    { 'preview-idle' },  -- DHUB-231: the idle a preview plays while a page pauses the game (src/PreviewIdle.h)
     { 'preview-light' },
     { 'scrapbook-image', {}, {}, nil, { 'windowscodecs', 'ole32' }, { 'build/scrapbook-test.jpg' } },
     { 'script-chunks' },

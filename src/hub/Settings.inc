@@ -45,6 +45,7 @@
         bool ownViews = true;
         bool freeBodyCopies = true;
         float viewBudgetMs = 0.0f;
+        bool pausedIdle = true;  // DHUB-231: [Preview] PausedIdle
         // DHUB-19: the light people previews are drawn in: neutral daylight (the default) or as the game lights it,
         // and a brightness for it (0.5 to 2).
         DovahHub::PreviewLight::Mode personLight = DovahHub::PreviewLight::Mode::Daylight;
@@ -377,9 +378,9 @@
                     } else {
                         logger::warn("DovahHub: DovahHub.ini PersonLightBrightness is not a number; using 1.0");
                     }
-                } else if (key == "OwnViews" || key == "FreeBodyCopies") {
+                } else if (key == "OwnViews" || key == "FreeBodyCopies" || key == "PausedIdle") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
-                        (key == "OwnViews" ? loaded.ownViews : loaded.freeBodyCopies) = value == "true" || value == "1";
+                        (key == "OwnViews" ? loaded.ownViews : key == "FreeBodyCopies" ? loaded.freeBodyCopies : loaded.pausedIdle) = value == "true" || value == "1";
                     } else {
                         logger::warn("DovahHub: DovahHub.ini {} is not 1 or 0; using 1", key);
                     }
@@ -501,6 +502,9 @@
         g_ownViewsSetting.store(g_settings.ownViews);
         g_freeBodyCopiesSetting.store(g_settings.freeBodyCopies);
         g_viewBudgetSettingMs.store(g_settings.viewBudgetMs);
+        g_pausedIdleSetting.store(g_settings.pausedIdle);
+        logger::info("DovahHub: people previews {} while a page pauses the game (DovahHub.ini [Preview] PausedIdle={})",
+                     g_settings.pausedIdle ? "keep playing their idle" : "hold the paused pose", g_settings.pausedIdle ? 1 : 0);
         logger::info("DovahHub: own person views {}, body copies {}, view budget {} (DovahHub.ini [Preview] OwnViews={}, FreeBodyCopies={}, ViewBudgetMs={:.1f})",
                      g_settings.ownViews ? "on where the host takes GPU images" : "off", g_settings.freeBodyCopies ? "let go when old" : "kept for the session",
                      g_settings.viewBudgetMs > 0.0f ? std::format("{:.1f} ms a frame", g_settings.viewBudgetMs) : std::string("by the game's state (4 ms running, 8 ms paused)"),
@@ -628,6 +632,8 @@
              << "FreeBodyCopies=" << (g_settings.freeBodyCopies ? "1" : "0") << '\n'
              << "; CPU milliseconds a frame for the person views, 0.5 to 20; 0: 4 while the game runs, 8 while a page pauses it\n"
              << "ViewBudgetMs=" << std::format("{:.1f}", g_settings.viewBudgetMs) << '\n'
+             << "; 1: while a page pauses the game, the person in a preview keeps playing the idle they were in. 0: they hold still\n"
+             << "PausedIdle=" << (g_settings.pausedIdle ? "1" : "0") << '\n'
              << "[Web]\n"
              << "; open DovahHub in a web browser while the game runs, on this port\n"
              << "WebAccess=" << (g_settings.webAccess ? "true" : "false") << '\n'

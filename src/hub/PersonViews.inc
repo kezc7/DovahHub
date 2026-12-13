@@ -23,6 +23,36 @@
         }
     }
 
+    // ---- DHUB-231: the idle a preview keeps playing while a page pauses the game ----
+    namespace PI = DovahHub::PreviewIdle;
+    std::atomic<bool> g_pausedIdleSetting{ true };  // DovahHub.ini [Preview] PausedIdle
+    std::atomic<bool> g_pausedIdleOff{ false };     // a fault while a clip was read: off for the session
+
+    // A track's bone on the copy: a node, or an entry of one of its flattened bone trees.
+    struct IdleTarget
+    {
+        RE::NiPointer<RE::NiAVObject> node;
+        RE::NiPointer<RE::NiAVObject> tree;
+        std::uint32_t entry = 0;
+    };
+
+    // The clip, baked into DovahHub's own frames: nothing of the engine is kept once it is read.
+    struct PersonIdle
+    {
+        bool picked = false;
+        bool refused = false;  // not tried again until the game has run
+        bool flipped = false;  // the clip's rotations are the transpose of the bones'
+        std::string name;
+        PI::Player player;
+        int tracks = 0;
+        int driven = 0;
+        std::vector<IdleTarget> targets;  // one a track; an empty one is a bone the copy doesn't have
+        std::vector<PI::Quat> frames;     // plan.frames x tracks
+        double lastMs = 0.0;
+        double applyMs = 0.0;
+        int applied = 0;
+    };
+
     struct PersonView
     {
         bool open = false;
@@ -66,6 +96,8 @@
         PortraitRequest readRequest;
         std::uint32_t readW = 0, readH = 0;
         PV::Pixels readPixels = PV::Pixels::Unsupported;
+        // DHUB-231
+        PersonIdle idle;
 
         void ReleaseTargets()
         {
@@ -84,6 +116,7 @@
             liveRoot.reset();
             bonesBuilt = false;
             bonesStopped = false;
+            idle = PersonIdle{};
         }
     };
     std::array<PersonView, PV::kMaxViews> g_personViews;  // game thread; slot 0 is the people surface
@@ -322,6 +355,314 @@
             }
         }
         return hash;
+    }
+
+    // ---- DHUB-231: the clip the live graph was playing, read once and played on the copy ----
+    RE::NiMatrix3* IdleRotation(const IdleTarget& a_target)
+    {
+        if (a_target.node) {
+            return &a_target.node->local.rotate;
+        }
+        auto* tree = netimmerse_cast<RE::BSFlattenedBoneTree*>(a_target.tree.get());
+        if (!tree) {
+            return nullptr;
+        }
+        auto& data = tree->GetRuntimeData();
+        return data.boneEntries && a_target.entry < data.numBones ? &data.boneEntries[a_target.entry].local.rotate : nullptr;
+    }
+
+    std::string IdleKey(const char* a_name)
+    {
+        std::string key = a_name ? a_name : "";
+        std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return key;
+    }
+
+    PI::Quat IdleQuat(const RE::hkQsTransform& a_transform)
+    {
+        alignas(16) float q[4];
+        _mm_store_ps(q, a_transform.rotation.vec.quad);
+        return { q[0], q[1], q[2], q[3] };
+    }
+
+    struct IdlePick
+    {
+        PersonView* view = nullptr;
+        RE::Actor* actor = nullptr;
+        RE::NiAVObject* live = nullptr;
+        std::string why;
+        std::string detail;
+    };
+
+    // Reads (never writes) the live actor's graph: among the clips it was playing when the game paused, the plain
+    // looping ones, and of those the one whose pose at the graph's own time is the pose the game paused on. That clip
+    // is sampled into the view's own frames; only the copy's bones are written later.
+    void PickPersonIdleUnguarded(IdlePick& a_pick)
+    {
+        auto& view = *a_pick.view;
+        auto& idle = view.idle;
+        RE::BSTSmartPointer<RE::BSAnimationGraphManager> manager;
+        if (!a_pick.actor->GetAnimationGraphManager(manager) || !manager) {
+            a_pick.why = "no animation graph";
+            return;
+        }
+        RE::BShkbAnimationGraph* graph = nullptr;
+        for (auto& candidate : manager->graphs) {
+            if (candidate && candidate->rootNode == a_pick.live) {
+                graph = candidate.get();
+                break;
+            }
+        }
+        if (!graph) {
+            a_pick.why = "no graph drives the person's 3D";
+            return;
+        }
+        auto* behavior = graph->behaviorGraph;
+        if (!behavior || behavior != graph->characterInstance.behaviorGraph.get() || !behavior->isActive || !behavior->activeNodes) {
+            a_pick.why = "the graph is not active";
+            return;
+        }
+        auto* setup = graph->characterInstance.setup.get();
+        const RE::hkaSkeleton* skeleton = setup ? setup->animationSkeleton.get() : nullptr;
+        if (!skeleton) {
+            a_pick.why = "no animation skeleton";
+            return;
+        }
+        // The copy's bones and the live ones, by name.
+        std::unordered_map<std::string, IdleTarget> copyByName;
+        std::unordered_map<std::string, const RE::NiMatrix3*> liveByName;
+        for (auto& [from, to] : view.bones) {
+            const auto key = IdleKey(to->name.c_str());
+            copyByName[key] = IdleTarget{ to, {}, 0 };
+            liveByName[key] = &from->local.rotate;
+        }
+        for (auto& pair : view.trees) {
+            auto* fromTree = netimmerse_cast<RE::BSFlattenedBoneTree*>(pair.live.get());
+            auto* toTree = netimmerse_cast<RE::BSFlattenedBoneTree*>(pair.copy.get());
+            if (!fromTree || !toTree) continue;
+            const auto& from = fromTree->GetRuntimeData();
+            const auto& to = toTree->GetRuntimeData();
+            if (!from.boneEntries || !to.boneEntries || from.boneEntries == to.boneEntries || from.numBones != to.numBones) continue;
+            for (std::uint32_t i = 0; i < to.numBones; ++i) {
+                if (from.boneEntries[i].nodeName != to.boneEntries[i].nodeName) continue;
+                const auto key = IdleKey(to.boneEntries[i].nodeName.c_str());
+                copyByName.emplace(key, IdleTarget{ {}, pair.copy, i });
+                liveByName.emplace(key, &from.boneEntries[i].local.rotate);
+            }
+        }
+        static const auto clipVtable = RE::VTABLE_hkbClipGenerator[0].address();
+        static const auto splineVtable = RE::VTABLE_hkaSplineCompressedAnimation[0].address();
+        static const auto interleavedVtable = RE::VTABLE_hkaInterleavedUncompressedAnimation[0].address();
+        const auto vtableOf = [](const void* a_object) { return a_object ? *reinterpret_cast<const std::uintptr_t*>(a_object) : std::uintptr_t{ 0 }; };
+        struct Candidate
+        {
+            RE::hkbClipGenerator* clip;
+            RE::hkaAnimationBinding* binding;
+            RE::hkaAnimation* animation;
+            float speed;
+        };
+        std::vector<Candidate> candidates;
+        int skipped = 0, notLooping = 0;
+        const auto& nodes = *behavior->activeNodes;
+        const int count = (std::min)(static_cast<int>(nodes.size()), 4096);
+        for (int i = 0; i < count; ++i) {
+            const auto& info = nodes.data()[i];
+            if (!info.unk88 || !info.nodeClone || vtableOf(info.nodeClone) != clipVtable) continue;
+            auto* clip = static_cast<RE::hkbClipGenerator*>(info.nodeClone);
+            if (clip->cloneState.underlying() != static_cast<std::uint8_t>(RE::hkbNode::CloneState::kClone)) continue;
+            if (std::any_of(candidates.begin(), candidates.end(), [&](const Candidate& c) { return c.clip == clip; })) continue;
+            auto* control = clip->animationControl.get();
+            if (clip->mapperData || (clip->flags & 0x04) || (control && control->mapper)) {  // retargeted or mirrored
+                ++skipped;
+                continue;
+            }
+            auto* binding = control && control->binding ? control->binding : clip->binding;
+            auto* animation = binding ? binding->animation.get() : nullptr;
+            if (!animation) continue;
+            const auto animationVtable = vtableOf(animation);
+            if (binding->blendHint.underlying() == static_cast<std::uint8_t>(RE::hkaAnimationBinding::BlendHint::kAdditive) ||
+                (animationVtable != splineVtable && animationVtable != interleavedVtable)) {
+                ++skipped;
+                continue;
+            }
+            const int tracks = animation->numberOfTransformTracks;
+            if (tracks <= 0 || tracks > PI::kMaxTracks || animation->numberOfFloatTracks < 0 || animation->numberOfFloatTracks > PI::kMaxTracks ||
+                !std::isfinite(animation->duration) || animation->duration < PI::kMinDurationSec ||
+                (!binding->transformTrackToBoneIndices.empty() && static_cast<int>(binding->transformTrackToBoneIndices.size()) < tracks)) {
+                ++skipped;
+                continue;
+            }
+            if (!PI::Plays(PI::ModeOf(clip->mode.underlying()))) {
+                ++notLooping;
+                continue;
+            }
+            const float speed = control && std::isfinite(control->playbackSpeed) ? control->playbackSpeed : clip->playbackSpeed;
+            candidates.push_back({ clip, binding, animation, speed });
+        }
+        if (candidates.empty()) {
+            a_pick.why = std::format("no plain looping clip is playing ({} one-shot or held, {} additive, mirrored or of another kind)", notLooping, skipped);
+            return;
+        }
+        // Each candidate sampled where the graph stood, against the pose the game paused on, both ways round.
+        std::vector<RE::hkQsTransform> sampled;
+        std::vector<float> floats;
+        const Candidate* best = nullptr;
+        std::vector<IdleTarget> bestTargets;
+        int bestClose = -1, bestCompared = 0, bestDriven = 0;
+        bool bestFlipped = false;
+        for (const auto& candidate : candidates) {
+            const int tracks = candidate.animation->numberOfTransformTracks;
+            const auto& trackToBone = candidate.binding->transformTrackToBoneIndices;
+            std::vector<IdleTarget> targets(static_cast<std::size_t>(tracks));
+            std::vector<const RE::NiMatrix3*> lives(static_cast<std::size_t>(tracks), nullptr);
+            int driven = 0;
+            for (int k = 0; k < tracks; ++k) {
+                const int bone = trackToBone.empty() ? k : trackToBone[k];
+                if (bone < 0 || bone >= static_cast<int>(skeleton->bones.size())) continue;
+                const auto key = IdleKey(skeleton->bones[bone].name.c_str());
+                const auto target = copyByName.find(key);
+                const auto liveRotation = liveByName.find(key);
+                if (target == copyByName.end() || liveRotation == liveByName.end()) continue;
+                targets[static_cast<std::size_t>(k)] = target->second;
+                lives[static_cast<std::size_t>(k)] = liveRotation->second;
+                ++driven;
+            }
+            sampled.assign(static_cast<std::size_t>(tracks), RE::hkQsTransform{});
+            floats.assign(static_cast<std::size_t>((std::max)(1, candidate.animation->numberOfFloatTracks)), 0.0f);
+            candidate.animation->SampleTracks(candidate.clip->localTime, sampled.data(), floats.data(), nullptr);
+            int compared = 0, close = 0, closeFlipped = 0;
+            for (int k = 0; k < tracks; ++k) {
+                const auto* liveRotation = lives[static_cast<std::size_t>(k)];
+                const auto q = IdleQuat(sampled[static_cast<std::size_t>(k)]);
+                if (!liveRotation || !PI::Usable(q)) continue;
+                float m[3][3], t[3][3];
+                PI::ToMatrix(q, false, m);
+                PI::ToMatrix(q, true, t);
+                ++compared;
+                close += PI::RotationGap(m, liveRotation->entry) < PI::kCloseRotation ? 1 : 0;
+                closeFlipped += PI::RotationGap(t, liveRotation->entry) < PI::kCloseRotation ? 1 : 0;
+            }
+            const int score = (std::max)(close, closeFlipped);
+            if (score > bestClose) {
+                best = &candidate;
+                bestTargets = std::move(targets);
+                bestClose = score;
+                bestCompared = compared;
+                bestDriven = driven;
+                bestFlipped = closeFlipped > close;
+            }
+        }
+        const char* name = best ? best->clip->animationName.c_str() : nullptr;
+        const std::string clipName = name && *name ? std::string(name) : std::string("(unnamed)");
+        if (!best || !PI::PoseMatches(bestClose, bestCompared)) {
+            a_pick.why = std::format("no playing clip matches the paused pose (best: '{}', {} of {} bones)", clipName, (std::max)(bestClose, 0), bestCompared);
+            return;
+        }
+        const auto plan = PI::MakePlan(best->animation->duration, best->clip->localTime, best->clip->mode.underlying());
+        if (!plan.valid) {
+            a_pick.why = std::format("'{}' can't be baked", clipName);
+            return;
+        }
+        // Baked once: the view keeps no pointer into the graph.
+        const int tracks = best->animation->numberOfTransformTracks;
+        idle.frames.assign(static_cast<std::size_t>(plan.frames) * static_cast<std::size_t>(tracks), PI::Quat{});
+        for (int f = 0; f < plan.frames; ++f) {
+            best->animation->SampleTracks(plan.SampleTime(f), sampled.data(), floats.data(), nullptr);
+            for (int k = 0; k < tracks; ++k) {
+                const auto q = IdleQuat(sampled[static_cast<std::size_t>(k)]);
+                idle.frames[static_cast<std::size_t>(f) * static_cast<std::size_t>(tracks) + static_cast<std::size_t>(k)] = PI::Usable(q) ? PI::Normalised(q) : PI::Quat{};
+            }
+        }
+        idle.picked = true;
+        idle.flipped = bestFlipped;
+        idle.name = clipName;
+        idle.tracks = tracks;
+        idle.driven = bestDriven;
+        idle.targets = std::move(bestTargets);
+        idle.player.Start(plan, best->speed);
+        a_pick.detail = std::format("'{}' ({}, {:.1f} s{}, {} of {} tracks on the copy, pose match {} of {}{}), {} frames", clipName, PI::ModeName(plan.mode),
+                                    plan.duration, plan.whole ? "" : std::format(", a {:.0f} s window", plan.window), bestDriven, tracks, bestClose,
+                                    bestCompared, bestFlipped ? ", rotations transposed" : "", plan.frames);
+    }
+
+    // DHUB-231: SEH around the reads of the live graph; a fault turns the idle off for the session.
+    bool GuardedPersonIdlePick(IdlePick* a_pick)
+    {
+        __try {
+            PickPersonIdleUnguarded(*a_pick);
+            return true;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            return false;
+        }
+    }
+
+    // Each frame, after the live bones are copied: while a page pauses the game the clip plays on our own clock,
+    // faded in over the paused pose; once the game runs it fades out and the live pose takes over. Rotations only.
+    std::uint64_t PersonIdleStep(PersonView& a_view)
+    {
+        auto& idle = a_view.idle;
+        const double now = PersonViewsNowMs();
+        const float dt = idle.lastMs > 0.0 ? static_cast<float>((now - idle.lastMs) / 1000.0) : 0.0f;
+        idle.lastMs = now;
+        auto* ui = RE::UI::GetSingleton();
+        const bool paused = g_pausedIdleSetting.load() && !g_pausedIdleOff.load() && ui && ui->GameIsPaused();
+        if (!idle.picked) {
+            if (!paused) {
+                idle.refused = false;
+                return 0;
+            }
+            if (idle.refused || !a_view.bonesBuilt || a_view.bonesStopped || (a_view.bones.empty() && a_view.trees.empty())) {
+                return 0;
+            }
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_view.formId);
+            auto* live = actor && actor->Is3DLoaded() ? actor->Get3D(false) : nullptr;
+            if (!live || live != a_view.liveRoot.get()) {
+                idle.refused = true;
+                return 0;
+            }
+            IdlePick pick;
+            pick.view = &a_view;
+            pick.actor = actor;
+            pick.live = live;
+            const double start = PersonViewsNowMs();
+            if (!GuardedPersonIdlePick(&pick)) {
+                idle = PersonIdle{};
+                g_pausedIdleOff = true;
+                logger::warn("DovahHub: person {:08X}: reading the live clip faulted; previews hold the paused pose for this session", a_view.formId);
+                return 0;
+            }
+            if (!idle.picked) {
+                idle.refused = true;
+                logger::info("DovahHub: person {:08X}: the preview holds the paused pose ({})", a_view.formId, pick.why);
+                return 0;
+            }
+            logger::info("DovahHub: person {:08X}: while the game is paused the preview plays {}, read and baked in {:.2f} ms", a_view.formId, pick.detail,
+                         PersonViewsNowMs() - start);
+            idle.lastMs = PersonViewsNowMs();
+        }
+        const double start = PersonViewsNowMs();
+        const auto sample = idle.player.Advance(dt, paused);
+        if (!paused && idle.player.Faded()) {
+            idle = PersonIdle{};  // read again at the next pause: the graph has moved on
+            return 0;
+        }
+        const auto tracks = static_cast<std::size_t>(idle.tracks);
+        const auto frameOf = [&](int a_frame, std::size_t a_track) { return idle.frames[static_cast<std::size_t>(a_frame) * tracks + a_track]; };
+        for (std::size_t k = 0; k < tracks && k < idle.targets.size(); ++k) {
+            auto* rotation = IdleRotation(idle.targets[k]);
+            if (!rotation) continue;
+            auto q = PI::Nlerp(frameOf(sample.a.i0, k), frameOf(sample.a.i1, k), sample.a.f);
+            if (sample.s > 0.0f) {
+                q = PI::Nlerp(q, PI::Nlerp(frameOf(sample.b.i0, k), frameOf(sample.b.i1, k), sample.b.f), sample.s);
+            }
+            if (sample.weight < 1.0f) {
+                q = PI::Nlerp(PI::FromMatrix(rotation->entry, idle.flipped), q, sample.weight);
+            }
+            PI::ToMatrix(q, idle.flipped, rotation->entry);
+        }
+        idle.applyMs += PersonViewsNowMs() - start;
+        ++idle.applied;
+        return PV::MixValue(PV::MixValue(PV::kSignatureSeed, sample.windowSec), sample.weight);
     }
 
     // ---- DHUB-225: the GPU work ----
@@ -769,6 +1110,7 @@
     std::uint64_t PersonViewSignature(PersonView& a_view)
     {
         std::uint64_t hash = FollowLiveBones(a_view);
+        hash = PV::MixValue(hash, PersonIdleStep(a_view));  // DHUB-231
         const auto& box = g_personBox;
         hash = PV::MixValue(hash, g_personYaw.load());
         hash = PV::MixValue(hash, g_personPitch.load());
@@ -796,6 +1138,12 @@
             auto& view = g_personViews[slot];
             if (view.open && view.stats.Any()) {
                 logger::info("DovahHub: own person view {} ({:08X}, {} x {}): {}", slot, view.formId, view.w, view.h, PV::Describe(view.stats, period));
+            }
+            if (view.idle.applied > 0) {
+                logger::info("DovahHub: own person view {}: the paused idle '{}' posed {} frame(s), {:.3f} ms each", slot, view.idle.name, view.idle.applied,
+                             view.idle.applyMs / view.idle.applied);
+                view.idle.applied = 0;
+                view.idle.applyMs = 0.0;
             }
             view.stats = PV::Stats{};
         }

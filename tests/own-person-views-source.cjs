@@ -33,4 +33,18 @@ assert(/if \(!GuardedPersonViewDraw\(&draw\)\) \{[\s\S]{0,200}TurnOwnViewsOff\("
 // DHUB-226: portraits keep the same files: the frame route and the view route both end in SavePortraitPixels.
 assert((main.match(/SavePortraitPixels\(/g) || []).length >= 3, 'one writer for both routes');
 
-console.log('PASS own person views: GPU images asked per open, own draw, no hole with an image, closed before hide, guarded draws');
+// DHUB-231: while a page pauses the game the preview plays the idle the live graph was playing. The graph is read once,
+// under SEH, and baked into the view's own frames; only the copy's bones are written; [Preview] PausedIdle switches it.
+assert(/hash = PV::MixValue\(hash, PersonIdleStep\(a_view\)\);/.test(main), 'the idle runs after the live bones are copied');
+assert(/bool GuardedPersonIdlePick\(IdlePick\* a_pick\)\s*\{\s*__try \{/.test(main), 'the graph is read under SEH');
+assert(/if \(!GuardedPersonIdlePick\(&pick\)\) \{[\s\S]{0,120}g_pausedIdleOff = true;/.test(main), 'a fault turns the idle off for the session');
+assert(/ui->GameIsPaused\(\)/.test(main.slice(main.indexOf('std::uint64_t PersonIdleStep('))), 'it plays only while the game is paused');
+const pick = main.slice(main.indexOf('void PickPersonIdleUnguarded('), main.indexOf('bool GuardedPersonIdlePick('));
+assert(pick.length > 1000 && !/->local\s*=|local\.rotate\s*=|SetGraphVariable|NotifyAnimationGraph/.test(pick), 'reading the clip writes nothing to the live actor');
+assert(/idle\.frames\.assign\(/.test(pick) && /SampleTracks\(plan\.SampleTime\(f\)/.test(pick), 'the clip is baked into the view\'s own frames');
+const step = main.slice(main.indexOf('std::uint64_t PersonIdleStep('), main.indexOf('// ---- DHUB-225: the GPU work ----'));
+assert(/IdleRotation\(idle\.targets\[k\]\)/.test(step) && /PI::ToMatrix\(q, idle\.flipped, rotation->entry\)/.test(step), 'only the copy\'s bones are posed');
+assert(/key == "PausedIdle"/.test(main) && /<< "PausedIdle=" <</.test(main), 'the switch is read and written');
+assert(/idle = PersonIdle\{\};\s*\}\s*\};/.test(main), 'the idle goes with the bones');
+
+console.log('PASS own person views: GPU images asked per open, own draw, no hole with an image, closed before hide, guarded draws, the paused idle on the copy only');
