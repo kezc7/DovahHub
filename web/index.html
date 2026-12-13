@@ -4584,15 +4584,17 @@
     const locationMap = document.getElementById('location-map');
     const locationMapImage = document.getElementById('location-map-image');
 
-    // Pictures made while the game runs (terrain maps, portraits) can't load from mod:// until the
-    // next start under MO2. When one fails, ask native for it; it comes back as a data: URL.
-    // Maps are kept for the session; portraits aren't (they can change).
+    // Pictures made while the game runs (terrain maps, portraits, story photos, kept posters) are in
+    // SKSE/Plugins/DovahHub/pictures, outside the page folder (DHUB-239), so the page asks native for
+    // each one and it comes back as a data: URL. Maps are kept for the session as they are; the
+    // others as blob URLs, which forgetImageData drops when one changes.
     const imageDataCache = {};
     const imageDataWaiters = {};
+    const PICTURE_PATH = /^(maps|portraits|story-photos|keepsakes)\/[A-Za-z0-9._-]+$/;
 
     function requestImageData(src, done) {
       const path = String(src || '').split('?')[0];
-      if (!/^(maps|portraits)\/[A-Za-z0-9._-]+$/.test(path) || typeof window.dovahhubGetImage !== 'function') {
+      if (!PICTURE_PATH.test(path) || typeof window.dovahhubGetImage !== 'function') {
         done(null);
         return;
       }
@@ -4621,9 +4623,9 @@
       if (!payload || typeof payload.path !== 'string') return;
       let url = typeof payload.dataUrl === 'string' && payload.dataUrl.indexOf('data:image/') === 0 ? payload.dataUrl : null;
       if (url && payload.path.indexOf('maps/') === 0) imageDataCache[payload.path] = url;
-      // Portraits are kept too, as compact blob URLs: Relationships redraws its cards often and each
-      // redraw asked native again.
-      if (url && payload.path.indexOf('portraits/') === 0) {
+      // Portraits (and story photos, kept posters) are kept too, as compact blob URLs: Relationships
+      // redraws its cards often and each redraw asked native again.
+      if (url && /^(portraits|story-photos|keepsakes)\//.test(payload.path)) {
         try {
           const comma = url.indexOf(',');
           const bytes = atob(url.slice(comma + 1));
@@ -4641,7 +4643,9 @@
     };
 
     // An <img>/<image> that retries once through native when mod:// fails;
-    // onGiveUp runs when native can't supply it either.
+    // onGiveUp runs when native can't supply it either. DHUB-239: the direct load now always fails
+    // (the pictures aren't in the page folder), so this is a lazy native load: the Relationships
+    // gallery's lazy <img>s only ask native once they scroll into view.
     function withImageFallback(element, src, onGiveUp) {
       element.dataset.fallbackFor = src;
       element.dataset.fallbackTried = '';
@@ -4664,6 +4668,37 @@
       };
       element.onerror = handler;
     }
+
+    // DHUB-239: the same pictures for the page's other scripts and the modules' pages (family, homes,
+    // story, the character card, the party card's preview, Keepsakes). load(path, done[, fresh])
+    // answers with a URL or null; fresh first drops a kept copy (a picture saved again under its
+    // name). show(element, path, onMissing[, fresh]) puts it in an <img> or SVG <image> once it
+    // comes, unless the element has been given another picture meanwhile.
+    function loadPicture(src, done, fresh) {
+      const path = String(src || '').split('?')[0];
+      if (fresh) forgetImageData(path);
+      requestImageData(path, done);
+    }
+    function showPicture(element, src, onMissing, fresh) {
+      const path = String(src || '').split('?')[0];
+      element.dataset.pictureFor = path;
+      loadPicture(path, function (url) {
+        if (element.dataset.pictureFor !== path) return;
+        if (!url) {
+          if (onMissing) onMissing();
+        } else if (element.tagName.toLowerCase() === 'image') {
+          element.setAttribute('href', url);
+        } else {
+          element.src = url;
+        }
+      }, fresh);
+    }
+    window.DovahHubPictures = Object.freeze({
+      isPicture: function (src) { return PICTURE_PATH.test(String(src || '').split('?')[0]); },
+      load: loadPicture,
+      show: showPicture,
+      forget: forgetImageData
+    });
 
     const locationMapPins = document.getElementById('location-map-pins');
     const locationMapStatus = document.getElementById('location-map-status');

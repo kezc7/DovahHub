@@ -27,9 +27,11 @@
   function findMember(id) { return snapshot.members.find(function (m) { return m.id === id; }); }
   function portrait(member) {
     const box = el('div', 'wf-family-portrait', (member.name || '?').charAt(0));
-    if (typeof member.portrait === 'string' && member.portrait.startsWith('portraits/')) {
-      const img = el('img'); img.alt = ''; img.src = member.portrait; img.loading = 'lazy';
-      img.addEventListener('error', function () { img.remove(); }); box.appendChild(img);
+    if (typeof member.portrait === 'string' && member.portrait.startsWith('portraits/') && window.DovahHubPictures) {
+      // DHUB-239: DovahHub's pictures aren't in the page folder; native sends each one.
+      const img = el('img'); img.alt = ''; box.appendChild(img);
+      img.addEventListener('error', function () { img.remove(); });
+      window.DovahHubPictures.show(img, member.portrait, function () { img.remove(); });
     }
     return box;
   }

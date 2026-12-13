@@ -18,13 +18,21 @@
   function say(text) { DovahHubI18n.setText(status, ((text || ''))); }
   function text(id) { const node = $(id); const value = node ? node.textContent.trim() : ''; return value === '—' ? '' : value; }
   function accent() { return getComputedStyle(document.documentElement).getPropertyValue('--accent-bright').trim() || '#ffffff'; }
-  function loadImage(src) {
+  // DHUB-239: portraits are in SKSE/Plugins/DovahHub/pictures, so native sends each one; fresh: saved again under
+  // the same name, so the copy the page kept is dropped first. Anything else (the arms' data: URL) loads as it is.
+  function loadImage(src, fresh) {
     return new Promise(function (resolve) {
       if (!src) { resolve(null); return; }
-      const image = new Image();
-      image.onload = function () { resolve(image); };
-      image.onerror = function () { resolve(null); };
-      image.src = src;
+      const decode = function (url) {
+        if (!url) { resolve(null); return; }
+        const image = new Image();
+        image.onload = function () { resolve(image); };
+        image.onerror = function () { resolve(null); };
+        image.src = url;
+      };
+      const pictures = window.DovahHubPictures;
+      if (pictures && pictures.isPicture(src)) pictures.load(src, decode, fresh);
+      else decode(src);
     });
   }
   function stat(name) {
@@ -272,7 +280,7 @@
   window.dovahhubCardPictureSaved = function (reply) {
     clearTimeout(pictureTimer);
     if (reply && typeof reply.picture === 'string') {
-      loadImage(reply.picture + '?t=' + Date.now()).then(function (image) { picture = image; draw(); say(image ? '' : DovahHubI18n.message("s_7a48c3e20ad6")); });
+      loadImage(reply.picture, true).then(function (image) { picture = image; draw(); say(image ? '' : DovahHubI18n.message("s_7a48c3e20ad6")); });
     } else {
       picture = null;
       draw();

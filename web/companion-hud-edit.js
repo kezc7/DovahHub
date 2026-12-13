@@ -23,6 +23,17 @@
       if (text != null) setText(e, text);
       return e;
     }
+    // DHUB-239: a party face the card can't load by its path (DovahHub's pictures aren't in the page folder) is
+    // asked of native, and handed back to the card that wanted it.
+    function askFace(cardOf) {
+      return function (path) {
+        if (!window.DovahHubPictures) return;
+        window.DovahHubPictures.load(path, function (url) {
+          const card = cardOf();
+          if (card) card.imageData(path, url);
+        });
+      };
+    }
 
     // ---- the settings, as DovahHub.ini has them (key: value as text) ----
     const DEFAULTS = {
@@ -247,7 +258,7 @@
     // the side panel: the preview and where it sits
     const previewNote = el('p', 'hearth-detail-note');
     const previewBox = el('div', 'pcs-preview');
-    const previewCard = Card.create(previewBox, { place: false });
+    const previewCard = Card.create(previewBox, { place: false, onImageMissing: askFace(function () { return previewCard; }) });
     const stage = el('div', 'pcs-stage');
     const stageCard = el('i', 'pcs-stage-card');
     stage.appendChild(stageCard);
@@ -362,7 +373,7 @@
       guides.forEach(g => { g.hidden = true; layer.appendChild(g); });
       const holder = el('div', 'pce-card');
       layer.appendChild(holder);
-      const card = Card.create(holder, { place: true });
+      const card = Card.create(holder, { place: true, onImageMissing: askFace(function () { return card; }) });
       const frame = el('div', 'pce-frame');
       ['tl', 'tr', 'bl', 'br'].forEach(c => frame.appendChild(el('span', 'pce-handle pce-handle--' + c)));
       card.element.appendChild(frame);

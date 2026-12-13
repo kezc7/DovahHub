@@ -97,6 +97,11 @@ SKSE\Plugins\DovahHubKeepsakes\... (Keepsakes' poster spots and fonts)
 PrismaUI\views\DovahHub\...
 ```
 
+The pictures DovahHub makes while you play (portraits and saved heads with their notes, the map's terrain, Your
+Story's photos and kept posters) go to `SKSE\Plugins\DovahHub\pictures`, beside DovahHub.ini. Under Mod Organizer
+they land in overwrite, as everything the game makes does. Versions up to 0.99.44 put them in
+`PrismaUI\views\DovahHub`, and the first start of a newer version moves them.
+
 **Coming from DovahDamage:** untick (or remove) the old DovahDamage mod in your mod manager. DovahHub
 copies your DovahDamage.ini once and reads your saves' fight history on their first load. While the old
 DovahDamage.dll is still installed, DovahHub leaves Damage off and says so once.

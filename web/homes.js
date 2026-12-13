@@ -78,11 +78,14 @@
         const card = el('div', 'wf-homes-person');
         const face = el('div', 'wf-homes-face');
         const picture = portraitOf(person.id);
-        if (picture) {
+        if (picture && window.DovahHubPictures && window.DovahHubPictures.isPicture(picture)) {
+          // DHUB-239: DovahHub's pictures aren't in the page folder; native sends each one.
           const img = document.createElement('img');
-          img.src = picture; img.alt = '';
-          img.addEventListener('error', function () { img.remove(); DovahHubI18n.setText(face, (person.name || '?').charAt(0)); });
+          img.alt = '';
+          const missing = function () { img.remove(); DovahHubI18n.setText(face, (person.name || '?').charAt(0)); };
+          img.addEventListener('error', missing);
           face.appendChild(img);
+          window.DovahHubPictures.show(img, picture, missing);
         } else {
           DovahHubI18n.setText(face, (person.name || '?').charAt(0));
         }

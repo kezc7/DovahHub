@@ -154,8 +154,16 @@
       const img = document.createElement('img');
       img.className = 'dks__picture';
       img.alt = '';
-      img.src = item.picture;
       box.appendChild(img);
+      if (/^modules\/keepsakes\/made\/[A-Za-z0-9._-]+$/.test(item.picture)) {
+        // The old DovahHubKeepsakes.dll still keeps its posters in the page folder.
+        img.src = item.picture;
+      } else if (root.DovahHubPictures) {
+        // DHUB-239: DovahHub's own are in SKSE/Plugins/DovahHub/pictures/keepsakes; native sends each one.
+        root.DovahHubPictures.show(img, item.picture, function () { img.remove(); });
+      } else {
+        img.remove();
+      }
     }
     for (const line of item.lines || []) {
       const p = document.createElement('p');

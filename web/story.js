@@ -45,12 +45,15 @@
       item.classList.add('has-photo');
       const figure = el('figure', 'wf-story-photo');
       const picture = document.createElement('img');
-      picture.src = row.photo; picture.alt = ''; picture.decoding = 'async';
-      picture.addEventListener('error', function () { figure.remove(); item.classList.remove('has-photo'); });
+      picture.alt = ''; picture.decoding = 'async';
+      const gone = function () { figure.remove(); item.classList.remove('has-photo'); };
+      picture.addEventListener('error', gone);
       const remove = button(DovahHubI18n.message("s_2ebb22b3bc95"), function (event) { event.stopPropagation(); request({ op: 'remove-photo', id: row.id }); });
       remove.classList.add('wf-story-photo-remove');
       figure.append(picture, remove);
       item.appendChild(figure);
+      // DHUB-239: the photos are in SKSE/Plugins/DovahHub/pictures; native sends each one.
+      if (window.DovahHubPictures) window.DovahHubPictures.show(picture, row.photo, gone); else gone();
     }
     const when = state.options.dates ? (row.dateEnd && row.dateEnd !== row.date ? DovahHubI18n.join([N(row.date), ' – ', N(row.dateEnd)]) : N(row.date)) : '';
     // Another mod's moment is labelled with that mod's tab.
@@ -133,9 +136,11 @@
     const photo = state.coverPhoto;
     if (photo && typeof photo.photo === 'string' && /^story-photos\/[0-9a-f]{16}-[0-9]+\.jpg$/.test(photo.photo)) {
       const picture = document.createElement('img');
-      picture.src = photo.photo; picture.alt = ''; picture.decoding = 'async';
-      picture.addEventListener('error', function () { picture.remove(); art.classList.add('is-empty'); });
+      picture.alt = ''; picture.decoding = 'async';
+      const gone = function () { picture.remove(); art.classList.add('is-empty'); };
+      picture.addEventListener('error', gone);
       art.appendChild(picture);
+      if (window.DovahHubPictures) window.DovahHubPictures.show(picture, photo.photo, gone); else gone();
       if (photo.entry && typeof photo.entry.text === 'string') art.appendChild(el('figcaption', '', N(photo.entry.text)));
     } else {
       art.classList.add('is-empty');
@@ -145,11 +150,13 @@
     // This playthrough's card picture only (native names it per playthrough); none until one is made.
     const face = document.createElement('img');
     face.className = 'wf-story-cover-face'; face.alt = '';
-    if (typeof state.cardPicture === 'string' && /^portraits\/card-[0-9a-f]{16}\.png$/.test(state.cardPicture)) face.src = state.cardPicture + '?t=' + Date.now();
     face.addEventListener('error', function () { face.remove(); });
+    const wanted = typeof state.cardPicture === 'string' && /^portraits\/card-[0-9a-f]{16}\.png$/.test(state.cardPicture) && window.DovahHubPictures;
     const names = el('div');
     names.append(el('div', 'hearth-detail-kicker', DovahHubI18n.message("s_888994356d2f")), el('h3', 'wf-story-cover-name', (c.name || DovahHubI18n.message("s_ba1c4c9750b8"))));
     head.append(face, names);
+    // DHUB-239: the card picture is in SKSE/Plugins/DovahHub/pictures; native sends it, saved again or not.
+    if (wanted) window.DovahHubPictures.show(face, state.cardPicture, function () { face.remove(); }, true);
     text.appendChild(head);
     text.appendChild(el('p', 'wf-story-cover-line', dotted([c.race, c.level ? P('Level {0}', [c.level]) : '', c.day ? P('Day {0}', [c.day]) : ''])));
     const totals = c.totals || {};

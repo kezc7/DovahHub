@@ -3,7 +3,12 @@
 async page => {
   const checks=[];
   const check=(value,name)=>{if(!value)throw new Error(name);checks.push(name);};
-  await page.route('**/portraits/family-test-*.png',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="#30202a"/><circle cx="80" cy="55" r="25" fill="#a98b94"/><path d="M30 150v-20a50 50 0 0 1 100 0v20" fill="#a98b94"/></svg>'}));
+  // DHUB-239: portraits aren't in the page folder; the family tree asks native for each (dovahhubGetImage).
+  await page.evaluate(()=>{
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="#30202a"/><circle cx="80" cy="55" r="25" fill="#a98b94"/><path d="M30 150v-20a50 50 0 0 1 100 0v20" fill="#a98b94"/></svg>';
+    window.familyImageAsks=[];
+    window.dovahhubGetImage=raw=>{const path=JSON.parse(raw).path;familyImageAsks.push(path);setTimeout(()=>window.dovahhubImageData({path,dataUrl:/^portraits\/family-test-/.test(path)?'data:image/svg+xml;base64,'+btoa(svg):null}),5);};
+  });
   await page.evaluate(()=>{
     familyTestCalls.portraits=[];
     familyFixture.members.forEach(m=>{
@@ -29,7 +34,9 @@ async page => {
   check(await page.locator('#family-details h2').textContent()==='Elana Darkfire','parent selection opens parent details');
   check(await page.locator('#family-details button').filter({hasText:'Edit family member'}).count()===0,'non-spouse parent is not editable/removable as a spouse');
   check(await page.evaluate(()=>document.activeElement.dataset.meridianId)==='family-parent-900','parent card retains keyboard/controller focus after rerender');
-  check(await parent.locator('img').getAttribute('src')==='portraits/family-test-900.png','parent uses the supplied People portrait');
+  check(await parent.locator('img').getAttribute('data-picture-for')==='portraits/family-test-900.png','parent uses the supplied People portrait');
+  await page.waitForFunction(()=>/^blob:/.test(document.querySelector('[data-meridian-id="family-parent-900"] img')?.getAttribute('src')||''));
+  check(await page.evaluate(()=>familyImageAsks.includes('portraits/family-test-900.png')),'the portrait comes from native, not the page folder');
   await page.locator('#family-details').getByRole('button',{name:'Set portrait',exact:true}).click();
   check(await page.evaluate(()=>familyTestCalls.portraits[0].id)==='Test.esp:900','portrait picker uses exact native parent key');
   await page.getByRole('button',{name:'Add family member',exact:true}).click();
