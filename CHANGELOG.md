@@ -1,3 +1,13 @@
+# 0.99.46-beta
+Everything in 0.99.45-beta, and the new people previews I built:
+- On Magelight with GPU images, DovahHub now draws the people in its previews into its own picture instead of showing the game through a hole in the page. That covers People, Character, Companions, Wardrobe, Family and mods' previews. Nothing of the game shows around them, and the page can sit over them. DovahHub checks each time a page opens and each time a preview starts. Where GPU images aren't available (PrismaUI, or Magelight without them), the previews work as before.
+- A person in a preview follows the real one's movement while the game runs: breathing, idles and head turns.
+- While a page pauses the game, the person in a preview keeps playing the idle they were in, then picks up the real pose again when the game runs. If no plain looping idle matches, they hold still as before. DovahHub.ini [Preview] PausedIdle=0 turns it off.
+- Portraits are taken from the preview's own picture.
+- Companions: the first three rows of the list show each companion's face, drawn live, over their portrait or icon. A row keeps its portrait when the face can't be drawn: without GPU images, while that companion is in the large preview, or with DovahHub.ini [Preview] LiveFaces=0. The party card keeps its portraits.
+- Full-body copies DovahHub no longer needs are let go safely, so a long session holds fewer of them. DovahHub.ini [Preview] FreeBodyCopies=0 keeps them until the game closes.
+- If drawing a preview ever fails, DovahHub goes back to the old way for the rest of the session and says why in DovahHub.log.
+
 # 0.99.45-beta
 Everything in 0.99.44-beta, and what I changed so DovahHub stops filling a PrismaUI folder in Mod Organizer's overwrite:
 - The pictures DovahHub makes while you play now go to SKSE\Plugins\DovahHub\pictures, beside DovahHub.ini. That covers portraits and saved heads with their notes, ranks and the wardrobe, the map's terrain, Your Story's photos and kept posters. They used to go into the page's own folder, so under Mod Organizer they filled overwrite\PrismaUI, even if you play on Magelight.
