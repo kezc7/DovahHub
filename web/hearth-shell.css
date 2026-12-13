@@ -675,6 +675,10 @@ button, .hearth-rail-item, .hearth-list-row, .hearth-quest-row, .hearth-companio
 .hearth-portrait-studio > small { color: var(--muted); font-size: .82rem; line-height: 1.35; }
 .hearth-companion-row { display: flex; align-items: center; gap: 1.1rem; width: 100%; min-height: 3.25rem; padding: .4rem 1.3rem .4rem 1.6rem; border: 0; border-top: 1px solid transparent; border-bottom: 1px solid transparent; background: transparent; text-align: left; color: #d7d5cf; }
 .hearth-companion-row svg { flex: 0 0 1.8rem; width: 1.8rem; height: 1.8rem; fill: #c9ccca; }
+/* DHUB-229: a row's face: its portrait or icon, with the face drawn live over it when the game can. */
+.hearth-companion-face { position: relative; flex: 0 0 2.6rem; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; overflow: hidden; border: 1px solid rgba(201, 204, 202, .28); border-radius: 2px; background: rgba(0, 0, 0, .22); }
+.hearth-companion-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hearth-companion-face img[hidden] { display: none; }
 .hearth-companion-row > span { flex: 1; min-width: 0; }
 .hearth-companion-row b { display: block; font-weight: 400; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hearth-companion-row small { display: block; margin-top: .1rem; color: var(--muted); font-size: .8rem; }

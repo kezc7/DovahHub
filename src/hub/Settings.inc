@@ -46,6 +46,7 @@
         bool freeBodyCopies = true;
         float viewBudgetMs = 0.0f;
         bool pausedIdle = true;  // DHUB-231: [Preview] PausedIdle
+        bool liveFaces = true;   // DHUB-229: [Preview] LiveFaces
         // DHUB-19: the light people previews are drawn in: neutral daylight (the default) or as the game lights it,
         // and a brightness for it (0.5 to 2).
         DovahHub::PreviewLight::Mode personLight = DovahHub::PreviewLight::Mode::Daylight;
@@ -378,9 +379,10 @@
                     } else {
                         logger::warn("DovahHub: DovahHub.ini PersonLightBrightness is not a number; using 1.0");
                     }
-                } else if (key == "OwnViews" || key == "FreeBodyCopies" || key == "PausedIdle") {
+                } else if (key == "OwnViews" || key == "FreeBodyCopies" || key == "PausedIdle" || key == "LiveFaces") {
                     if (value == "true" || value == "1" || value == "false" || value == "0") {
-                        (key == "OwnViews" ? loaded.ownViews : key == "FreeBodyCopies" ? loaded.freeBodyCopies : loaded.pausedIdle) = value == "true" || value == "1";
+                        (key == "OwnViews" ? loaded.ownViews : key == "FreeBodyCopies" ? loaded.freeBodyCopies : key == "PausedIdle" ? loaded.pausedIdle : loaded.liveFaces) =
+                            value == "true" || value == "1";
                     } else {
                         logger::warn("DovahHub: DovahHub.ini {} is not 1 or 0; using 1", key);
                     }
@@ -505,6 +507,9 @@
         g_pausedIdleSetting.store(g_settings.pausedIdle);
         logger::info("DovahHub: people previews {} while a page pauses the game (DovahHub.ini [Preview] PausedIdle={})",
                      g_settings.pausedIdle ? "keep playing their idle" : "hold the paused pose", g_settings.pausedIdle ? 1 : 0);
+        g_liveFacesSetting.store(g_settings.liveFaces);
+        logger::info("DovahHub: the Companions list shows {} (DovahHub.ini [Preview] LiveFaces={})",
+                     g_settings.liveFaces ? "live faces where it can" : "portraits only", g_settings.liveFaces ? 1 : 0);
         logger::info("DovahHub: own person views {}, body copies {}, view budget {} (DovahHub.ini [Preview] OwnViews={}, FreeBodyCopies={}, ViewBudgetMs={:.1f})",
                      g_settings.ownViews ? "on where the host takes GPU images" : "off", g_settings.freeBodyCopies ? "let go when old" : "kept for the session",
                      g_settings.viewBudgetMs > 0.0f ? std::format("{:.1f} ms a frame", g_settings.viewBudgetMs) : std::string("by the game's state (4 ms running, 8 ms paused)"),
@@ -634,6 +639,8 @@
              << "ViewBudgetMs=" << std::format("{:.1f}", g_settings.viewBudgetMs) << '\n'
              << "; 1: while a page pauses the game, the person in a preview keeps playing the idle they were in. 0: they hold still\n"
              << "PausedIdle=" << (g_settings.pausedIdle ? "1" : "0") << '\n'
+             << "; 1: the Companions list shows each companion's face drawn live, with their portrait when it can't. 0: portraits only\n"
+             << "LiveFaces=" << (g_settings.liveFaces ? "1" : "0") << '\n'
              << "[Web]\n"
              << "; open DovahHub in a web browser while the game runs, on this port\n"
              << "WebAccess=" << (g_settings.webAccess ? "true" : "false") << '\n'

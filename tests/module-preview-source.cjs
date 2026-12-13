@@ -41,7 +41,7 @@ assert(block.includes('if (g_portraitRequest.pending) return Result::Busy;') && 
 assert(main.includes('path = DovahHub::Core::ViewDirectory() / std::filesystem::path(g_moduleCaptures.PathOf(request.moduleTicket));'), 'captures go under the view folder');
 assert(rules.includes('item.path = "modules/" + a_module + "/captures/" + std::to_string(ticket) + ".png";'), 'in the module\'s own folder');
 assert(main.includes('CropAndScale(rgba, width, height, crop, outW, outH)') && main.includes('(never scaled up)'), 'cropped and scaled down only');
-assert(main.includes('        g_person = PersonState{};\n        g_modulePreviewShown = 0;'), 'clearing the surface clears the shown handle');
+assert(main.includes('        g_person = PersonState{};\n        if (g_personSlot == 0) g_modulePreviewShown = 0;'), 'clearing the surface clears the shown handle (DHUB-229: a face slot has none)');
 assert(main.includes('DovahHub::GameThread::Defer([]() { DropModulePreviews("DovahHub closed"); });') && block.includes('void SyncModulePreviews()'), 'handles dropped on close and on load');
 assert(main.includes('if (a_request.moduleTicket) {\n            FinishModuleCapture(a_request, false, a_reason);'), 'every failed capture finishes its ticket');
 // Overrides: only on copies built from records, through the copy's own shader property.

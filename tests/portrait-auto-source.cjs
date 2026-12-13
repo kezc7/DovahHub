@@ -15,7 +15,7 @@ assert(web.includes('"dovahhubClearAutoPortraits"'));
 assert(native.includes('kAutoPortraitPrefix = "pr11_";') && !native.includes('bumped whenever head drawing changes'));
 // A portrait being saved gets the page's panel colour behind the head, whatever the page asked for.
 assert(native.includes('!g_item3DBox.paintBackdrop && !PortraitCapturePending()'));
-assert(native.split('ReadBackdropColour(a_payload, box);').length === 3);
+assert(native.split('ReadBackdropColour(a_payload, box);').length === 4);  // the people rect, the item box and DHUB-229's faces
 assert(page.includes('r: colour[0], g: colour[1], b: colour[2]'));
 // With no 3D view on screen the page says so and native stops shading the old box.
 assert(page.includes("window.dovahhubSetItem3DBox(JSON.stringify({ hide: true }));"));

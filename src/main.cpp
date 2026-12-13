@@ -325,6 +325,7 @@ namespace
             { "dovahhubCardPicture", OnWebCardPicture },
             { "dovahhubSaveCard", OnWebSaveCard },
             { "dovahhubSetPeopleRect", OnWebSetPeopleRect },
+            { "dovahhubSetPersonFace", OnWebSetPersonFace },  // DHUB-229
             { "dovahhubSetCutout", OnWebSetCutout },
             { "dovahhubMuseumPage", OnWebMuseumPage },
             { "dovahhubSetPeopleCamera", OnWebSetPeopleCamera },

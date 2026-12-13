@@ -46,7 +46,7 @@ namespace DovahHub::Web
         const std::set<std::string, std::less<>> kInGameOnly = {
             "dovahhubClose", "dovahhubGetPreviewStatus", "dovahhubLoadPreviewModel", "dovahhubSetPreviewCamera",
             "dovahhubSetPreviewRect", "dovahhubGetPeopleStatus", "dovahhubLoadPersonPortrait", "dovahhubSavePersonPortrait",
-            "dovahhubSetPeopleCamera", "dovahhubSetPeopleRect", "dovahhubSetItem3DBox", "dovahhubSetItem3DPose",
+            "dovahhubSetPeopleCamera", "dovahhubSetPeopleRect", "dovahhubSetPersonFace", "dovahhubSetItem3DBox", "dovahhubSetItem3DPose",
             "dovahhubRotateItem3D", "dovahhubOpenWorldMap", "dovahhubOpenGameMenu", "dovahhubOpenMod", "dovahhubOpenModPage",
             "dovahhubHighlightModOption", "dovahhubCloseMod", "dovahhubModAction", "dovahhubAlchemyBrew", "dovahhubAlchemyPick",
             "dovahhubBarterAction", "dovahhubContainerAction", "dovahhubCraftItem", "dovahhubEnchantCraft", "dovahhubEnchantPick",

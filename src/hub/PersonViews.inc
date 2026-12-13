@@ -122,6 +122,88 @@
     std::array<PersonView, PV::kMaxViews> g_personViews;  // game thread; slot 0 is the people surface
     double g_personViewsStatsStart = 0.0;
 
+    // ---- DHUB-229: several people at once. Slot 0 is the page's person surface; slots 1 and up are faces (the
+    // Companions list's rows), heads only and only as GPU images. g_person and g_personBox hold the slot named by
+    // g_personSlot; the others wait here until a PersonSlotScope swaps them in for a load or a draw. ----
+    static_assert(PV::kMaxViews == kPersonSlots);
+    struct PersonSlot
+    {
+        PersonState person;
+        Item3DBox box;
+    };
+    std::array<PersonSlot, PV::kMaxViews> g_personSlots;  // game thread: every slot but the one in the globals now
+    std::array<std::uint32_t, PV::kMaxViews> g_faceAsks{};  // the person the page last asked each face for (game thread)
+    std::atomic<bool> g_liveFacesSetting{ true };            // DovahHub.ini [Preview] LiveFaces
+
+    PersonState& SlotPerson(std::size_t a_slot)
+    {
+        return a_slot == g_personSlot ? g_person : g_personSlots[a_slot].person;
+    }
+
+    class PersonSlotScope
+    {
+    public:
+        explicit PersonSlotScope(std::size_t a_slot) :
+            slot_(a_slot), previous_(g_personSlot)
+        {
+            if (slot_ == previous_) return;
+            itemBox_ = g_item3DBox;
+            itemTarget_ = g_item3DTarget;
+            Swap(previous_, slot_);
+        }
+        ~PersonSlotScope()
+        {
+            if (slot_ == previous_) return;
+            Swap(slot_, previous_);
+            g_item3DBox = itemBox_;
+            g_item3DTarget = itemTarget_;
+        }
+        PersonSlotScope(const PersonSlotScope&) = delete;
+        PersonSlotScope& operator=(const PersonSlotScope&) = delete;
+
+    private:
+        static void Swap(std::size_t a_out, std::size_t a_in)
+        {
+            g_personSlots[a_out].person = std::move(g_person);
+            g_personSlots[a_out].box = g_personBox;
+            g_person = std::move(g_personSlots[a_in].person);
+            g_personSlots[a_in].person = PersonState{};
+            g_personBox = g_personSlots[a_in].box;
+            g_personSlot = a_in;
+        }
+        std::size_t slot_;
+        std::size_t previous_;
+        Item3DBox itemBox_;
+        Item3DTarget itemTarget_;
+    };
+
+    bool OtherPeopleShown()
+    {
+        for (std::size_t slot = 0; slot < g_personViews.size(); ++slot) {
+            if (slot != g_personSlot && SlotPerson(slot).wanted) return true;
+        }
+        return false;
+    }
+
+    bool FacesOpen()
+    {
+        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+            if (g_personViews[slot].open) return true;
+        }
+        return false;
+    }
+
+    void SendFaceImage(std::size_t a_slot, std::uint32_t a_formId, bool a_gpu, std::string_view a_url)
+    {
+        if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
+            return;
+        }
+        const std::string url = a_gpu && !a_url.empty() ? EscapeJavaScriptString(a_url) : std::string("null");
+        const std::string script = std::format("window.dovahhubPersonFaceImage && window.dovahhubPersonFaceImage({{\"slot\":{},\"refId\":{},\"gpu\":{},\"url\":{}}});",
+                                               a_slot, a_formId, a_gpu ? "true" : "false", url);
+        g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+    }
+
     double PersonViewsNowMs()
     {
         LARGE_INTEGER frequency{}, now{};
@@ -133,6 +215,10 @@
     void SendPersonImage(const PersonView& a_view, bool a_gpu)
     {
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
+            return;
+        }
+        if (const auto slot = static_cast<std::size_t>(&a_view - g_personViews.data()); slot > 0 && slot < g_personViews.size()) {
+            SendFaceImage(slot, a_view.formId, a_gpu, a_view.imageUrl);  // DHUB-229
             return;
         }
         const std::string url = a_gpu && !a_view.imageUrl.empty() ? EscapeJavaScriptString(a_view.imageUrl) : std::string("null");
@@ -213,6 +299,7 @@
 
     void TurnOwnViewsOff(std::string_view a_why)
     {
+        ClearPersonFaces(a_why);  // DHUB-229: a face is only ever a GPU image
         if (!g_ownViewsOff.exchange(true)) {
             g_ownViewsOffReason = std::string(a_why);
             logger::warn("DovahHub: own person views off for this session ({}); people show through the page's hole again", a_why);
@@ -225,6 +312,7 @@
     // DHUB-228: every view closes before DovahHub hides its page, and when a load or a fade starts.
     void CloseOwnViews(std::string_view a_why)
     {
+        ClearPersonFaces(a_why);  // DHUB-229
         for (auto& view : g_personViews) {
             ClosePersonView(view, a_why);
         }
@@ -238,7 +326,7 @@
     // Called by BeginPerson: whether this person is drawn into the view's own texture (decided now, every time).
     void PersonViewBegin(std::uint32_t a_formId)
     {
-        auto& view = g_personViews[0];
+        auto& view = g_personViews[g_personSlot];  // DHUB-229
         const bool wanted = g_ownViewsSetting.load() && !g_ownViewsOff.load() && Host::Textures::Available("a person preview starts");
         if (!wanted) {
             if (view.open) ClosePersonView(view, "the host has no GPU images now");
@@ -260,14 +348,124 @@
         view.waited = 0;
         view.drawnOnce = false;
         view.ForgetBones();
-        logger::info("DovahHub: person {:08X} drawn into DovahHub's own texture (GPU image)", a_formId);
+        logger::info("DovahHub: person {:08X} drawn into DovahHub's own texture (GPU image{})", a_formId,
+                     g_personSlot ? std::format(", face {}", g_personSlot) : std::string());
         SendPersonImage(view, true);
     }
 
     // Called by RemovePerson.
     void PersonViewEnd()
     {
-        ClosePersonView(g_personViews[0], "the preview was removed");
+        ClosePersonView(g_personViews[g_personSlot], "the preview was removed");  // DHUB-229
+    }
+
+    // ---- DHUB-229: faces ----
+    void RemoveFace(std::size_t a_slot)
+    {
+        PersonSlotScope scope(a_slot);
+        if (g_person.wanted || g_person.node || g_personViews[a_slot].open) {
+            RemovePerson(false);
+        }
+    }
+
+    // Every face goes: the page asks again when it shows its rows.
+    void ClearPersonFaces(std::string_view a_why)
+    {
+        int cleared = 0;
+        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+            g_faceAsks[slot] = 0;
+            if (SlotPerson(slot).wanted || g_personViews[slot].open) {
+                RemoveFace(slot);
+                ++cleared;
+            }
+        }
+        if (cleared > 0) {
+            logger::info("DovahHub: {} face preview(s) closed ({})", cleared, a_why);
+        }
+    }
+
+    // Called by BeginPerson: a copy hangs from one parent, and a loaded head or a creature is a cached copy, so a face
+    // showing the same person lets go of them first (that row shows its still).
+    void ClearFacesShowing(std::uint32_t a_formId)
+    {
+        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+            if (slot == g_personSlot || !SlotPerson(slot).wanted || SlotPerson(slot).formId != a_formId) continue;
+            logger::info("DovahHub: face {} ({:08X}) lets go: the person is shown in another preview", slot, a_formId);
+            RemoveFace(slot);
+            SendFaceImage(slot, a_formId, false, {});
+        }
+    }
+
+    // Game thread, outside any slot scope. Why a face can't be drawn now, or empty when it can.
+    std::string FaceRefusal(std::size_t a_slot, std::uint32_t a_formId)
+    {
+        if (!g_liveFacesSetting.load()) return "live faces are off (DovahHub.ini [Preview] LiveFaces=0)";
+        if (!g_item3DActive.load()) return "the game 3D isn't running";
+        if (!g_ownViewsSetting.load() || g_ownViewsOff.load()) return "DovahHub's own previews are off";
+        if (!Host::Textures::Available("a face preview starts")) return "the page host has no GPU images";
+        if (g_item3DLoadedForm != 0 && g_item3DLoadedForm != kPersonCarrierForm && g_item3DBox.valid) return "an item preview is on screen";
+        if (PersonShown() && g_person.formId == a_formId) return "they are in the large preview";
+        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+            if (slot != a_slot && SlotPerson(slot).wanted && SlotPerson(slot).formId == a_formId) return "another face shows them";
+        }
+        return {};
+    }
+
+    void ShowPersonFace(std::size_t a_slot, std::uint32_t a_formId)
+    {
+        if (a_formId == 0) {
+            RemoveFace(a_slot);
+            return;
+        }
+        if (const auto why = FaceRefusal(a_slot, a_formId); !why.empty()) {
+            logger::info("DovahHub: face {} ({:08X}) stays a still: {}", a_slot, a_formId, why);
+            RemoveFace(a_slot);
+            SendFaceImage(a_slot, a_formId, false, {});
+            return;
+        }
+        PersonSlotScope scope(a_slot);
+        LoadPersonHead(a_formId);  // heads only: a face's own FaceGen file, for anyone
+        if (g_person.wanted && !g_personViews[a_slot].open) {
+            RemovePerson(false);
+        }
+        if (!g_person.wanted) {
+            SendFaceImage(a_slot, a_formId, false, {});
+        }
+    }
+
+    // The page's face for one Companions row: {slot 1-3, refId (0: none), width, height, viewW, viewH, visible, r, g, b}.
+    void OnWebSetPersonFace(const char* a_payload)
+    {
+        const double slotValue = ExtractJsonNumberField(a_payload, "slot").value_or(0.0);
+        if (!(slotValue >= 1.0 && slotValue < static_cast<double>(PV::kMaxViews)) || slotValue != std::floor(slotValue)) {
+            return;
+        }
+        const auto slot = static_cast<std::size_t>(slotValue);
+        const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
+        const auto formId = refId >= 1.0 && refId <= 4294967295.0 && refId == std::floor(refId) ? static_cast<std::uint32_t>(refId) : 0u;
+        Item3DBox box;
+        box.w = ExtractJsonNumberField(a_payload, "width").value_or(0.0);
+        box.h = ExtractJsonNumberField(a_payload, "height").value_or(0.0);
+        box.viewW = ExtractJsonNumberField(a_payload, "viewW").value_or(0.0);
+        box.viewH = ExtractJsonNumberField(a_payload, "viewH").value_or(0.0);
+        box.valid = box.w > 4 && box.h > 4 && box.viewW > 0 && box.viewH > 0 && IsSaneScreenValue(box.w) && IsSaneScreenValue(box.h) &&
+                    IsSaneScreenValue(box.viewW) && IsSaneScreenValue(box.viewH);
+        box.paintBackdrop = false;
+        ReadBackdropColour(a_payload, box);
+        const bool visible = ExtractJsonBoolField(a_payload, "visible", false) && box.valid;
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([slot, formId, box, visible, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load() || g_personSlot != 0) return;
+            g_personSlots[slot].box = box;
+            g_faceShown[slot] = visible;
+            if (g_faceAsks[slot] == formId) {
+                // Only its size or whether it's on screen changed; a page loaded again gets the face it already has.
+                if (const auto& view = g_personViews[slot]; view.open && !view.sentUrl.empty()) SendFaceImage(slot, formId, true, view.sentUrl);
+                return;
+            }
+            g_faceAsks[slot] = formId;
+            ShowPersonFace(slot, formId);
+        });
     }
 
     // ---- DHUB-227: the copy follows the live actor's bones ----
@@ -1104,7 +1302,7 @@
     // ---- DHUB-225, DHUB-227: the frame's turns ----
     bool PersonViewsOwnFrame()
     {
-        return PersonViewOpen() && PersonShown();
+        return (PersonViewOpen() && PersonShown()) || FacesOpen();  // DHUB-229: faces draw with no one in the large preview too
     }
 
     std::uint64_t PersonViewSignature(PersonView& a_view)
@@ -1112,16 +1310,16 @@
         std::uint64_t hash = FollowLiveBones(a_view);
         hash = PV::MixValue(hash, PersonIdleStep(a_view));  // DHUB-231
         const auto& box = g_personBox;
-        hash = PV::MixValue(hash, g_personYaw.load());
-        hash = PV::MixValue(hash, g_personPitch.load());
-        hash = PV::MixValue(hash, g_personZoom.load());
+        hash = PV::MixValue(hash, PersonCameraYaw());
+        hash = PV::MixValue(hash, PersonCameraPitch());
+        hash = PV::MixValue(hash, PersonCameraZoom());
         hash = PV::MixValue(hash, box.w);
         hash = PV::MixValue(hash, box.h);
         hash = PV::MixValue(hash, box.viewW);
         hash = PV::MixValue(hash, box.viewH);
         hash = PV::Mix(hash, box.backdrop, sizeof(box.backdrop));
         hash = PV::MixValue(hash, reinterpret_cast<std::uintptr_t>(g_person.node.get()));
-        hash = PV::MixValue(hash, g_personStatus.load());
+        hash = PV::MixValue(hash, static_cast<int>(PersonStatusNow()));
         hash = PV::MixValue(hash, g_person.wigs.size());
         hash = PV::MixValue(hash, g_personLightMode.load());
         hash = PV::MixValue(hash, g_personLightBrightness.load());
@@ -1150,6 +1348,15 @@
         g_personViewsStatsStart = a_now;
     }
 
+    // DHUB-229: every person but this slot's is hidden; the slot's own is shown or hidden by UpdatePerson.
+    void HideOtherPeople(std::size_t a_slot)
+    {
+        for (std::size_t slot = 0; slot < g_personViews.size(); ++slot) {
+            if (slot == a_slot) continue;
+            if (auto& person = SlotPerson(slot); person.node) person.node->SetAppCulled(true);
+        }
+    }
+
     // From the game 3D menu's PostDisplay, while the person surface is drawn into its own texture.
     void DrawPersonViews(RE::Inventory3DManager& a_manager)
     {
@@ -1163,11 +1370,13 @@
             if (!view.open) continue;
             ++view.framesSinceStart;
             ++view.framesSinceDraw;
-            const bool ready = g_person.measured && g_personStatus.load() == static_cast<int>(PersonStatus::Ready);
+            PersonSlotScope scope(slot);  // DHUB-229
+            const bool ready = g_person.measured && PersonStatusNow() == PersonStatus::Ready;
+            const bool portrait = slot == 0 && g_portraitRequest.pending;
             PV::DrawNeed need;
-            need.open = g_personBox.valid && (g_personBoxVisible.load() || g_portraitRequest.pending);
+            need.open = g_personBox.valid && (PersonBoxShown() || portrait);
             need.ready = ready;
-            need.forced = g_portraitRequest.pending;
+            need.forced = portrait;
             need.framesSinceStart = view.framesSinceStart;
             need.framesSinceDraw = view.framesSinceDraw;
             need.drawnOnce = view.drawnOnce;
@@ -1191,9 +1400,19 @@
             draw.manager = &a_manager;
             draw.slot = slot;
             const double start = PersonViewsNowMs();
-            if (!GuardedPersonViewDraw(&draw)) {
-                g_personViewDrawing = false;
-                g_item3DBox = g_personBox;
+            bool faulted = false;
+            bool ready = false;
+            {
+                PersonSlotScope scope(slot);  // DHUB-229: this slot's person, the others hidden for its draw
+                HideOtherPeople(slot);
+                faulted = !GuardedPersonViewDraw(&draw);
+                if (faulted) {
+                    g_personViewDrawing = false;
+                    g_item3DBox = g_personBox;
+                }
+                ready = g_person.measured && PersonStatusNow() == PersonStatus::Ready;
+            }
+            if (faulted) {
                 TurnOwnViewsOff("a draw faulted");
                 return;
             }
@@ -1211,12 +1430,14 @@
             view.framesSinceDraw = 0;
             view.lastSignature = signatures[slot];
             view.drawnOnce = true;
-            if (g_person.measured && g_personStatus.load() == static_cast<int>(PersonStatus::Ready)) ++view.drawsSinceReady;
+            if (ready) ++view.drawsSinceReady;
             if (view.sentUrl != view.imageUrl) {
                 view.sentUrl = view.imageUrl;
                 SendPersonImage(view, true);
             }
         }
+        // A face is drawn only in its own turn: the game's draw of the scene (with no person in a view) never shows it.
+        HideOtherPeople(0);
         // DHUB-226: a portrait asked for is taken from the texture once the view has drawn the person.
         CapturePortraitIfAsked();
         for (auto& view : g_personViews) {

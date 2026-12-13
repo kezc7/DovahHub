@@ -4097,6 +4097,7 @@
         } else {
           hideItemPreview();
         }
+        setTimeout(sendCompanionFaces, 0);  // DHUB-229: faces only while Companions shows
         // Same for the People live-portrait surface.
         if (route === 'people') {
           resumePeoplePortrait();
@@ -6014,6 +6015,89 @@
       showCompanionPortrait(companion);
     }
 
+    // DHUB-229: the first three rows' faces are drawn live into DovahHub's own textures (slots 1 to 3; slot 0 is the
+    // large preview). Each row keeps its portrait, or its icon, underneath for when a face can't be drawn.
+    const companionFaceSlots = 3;
+    let companionFaceSent = {};    // slot -> the last payload sent
+    let companionFaceImages = {};  // slot -> { refId, url } the game drew
+    function companionFaceRows() {
+      return Array.prototype.slice.call(companionList.querySelectorAll('.hearth-companion-row[data-ref-id]'), 0, companionFaceSlots);
+    }
+    function showCompanionFaceImages() {
+      companionList.querySelectorAll('.hearth-companion-row[data-ref-id]').forEach(function (row) {
+        const live = row.querySelector('.hearth-companion-live');
+        if (!live) return;
+        let url = null;
+        Object.keys(companionFaceImages).forEach(function (slot) {
+          const image = companionFaceImages[slot];
+          if (image && image.url && String(image.refId) === row.dataset.refId) url = image.url;
+        });
+        if (url) {
+          if (live.getAttribute('src') !== url) live.src = url;
+          live.hidden = false;
+        } else {
+          live.hidden = true;
+          live.removeAttribute('src');
+        }
+      });
+    }
+    function sendCompanionFaces() {
+      if (typeof window.dovahhubSetPersonFace !== 'function') return;
+      const rows = companionsRoutePanel.hidden ? [] : companionFaceRows();
+      const list = companionList.getBoundingClientRect();
+      const colour = item3dBackdrop();
+      for (let slot = 1; slot <= companionFaceSlots; slot++) {
+        const row = rows[slot - 1];
+        const face = row ? row.querySelector('.hearth-companion-face') : null;
+        const rect = face ? face.getBoundingClientRect() : null;
+        const payload = {
+          slot: slot, refId: row ? Number(row.dataset.refId) : 0,
+          width: rect ? Math.round(rect.width) : 0, height: rect ? Math.round(rect.height) : 0,
+          viewW: window.innerWidth, viewH: window.innerHeight,
+          visible: !!rect && rect.width > 4 && rect.top >= list.top - 2 && rect.bottom <= list.bottom + 2,
+          r: colour[0], g: colour[1], b: colour[2]
+        };
+        const key = JSON.stringify(payload);
+        if (companionFaceSent[slot] === key) continue;
+        companionFaceSent[slot] = key;
+        window.dovahhubSetPersonFace(key);
+      }
+    }
+    // {slot, refId, gpu, url}: the face the game drew for a row, or none (the row shows its portrait or icon).
+    window.dovahhubPersonFaceImage = function (payload) {
+      const slot = payload && Number.isFinite(payload.slot) ? payload.slot : 0;
+      if (slot < 1 || slot > companionFaceSlots) return;
+      const url = payload.gpu && typeof payload.url === 'string' && payload.url.length > 0 ? payload.url : null;
+      companionFaceImages[slot] = { refId: Number(payload.refId) || 0, url: url };
+      if (!payload.gpu) delete companionFaceSent[slot];  // asked again on the next change
+      showCompanionFaceImages();
+    };
+    companionList.addEventListener('scroll', function () {
+      window.requestAnimationFrame(sendCompanionFaces);
+    }, { passive: true });
+
+    function companionRowFace(companion) {
+      const face = document.createElement('span');
+      face.className = 'hearth-companion-face';
+      const fallback = icon(/khajiit/i.test(companion.race) ? 'comp-paw' : 'comp-person', '');
+      if (companion.portrait) {
+        const still = document.createElement('img');
+        still.alt = '';
+        still.className = 'hearth-companion-still';
+        withImageFallback(still, companion.portrait, function () { still.replaceWith(fallback); });
+        still.src = companion.portrait;
+        face.appendChild(still);
+      } else {
+        face.appendChild(fallback);
+      }
+      const live = document.createElement('img');
+      live.alt = '';
+      live.className = 'hearth-companion-live';
+      live.hidden = true;
+      face.appendChild(live);
+      return face;
+    }
+
     function renderCompanionList() {
       companionList.replaceChildren();
       updateCompanionCounts();
@@ -6042,7 +6126,8 @@
         const sub = document.createElement('small');
         DovahHubI18n.setText(sub, (companion.following ? (companion.race || DovahHubI18n.message("s_dc7a4ca91615")) : (companion.recruitable ? DovahHubI18n.message("s_068fcc1f203d") : (companion.race || ''))));
         text.append(name, sub);
-        row.append(icon(/khajiit/i.test(companion.race) ? 'comp-paw' : 'comp-person', ''), text);
+        if (companion.refId > 0) row.dataset.refId = String(companion.refId);
+        row.append(companionRowFace(companion), text);
         if (companion.following) {
           const tag = document.createElement('em');
           DovahHubI18n.setText(tag, DovahHubI18n.message("s_90eeb1008380"));
@@ -6058,6 +6143,8 @@
       });
 
       showCompanionDetails(companionById(selectedCompanionId));
+      showCompanionFaceImages();
+      sendCompanionFaces();
     }
 
     function requestPortraitPicker() {

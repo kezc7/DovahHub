@@ -12,6 +12,6 @@ const update = main.slice(main.indexOf('void UpdatePerson(RE::Inventory3DManager
 assert(/if \(g_person\.attached && !PersonCarrierCurrent\(\)\) \{[\s\S]{0,200}DetachChild[\s\S]{0,400}g_person\.attached = false;\s*g_person\.carrier\.reset\(\);\s*g_person\.parent\.reset\(\);\s*return;/.test(update), 'a swapped carrier is left before any use, re-attached next frame');
 assert(update.indexOf('!PersonCarrierCurrent()') < update.indexOf('g_person.parent->AttachChild'), 'checked before attaching or updating');
 const remove = main.slice(main.indexOf('void RemovePerson(bool a_reloadItem)'), main.indexOf('g_person = PersonState{};'));
-assert(remove.includes('if (g_person.carrier && PersonCarrierCurrent()) {'), 'only a carrier still shown is un-culled');
+assert(remove.includes('if (g_person.carrier && PersonCarrierCurrent() && !othersShown) {'), 'only a carrier still shown is un-culled, and only once no other slot shows someone (DHUB-229)');
 assert(main.includes('the game changed the preview\'s carrier model; attaching to the new one'), 'the log line');
 console.log('PASS person carrier: held carrier, parent and fit model; checked every frame before use');

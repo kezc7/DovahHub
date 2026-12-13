@@ -126,6 +126,35 @@
     constexpr std::uint32_t kPersonCarrierForm = 0x0000000F;  // Gold001, hidden: it opens the scene
     // DHUB-225 to DHUB-228: DovahHub's own person views (hub/PersonViews.inc).
     bool g_personViewDrawing = false;  // a view's draw is running: the person shows whatever the page box says
+    // DHUB-229: several people at once. g_person and its game-thread globals hold one slot at a time: slot 0 (the page's
+    // person surface) except inside a PersonSlotScope, which swaps a face slot in for a load or a draw (hub/PersonViews.inc).
+    std::size_t g_personSlot = 0;
+    bool OtherPeopleShown();
+    void ClearFacesShowing(std::uint32_t a_formId);
+    // The person's camera: the page's for slot 0, straight on for a face.
+    float PersonCameraYaw() { return g_personSlot == 0 ? g_personYaw.load() : 90.0f; }
+    float PersonCameraPitch() { return g_personSlot == 0 ? g_personPitch.load() : 0.0f; }
+    float PersonCameraZoom() { return g_personSlot == 0 ? g_personZoom.load() : 1.0f; }
+    // A face's status and whether its box is on screen are its own; slot 0's stay in the atomics the page polls.
+    constexpr std::size_t kPersonSlots = 4;
+    std::array<int, kPersonSlots> g_faceStatus{};
+    std::array<bool, kPersonSlots> g_faceShown{};
+    void SetPersonStatus(PersonStatus a_status)
+    {
+        if (g_personSlot == 0) {
+            g_personStatus.store(static_cast<int>(a_status));
+        } else {
+            g_faceStatus[g_personSlot] = static_cast<int>(a_status);
+        }
+    }
+    PersonStatus PersonStatusNow()
+    {
+        return static_cast<PersonStatus>(g_personSlot == 0 ? g_personStatus.load() : g_faceStatus[g_personSlot]);
+    }
+    bool PersonBoxShown()
+    {
+        return g_personSlot == 0 ? g_personBoxVisible.load() : g_faceShown[g_personSlot];
+    }
     struct PortraitRequest;
     void PersonViewBegin(std::uint32_t a_formId);
     void PersonViewEnd();
@@ -195,14 +224,16 @@
             if (wig && wig->parent) wig->parent->DetachChild(wig.get());
         }
         const bool wasShown = g_person.wanted;
-        // Shown again only if the game still shows it; a carrier it swapped out is just let go.
-        if (g_person.carrier && PersonCarrierCurrent()) {
+        // Shown again only if the game still shows it; a carrier it swapped out is just let go. DHUB-229: hidden, and
+        // the coin kept, while another slot still shows someone.
+        const bool othersShown = OtherPeopleShown();
+        if (g_person.carrier && PersonCarrierCurrent() && !othersShown) {
             g_person.carrier->SetAppCulled(false);
         }
         g_person = PersonState{};
-        g_modulePreviewShown = 0;
-        g_personStatus.store(static_cast<int>(PersonStatus::Empty));
-        if (!wasShown) {
+        if (g_personSlot == 0) g_modulePreviewShown = 0;
+        SetPersonStatus(PersonStatus::Empty);
+        if (!wasShown || othersShown) {
             return;
         }
         // The coin goes; the page's item comes back if it asked for one.
@@ -617,9 +648,11 @@
 
     void BeginPerson(RE::NiPointer<RE::NiNode> a_node, bool a_body, std::uint32_t a_formId)
     {
+        // DHUB-229: a copy hangs from one parent, so a face showing this person lets go of it first.
+        ClearFacesShowing(a_formId);
         auto* manager = RE::Inventory3DManager::GetSingleton();
         if (!manager || !EnsurePersonCarrier(*manager)) {
-            g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+            SetPersonStatus(PersonStatus::Failed);
             return;
         }
         g_person.node = std::move(a_node);
@@ -627,7 +660,7 @@
         g_person.formId = a_formId;
         g_person.wanted = true;
         g_person.baseRotate = a_body ? RE::NiMatrix3() : g_person.node->local.rotate;
-        if (g_personBoxVisible.load() && g_personBox.valid) {
+        if (PersonBoxShown() && g_personBox.valid) {
             g_item3DBox = g_personBox;
             PlaceNativeItem3D();
         }
@@ -886,14 +919,14 @@
     bool LoadPersonBody(std::uint32_t a_formId)
     {
         RemovePerson(false);
-        g_personStatus.store(static_cast<int>(PersonStatus::Loading));
+        SetPersonStatus(PersonStatus::Loading);
         auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_formId);
         auto* live = actor && actor->Is3DLoaded() ? actor->Get3D(false) : nullptr;
         logger::info("DovahHub: person {:08X} body request: actor {}, Is3DLoaded {}, third-person 3D {}, preview source {}",
                      a_formId, actor != nullptr, actor && actor->Is3DLoaded(), actor && actor->Get3D(false), live != nullptr);
         if (!live) {
             logger::info("DovahHub: person {:08X} isn't loaded nearby; no full body", a_formId);
-            g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+            SetPersonStatus(PersonStatus::Failed);
             return true;
         }
         const auto key = PreviewAppearanceFor(actor, live);
@@ -917,7 +950,7 @@
             auto* node = copy ? copy->AsNode() : nullptr;
             if (!node) {
                 logger::warn("DovahHub: person {:08X} body failed: cloned 3D has no root node", a_formId);
-                g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+                SetPersonStatus(PersonStatus::Failed);
                 return true;
             }
             body = RE::NiPointer<RE::NiNode>(node);
@@ -1147,12 +1180,12 @@
     void LoadPersonHead(std::uint32_t a_formId)
     {
         RemovePerson(false);
-        g_personStatus.store(static_cast<int>(PersonStatus::Loading));
-        g_peopleNoHead = false;
+        SetPersonStatus(PersonStatus::Loading);
+        if (g_personSlot == 0) g_peopleNoHead = false;
         auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_formId);
         if (actor && actor->IsPlayerRef() && PlayerOutfitInventoryBusy()) {
             logger::warn("DovahHub: player head skipped while inventory extra-data is busy");
-            g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+            SetPersonStatus(PersonStatus::Failed);
             return;
         }
         if (auto* race = actor ? actor->GetRace() : nullptr; race && !race->data.flags.any(RE::RACE_DATA::Flag::kFaceGenHead)) {
@@ -1192,8 +1225,8 @@
             }
         }
         if (!head) {
-            g_peopleNoHead = true;
-            g_personStatus.store(static_cast<int>(PersonStatus::Empty));
+            if (g_personSlot == 0) g_peopleNoHead = true;
+            SetPersonStatus(PersonStatus::Empty);
             return;
         }
         if (const auto repaired = !liveHead && key ? RepairMissingFaceTint(head.get(), *key) : 0; repaired > 0) {
@@ -1321,7 +1354,7 @@
             HoldPreviewFades(g_person.fades);
         }
         // Drawn only while the page shows its box.
-        node.SetAppCulled(!((g_personBoxVisible.load() || g_personViewDrawing) && g_item3DBox.valid));
+        node.SetAppCulled(!((PersonBoxShown() || g_personViewDrawing) && g_item3DBox.valid));
         if (!g_person.measured) {
             ++g_person.frames;
             if (g_person.frames == 2 && !g_person.body) {
@@ -1482,12 +1515,12 @@
                     g_person.centreOffset = node.local.rotate.Transpose() * (centre - node.local.translate) *
                                             (1.0f / node.local.scale);
                     g_person.measured = true;
-                    g_personStatus.store(static_cast<int>(PersonStatus::Ready));
+                    SetPersonStatus(PersonStatus::Ready);
                     logger::info("DovahHub: person {:08X} {}: bound radius {:.1f}, wanted {:.1f} -> fit {:.2f}; box ({:.0f}, {:.0f}, {:.0f} x {:.0f}) {}",
                                  g_person.formId, g_person.body ? "body" : "head", radius, wanted, g_person.fit, g_item3DBox.x,
-                                 g_item3DBox.y, g_item3DBox.w, g_item3DBox.h, g_personBoxVisible.load() ? "shown" : "hidden");
+                                 g_item3DBox.y, g_item3DBox.w, g_item3DBox.h, PersonBoxShown() ? "shown" : "hidden");
                 } else if (g_person.frames > 120) {
-                    g_personStatus.store(static_cast<int>(PersonStatus::Failed));
+                    SetPersonStatus(PersonStatus::Failed);
                     g_person.measured = true;
                 }
             }
@@ -1505,8 +1538,8 @@
         if (g_person.measured) {
             // The page's camera: yaw 90 faces them (Meridian's convention).
             constexpr float toRadians = 3.14159265f / 180.0f;
-            const RE::NiMatrix3 turn(-g_personPitch.load() * toRadians, 0.0f, (g_personYaw.load() - 90.0f) * toRadians);
-            const float scale = g_person.fit * std::clamp(g_personZoom.load(), 0.3f, 3.0f);
+            const RE::NiMatrix3 turn(-PersonCameraPitch() * toRadians, 0.0f, (PersonCameraYaw() - 90.0f) * toRadians);
+            const float scale = g_person.fit * std::clamp(PersonCameraZoom(), 0.3f, 3.0f);
             node.local.rotate = turn * g_person.baseRotate;
             node.local.scale = scale;
             node.local.translate = g_item3DTarget.centre - node.local.rotate * (g_person.centreOffset * scale);
