@@ -1,3 +1,9 @@
+# 0.99.45-beta
+Everything in 0.99.44-beta, and what I changed so DovahHub stops filling a PrismaUI folder in Mod Organizer's overwrite:
+- The pictures DovahHub makes while you play now go to SKSE\Plugins\DovahHub\pictures, beside DovahHub.ini. That covers portraits and saved heads with their notes, ranks and the wardrobe, the map's terrain, Your Story's photos and kept posters. They used to go into the page's own folder, so under Mod Organizer they filled overwrite\PrismaUI, even if you play on Magelight.
+- The first start after updating moves the pictures that are already there, and the map still counts as drawn, so it isn't drawn again. Nothing is lost. A file that can't be moved stays where it was and is tried again at the next start, and DovahHub.log says so. If both places have a file, the newer one is kept and the other goes to pictures\older-copies. Files that belong to a mod (DovahHub's own included) are only copied, never removed. Kept posters stay where they are while the old DovahHubKeepsakes.dll is installed, because it reads them from there.
+- The family tree, Homes, Your Story's photos and cover, the character card, the party card's preview in Set up and Keepsakes' tab now ask DovahHub for each picture. So a picture made in this session shows straight away instead of after a restart.
+
 # 0.99.44-beta
 Everything in 0.99.43-beta, and what I added so DovahPad's settings page can live in DovahHub:
 - A mod's tab can put its own buttons in the prompt bar at the bottom, in both its controller and keyboard forms. LB and RB always stay the tab switch. B and Esc still close DovahHub unless the tab uses them.
