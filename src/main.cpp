@@ -211,15 +211,11 @@ namespace
                                                       "goes to this log (warnings, errors and [wf] lines)" :
                                                       "unavailable (PrismaUI before 1.5)");
 
-        const bool listenerRegistered = g_viewApi->RegisterListener(
-            g_view, "dovahhubClose", OnWebClose);
         logger::info("DovahHub: close listener registered ({})",
-                     listenerRegistered ? "true" : "false");
+                     g_viewApi->RegisterListener(g_view, "dovahhubClose", OnWebClose) ? "true" : "false");
 
-        const bool pingListenerRegistered = g_viewApi->RegisterListener(
-            g_view, "dovahhubPingNative", OnWebPing);
         logger::info("DovahHub: web ping listener registered ({})",
-                     pingListenerRegistered ? "true" : "false");
+                     g_viewApi->RegisterListener(g_view, "dovahhubPingNative", OnWebPing) ? "true" : "false");
 
         const bool setPortraitListenerRegistered = g_viewApi->RegisterListener(
             g_view, "dovahhubSetPortrait", OnWebSetPortrait);
