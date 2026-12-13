@@ -2,6 +2,7 @@
 #include "TabSwitches.h"
 #include "PageFolders.h"
 #include "ModuleHost.h"
+#include "PictureMove.h"
 
 // DHUB-195: moved from main.cpp's hub/TabSwitches.inc as it was, into a translation unit of its own. The optional tabs (each on when its add-on's marker file is there) and the portrait store: its folders, backups and the carry-over from older versions.
 namespace DovahHub::TabSwitches
@@ -11,6 +12,9 @@ namespace DovahHub::TabSwitches
     using DovahHub::PageFolders::GetWritableWebDirectory;
     using DovahHub::PageFolders::GetPortraitDirectory;
     using DovahHub::PageFolders::GetSettingsPath;
+    using DovahHub::PageFolders::GetMapDirectory;
+    using DovahHub::PageFolders::GetPictureDirectory;
+    using DovahHub::PageFolders::GetServedWebDirectory;
 
     // --- Modules. The core is the companion and social screens (People, Companions,
     // Relationships, Wardrobe, Journey, Character, Loot, Bestiary, Library, Settings). Other
@@ -257,9 +261,8 @@ namespace DovahHub::TabSwitches
             }
         }
         const auto oldWeb = plugins.parent_path().parent_path() / "PrismaUI" / "views" / "Wayframe";
-        for (const char* folder : { "portraits", "maps" }) {
-            copyFolder(oldWeb / folder, GetWritableWebDirectory() / folder);
-        }
+        copyFolder(oldWeb / "portraits", GetPortraitDirectory());
+        copyFolder(oldWeb / "maps", GetMapDirectory());
         if (!carried.empty()) {
             logger::info("DovahHub: carried over from Wayframe: {}", carried);
         }
@@ -306,5 +309,108 @@ namespace DovahHub::TabSwitches
         if (copied > 0) {
             logger::info("DovahHub: copied {} portrait/note file(s) from the Meridian build's folder (left in place)", copied);
         }
+    }
+
+    // DHUB-239: versions up to 0.99.44 wrote their pictures into the page's own folder (PrismaUI/views/DovahHub), so
+    // under MO2 they filled overwrite/PrismaUI even on Magelight. At every start, before anything reads them, move
+    // whatever is still there to SKSE/Plugins/DovahHub/pictures (src/PictureMove.h has the rules: nothing is replaced
+    // without a copy kept, and a copy that fails leaves the old file). Only files that really sit in overwrite (or,
+    // without MO2, in the game's Data folder) are removed; one in a mod's own folder, DovahHub's included, is copied
+    // and left. The emptied old folders go too, up to overwrite/PrismaUI, never DovahHub's page folder. Once the old
+    // folders are gone this only looks for them.
+    void MovePicturesOutOfPageFolder()
+    {
+        namespace fs = std::filesystem;
+        using DovahHub::PictureMove::IsInside;
+        const auto start = std::chrono::steady_clock::now();
+        const auto oldWeb = GetWritableWebDirectory();
+        const auto pictures = GetPictureDirectory();
+        struct Kind
+        {
+            fs::path from;
+            const char* name;
+        };
+        // While the old DovahHubKeepsakes.dll is installed it runs Keepsakes (DovahHub leaves its own off) and reads its
+        // kept posters from the page folder, so they stay there until it's gone.
+        std::error_code error;
+        const bool oldKeepsakes = fs::exists(GetDovahHubModuleDirectory() / "DovahHubKeepsakes.dll", error);
+        const Kind kinds[] = {
+            { oldWeb / "portraits", "portraits" },
+            { oldWeb / "maps", "maps" },
+            { oldWeb / "story-photos", "story-photos" },
+            { oldKeepsakes ? fs::path{} : oldWeb / "modules" / "keepsakes" / "made", "keepsakes" },
+        };
+        if (oldKeepsakes) {
+            logger::info("DovahHub: kept posters stay in the page folder while the old DovahHubKeepsakes.dll is installed");
+        }
+        if (std::none_of(std::begin(kinds), std::end(kinds), [&error](const Kind& a_kind) { return !a_kind.from.empty() && fs::is_directory(a_kind.from, error); })) {
+            return;
+        }
+
+        // Under MO2 the page really sits in mods/<DovahHub>/PrismaUI/views/DovahHub, outside the game's Data folder;
+        // anything else in mods/ is some mod's own file.
+        const auto served = GetServedWebDirectory();
+        wchar_t exe[MAX_PATH]{};
+        const DWORD length = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        const auto gameData = length > 0 && length < MAX_PATH ? fs::path(exe).parent_path() / "Data" : fs::path{};
+        const bool redirected = !served.empty() && !gameData.empty() && !IsInside(served, gameData);
+        const auto ownMod = redirected ? served.parent_path().parent_path().parent_path() : fs::path{};
+        const auto modsFolder = ownMod.parent_path();
+        DovahHub::PictureMove::Hooks hooks;
+        hooks.resolve = [](const fs::path& a_file) {
+            std::error_code e;
+            auto real = fs::canonical(a_file, e);
+            return e ? a_file : real;
+        };
+        // Without MO2 an old file is removed only if it really is in the game's Data folder: anywhere else (a setup this
+        // can't tell) it's copied and left.
+        std::error_code dataError;
+        const auto gameDataReal = gameData.empty() ? fs::path{} : fs::weakly_canonical(gameData, dataError);
+        hooks.mayRemove = [redirected, ownMod, modsFolder, gameData, gameDataReal](const fs::path& a_file) {
+            std::error_code e;
+            const auto real = fs::canonical(a_file, e);
+            if (e) {
+                return false;
+            }
+            if (redirected) {
+                return !IsInside(real, ownMod) && !IsInside(real, modsFolder);
+            }
+            return IsInside(real, gameData) || IsInside(real, gameDataReal);
+        };
+        const auto mayRemoveFolder = [redirected, served, ownMod, modsFolder](const fs::path& a_folder) {
+            if (IsInside(served, a_folder)) {
+                return false;  // DovahHub's page folder or one above it
+            }
+            return !redirected || (!IsInside(a_folder, ownMod) && !IsInside(a_folder, modsFolder));
+        };
+
+        std::vector<fs::path> emptied;
+        for (const auto& kind : kinds) {
+            if (kind.from.empty() || !fs::is_directory(kind.from, error)) {
+                continue;
+            }
+            const auto counts = DovahHub::PictureMove::MoveFolder(kind.from, pictures / kind.name, pictures / "older-copies" / kind.name, hooks);
+            emptied.insert(emptied.end(), counts.emptiedFrom.begin(), counts.emptiedFrom.end());
+            if (counts.Total() == 0) {
+                continue;
+            }
+            logger::info("DovahHub: {} moved out of the page folder: {} moved, {} already there, {} kept with the newer one, "
+                         "{} copied but left (in a mod's folder), {} left (a mod's own copy), {} left for now (in use), {} failed",
+                         kind.name, counts.moved, counts.duplicates, counts.replaced, counts.copiedOnly, counts.left, counts.inUse, counts.failed);
+            if (counts.failed + counts.inUse > 0) {
+                logger::warn("DovahHub: {}: {} file(s) stay in the page folder for now and are tried again at the next start",
+                             kind.name, counts.failed + counts.inUse);
+            }
+            for (const auto& problem : counts.problems) {
+                logger::warn("DovahHub: {}: {}", kind.name, problem);
+            }
+        }
+        std::size_t removed = 0;
+        for (const auto& folder : emptied) {
+            removed += DovahHub::PictureMove::RemoveEmptyFolders(folder, L"PrismaUI", mayRemoveFolder);
+        }
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        const auto where = pictures.u8string();
+        logger::info("DovahHub: pictures are in {}; {} emptied old folder(s) removed ({} ms)", std::string(where.begin(), where.end()), removed, ms);
     }
 }

@@ -34,5 +34,7 @@ namespace DovahHub::TabSwitches
     void FoldPerSaveFolders(const std::filesystem::path& a_root);
     void BackUpPortraitFile(const std::string& a_name);
     void CarryOverFromWayframe();
+    // DHUB-239: once per start, moves pictures older versions left in the page's folder to SKSE/Plugins/DovahHub/pictures.
+    void MovePicturesOutOfPageFolder();
     void MigratePortraitFolder();
 }

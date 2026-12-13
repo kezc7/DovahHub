@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "PageFolders.h"
+#include "PicturePaths.h"
 #include "GameThread.h"
 #include "NativeText.h"
 #include "UiText.h"
@@ -8,8 +9,9 @@
 // Where DovahHub's page and its portraits live on disk: the plugin's folder, the folder PrismaUI serves, the warning when two DovahHub mods are installed, and the folders files are written to.
 namespace DovahHub::PageFolders
 {
-    // --- Portrait storage. Portraits and their metadata live in the page's own folder so the
-    // page can load them by relative URL. ---
+    // --- Where DovahHub's files are. The page is in PrismaUI/views/DovahHub (Magelight reads it from there too). The
+    // pictures DovahHub makes while the game runs are in SKSE/Plugins/DovahHub/pictures (DHUB-239), and the page gets
+    // them through the picture request (src/Pictures.cpp). ---
 
     std::filesystem::path GetDovahHubModuleDirectory()
     {
@@ -55,8 +57,8 @@ namespace DovahHub::PageFolders
 
     void CheckServedWebDirectory()
     {
-        // PrismaUI's folder. A copy in MO2's overwrite (portraits and maps go there) is fine since
-        // PrismaUI reads each file through MO2; only a second DovahHub mod is a problem.
+        // The page's folder. Only a second DovahHub mod is a problem. A copy in MO2's overwrite is fine: older versions
+        // put their pictures there, and the start moves those to SKSE/Plugins/DovahHub/pictures (DHUB-239).
         const auto virtualDir = GetDovahHubModuleDirectory().parent_path().parent_path() / "PrismaUI" / "views" / "DovahHub";
         std::error_code error;
         const auto folder = std::filesystem::weakly_canonical(virtualDir, error);
@@ -68,7 +70,7 @@ namespace DovahHub::PageFolders
         // ...\mods\<name>\PrismaUI\views\DovahHub, or ...\overwrite\PrismaUI\views\DovahHub.
         const auto owner = !error ? utf8(folder.parent_path().parent_path().parent_path().filename()) : std::string{};
         if (!error && folder != served && owner == "overwrite") {
-            logger::info("DovahHub: page folder is {} (Mod Organizer's overwrite also has one: fine under PrismaUI)", utf8(served));
+            logger::info("DovahHub: page folder is {} (Mod Organizer's overwrite also has one, from an older version's pictures)", utf8(served));
         } else if (!error && folder != served) {
             g_servedFolderWarning = Ui("DovahHub can't open its page: more than one DovahHub mod is enabled ({0} is also installed). In Mod Organizer, untick the older DovahHub, then restart the game.", owner);
             logger::error("DovahHub: two DovahHub page folders: {} and {}. Untick the older DovahHub mod.",
@@ -105,19 +107,44 @@ namespace DovahHub::PageFolders
         });
     }
 
-    // Files made while the game runs (portraits, maps) go through the game's own Data path. Under
-    // MO2 that's the VFS, which records new files in overwrite/ so PrismaUI can load them at once.
-    // Writing to the mod folder directly hid them until the next start.
+    // The page's folder through the game's own Data path (under MO2, the VFS): the modules' markers, the page's text
+    // and module pages are read from here. Nothing DovahHub makes is written here any more (DHUB-239), except a
+    // module's own captures (DovahHub_API.h's CapturePreview).
     std::filesystem::path GetWritableWebDirectory()
     {
         return GetDovahHubModuleDirectory().parent_path().parent_path() / "PrismaUI" / "views" / "DovahHub";
+    }
+
+    // DHUB-239: the pictures DovahHub makes while the game runs, beside DovahHub.ini and through the game's Data path,
+    // so under MO2 they land in overwrite/SKSE/Plugins/DovahHub/pictures and never in a PrismaUI folder.
+    std::filesystem::path GetPictureDirectory()
+    {
+        return GetDovahHubModuleDirectory() / "DovahHub" / "pictures";
     }
 
     // Portraits, saved heads, notes, ranks and the wardrobe are about the game's people, not one
     // save, so every save shares one folder.
     std::filesystem::path GetPortraitDirectory()
     {
-        return GetWritableWebDirectory() / "portraits";
+        return DovahHub::PicturePaths::FolderUnder(GetPictureDirectory(), "portraits");
+    }
+
+    // The map's terrain pictures and their cache notes (src/WorldMap.cpp).
+    std::filesystem::path GetMapDirectory()
+    {
+        return DovahHub::PicturePaths::FolderUnder(GetPictureDirectory(), "maps");
+    }
+
+    // The Scrapbook's photos (src/Scrapbook.cpp).
+    std::filesystem::path GetStoryPhotoDirectory()
+    {
+        return DovahHub::PicturePaths::FolderUnder(GetPictureDirectory(), "story-photos");
+    }
+
+    // Keepsakes' kept posters (src/features/keepsakes/PosterWalls.cpp).
+    std::filesystem::path GetKeptPosterDirectory()
+    {
+        return DovahHub::PicturePaths::FolderUnder(GetPictureDirectory(), "keepsakes");
     }
 
     // DovahHub.ini, beside the plugin (moved here from hub/Settings.inc).

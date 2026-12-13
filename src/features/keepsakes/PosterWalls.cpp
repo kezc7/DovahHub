@@ -2,6 +2,7 @@
 #include "Plugin.h"
 
 #include "Timer.h"  // DHUB-217: DovahHub's one timer thread (src/Timer.h)
+#include "PageFolders.h"  // DHUB-239: where kept posters' pictures go (src/PageFolders.h)
 
 #include "PosterWalls.h"
 #include "GameThread.h"
@@ -46,7 +47,9 @@ namespace keepsakes::posterwalls
         std::atomic<bool>        g_ready{ false };
 
         std::filesystem::path Folder() { return std::filesystem::current_path() / "Data/SKSE/Plugins/DovahHubKeepsakes"; }
-        std::filesystem::path MadeFolder() { return std::filesystem::current_path() / "Data/PrismaUI/views/DovahHub/modules/keepsakes/made"; }
+        // DHUB-239: SKSE/Plugins/DovahHub/pictures/keepsakes, not the page folder; the tab gets each through DovahHub's
+        // picture request as keepsakes/<file>. Older ones are moved there at start (TabSwitches' MovePicturesOutOfPageFolder).
+        std::filesystem::path MadeFolder() { return DovahHub::PageFolders::GetKeptPosterDirectory(); }
 
         std::string ReadText(const std::filesystem::path& a_path)
         {
@@ -136,7 +139,7 @@ namespace keepsakes::posterwalls
         {
             auto* ref = KeptRef(a_kept);
             if (!ref || !ref->Get3D()) return;
-            const auto file = std::filesystem::current_path() / "Data/PrismaUI/views/DovahHub/modules/keepsakes/made" / a_kept.picture;
+            const auto file = MadeFolder() / a_kept.picture;
             textures::Want(KeptSlot(a_kept.book), "kept poster v1|" + a_kept.picture, poster::kWidth, poster::kHeight, [file] {
                 std::ifstream             in(file, std::ios::binary);
                 std::vector<std::uint8_t> bytes{ std::istreambuf_iterator<char>(in), {} };
@@ -535,7 +538,7 @@ namespace keepsakes::posterwalls
                 lines.Push(json::Value::Str(Format("Reward: {0} gold", lang, { poster::Gold(k.reward, lang) })));
                 if (k.placed) lines.Push(json::Value::Str(Format("Hanging in {0}", lang, { k.home })));
                 item.Set("lines", std::move(lines));
-                item.Set("picture", json::Value::Str("modules/keepsakes/made/" + k.picture));  // relative to DovahHub's view
+                item.Set("picture", json::Value::Str("keepsakes/" + k.picture));  // DHUB-239: for DovahHub's picture request
                 // DKS-57: hung at home, moved, or taken down again (it stays in the pack either way)
                 auto       actions = json::Value::Arr();
                 const auto action = [&](std::string_view a_label, std::string_view a_request, bool a_danger) {

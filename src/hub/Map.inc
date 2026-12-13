@@ -316,7 +316,7 @@
 
         WorldMap::Request request;
         request.dataDirectory = dataDirectory;
-        request.outputDirectory = GetWritableWebDirectory() / "maps";
+        request.outputDirectory = GetMapDirectory();  // DHUB-239: SKSE/Plugins/DovahHub/pictures/maps, read by the picture request
         {
             const auto folder = request.outputDirectory.u8string();
             logger::info("DovahHub: map terrain pictures go to {}", std::string(folder.begin(), folder.end()));

@@ -97,7 +97,7 @@ namespace keepsakes::spots
         std::int32_t  reward = 0;
         double        postedDays = 0;  // when the tier was reached
         double        takenDays = 0;   // when the player tore it down
-        std::string   picture;         // the PNG the tab shows, under the module's made\ folder
+        std::string   picture;         // the PNG the tab shows, in SKSE\Plugins\DovahHub\pictures\keepsakes (DHUB-239)
         // DKS-57: hung in a home (record version 2): the placed object's id (cosave::PlacedTable), 0 when not hung
         std::uint32_t placed = 0;
         std::string   home;

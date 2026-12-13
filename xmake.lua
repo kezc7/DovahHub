@@ -433,6 +433,8 @@ local native_tests = {
     { 'people-roles' },
     { 'companion-hud-model' },  -- DHUB-223: the upgraded Companion HUD's rules (src/CompanionHudModel.h)
     { 'person-place' },
+    { 'picture-move', { 'src/PictureMove.cpp' }, {}, nil, nil, { 'build/picture-move-test' } },  -- DHUB-239: the pictures' one-time move
+    { 'picture-paths', {}, {}, nil, nil, { 'build/picture-paths-test' } },  -- DHUB-239: the picture request reads the new folder
     { 'pump-hook-site' },
     { 'preview-lifetime' },
     { 'preview-light' },

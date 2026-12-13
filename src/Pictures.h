@@ -8,6 +8,7 @@ namespace DovahHub::Pictures
     // Same picture reader, with the reply sent to the caller's view on the game thread.
     void RequestImage(const char* a_payload, std::function<void(const char*)> a_reply);
 
-    // Page: {path} for a picture under portraits/ or maps/; answered with dovahhubImageData.
+    // Page: {path} for a picture under portraits/, maps/, story-photos/ or keepsakes/ (DHUB-239: all in
+    // SKSE/Plugins/DovahHub/pictures); answered with dovahhubImageData.
     void OnWebGetImage(const char* a_payload);
 }

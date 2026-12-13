@@ -645,7 +645,7 @@ namespace
                     return calendar ? FormatGameDate(*calendar) : std::string{};
                 },
                 [](const RE::Actor* actor) { return actor && IsSummonActor(actor, actor->GetActorBase()); } });
-            DovahHub::Scrapbook::Configure({ []() { return GetWritableWebDirectory(); }, []() { return g_isOpen || g_closePending; } });
+            DovahHub::Scrapbook::Configure({ []() { return GetPictureDirectory(); }, []() { return g_isOpen || g_closePending; } });  // DHUB-239
             DovahHub::Biography::OnRecorded([](std::uint64_t id, const std::string& kind) { DovahHub::Scrapbook::Moment(id, kind); });
             DovahHub::Talk::Configure({ FormKey, []() {
                 const auto* calendar = RE::Calendar::GetSingleton();
@@ -753,6 +753,8 @@ extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const SKSE::LoadInterface* a_s
         } catch (...) {
         }
     });
+    // DHUB-239: before anything reads or writes a picture (the Wayframe carry-over, the portraits at data load, the map).
+    DovahHub::Boundary::Run("moving the pictures out of the page folder", []() { DovahHub::TabSwitches::MovePicturesOutOfPageFolder(); });
     RegisterSaveLifecycle();  // DHUB-192: before SKSE can send a save message or call the co-save
     CarryOverFromWayframe();
     logger::info("DovahHub: SKSE initialized");

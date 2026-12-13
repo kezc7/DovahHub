@@ -23,7 +23,7 @@ namespace WorldMap
     struct Request
     {
         std::filesystem::path dataDirectory;    // the game's Data folder
-        std::filesystem::path outputDirectory;  // Data/MeridianUI/wayframe/maps
+        std::filesystem::path outputDirectory;  // Data/SKSE/Plugins/DovahHub/pictures/maps (DHUB-239)
         std::vector<std::string> loadOrder;     // plugin file names, in load order
         std::vector<World> worlds;
     };

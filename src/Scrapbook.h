@@ -19,7 +19,7 @@ namespace DovahHub::Scrapbook
 
     struct Helpers
     {
-        std::function<std::filesystem::path()> folder;  // the page folder DovahHub writes to
+        std::function<std::filesystem::path()> folder;  // DovahHub's pictures folder (DHUB-239: SKSE/Plugins/DovahHub/pictures)
         std::function<bool()> busy;                      // DovahHub is open
     };
     void Configure(Helpers helpers);  // kDataLoaded: also registers the snapshot menu
