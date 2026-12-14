@@ -1,3 +1,10 @@
+# 0.99.48-beta
+Everything in 0.99.47-beta, and the last piece of keeping the pictures out of a PrismaUI folder in Mod Organizer's overwrite:
+- The pictures a mod takes of its 3D preview in DovahHub (today that's DovahStable's horse cards) can now go to SKSE\Plugins\DovahHub\pictures\modules, beside DovahHub's other pictures, instead of the page's folder. A mod gets this once it's updated to ask for it, and the first start after that moves the pictures it already took, with the same care as 0.99.45: nothing is removed until its copy is safe, the older of two different copies goes to pictures\older-copies, and files in a mod's own folder are only copied.
+- Mods made for 0.99.47 or earlier, DovahStable 0.3.42 included, still save their pictures in PrismaUI\views\DovahHub\modules\<mod>\captures until they're rebuilt, and keep working as before. So with DovahStable installed, overwrite still gets that one PrismaUI folder for now.
+- DovahHub's own self-test pictures go to SKSE\Plugins\DovahHub\pictures\modules\dovahhub, and the first start moves any old ones.
+- For mod authors: API 1.1 in DovahHub_API.h (ModuleDesc::apiMinor, CaptureFolder, HasCapturesInPictures), and mod.showPicture and mod.loadPicture for a mod's page. MODULE-STYLE.md has the details.
+
 # 0.99.47-beta
 Everything in 0.99.46-beta, and before and after in the Wardrobe:
 - Wardrobe, Companions: after Try on, the Try it on panel shows two pictures side by side. On the left is how they looked before, on the right the outfit. Dragging or zooming either one turns both. Take it off, saving or leaving the tab goes back to one picture.
