@@ -14,7 +14,8 @@ Built for Skyrim AE 1.6.1170.
 - **Companions**: your current party, their gear and a history of your time together.
 - **People previews**: on Magelight UI with GPU images, I draw the people in the previews into DovahHub's own
   picture, so the page can sit over them; they follow the real person's movement, keep playing their idle while a page
-  pauses the game, and the Companions list shows the first three faces live. Elsewhere the previews show the game
+  pauses the game, and the Companions list shows the first three faces live. In the Wardrobe, Try on (or Equip in Your
+  outfits) shows how they looked before beside the outfit, turned as one. Elsewhere the previews show the game
   through the page, as before. DovahHub.ini's [Preview] section has the switches.
 - **Party card** (Magelight UI): your party's portraits, health, magicka and stamina on screen while
   you play, wherever you put it. Off until you turn it on in Settings > People; Set up there sizes,

@@ -1,3 +1,10 @@
+# 0.99.47-beta
+Everything in 0.99.46-beta, and before and after in the Wardrobe:
+- Wardrobe, Companions: after Try on, the Try it on panel shows two pictures side by side. On the left is how they looked before, on the right the outfit. Dragging or zooming either one turns both. Take it off, saving or leaving the tab goes back to one picture.
+- Your outfits gets the same after Equip, with how you looked before your first Equip there. It stays until you leave the tab or switch to Companions.
+- Two chips under the pictures choose Side by side or Outfit only. DovahHub remembers your choice for the next visit (DovahHub.ini [Appearance] WardrobeBeforeAfter); the first time it's Side by side. The controller reaches both chips.
+- This needs the previews from 0.99.46-beta: Magelight with GPU images. Elsewhere, or when DovahHub can't keep a separate copy of how they looked, the panel shows one picture as before.
+
 # 0.99.46-beta
 Everything in 0.99.45-beta, and the new people previews I built:
 - On Magelight with GPU images, DovahHub now draws the people in its previews into its own picture instead of showing the game through a hole in the page. That covers People, Character, Companions, Wardrobe, Family and mods' previews. Nothing of the game shows around them, and the page can sit over them. DovahHub checks each time a page opens and each time a preview starts. Where GPU images aren't available (PrismaUI, or Magelight without them), the previews work as before.
