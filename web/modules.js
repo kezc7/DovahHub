@@ -993,7 +993,9 @@
   window.dovahhubModuleCaptureActive = function () { return !!activeCapture; };
   function startModuleCapture(entry, options) {
     const o = options && typeof options === 'object' ? options : {};
-    if (activeCapture) activeCapture.finish('closed');
+    // DHUB-250: the one before ends, and so does any its onEnd started (that one would otherwise be overwritten below
+    // with its key listeners still on). Eight at most, for an add-on whose every onEnd starts another.
+    for (let ended = 0; activeCapture && ended < 8; ended += 1) activeCapture.finish('closed');
     const capture = { entry: entry, ended: false, prompts: cleanPrompts(o.prompts) || [{ pad: ['east'], key: 'ESC', keys: [], text: DovahHubI18n.phrase('Hold to stop'), run: null }] };
     let holdTimer = 0;
     let navStop = null;

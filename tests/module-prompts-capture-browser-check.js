@@ -119,6 +119,15 @@ module.exports = async function () {
   document.querySelector('.hearth-route-tab[data-route="settings"]').click();
   check(!second.active, 'changing tab ends it');
   tab.click();
+  // DHUB-250: a capture's onEnd starts another while a third replaces it: none is left listening.
+  let bKeys = 0, bEnded = '';
+  const a = mod.capture({ onEnd: () => { mod.capture({ onKey: () => { bKeys += 1; }, onEnd: (r) => { bEnded = r; } }); } });
+  const c = mod.capture({ onEnd: () => {} });
+  check(bEnded === 'closed' && !a.active && c.active, 'a capture started as the one before ended is ended too: ' + bEnded);
+  c.end();
+  check(!window.dovahhubModuleCaptureActive(), 'then no capture is on');
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', bubbles: true }));
+  check(bKeys === 0, 'and none still takes keys');
   cap = mod.capture({ onEnd: (r) => { ended = r; }, prompts: [{ pad: 'east', key: 'Esc', text: 'Hold B: stop' }] });
   check(shown().join('|') === 'B Hold B: stop', 'a capture can name its own prompts');
   window.dovahhubClosed();
