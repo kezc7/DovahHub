@@ -215,5 +215,20 @@ int main()
         CHECK(keyName == longName.substr(0, 39));
     }
     std::cout << "PASS DHUB-245: a long name in any language is cut on a whole character, and an older record with one loads whole" << std::endl;
+
+    // DHUB-251: at the limit, a new loadout with another's key is refused, and that key stays where it was.
+    {
+        State full;
+        for (std::size_t i = 0; i < kMaxLoadouts; ++i) CHECK(Put(full, FromHeld({ Item(1, "Dagger"), Held{}, Held{}, Held{} }, "L" + std::to_string(i))).empty());
+        auto keyed = *Find(full, 1);
+        keyed.key = { 0x03, false, false, false, "2" };
+        CHECK(Put(full, keyed).empty());
+        const auto before = Encode(full);
+        auto extra = FromHeld({ Item(1, "Dagger"), Held{}, Held{}, Held{} }, "One more");
+        extra.key = { 0x03, false, false, false, "2" };
+        CHECK(Put(full, extra) == "That's as many loadouts as a character can keep.");
+        CHECK(Encode(full) == before && Find(full, 1)->key.code == 0x03);
+    }
+    std::cout << "PASS DHUB-251: a loadout refused at the limit changes nothing, its key's owner included" << std::endl;
     return 0;
 }

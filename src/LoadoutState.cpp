@@ -170,6 +170,8 @@ namespace DovahHub::Loadouts
             return "A loadout needs at least one part.";
         }
         if (a_loadout.id && !Find(a_state, a_loadout.id)) return "That loadout no longer exists.";
+        // DHUB-251: every refusal comes before anything changes (a new loadout refused at the limit kept its key's old owner bound)
+        if (!a_loadout.id && a_state.loadouts.size() >= kMaxLoadouts) return "That's as many loadouts as a character can keep.";
         const auto clash = IdByName(a_state, a_loadout.name);
         if (clash && clash != a_loadout.id) return "Another loadout has that name.";
         // A key belongs to one loadout; the newest choice wins, and the cycle key is never a loadout's key.
@@ -183,7 +185,6 @@ namespace DovahHub::Loadouts
             if (a_outId) *a_outId = it->id;
             return {};
         }
-        if (a_state.loadouts.size() >= kMaxLoadouts) return "That's as many loadouts as a character can keep.";
         a_loadout.id = a_state.nextId++;
         if (a_outId) *a_outId = a_loadout.id;
         a_state.loadouts.push_back(std::move(a_loadout));
