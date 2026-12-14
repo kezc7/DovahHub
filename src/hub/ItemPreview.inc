@@ -191,6 +191,8 @@
     void DrawPersonViews(RE::Inventory3DManager& a_manager);
     void RequestCopyReleases();
     void ClearPersonFaces(std::string_view a_why);  // DHUB-229
+    void LetPersonBeforeGo(std::string_view a_why);  // DHUB-230
+    void TendPersonBefore();                         // DHUB-230
     void ResetItemFit();
     std::uint32_t g_lastItemRequest = 0;  // the item the page last asked to show
 
@@ -244,6 +246,7 @@
             }
             if (g_item3DActive.load()) {
                 if (auto* manager = RE::Inventory3DManager::GetSingleton()) {
+                    TendPersonBefore();  // DHUB-230
                     if (PersonViewsOwnFrame()) {
                         DrawPersonViews(*manager);  // DHUB-225: nothing is drawn under the page
                     } else {
@@ -584,6 +587,7 @@
             return;
         }
         ClearPersonFaces("the game 3D stopped");  // DHUB-229
+        LetPersonBeforeGo("the game 3D stopped");  // DHUB-230
         RemovePerson(false);
         if (g_item3DYieldToLoad.exchange(false)) {
             g_item3DLoadedForm = 0;
@@ -689,6 +693,7 @@
         if (a_formId != 0 && a_formId == g_item3DLoadedForm && !manager->GetRuntimeData().loadedModels.empty()) {
             return;
         }
+        LetPersonBeforeGo("an item preview replaces it");  // DHUB-230
         ClearPersonFaces("an item preview replaces them");  // DHUB-229: they hang from the carrier this unloads
         manager->UnloadInventoryItem();
         g_item3DLoadedForm = 0;

@@ -326,6 +326,7 @@ namespace
             { "dovahhubSaveCard", OnWebSaveCard },
             { "dovahhubSetPeopleRect", OnWebSetPeopleRect },
             { "dovahhubSetPersonFace", OnWebSetPersonFace },  // DHUB-229
+            { "dovahhubSetPersonBefore", OnWebSetPersonBefore },  // DHUB-230
             { "dovahhubSetCutout", OnWebSetCutout },
             { "dovahhubMuseumPage", OnWebMuseumPage },
             { "dovahhubSetPeopleCamera", OnWebSetPeopleCamera },
@@ -334,7 +335,7 @@ namespace
             { "dovahhubSaveSettings", OnWebSaveSettings },
             { "dovahhubSetTheme", OnWebSetTheme },
             { "dovahhubSetLanguage", OnWebSetLanguage },
-            { "dovahhubSetRelationshipsLayout", OnWebSetRelationshipsLayout },
+            { "dovahhubSetRelationshipsLayout", OnWebSetRelationshipsLayout }, { "dovahhubSetWardrobeBeforeAfter", OnWebSetWardrobeBeforeAfter },  // DHUB-230: the second
             { "dovahhubSetCraftingTakeover", OnWebSetCraftingTakeover },
             { "dovahhubSetAlchemyProbe", OnWebSetAlchemyProbe },
             { "dovahhubSetMuseumMarkers", OnWebSetMuseumMarkers },

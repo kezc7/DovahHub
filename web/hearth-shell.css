@@ -1581,6 +1581,17 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 #player-outfit-library .wf-wardrobe-row-name b { white-space: normal; }
 #player-outfit-inventory .wf-family-check { align-items: flex-start; overflow-wrap: anywhere; }
 .wf-wardrobe-try-frame, .wf-wardrobe-try-frame.is-body { aspect-ratio: auto; height: min(34rem, 50vh); flex: 0 0 auto; margin: .2rem .3rem .8rem; }
+/* DHUB-230: before and after, side by side: the Before picture on the left, the outfit on the right, turned as one. */
+.wf-wardrobe-pair.is-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; margin: .2rem .3rem .8rem; }
+.wf-wardrobe-pair.is-pair .wf-wardrobe-try-frame { margin: 0; min-width: 0; }
+.wf-wardrobe-before-frame.is-waiting { background: var(--item3d-backdrop, #140f10); }
+.wf-wardrobe-before-frame .wf-wardrobe-before-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; }
+.wf-wardrobe-before-frame .wf-wardrobe-before-image[hidden] { display: none; }
+.wf-wardrobe-tag { position: absolute; left: .5rem; top: .45rem; z-index: 2; max-width: calc(100% - 1rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .1rem .4rem; border-radius: 3px; background: rgba(13, 10, 10, .7); color: var(--muted); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
+.wf-wardrobe-tag.is-new { color: rgb(var(--accent-rgb)); }
+.wf-wardrobe-before-chips { display: flex; gap: .4rem; margin: 0 .3rem .7rem; }
+.wf-wardrobe-before-chips[hidden] { display: none; }
+.wf-wardrobe-before-chips .hearth-filter-chip { flex: 1 1 0; justify-content: center; text-align: center; }
 /* One inset per Wardrobe column. The panels have none and only some blocks brought their own, so
    help text and buttons sat on the border: the column holds the heading's inset, the blocks drop theirs. */
 .wf-wardrobe-tab__list, .wf-wardrobe-tab__edit, .wf-wardrobe-tab__try { padding-inline: 1.9rem; }

@@ -132,7 +132,7 @@
     {
         const std::string request=payload ? payload : "";
         const bool equip=ExtractJsonStringField(payload,"action")=="equip";
-        DovahHub::GameThread::Defer([request,equip](){DovahHub::PlayerOutfits::Change(request,PlayerOutfitInventoryBusy,equip ? PlayerOutfitEquipResult : PlayerOutfitResult);});
+        DovahHub::GameThread::Defer([request,equip](){if(equip) KeepPlayerBefore();  /* DHUB-230 */ DovahHub::PlayerOutfits::Change(request,PlayerOutfitInventoryBusy,equip ? PlayerOutfitEquipResult : PlayerOutfitResult);});
     }
 
     nlohmann::json WardrobePeopleNearby();                                  // WardrobeCalls.inc
@@ -462,6 +462,7 @@
                 return;
             }
             std::string missing;
+            if (!g_wardrobePreviewing.contains(actor->GetFormID())) KeepPersonBefore(actor);  // DHUB-230: before the outfit goes on
             g_wardrobePreviewing.insert(actor->GetFormID());
             const bool ok = WardrobeDressInItems(actor, keys, true, &missing);
             NotifyWhenDressed(actor->GetHandle());

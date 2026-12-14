@@ -1145,11 +1145,22 @@
               <span><span data-i18n="s_dc7a4ca91615">Companion</span></span>
               <button type="button" data-choice class="hearth-select" id="wardrobe-try-who" aria-label="Who tries it on" data-i18n-aria-label="s_7646d9988b31"><span hidden data-choice-options></span></button>
             </label>
-            <div class="hearth-companion-portrait-frame hearth-person-portrait wf-wardrobe-try-frame" id="wardrobe-try-frame">
-              <div class="hearth-companion-portrait-placeholder" id="wardrobe-try-placeholder">
-                <svg aria-hidden="true"><use href="#comp-person"/></svg>
-                <span id="wardrobe-try-message"><span data-i18n="s_c9093a18a75f">Choose a companion who is nearby</span></span>
+            <div class="wf-wardrobe-pair" id="wardrobe-try-pair">
+              <div class="hearth-companion-portrait-frame hearth-person-portrait is-live is-body wf-wardrobe-try-frame wf-wardrobe-before-frame" id="wardrobe-before-frame" hidden>
+                <img class="wf-wardrobe-before-image" id="wardrobe-before-image" alt="" draggable="false" hidden>
+                <span class="wf-wardrobe-tag"><span data-i18n="s_74f39697ac32">Before</span></span>
               </div>
+              <div class="hearth-companion-portrait-frame hearth-person-portrait wf-wardrobe-try-frame" id="wardrobe-try-frame">
+                <div class="hearth-companion-portrait-placeholder" id="wardrobe-try-placeholder">
+                  <svg aria-hidden="true"><use href="#comp-person"/></svg>
+                  <span id="wardrobe-try-message"><span data-i18n="s_c9093a18a75f">Choose a companion who is nearby</span></span>
+                </div>
+                <span class="wf-wardrobe-tag is-new" id="wardrobe-try-tag" hidden></span>
+              </div>
+            </div>
+            <div class="wf-wardrobe-before-chips" id="wardrobe-before-chips" role="group" aria-label="Before and after" data-i18n-aria-label="s_840d8774dd96" hidden>
+              <button type="button" class="hearth-filter-chip" id="wardrobe-before-side" data-before-after="side" aria-pressed="true"><span data-i18n="s_5f65cb44b228">Side by side</span></button>
+              <button type="button" class="hearth-filter-chip" id="wardrobe-before-outfit" data-before-after="outfit" aria-pressed="false"><span data-i18n="s_7b8a88fe8f66">Outfit only</span></button>
             </div>
             <p class="wf-wardrobe-wearing"><span data-i18n="s_44e6822a751d">Wearing</span> <b id="wardrobe-try-wearing">&mdash;</b></p>
             <div class="wf-wardrobe-buttons">
@@ -4098,6 +4109,7 @@
           hideItemPreview();
         }
         setTimeout(sendCompanionFaces, 0);  // DHUB-229: faces only while Companions shows
+        setTimeout(syncWardrobeBefore, 0);  // DHUB-230: the before only while the Wardrobe shows them
         // Same for the People live-portrait surface.
         if (route === 'people') {
           resumePeoplePortrait();
@@ -5625,6 +5637,9 @@
     const characterRoutePanel = document.querySelector('[data-route-panel="character"]');
     let characterModelRefId = 0;
     const wardrobeTryFrame = document.getElementById('wardrobe-try-frame');
+    const wardrobeTryPair = document.getElementById('wardrobe-try-pair');            // DHUB-230: before and after
+    const wardrobeBeforeFrame = document.getElementById('wardrobe-before-frame');
+    const wardrobeBeforeChips = document.getElementById('wardrobe-before-chips');
     const wardrobeTryPanel = document.getElementById('wardrobe-try-panel');
     const wardrobeTryPlaceholder = document.getElementById('wardrobe-try-placeholder');
     const wardrobeTryMessage = document.getElementById('wardrobe-try-message');
@@ -7026,6 +7041,7 @@
           wardrobeTryPlaceholder.hidden = true;
           wardrobeTryFrame.classList.remove('is-loading');
           updateNative3DHole();
+          syncWardrobeBefore();  // DHUB-230
           return;
         }
         personPortraitPlaceholder.hidden = true;
@@ -7351,6 +7367,7 @@
     }, { passive: true });
     wardrobeTryPanel.addEventListener('scroll', function () {
       if (peopleSurfaceOwner === 'wardrobe' && wardrobeTryFrame.classList.contains('is-live')) sendPeopleRect(true);
+      syncWardrobeBefore();  // DHUB-230
     }, { passive: true });
     function syncFamilyPlayerRect() {
       if (peopleSurfaceOwner === 'family' && familyPlayerFrame.classList.contains('is-live')) sendPeopleRect(true);
@@ -7359,18 +7376,22 @@
     window.addEventListener('resize', syncFamilyPlayerRect);
     if (typeof ResizeObserver === 'function') new ResizeObserver(syncFamilyPlayerRect).observe(familyTreePanel);
     if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(function () {
+      const wardrobeFramesMoved = new ResizeObserver(function () {
         if (peopleSurfaceOwner === 'wardrobe' && wardrobeTryFrame.classList.contains('is-live')) sendPeopleRect(true);
-      }).observe(wardrobeTryFrame);
+        syncWardrobeBefore();  // DHUB-230
+      });
+      wardrobeFramesMoved.observe(wardrobeTryFrame);
+      wardrobeFramesMoved.observe(wardrobeBeforeFrame);
     }
-    wardrobeTryFrame.addEventListener('pointerdown', function (event) {
+    // DHUB-230: on the pair, so dragging either picture turns both (they share the one camera).
+    wardrobeTryPair.addEventListener('pointerdown', function (event) {
       if (!wardrobeTryFrame.classList.contains('is-live')) return;
       peopleDragging = true;
       peopleDragLastX = event.clientX;
       peopleDragLastY = event.clientY;
-      wardrobeTryFrame.setPointerCapture(event.pointerId);
+      wardrobeTryPair.setPointerCapture(event.pointerId);
     });
-    wardrobeTryFrame.addEventListener('pointermove', function (event) {
+    wardrobeTryPair.addEventListener('pointermove', function (event) {
       if (!peopleDragging || peopleSurfaceOwner !== 'wardrobe') return;
       peopleCamera.yawDegrees += (event.clientX - peopleDragLastX) * 0.5;
       peopleCamera.pitchDegrees = Math.max(-60, Math.min(60, peopleCamera.pitchDegrees + (event.clientY - peopleDragLastY) * 0.5));
@@ -7378,13 +7399,13 @@
       peopleDragLastY = event.clientY;
       sendPeopleCamera();
     });
-    wardrobeTryFrame.addEventListener('wheel', function (event) {
+    wardrobeTryPair.addEventListener('wheel', function (event) {
       if (!wardrobeTryFrame.classList.contains('is-live')) return;
       event.preventDefault();
       zoomPeopleCamera(event.deltaY > 0 ? 0.1 : -0.1);
     }, { passive: false });
-    wardrobeTryFrame.addEventListener('pointerup', function () { peopleDragging = false; });
-    wardrobeTryFrame.addEventListener('pointercancel', function () { peopleDragging = false; });
+    wardrobeTryPair.addEventListener('pointerup', function () { peopleDragging = false; });
+    wardrobeTryPair.addEventListener('pointercancel', function () { peopleDragging = false; });
 
     // Turning and zooming the companion, as on People.
     companionPortraitFrame.addEventListener('pointerdown', function (event) {
@@ -7863,6 +7884,10 @@
     // of the list. The right-hand picker lists companions only.
     let wardrobeMode = 'companions';
     let wardrobePreviewRef = 0;      // who wears a try-on now (to undo it)
+    let wardrobeBeforeSent = '';     // DHUB-230: the before picture's last ask
+    let wardrobeBeforeImage = { refId: 0, gpu: false, url: null };  // what DovahHub last said of it
+    let wardrobeBeforePerson = 0;    // whom the Wardrobe shows (0: the tab is hidden)
+    let wardrobeBeforeAfter = 'side';  // "Side by side" or "Outfit only" (DovahHub.ini, sent with the settings)
     const wardrobeTryWho = document.getElementById('wardrobe-try-who');
     const wardrobeTabStatus = document.getElementById('wardrobe-tab-status');
     function tryOnCompanion() { return wardrobeTryOnId === '@player' && window.dovahhubPlayerWardrobeActor ? window.dovahhubPlayerWardrobeActor() : companionById(wardrobeTryOnId); }
@@ -7940,6 +7965,84 @@
       wardrobePreviewing = false;
       wardrobePreviewRef = 0;
     }
+
+    // DHUB-230: before and after (Option A, side by side). Try on (Your outfits: Equip) keeps a copy of how they looked;
+    // once their outfit is on the preview, DovahHub offers it (dovahhubPersonBeforeImage with gpu and no url yet). With
+    // "Side by side" chosen (DovahHub.ini [Appearance] WardrobeBeforeAfter, kept between visits) the Before picture
+    // takes the left half, the outfit the right; one drag or wheel turns both. "Outfit only" keeps today's one picture.
+    // No offer (no GPU images, nothing kept) and the panel is as it always was.
+    function wardrobeTryRefId() {
+      const person = tryOnCompanion();
+      return person && person.refId > 0 ? person.refId : 0;
+    }
+    function askWardrobeBefore(refId, element) {
+      if (typeof window.dovahhubSetPersonBefore !== 'function') return;
+      const rect = element ? element.getBoundingClientRect() : null;
+      const box = wardrobeTryPanel.getBoundingClientRect();
+      const colour = item3dBackdrop();
+      const payload = {
+        refId: refId, width: rect ? Math.round(rect.width) : 0, height: rect ? Math.round(rect.height) : 0,
+        viewW: window.innerWidth, viewH: window.innerHeight,
+        visible: !!rect && rect.width > 4 && rect.height > 4 && rect.top >= box.top - 2 && rect.top < box.bottom,
+        r: colour[0], g: colour[1], b: colour[2]
+      };
+      const key = JSON.stringify(payload);
+      if (key === wardrobeBeforeSent) return;
+      wardrobeBeforeSent = key;
+      window.dovahhubSetPersonBefore(key);
+    }
+    function syncWardrobeBefore() {
+      const person = wardrobeRoutePanel.hidden ? 0 : wardrobeTryRefId();
+      if (person !== wardrobeBeforePerson) {
+        if (wardrobeBeforePerson) askWardrobeBefore(0, null);  // the page left them: DovahHub lets their before go
+        wardrobeBeforePerson = person;
+      }
+      const image = wardrobeBeforeImage;
+      const offered = !!person && image.gpu && image.refId === person && wardrobeTryFrame.classList.contains('is-live');
+      const side = offered && wardrobeBeforeAfter === 'side';
+      wardrobeTryPair.classList.toggle('is-pair', side);
+      wardrobeTryFrame.classList.toggle('has-before', side);
+      wardrobeBeforeFrame.hidden = !side;
+      wardrobeBeforeFrame.classList.toggle('is-waiting', side && !image.url);
+      wardrobeBeforeChips.hidden = !offered;
+      wardrobeBeforeChips.querySelectorAll('[data-before-after]').forEach(function (chip) {
+        const on = chip.dataset.beforeAfter === wardrobeBeforeAfter;
+        chip.classList.toggle('is-selected', on);
+        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      const tag = document.getElementById('wardrobe-try-tag');
+      tag.hidden = !side;
+      if (side) DovahHubI18n.setText(tag, document.getElementById('wardrobe-try-wearing').textContent);
+      const picture = document.getElementById('wardrobe-before-image');
+      if (side && image.url) {
+        if (picture.getAttribute('src') !== image.url) picture.src = image.url;
+        picture.hidden = false;
+      } else {
+        picture.hidden = true;
+        picture.removeAttribute('src');
+      }
+      if (offered) askWardrobeBefore(person, side ? wardrobeBeforeFrame : null);
+    }
+    function applyWardrobeBeforeAfter(view) {
+      wardrobeBeforeAfter = view === 'outfit' ? 'outfit' : 'side';
+      syncWardrobeBefore();
+    }
+    wardrobeBeforeChips.addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-before-after]');
+      if (!chip || chip.dataset.beforeAfter === wardrobeBeforeAfter) return;
+      applyWardrobeBeforeAfter(chip.dataset.beforeAfter);
+      if (typeof window.dovahhubSetWardrobeBeforeAfter === 'function') {
+        window.dovahhubSetWardrobeBeforeAfter(JSON.stringify({ view: wardrobeBeforeAfter }));
+      }
+    });
+    // {refId, gpu, url}: a before picture offered (gpu, no url yet), drawn (gpu and url), or none.
+    window.dovahhubPersonBeforeImage = function (payload) {
+      const gpu = !!payload && payload.gpu === true;
+      const url = gpu && typeof payload.url === 'string' && payload.url.length > 0 ? payload.url : null;
+      wardrobeBeforeImage = { refId: payload && Number(payload.refId) || 0, gpu: gpu, url: url };
+      if (!gpu) wardrobeBeforeSent = '';  // asked again once offered again
+      syncWardrobeBefore();
+    };
 
     // "Wig & hair..." opens in the Wardrobe tab's middle column, for the companion on the right.
     function openWardrobe(open) {
@@ -8060,6 +8163,7 @@
       if (window.dovahhubRenderPlayerOutfits) window.dovahhubRenderPlayerOutfits(playerSelected);
       // DHUB-91: Loadouts takes the player's outfit panels' place.
       if (window.dovahhubRenderLoadouts) window.dovahhubRenderLoadouts(wardrobeMode === 'loadouts');
+      syncWardrobeBefore();  // DHUB-230
     }
 
     // Who wears this outfit where (for the list): "Lydia (everyday), Zora (town)".
@@ -11171,6 +11275,7 @@
       };
       if (typeof payload.theme === 'string') applyTheme(payload.theme);
       if (typeof payload.relationshipsLayout === 'string') applyRelationshipsLayout(payload.relationshipsLayout);
+      if (typeof payload.wardrobeBeforeAfter === 'string') applyWardrobeBeforeAfter(payload.wardrobeBeforeAfter);  // DHUB-230
       applyCraftingStations(payload.craftingTakeover === true, typeof payload.takeoverStations === 'string' ? payload.takeoverStations : null);
       applyAlchemyProbe(payload.alchemyProbe === true);
       applyContainerTest(payload.containerTest === true);

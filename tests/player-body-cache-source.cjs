@@ -13,9 +13,9 @@ assert(body.includes('const int skinShared = DovahHub::RebindBodySkin(live, node
 // DHUB-39: bounded per person, checked before any copy is made, and the log shows reuse.
 assert(body.indexOf('g_previewCopies.Full(a_formId)') < body.indexOf('live->Clone()'));
 assert(body.includes('reusing the full-body copy for the same look'));
-// DHUB-228: only the least recently used looks beyond kKeptBodyCopies leave the map, never the one being shown, and only
-// through the release queue; nothing else is erased, cleared or reset here.
-assert(/while \(g_bodyCopies->size\(\) > kKeptBodyCopies\) \{[\s\S]{0,400}if \(oldest->second\.node == body\) break;\s*QueueCopyRelease\(std::move\(oldest->second\.node\)[^;]*;\s*g_bodyCopies->erase\(oldest\);/.test(body), 'least recently used looks go through the queue');
+// DHUB-228: only the least recently used looks beyond kKeptBodyCopies leave the map, never the one being shown (DHUB-230:
+// nor the Wardrobe's kept before copy), and only through the release queue; nothing else is erased, cleared or reset here.
+assert(/while \(g_bodyCopies->size\(\) > kKeptBodyCopies\) \{[\s\S]{0,500}if \(at->second\.node == body \|\| IsBeforeCopy\(at->second\.node\.get\(\)\)\) continue;[\s\S]{0,200}if \(oldest == g_bodyCopies->end\(\)\) break;\s*QueueCopyRelease\(std::move\(oldest->second\.node\)[^;]*;\s*g_bodyCopies->erase\(oldest\);/.test(body), 'least recently used looks go through the queue');
 assert((body.match(/erase|clear\(|reset\(/g) || []).length === 1, 'tab switching evicts nothing else');
 assert(body.indexOf('g_bodyCopies->find(key)')<body.indexOf('live->Clone()'));
 assert(body.includes('const auto key = PreviewAppearanceFor(actor, live);'));

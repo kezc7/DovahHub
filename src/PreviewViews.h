@@ -14,7 +14,16 @@
 
 namespace DovahHub::PreviewViews
 {
-    inline constexpr std::size_t kMaxViews = 4;         // live views at once
+    inline constexpr std::size_t kMaxViews = 5;         // live views at once
+    // The slots: 0 is the page's person surface; faces (the Companions list's rows) take 1 to 3 (DHUB-229); the
+    // Wardrobe's "before" copy, frozen as they looked before a try-on, takes the last (DHUB-230).
+    inline constexpr std::size_t kFirstFaceSlot = 1;
+    inline constexpr std::size_t kFaceSlotEnd = 4;      // one past the last face
+    inline constexpr std::size_t kBeforeSlot = 4;
+    static_assert(kFirstFaceSlot > 0 && kFaceSlotEnd <= kBeforeSlot && kBeforeSlot < kMaxViews);
+    inline constexpr bool IsFaceSlot(std::size_t a_slot) { return a_slot >= kFirstFaceSlot && a_slot < kFaceSlotEnd; }
+    // The person surface and the before copy turn as one: both use the page's camera; a face is seen straight on.
+    inline constexpr bool UsesPageCamera(std::size_t a_slot) { return a_slot == 0 || a_slot == kBeforeSlot; }
     inline constexpr int kMaxWaitFrames = 6;            // a view that waited this long draws whatever the budget says
     inline constexpr double kBudgetRunningMs = 4.0;     // CPU per frame for all views while the game runs
     inline constexpr double kBudgetPausedMs = 8.0;      // while a page holds the game paused
@@ -186,6 +195,42 @@ namespace DovahHub::PreviewViews
     {
         if (!std::isfinite(a_ms) || a_ms <= 0.0) return 0.0;  // 0: the default for the game's state
         return std::clamp(a_ms, 0.5, 20.0);
+    }
+
+    // DHUB-230: the Wardrobe's "before". Try on (or, in Your outfits, Equip) keeps the copy the person surface showed of
+    // them (how they looked) before the outfit goes on; once the outfit's own copy is on the surface, the page is offered
+    // the before, lays out its box, and the before slot shows the kept copy there. It lives only while they try an outfit
+    // on (for the player: until the page leaves them), and only with the same person on the surface.
+    struct BeforeState
+    {
+        std::uint32_t frozen = 0;        // whose copy is kept (0: none)
+        bool trying = false;             // they still try an outfit on (not saved, taken off or left)
+        std::uint32_t surface = 0;       // who the person surface shows (0: no one, as while it loads again)
+        bool surfaceHoldsCopy = false;   // the surface shows the kept copy itself (the outfit's hasn't come, or is the same)
+        bool offered = false;            // the page was told a before picture can show
+        bool asked = false;              // the page has a box on screen for it
+        bool shown = false;              // the before slot shows the copy now
+        bool refused = false;            // it couldn't be shown this try-on (no GPU images, no game 3D)
+    };
+    enum class BeforeStep { Nothing, Offer, Withdraw, Begin, LetGo };
+    struct BeforeAction
+    {
+        BeforeStep step = BeforeStep::Nothing;
+        const char* why = "";
+    };
+
+    inline BeforeAction NextBeforeStep(const BeforeState& a_state)
+    {
+        if (a_state.frozen == 0) return {};
+        if (!a_state.trying) return { BeforeStep::LetGo, "the try-on ended" };
+        if (a_state.surface != 0 && a_state.surface != a_state.frozen) return { BeforeStep::LetGo, "another person is in the preview" };
+        if (a_state.refused || a_state.surface == 0) return {};
+        // One copy, one parent: while the surface shows the kept copy (the outfit's hasn't come, or looks the same), the
+        // page has no before picture.
+        if (a_state.surfaceHoldsCopy) return a_state.offered ? BeforeAction{ BeforeStep::Withdraw, "the preview shows that look" } : BeforeAction{};
+        if (!a_state.offered) return { BeforeStep::Offer, "" };
+        if (a_state.shown || !a_state.asked) return {};
+        return { BeforeStep::Begin, "" };
     }
 
     // Per view, over one stats period.

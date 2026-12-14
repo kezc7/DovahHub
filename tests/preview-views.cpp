@@ -91,6 +91,57 @@ int main()
     CHECK(stats.AverageMs() == 3.0 && stats.worstMs == 4.0);
     CHECK(Describe(stats, 1000.0).find("2.0 drawn/s") == 0);
 
+    // DHUB-230: the slots. Faces and the before copy never share one; only the surface and the before share a camera.
+    for (std::size_t slot = 0; slot < kMaxViews; ++slot) {
+        CHECK(!(IsFaceSlot(slot) && slot == kBeforeSlot));
+        CHECK(UsesPageCamera(slot) == (slot == 0 || slot == kBeforeSlot));
+    }
+    CHECK(!IsFaceSlot(0) && IsFaceSlot(1) && IsFaceSlot(3) && !IsFaceSlot(kBeforeSlot));
+
+    // DHUB-230: the before copy's life. Nothing kept, nothing to do.
+    BeforeState before;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Nothing);
+    // Kept at Try on, while the surface still shows that very copy: nothing yet.
+    before.frozen = 0x14;
+    before.trying = true;
+    before.surface = 0x14;
+    before.surfaceHoldsCopy = true;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Nothing);
+    // The surface loads again (no one for a moment): still waiting.
+    before.surface = 0;
+    before.surfaceHoldsCopy = false;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Nothing);
+    // The outfit's copy is on the surface: the page is offered the before; once it has a box on screen, it begins.
+    before.surface = 0x14;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Offer);
+    before.offered = true;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Nothing);  // Outfit only: no box on screen
+    before.asked = true;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Begin);
+    before.shown = true;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Nothing);
+    // The outfit came off, or looks the same: the surface takes the copy back (the slot let go of it), the page is told.
+    before.shown = false;
+    before.surfaceHoldsCopy = true;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Withdraw);
+    before.offered = false;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Nothing);
+    before.surfaceHoldsCopy = false;
+    // Refused for this try-on: nothing more.
+    before.refused = true;
+    CHECK(NextBeforeStep(before).step == BeforeStep::Nothing);
+    before.refused = false;
+    // Saved, taken off or left: it goes, shown or not.
+    before.trying = false;
+    CHECK(NextBeforeStep(before).step == BeforeStep::LetGo);
+    before.shown = true;
+    CHECK(NextBeforeStep(before).step == BeforeStep::LetGo);
+    // Someone else on the surface: it goes, even mid try-on.
+    before.trying = true;
+    before.surface = 0x15;
+    CHECK(NextBeforeStep(before).step == BeforeStep::LetGo);
+    CHECK(std::string(NextBeforeStep(before).why) == "another person is in the preview");
+
     std::cout << "preview-views: all checks passed" << std::endl;
     return 0;
 }

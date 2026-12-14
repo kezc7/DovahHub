@@ -430,6 +430,10 @@
       "DovahHub is open, so it gets the first-load calls and the open again",
       "DovahHub is open for the {0} screen, so it gets the first-load calls and that open again"
     ],
+    "PreviewViews.h": [
+      "another person is in the preview",
+      "the preview shows that look"
+    ],
     "PeopleRoles.h": [
       "DFC v4 IsFollowingPlayer",
       "not following",
@@ -508,6 +512,17 @@
       "an item preview is on screen",
       "they are in the large preview",
       "another face shows them",
+      "an item preview replaces it",
+      "another person tries an outfit on",
+      "the preview doesn't show them",
+      "the preview shows no body copy of them",
+      "their copy isn't one DovahHub keeps",
+      "their copy shares the live actor's skin",
+      "another person is in the preview",
+      "a before picture starts",
+      "the preview's carrier isn't loaded",
+      "it couldn't be placed",
+      "the preview was closed",
       "no animation graph",
       "no graph drives the person's 3D",
       "the graph is not active",
@@ -786,7 +801,7 @@
     "loanwords": "Words a language keeps from English in its own Skyrim or gaming usage (per language, '*' for all).",
     "identical": "Catalogue keys whose translation is rightly the English text in that language (names, titles).",
     "source": "Page literals that are lookups or ids, never shown as they are (each file's list). index.html's self-test page checks (DHUB-74) write step details in the same English log format.",
-    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too. Homes ownership reasons are DovahHub.log text. The alchemy preview with effect durations and the world map timings are log text; Journey reads the English sentences older saves held, and never shows them. The suite self-test's step lines (SelfTest.h, SelfTestHost.cpp, SelfTestChecks.cpp) are the shared English log format every Dovah mod writes; Diagnostics shows them exactly as the log file has them, for bug reports. DHUB-213: CosaveFile.h's reasons a pre-merge .skse file couldn't be read, FeatureHost.cpp's when its old chunk was read and Features.h's settings-file failure go to the log only. DHUB-222: the own person views' reasons (why a view closed, was refused or turned off, why a body copy was let go; DHUB-231: why a preview holds the paused pose, and the clip it plays; DHUB-229: why a Companions face stays a still) and the alpha pass shader's source lines go to DovahHub.log or the GPU compiler, never to the page.",
+    "native": "Native strings that never reach DovahHub's page as text: stat names used as lookup keys, log and diagnostic text, engine protocol names, module API replies, the Windows file dialog, other mods' names and the Markdown story export file. Sentences matched at runtime by a catalogue template (OpenConfig, the merchant's/your, in town/at home/asleep) are listed too. Homes ownership reasons are DovahHub.log text. The alchemy preview with effect durations and the world map timings are log text; Journey reads the English sentences older saves held, and never shows them. The suite self-test's step lines (SelfTest.h, SelfTestHost.cpp, SelfTestChecks.cpp) are the shared English log format every Dovah mod writes; Diagnostics shows them exactly as the log file has them, for bug reports. DHUB-213: CosaveFile.h's reasons a pre-merge .skse file couldn't be read, FeatureHost.cpp's when its old chunk was read and Features.h's settings-file failure go to the log only. DHUB-222: the own person views' reasons (why a view closed, was refused or turned off, why a body copy was let go; DHUB-231: why a preview holds the paused pose, and the clip it plays; DHUB-229: why a Companions face stays a still; DHUB-230: why the Wardrobe's before copy was kept, refused or let go) and the alpha pass shader's source lines go to DovahHub.log or the GPU compiler, never to the page.",
     "shownByLookup": "Ids the page shows through DovahHubI18n.ui / P(variable): each must be in the catalogue."
   },
   "shownByLookup": {

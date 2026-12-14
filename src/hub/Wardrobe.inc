@@ -86,6 +86,7 @@
     };
     std::unordered_map<RE::FormID, WardrobeRolls> g_wardrobeRolls;
     std::unordered_set<RE::FormID> g_wardrobePreviewing;
+    bool WardrobeTryingOn(std::uint32_t a_formId) { return g_wardrobePreviewing.contains(a_formId); }  // DHUB-230
     // Location types (Skyrim.esm), as Tailor reads them; checked by editor ID at load.
     RE::BGSKeyword* g_kwPlayerHouse = nullptr;
     RE::BGSKeyword* g_kwCastle = nullptr;  // DHUB-116: LocTypeCastle, found by editor ID

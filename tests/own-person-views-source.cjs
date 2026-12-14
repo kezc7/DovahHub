@@ -65,4 +65,33 @@ assert(/key == "LiveFaces"/.test(main) && /<< "LiveFaces=" <</.test(main), 'Live
 assert(/window\.dovahhubPersonFaceImage = function/.test(page) && /window\.dovahhubSetPersonFace\(key\)/.test(page), 'the page asks for faces and shows them');
 assert(/setTimeout\(sendCompanionFaces, 0\);/.test(page), 'faces follow the tab');
 
-console.log('PASS own person views: GPU images asked per open, own draw, no hole with an image, closed before hide, guarded draws, the paused idle on the copy only, faces in their own slots');
+// DHUB-230: the Wardrobe's before copy. Kept at Try on before the outfit goes on, a copy that shares nothing with the
+// live actor; its slot follows NextBeforeStep each frame and turns with the page's camera; it goes with the views and the
+// game 3D, never leaves the copy list while kept, and lets go of its slot when that copy comes back to the surface.
+const views = read('src/PreviewViews.h');
+assert(/kBeforeSlot = 4;/.test(views) && /kFaceSlotEnd = 4;/.test(views) && /kMaxViews = 5;/.test(views), 'the before copy has a slot of its own, past the faces');
+assert(/UsesPageCamera\(std::size_t a_slot\) \{ return a_slot == 0 \|\| a_slot == kBeforeSlot; \}/.test(views) &&
+       /PersonCameraYaw\(\) \{ return DovahHub::PreviewViews::UsesPageCamera\(g_personSlot\) \? g_personYaw\.load\(\)/.test(main), 'the surface and the before share one camera');
+assert(/if \(!g_wardrobePreviewing\.contains\(actor->GetFormID\(\)\)\) KeepPersonBefore\(actor\);[^\n]*\n\s*g_wardrobePreviewing\.insert/.test(main), 'kept once per try-on, before the outfit goes on');
+const keep = main.slice(main.indexOf('void KeepPersonBefore('), main.lastIndexOf('void SurfaceMeetsBefore('));
+assert(/!it->second\.reusable/.test(keep) && /surface\.creature \|\| surface\.liveHead/.test(keep), 'only a body copy that shares nothing with the live actor');
+assert(/TendPersonBefore\(\);  \/\/ DHUB-230\s*if \(PersonViewsOwnFrame\(\)\)/.test(main), 'checked every frame of the game 3D');
+assert(/if \(!a_state\.trying\) return \{ BeforeStep::LetGo/.test(views) && /if \(a_state\.surfaceHoldsCopy\) return a_state\.offered \? BeforeAction\{ BeforeStep::Withdraw/.test(views) &&
+       /if \(!a_state\.offered\) return \{ BeforeStep::Offer, "" \};/.test(views), 'it lives only while they try on, is offered once the outfit\'s copy is on, and withdrawn if that look comes back');
+// Option A (the player's sign-off): side by side, the choice kept in DovahHub.ini; Your outfits keeps the player's before at Equip.
+assert(/if\(equip\) KeepPlayerBefore\(\);/.test(main) && /g_playerBeforeOpen = g_before\.formId == player->GetFormID\(\);/.test(main), 'Your outfits: the player\'s before is kept at Equip');
+assert(/g_playerBeforeOpen && player && formId != player->GetFormID\(\)/.test(main), 'and goes when the page leaves the player');
+assert(/key == "WardrobeBeforeAfter"/.test(main) && /<< "WardrobeBeforeAfter=" <</.test(main) && /\\"wardrobeBeforeAfter\\":/.test(main), 'Side by side or Outfit only is read, written and sent with the settings');
+assert(/"dovahhubSetWardrobeBeforeAfter"/.test(read('src/WebAccess.cpp')), 'the choice is saved from the game\'s page only');
+assert(/wardrobeTryPair\.addEventListener\('pointerdown'/.test(page) && /wardrobeTryPair\.addEventListener\('wheel'/.test(page), 'one drag or wheel turns both pictures');
+assert(/if \(g_personSlot == 0\) SurfaceMeetsBefore\(a_node\.get\(\), a_formId\);/.test(main), 'one copy, one parent: the surface takes it back first');
+assert(/IsBeforeCopy\(at->second\.node\.get\(\)\)\) continue;/.test(main), 'the kept copy is never let go from the copy list');
+assert(/ClearPersonFaces\(a_why\);\s*\/\/ DHUB-229\s*LetPersonBeforeGo\(a_why\);/.test(main) && /LetPersonBeforeGo\("the game 3D stopped"\);/.test(main) &&
+       /LetPersonBeforeGo\("an item preview replaces it"\);/.test(main), 'it goes with the views, the game 3D and an item load');
+assert(/if \(g_personSlot == 0 && a_reloadItem\) LetPersonBeforeGo\("the preview was closed"\);/.test(main), 'the surface closed for good takes it along');
+assert(/if \(g_item3DLoadedForm != kPersonCarrierForm\)/.test(main.slice(main.indexOf('void ShowPersonBefore('))), 'it never loads the carrier over the page\'s item');
+assert(/"dovahhubSetPersonBefore"/.test(read('src/WebAccess.cpp')), 'the before call is in-game only');
+assert(/window\.dovahhubPersonBeforeImage = function/.test(page) && /window\.dovahhubSetPersonBefore\(key\)/.test(page) && /if \(wardrobeBeforePerson\) askWardrobeBefore\(0, null\);/.test(page),
+       'the page asks for the before picture, shows it, and lets it go when it leaves them');
+
+console.log('PASS own person views: GPU images asked per open, own draw, no hole with an image, closed before hide, guarded draws, the paused idle on the copy only, faces in their own slots, the Wardrobe\'s before copy');

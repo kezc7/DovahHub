@@ -134,6 +134,8 @@
     std::array<PersonSlot, PV::kMaxViews> g_personSlots;  // game thread: every slot but the one in the globals now
     std::array<std::uint32_t, PV::kMaxViews> g_faceAsks{};  // the person the page last asked each face for (game thread)
     std::atomic<bool> g_liveFacesSetting{ true };            // DovahHub.ini [Preview] LiveFaces
+    void SendBeforeImage(std::uint32_t a_formId, bool a_gpu, std::string_view a_url);
+    void LetPersonBeforeGo(std::string_view a_why);
 
     PersonState& SlotPerson(std::size_t a_slot)
     {
@@ -187,7 +189,7 @@
 
     bool FacesOpen()
     {
-        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+        for (std::size_t slot = PV::kFirstFaceSlot; slot < PV::kFaceSlotEnd; ++slot) {
             if (g_personViews[slot].open) return true;
         }
         return false;
@@ -217,8 +219,11 @@
         if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
             return;
         }
-        if (const auto slot = static_cast<std::size_t>(&a_view - g_personViews.data()); slot > 0 && slot < g_personViews.size()) {
+        if (const auto slot = static_cast<std::size_t>(&a_view - g_personViews.data()); PV::IsFaceSlot(slot)) {
             SendFaceImage(slot, a_view.formId, a_gpu, a_view.imageUrl);  // DHUB-229
+            return;
+        } else if (slot == PV::kBeforeSlot) {
+            SendBeforeImage(a_view.formId, a_gpu, a_view.imageUrl);  // DHUB-230
             return;
         }
         const std::string url = a_gpu && !a_view.imageUrl.empty() ? EscapeJavaScriptString(a_view.imageUrl) : std::string("null");
@@ -299,7 +304,8 @@
 
     void TurnOwnViewsOff(std::string_view a_why)
     {
-        ClearPersonFaces(a_why);  // DHUB-229: a face is only ever a GPU image
+        ClearPersonFaces(a_why);   // DHUB-229: a face is only ever a GPU image
+        LetPersonBeforeGo(a_why);  // DHUB-230: so is the before copy
         if (!g_ownViewsOff.exchange(true)) {
             g_ownViewsOffReason = std::string(a_why);
             logger::warn("DovahHub: own person views off for this session ({}); people show through the page's hole again", a_why);
@@ -312,7 +318,8 @@
     // DHUB-228: every view closes before DovahHub hides its page, and when a load or a fade starts.
     void CloseOwnViews(std::string_view a_why)
     {
-        ClearPersonFaces(a_why);  // DHUB-229
+        ClearPersonFaces(a_why);   // DHUB-229
+        LetPersonBeforeGo(a_why);  // DHUB-230
         for (auto& view : g_personViews) {
             ClosePersonView(view, a_why);
         }
@@ -372,7 +379,7 @@
     void ClearPersonFaces(std::string_view a_why)
     {
         int cleared = 0;
-        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+        for (std::size_t slot = PV::kFirstFaceSlot; slot < PV::kFaceSlotEnd; ++slot) {
             g_faceAsks[slot] = 0;
             if (SlotPerson(slot).wanted || g_personViews[slot].open) {
                 RemoveFace(slot);
@@ -388,7 +395,7 @@
     // showing the same person lets go of them first (that row shows its still).
     void ClearFacesShowing(std::uint32_t a_formId)
     {
-        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+        for (std::size_t slot = PV::kFirstFaceSlot; slot < PV::kFaceSlotEnd; ++slot) {
             if (slot == g_personSlot || !SlotPerson(slot).wanted || SlotPerson(slot).formId != a_formId) continue;
             logger::info("DovahHub: face {} ({:08X}) lets go: the person is shown in another preview", slot, a_formId);
             RemoveFace(slot);
@@ -405,7 +412,7 @@
         if (!Host::Textures::Available("a face preview starts")) return "the page host has no GPU images";
         if (g_item3DLoadedForm != 0 && g_item3DLoadedForm != kPersonCarrierForm && g_item3DBox.valid) return "an item preview is on screen";
         if (PersonShown() && g_person.formId == a_formId) return "they are in the large preview";
-        for (std::size_t slot = 1; slot < g_personViews.size(); ++slot) {
+        for (std::size_t slot = PV::kFirstFaceSlot; slot < PV::kFaceSlotEnd; ++slot) {
             if (slot != a_slot && SlotPerson(slot).wanted && SlotPerson(slot).formId == a_formId) return "another face shows them";
         }
         return {};
@@ -433,17 +440,20 @@
         }
     }
 
-    // The page's face for one Companions row: {slot 1-3, refId (0: none), width, height, viewW, viewH, visible, r, g, b}.
-    void OnWebSetPersonFace(const char* a_payload)
+    // A slot's box and person from the page: {refId (0: none), width, height, viewW, viewH, r, g, b}. Faces and the before
+    // copy are drawn on a clear backdrop (the alpha pass keys it out); the page shows what's behind.
+    struct SlotAsk
     {
-        const double slotValue = ExtractJsonNumberField(a_payload, "slot").value_or(0.0);
-        if (!(slotValue >= 1.0 && slotValue < static_cast<double>(PV::kMaxViews)) || slotValue != std::floor(slotValue)) {
-            return;
-        }
-        const auto slot = static_cast<std::size_t>(slotValue);
-        const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
-        const auto formId = refId >= 1.0 && refId <= 4294967295.0 && refId == std::floor(refId) ? static_cast<std::uint32_t>(refId) : 0u;
+        std::uint32_t formId = 0;
         Item3DBox box;
+        bool visible = false;
+    };
+    SlotAsk ReadSlotAsk(const char* a_payload)
+    {
+        SlotAsk ask;
+        const double refId = ExtractJsonNumberField(a_payload, "refId").value_or(0.0);
+        ask.formId = refId >= 1.0 && refId <= 4294967295.0 && refId == std::floor(refId) ? static_cast<std::uint32_t>(refId) : 0u;
+        auto& box = ask.box;
         box.w = ExtractJsonNumberField(a_payload, "width").value_or(0.0);
         box.h = ExtractJsonNumberField(a_payload, "height").value_or(0.0);
         box.viewW = ExtractJsonNumberField(a_payload, "viewW").value_or(0.0);
@@ -452,7 +462,22 @@
                     IsSaneScreenValue(box.viewW) && IsSaneScreenValue(box.viewH);
         box.paintBackdrop = false;
         ReadBackdropColour(a_payload, box);
-        const bool visible = ExtractJsonBoolField(a_payload, "visible", false) && box.valid;
+        ask.visible = ExtractJsonBoolField(a_payload, "visible", false) && box.valid;
+        return ask;
+    }
+
+    // The page's face for one Companions row: {slot 1-3, refId (0: none), width, height, viewW, viewH, visible, r, g, b}.
+    void OnWebSetPersonFace(const char* a_payload)
+    {
+        const double slotValue = ExtractJsonNumberField(a_payload, "slot").value_or(0.0);
+        if (!(slotValue >= static_cast<double>(PV::kFirstFaceSlot) && slotValue < static_cast<double>(PV::kFaceSlotEnd)) || slotValue != std::floor(slotValue)) {
+            return;
+        }
+        const auto slot = static_cast<std::size_t>(slotValue);
+        const auto ask = ReadSlotAsk(a_payload);
+        const auto formId = ask.formId;
+        const auto box = ask.box;
+        const bool visible = ask.visible;
         const auto generation = g_characterGeneration.load();
         DovahHub::GameThread::Defer([slot, formId, box, visible, generation]() {
             if (!g_saveReady.load() || generation != g_characterGeneration.load() || g_personSlot != 0) return;
@@ -465,6 +490,231 @@
             }
             g_faceAsks[slot] = formId;
             ShowPersonFace(slot, formId);
+        });
+    }
+
+    // ---- DHUB-230: the Wardrobe's before copy. Try on (Your outfits: Equip) keeps the body copy the person surface
+    // showed of them (how they looked) before the outfit goes on; the before slot shows that copy beside the surface's
+    // new one, a body like it, turned by the same camera (PreviewViews::UsesPageCamera), following the same live bones,
+    // and only as a GPU image. When the page is offered it, when it begins and when it goes is NextBeforeStep's
+    // (src/PreviewViews.h): only while they try an outfit on, with them on the surface. The page lays the two out. ----
+    struct KeptBefore
+    {
+        std::uint32_t formId = 0;
+        RE::NiPointer<RE::NiNode> node;  // still in g_bodyCopies, which never lets it go while it is kept here
+        bool offered = false;            // the page was told a before picture can show
+        bool refused = false;            // couldn't be shown this try-on
+    };
+    KeptBefore g_before;              // game thread
+    bool g_playerBeforeOpen = false;  // the player's before, kept at Equip, lasts until the page leaves them (game thread)
+    std::uint32_t g_beforeAsk = 0;    // whom the page last asked a before picture of (game thread)
+    bool g_beforeStepQueued = false;  // game thread
+    bool WardrobeTryingOn(std::uint32_t a_formId);  // hub/Wardrobe.inc
+
+    bool IsBeforeCopy(const RE::NiNode* a_node)
+    {
+        return a_node && g_before.node.get() == a_node;
+    }
+
+    void SendBeforeImage(std::uint32_t a_formId, bool a_gpu, std::string_view a_url)
+    {
+        if (!g_viewApi || !g_viewApi->IsValid(g_view)) {
+            return;
+        }
+        const std::string url = a_gpu && !a_url.empty() ? EscapeJavaScriptString(a_url) : std::string("null");
+        const std::string script = std::format("window.dovahhubPersonBeforeImage && window.dovahhubPersonBeforeImage({{\"refId\":{},\"gpu\":{},\"url\":{}}});",
+                                               a_formId, a_gpu ? "true" : "false", url);
+        g_viewApi->ExecuteJavaScript(g_view, script.c_str());
+    }
+
+    // The slot and the view go (a slot's person goes the same way for a face or the before); the copy itself stays in
+    // g_bodyCopies' care for that look, so taking the outfit off can show it again on the surface.
+    void LetPersonBeforeGo(std::string_view a_why)
+    {
+        const auto formId = g_before.formId;
+        if (formId == 0 && !SlotPerson(PV::kBeforeSlot).wanted && !g_personViews[PV::kBeforeSlot].open) {
+            return;
+        }
+        RemoveFace(PV::kBeforeSlot);
+        g_before = KeptBefore{};
+        g_playerBeforeOpen = false;
+        logger::info("DovahHub: before copy of {:08X} let go ({})", formId, a_why);
+        SendBeforeImage(formId, false, {});
+    }
+
+    // Try on, before the outfit goes on: the copy the surface shows of them now is kept as their before. Only a copy
+    // that shares nothing with the live actor: one that shares its skin would follow the outfit's change.
+    void KeepPersonBefore(RE::Actor* a_actor)
+    {
+        const auto formId = a_actor->GetFormID();
+        if (g_before.formId != 0) {
+            LetPersonBeforeGo(g_before.formId == formId ? "a new try-on" : "another person tries an outfit on");
+        }
+        const auto& surface = SlotPerson(0);
+        std::string why;
+        if (!g_ownViewsSetting.load() || g_ownViewsOff.load()) {
+            why = "DovahHub's own previews are off";
+        } else if (!surface.wanted || surface.formId != formId || !surface.node) {
+            why = "the preview doesn't show them";
+        } else if (!surface.body || surface.creature || surface.liveHead) {
+            why = "the preview shows no body copy of them";
+        } else {
+            const auto it = std::find_if(g_bodyCopies->begin(), g_bodyCopies->end(), [&](const auto& a_entry) { return a_entry.second.node == surface.node; });
+            if (it == g_bodyCopies->end()) {
+                why = "their copy isn't one DovahHub keeps";
+            } else if (!it->second.reusable) {
+                why = "their copy shares the live actor's skin";
+            } else {
+                it->second.used = ++g_bodyCopyClock;
+                g_before = { formId, surface.node, false };
+            }
+        }
+        if (!why.empty()) {
+            logger::info("DovahHub: no before picture of {:08X}: {}", formId, why);
+            return;
+        }
+        logger::info("DovahHub: before copy of {:08X} kept: how they look before the try-on", formId);
+    }
+
+    // Your outfits, Equip: the player's before is kept at their first Equip and lasts while the page shows them.
+    void KeepPlayerBefore()
+    {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player || (g_playerBeforeOpen && g_before.formId == player->GetFormID())) {
+            return;
+        }
+        KeepPersonBefore(player);
+        g_playerBeforeOpen = g_before.formId == player->GetFormID();
+    }
+
+    // Called by BeginPerson for the surface: someone else there lets the before go; the kept copy itself coming back
+    // (the outfit came off) leaves the before slot first, since a copy hangs from one parent.
+    void SurfaceMeetsBefore(const RE::NiNode* a_node, std::uint32_t a_formId)
+    {
+        if (g_before.formId == 0) {
+            return;
+        }
+        if (a_formId != g_before.formId) {
+            LetPersonBeforeGo("another person is in the preview");
+        } else if (IsBeforeCopy(a_node) && SlotPerson(PV::kBeforeSlot).wanted) {
+            logger::info("DovahHub: before copy of {:08X} leaves its slot: the preview shows that look again", a_formId);
+            RemoveFace(PV::kBeforeSlot);  // the page is told on the next frame (NextBeforeStep: Withdraw)
+        }
+    }
+
+    const Item3DBox& SlotBox(std::size_t a_slot)
+    {
+        return a_slot == g_personSlot ? g_personBox : g_personSlots[a_slot].box;
+    }
+
+    PV::BeforeState BeforeStateNow()
+    {
+        const auto& surface = SlotPerson(0);
+        PV::BeforeState state;
+        state.frozen = g_before.formId;
+        const auto* player = RE::PlayerCharacter::GetSingleton();
+        const bool playerKept = player && g_before.formId == player->GetFormID() && g_playerBeforeOpen;
+        state.trying = g_before.formId != 0 && (WardrobeTryingOn(g_before.formId) || playerKept);
+        state.surface = surface.wanted ? surface.formId : 0;
+        state.surfaceHoldsCopy = IsBeforeCopy(surface.node.get());
+        state.offered = g_before.offered;
+        state.asked = g_beforeAsk == g_before.formId && g_faceShown[PV::kBeforeSlot] && SlotBox(PV::kBeforeSlot).valid;
+        state.shown = SlotPerson(PV::kBeforeSlot).wanted;
+        state.refused = g_before.refused;
+        return state;
+    }
+
+    // Game thread, outside any slot scope.
+    void ShowPersonBefore()
+    {
+        const auto formId = g_before.formId;
+        std::string why;
+        if (!g_item3DActive.load()) {
+            why = "the game 3D isn't running";
+        } else if (!g_ownViewsSetting.load() || g_ownViewsOff.load()) {
+            why = "DovahHub's own previews are off";
+        } else if (!Host::Textures::Available("a before picture starts")) {
+            why = "the page host has no GPU images";
+        } else if (g_item3DLoadedForm != kPersonCarrierForm) {
+            why = "the preview's carrier isn't loaded";  // never loaded here: that would unload the page's item
+        } else {
+            PersonSlotScope scope(PV::kBeforeSlot);
+            BeginPerson(g_before.node, true, formId);
+            if (g_person.wanted && !g_personViews[PV::kBeforeSlot].open) {
+                RemovePerson(false);
+                why = "the page host has no GPU images";
+            } else if (!g_person.wanted) {
+                why = "it couldn't be placed";
+            }
+        }
+        if (!why.empty()) {
+            g_before.refused = true;
+            logger::info("DovahHub: before picture of {:08X} not shown: {}", formId, why);
+            SendBeforeImage(formId, false, {});
+            return;
+        }
+        logger::info("DovahHub: before copy of {:08X} shown beside the outfit", formId);
+    }
+
+    // Every PostDisplay of the game 3D: NextBeforeStep decides; the step runs on the game thread after the frame,
+    // outside the render, and is decided again there.
+    void TendPersonBefore()
+    {
+        if (g_before.formId == 0 || g_beforeStepQueued || PV::NextBeforeStep(BeforeStateNow()).step == PV::BeforeStep::Nothing) {
+            return;
+        }
+        g_beforeStepQueued = true;
+        DovahHub::GameThread::Defer([]() {
+            g_beforeStepQueued = false;
+            if (g_personSlot != 0) return;
+            const auto action = PV::NextBeforeStep(BeforeStateNow());
+            if (action.step == PV::BeforeStep::LetGo) {
+                LetPersonBeforeGo(action.why);
+            } else if (action.step == PV::BeforeStep::Offer) {
+                g_before.offered = true;  // the page lays out the before's box and asks with it
+                SendBeforeImage(g_before.formId, true, {});
+            } else if (action.step == PV::BeforeStep::Withdraw) {
+                g_before.offered = false;
+                logger::info("DovahHub: before picture of {:08X} put away: {}", g_before.formId, action.why);
+                SendBeforeImage(g_before.formId, false, {});
+            } else if (action.step == PV::BeforeStep::Begin) {
+                ShowPersonBefore();
+            }
+        });
+    }
+
+    // The page's before picture: {refId (0: none), width, height, viewW, viewH, visible, r, g, b}. DovahHub draws the
+    // kept copy in that box and answers dovahhubPersonBeforeImage; with nothing kept of them the answer has no image,
+    // and the page keeps its one picture.
+    void OnWebSetPersonBefore(const char* a_payload)
+    {
+        const auto ask = ReadSlotAsk(a_payload);
+        const auto formId = ask.formId;
+        const auto box = ask.box;
+        const bool visible = ask.visible;
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([formId, box, visible, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load() || g_personSlot != 0) return;
+            g_personSlots[PV::kBeforeSlot].box = box;
+            g_faceShown[PV::kBeforeSlot] = visible;
+            const bool again = g_beforeAsk == formId;
+            g_beforeAsk = formId;
+            // The page left the player (another tab, mode or person): their before, kept at Equip, goes.
+            if (const auto* player = RE::PlayerCharacter::GetSingleton(); g_playerBeforeOpen && player && formId != player->GetFormID()) {
+                g_playerBeforeOpen = false;
+                TendPersonBefore();
+            }
+            if (formId == 0) return;
+            if (formId != g_before.formId) {
+                SendBeforeImage(formId, false, {});
+                return;
+            }
+            // Only its size or whether it's on screen changed; a page loaded again gets the picture it already has.
+            if (const auto& view = g_personViews[PV::kBeforeSlot]; again && view.open && !view.sentUrl.empty()) {
+                SendBeforeImage(formId, true, view.sentUrl);
+                return;
+            }
+            TendPersonBefore();
         });
     }
 
@@ -1302,7 +1552,8 @@
     // ---- DHUB-225, DHUB-227: the frame's turns ----
     bool PersonViewsOwnFrame()
     {
-        return (PersonViewOpen() && PersonShown()) || FacesOpen();  // DHUB-229: faces draw with no one in the large preview too
+        // DHUB-229: faces draw with no one in the large preview too. DHUB-230: the before copy with its own view.
+        return (PersonViewOpen() && PersonShown()) || FacesOpen() || g_personViews[PV::kBeforeSlot].open;
     }
 
     std::uint64_t PersonViewSignature(PersonView& a_view)

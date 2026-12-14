@@ -12,6 +12,8 @@
         std::string theme = "skyrim";
         std::string language = "en";
         std::string relationshipsLayout = "spotlight";
+        // DHUB-230: the Wardrobe's Try it on after a try-on: before and after side by side, or the outfit only.
+        std::string wardrobeBeforeAfter = "side";
         // Take over the crafting menu at "make things" stations. Off by default.
         bool craftingTakeover = false;
         // Which kinds of "make things" station are taken over (CraftStationType names). All by default.
@@ -104,6 +106,12 @@
     bool IsKnownRelationshipsLayout(std::string_view layout)
     {
         return layout == "spotlight" || layout == "gallery" || layout == "circle";
+    }
+
+    // DHUB-230: the Wardrobe's before and after.
+    bool IsKnownWardrobeBeforeAfter(std::string_view view)
+    {
+        return view == "side" || view == "outfit";
     }
 
     DovahHubSettings g_settings;
@@ -443,6 +451,12 @@
                     if (loaded.theme != value) {
                         logger::info("DovahHub: DovahHub.ini Theme {} is now {}", value, loaded.theme);
                     }
+                } else if (key == "WardrobeBeforeAfter") {
+                    if (IsKnownWardrobeBeforeAfter(value)) {
+                        loaded.wardrobeBeforeAfter = std::string(value);
+                    } else {
+                        logger::warn("DovahHub: DovahHub.ini WardrobeBeforeAfter is not side or outfit; using side");
+                    }
                 } else if (key == "RelationshipsLayout") {
                     if (IsKnownRelationshipsLayout(value)) {
                         loaded.relationshipsLayout = std::string(value);
@@ -585,6 +599,8 @@
              << "Language=" << g_settings.language << '\n'
              << "; the Relationships tab: spotlight, gallery or circle\n"
              << "RelationshipsLayout=" << g_settings.relationshipsLayout << '\n'
+             << "; the Wardrobe after Try on: side (before and after side by side) or outfit (the outfit only)\n"
+             << "WardrobeBeforeAfter=" << g_settings.wardrobeBeforeAfter << '\n'
              << "[Crafting]\n"
              << "; use DovahHub at crafting stations that make new items\n"
              << "TakeOver=" << (g_settings.craftingTakeover ? "true" : "false") << '\n'
@@ -747,6 +763,8 @@
         script += EscapeJavaScriptString(g_settings.language);
         script += ",\"relationshipsLayout\":";
         script += EscapeJavaScriptString(g_settings.relationshipsLayout);
+        script += ",\"wardrobeBeforeAfter\":";
+        script += EscapeJavaScriptString(g_settings.wardrobeBeforeAfter);
         script += ",\"craftingTakeover\":";
         script += g_settings.craftingTakeover ? "true" : "false";
         script += ",\"takeoverStations\":";
@@ -948,6 +966,23 @@
             const bool saved = SaveSettings();
             logger::info("{}", DovahHub::SettingsLog::Line("Relationships layout", before, layout, saved));
             RefreshSettings(g_view, saved ? "relationshipsLayoutSaved" : "saveFailed");
+        });
+    }
+
+    // DHUB-230: Side by side or Outfit only, chosen on the Wardrobe's chips; saved on its own, and kept for the next visit.
+    void OnWebSetWardrobeBeforeAfter(const char* a_payload)
+    {
+        const std::string view = ExtractJsonStringField(a_payload, "view");
+        DovahHub::GameThread::Defer([view]() {
+            if (!IsKnownWardrobeBeforeAfter(view)) {
+                logger::warn("DovahHub: wardrobe before and after save rejected ({})", view);
+                return;
+            }
+            const std::string before = g_settings.wardrobeBeforeAfter;
+            if (before == view) return;
+            g_settings.wardrobeBeforeAfter = view;
+            const bool saved = SaveSettings();
+            logger::info("{}", DovahHub::SettingsLog::Line("Wardrobe before and after", before, view, saved));
         });
     }
 

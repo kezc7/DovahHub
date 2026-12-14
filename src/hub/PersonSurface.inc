@@ -131,12 +131,15 @@
     std::size_t g_personSlot = 0;
     bool OtherPeopleShown();
     void ClearFacesShowing(std::uint32_t a_formId);
-    // The person's camera: the page's for slot 0, straight on for a face.
-    float PersonCameraYaw() { return g_personSlot == 0 ? g_personYaw.load() : 90.0f; }
-    float PersonCameraPitch() { return g_personSlot == 0 ? g_personPitch.load() : 0.0f; }
-    float PersonCameraZoom() { return g_personSlot == 0 ? g_personZoom.load() : 1.0f; }
+    void SurfaceMeetsBefore(const RE::NiNode* a_node, std::uint32_t a_formId);
+    bool IsBeforeCopy(const RE::NiNode* a_node);
+    // The person's camera: the page's for slot 0 and for the Wardrobe's before copy (DHUB-230: the two turn as one),
+    // straight on for a face.
+    float PersonCameraYaw() { return DovahHub::PreviewViews::UsesPageCamera(g_personSlot) ? g_personYaw.load() : 90.0f; }
+    float PersonCameraPitch() { return DovahHub::PreviewViews::UsesPageCamera(g_personSlot) ? g_personPitch.load() : 0.0f; }
+    float PersonCameraZoom() { return DovahHub::PreviewViews::UsesPageCamera(g_personSlot) ? g_personZoom.load() : 1.0f; }
     // A face's status and whether its box is on screen are its own; slot 0's stay in the atomics the page polls.
-    constexpr std::size_t kPersonSlots = 4;
+    constexpr std::size_t kPersonSlots = DovahHub::PreviewViews::kMaxViews;
     std::array<int, kPersonSlots> g_faceStatus{};
     std::array<bool, kPersonSlots> g_faceShown{};
     void SetPersonStatus(PersonStatus a_status)
@@ -214,6 +217,9 @@
 
     void RemovePerson(bool a_reloadItem)
     {
+        // DHUB-230: the surface given up for good (not a load again) takes the before copy with it, so the carrier and
+        // the page's item come back as they did before there was one.
+        if (g_personSlot == 0 && a_reloadItem) LetPersonBeforeGo("the preview was closed");
         PersonViewEnd();  // DHUB-228: the view stops before its person goes
         if (g_person.attached && g_person.parent && g_person.node) {
             g_person.parent->DetachChild(g_person.node.get());
@@ -650,6 +656,7 @@
     {
         // DHUB-229: a copy hangs from one parent, so a face showing this person lets go of it first.
         ClearFacesShowing(a_formId);
+        if (g_personSlot == 0) SurfaceMeetsBefore(a_node.get(), a_formId);  // DHUB-230: and the before copy, if it's this one
         auto* manager = RE::Inventory3DManager::GetSingleton();
         if (!manager || !EnsurePersonCarrier(*manager)) {
             SetPersonStatus(PersonStatus::Failed);
@@ -967,12 +974,14 @@
                 g_bodyCopies->emplace(key, BodyCopy{ body, reusable, std::move(shared), ++g_bodyCopyClock });
             }
             // DHUB-228: beyond kKeptBodyCopies looks, the least recently used ones go (the queue keeps any still shown).
+            // DHUB-230: never the Wardrobe's before copy while it's kept: it goes back to this list's care when let go.
             while (g_bodyCopies->size() > kKeptBodyCopies) {
-                auto oldest = g_bodyCopies->begin();
+                auto oldest = g_bodyCopies->end();
                 for (auto at = g_bodyCopies->begin(); at != g_bodyCopies->end(); ++at) {
-                    if (at->second.used < oldest->second.used) oldest = at;
+                    if (at->second.node == body || IsBeforeCopy(at->second.node.get())) continue;
+                    if (oldest == g_bodyCopies->end() || at->second.used < oldest->second.used) oldest = at;
                 }
-                if (oldest->second.node == body) break;
+                if (oldest == g_bodyCopies->end()) break;
                 QueueCopyRelease(std::move(oldest->second.node), std::move(oldest->second.shared), oldest->first.actor, "more looks kept than needed");
                 g_bodyCopies->erase(oldest);
             }
