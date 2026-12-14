@@ -2029,15 +2029,17 @@
   // from another game ({error:"game"}): the page was still showing the save before (an undo before load() replied, or a
   // change delivered after a load). Then the page loads again, and newGame forgets that save's undo history.
   const SAVE_CHANGES = ['set', 'banner-set', 'banner-mode', 'banner-from-arms', 'import', 'family-reset', 'difference', 'livery', 'offer'];
+  // DHUB-243: DovahHub freezes the module object, so its call can't be set on a child of it (strict mode throws: the
+  // page never started, and Magelight 1.11 crashed reporting the error). The child gets a call of its own instead;
+  // root and the rest stay the module's.
   function saveGuarded(mod, state, onOtherGame) {
-    const guarded = Object.create(mod);
-    guarded.call = async (name, payload) => {
+    const call = async (name, payload) => {
       const stamped = SAVE_CHANGES.includes(name) && typeof state.game === 'number' ? Object.assign({}, payload, { game: state.game }) : payload;
       const reply = await mod.call(name, stamped);
       if (reply && reply.error === 'game') onOtherGame();
       return reply;
     };
-    return guarded;
+    return Object.create(mod, { call: { value: call, enumerable: true } });
   }
 
   // the layer table for the page tests (tests/page/herald.test.cjs); the page itself never reads this

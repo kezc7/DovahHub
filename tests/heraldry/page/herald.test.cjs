@@ -157,9 +157,11 @@ test('DHR-115: changes carry the page\'s game, reads do not, and an answer from 
   const sent = [];
   let reloads = 0;
   const state = { game: 7 };
-  const mod = { root: 'kept', call: async (name, payload) => { sent.push([name, payload]); return name === 'set' && payload.game === 7 ? { error: 'game' } : { ok: true }; } };
+  // DHUB-243: frozen, as DovahHub's makeApi gives it (web/modules.js), with root a getter
+  const mod = Object.freeze({ get root() { return 'kept'; }, call: async (name, payload) => { sent.push([name, payload]); return name === 'set' && payload.game === 7 ? { error: 'game' } : { ok: true }; } });
   const guarded = page.saveGuarded(mod, state, () => { reloads += 1; });
   assert.equal(guarded.root, 'kept', 'the module\'s other fields are still there');
+  assert.notEqual(guarded.call, mod.call, 'the guarded call is its own, and the frozen module is left as it was');
   for (const name of page.SAVE_CHANGES) await guarded.call(name, { a: 1 });
   assert.ok(sent.every(([, payload]) => payload.game === 7 && payload.a === 1));
   await guarded.call('render', { a: 1 });
