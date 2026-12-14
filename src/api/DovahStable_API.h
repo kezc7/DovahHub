@@ -78,8 +78,12 @@ namespace DOVAHSTABLE_API
 
         // DST-97, hostVersionNumber >= kHostWithHorsePicture (0.3.42). Game thread; "" on any other thread.
         // A horse's latest picture, the one its Horses card shows, for another mod to show:
-        //   {"path":"PrismaUI/views/DovahHub/modules/stable/captures/<file>.png","width":720,"height":360,"current":true}
-        // path is relative to Data, with forward slashes; width and height are the PNG's own. current is false when the
+        //   {"path":"SKSE/Plugins/DovahHub/pictures/modules/stable/<file>.png","width":720,"height":360,"current":true}
+        // path is relative to Data, with forward slashes; width and height are the PNG's own. From 0.3.43 (DST-99) with
+        // DovahHub 0.99.48 or later the pictures are in DovahHub's pictures folder, as above, and ones taken before are
+        // named there once DovahHub has moved them. With an older DovahHub, and from DovahStable 0.3.42, the path is in
+        // DovahHub's page folder: "PrismaUI/views/DovahHub/modules/stable/captures/<file>.png". Read Data/<path> either
+        // way; don't build the path yourself. current is false when the
         // horse has changed since it was taken (coat, tack, model) or the picture was taken the way pictures were taken
         // before (DovahStable's picture version: 0.3.41 and older took them at the card's size); show such a picture as
         // an earlier one, or not at all. "{}": the horse has no picture yet. "null": no horse with that id.

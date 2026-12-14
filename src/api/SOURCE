@@ -1,7 +1,7 @@
 # Where each sibling mod's header in this folder was copied from, unchanged: the file, the commit, the repository.
 # DovahHub_API.h and DovahGameThread.h are DovahHub's own. tests/api-headers-source.cjs pins each copy by SHA-256.
 DovahWheel_API.h      c36f651   DovahWheel
-DovahStable_API.h     3452553   DovahStable (DHUB-217: Heraldry's horses and Keepsakes' charters read it)
+DovahStable_API.h     3ee40c6   DovahStable (DHUB-217: Heraldry's horses and Keepsakes' charters read it; DHUB-242: v0.3.43-beta, comment only)
 IconKey.h             c36f651   DovahWheel (ported from src/icons/IconKey.cpp and Sha1.h; same ids, its tests copied)
 # DovahHub's own headers, for the sibling mods that copy them: the SHA-256 of the LF text. tests/module-captures-source.cjs
 # checks this line (DHUB-240: API 1.1, captures in SKSE/Plugins/DovahHub/pictures; a copy pinned at an older hash still works).
