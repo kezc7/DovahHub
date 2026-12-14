@@ -46,8 +46,18 @@
       try { console.log(line); } catch (e) { /* no console */ }
       if (typeof window.dovahhubLog === 'function') window.dovahhubLog(line);
     };
+    // DHUB-243: a script error's line goes to native on a later task, never from inside the error event. Magelight 1.11
+    // ended the game with a stack overflow when this listener called native while the engine was still reporting the
+    // error (Heraldry's start threw on every new game). The same for an unhandled rejection, below.
+    window.dovahhubTraceLater = (function () {
+      const waiting = [];
+      return function (line) {
+        waiting.push(line);
+        if (waiting.length === 1) setTimeout(function () { waiting.splice(0).forEach(function (one) { window.wfTrace(one); }); }, 0);
+      };
+    }());
     window.addEventListener('error', function (event) {
-      window.wfTrace('error: ' + (event.message || 'unknown') + ' at line ' + (event.lineno || '?') + ':' + (event.colno || '?'));
+      window.dovahhubTraceLater('error: ' + (event.message || 'unknown') + ' at line ' + (event.lineno || '?') + ':' + (event.colno || '?'));
     });
 
     // API review L12: one step of a reset that must not stop the steps after it (closing, a save change). What it throws
@@ -90,7 +100,9 @@
       };
     }());
     window.addEventListener('unhandledrejection', function (event) {
-      window.wfTrace('unhandled rejection: ' + String(event.reason));
+      let reason = '?';
+      try { reason = String(event.reason); } catch (e) { /* a reason that can't be shown */ }
+      window.dovahhubTraceLater('unhandled rejection: ' + reason);  // DHUB-243: on a later task
     });
 
     // PrismaUI draws a <use>d <symbol> at the symbol's own size from the icon's top-left unless the
