@@ -78,7 +78,7 @@
             p.count = a_count;
             const char* name = a_extra ? a_extra->GetDisplayName(a_object) : a_object->GetName();
             p.name = name && name[0] ? name : "Item";
-            if (p.name.size() > 512) p.name.resize(512);
+            DovahHub::Utf8::CutTo(p.name, 512);  // DHUB-245: on a whole character
             if (a_extra) {
                 p.worn = a_extra->HasType(RE::ExtraDataType::kWorn) || a_extra->HasType(RE::ExtraDataType::kWornLeft);
                 if (auto* enchant = a_extra->GetByType<RE::ExtraEnchantment>()) {
@@ -809,7 +809,7 @@
             key.ctrl = DovahHub::JsonRead::Value(a_json, "ctrl", false);
             key.alt = DovahHub::JsonRead::Value(a_json, "alt", false);
             key.name = DovahHub::JsonRead::Value(a_json, "name", std::string());
-            if (key.name.size() > 40) key.name.resize(40);
+            DovahHub::Utf8::CutTo(key.name, 40);
             return key;
         }
 

@@ -122,8 +122,8 @@ namespace DovahHub::PlayerOutfits
             const auto piece=[&](const Json& item,Piece& x) {
                 x.form=number(item,"form");x.enchantment=number(item,"enchantment");x.uniqueOwner=number(item,"uniqueOwner");
                 const auto unique=number(item,"unique");if(unique>UINT16_MAX)return false;x.unique=static_cast<std::uint16_t>(unique);
-                x.health=item.at("health").get<float>();x.name=item.at("name").get<std::string>();x.unresolved=DovahHub::JsonRead::Value(item, "unresolved",false);
-                return !((!x.form && !x.unresolved) || !std::isfinite(x.health) || x.health<=0 || x.name.size()>512);
+                x.health=item.at("health").get<float>();x.name=item.at("name").get<std::string>();DovahHub::Utf8::CutTo(x.name,512);/* DHUB-245: recovered, not refused */x.unresolved=DovahHub::JsonRead::Value(item, "unresolved",false);
+                return !((!x.form && !x.unresolved) || !std::isfinite(x.health) || x.health<=0);
             };
             loaded.nextId=number(json,"nextId");
             for(const auto& row:json.at("presets")) {

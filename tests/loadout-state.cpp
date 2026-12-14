@@ -183,5 +183,37 @@ int main()
     // Remove forgets the cycle's place when it was that one.
     CHECK(Remove(loaded, 2) && loaded.last == 0 && !Remove(loaded, 2));
     std::cout << "PASS the co-save round trip, and a malformed record changes nothing" << std::endl;
+
+    // DHUB-245: a name of 27 x U+9F8D (81 bytes) is cut on a whole character (78 bytes), and the record, with a second,
+    // good, keyed loadout, comes back whole. A record an older build wrote (the name cut in two, written with U+FFFD:
+    // 81 bytes) loads with that name cut again and the other loadout and its key kept.
+    {
+        std::string dragons;
+        for (int i = 0; i < 27; ++i) dragons += "\xE9\xBE\x8D";
+        const auto kept = dragons.substr(0, 78);
+        CHECK(dragons.size() == 81);
+        State two;
+        auto good = FromHeld({ Item(0x13989, "Steel Sword"), Held{}, Held{}, Held{} }, "Good");
+        good.key = { 0x02, false, false, false, "1" };
+        CHECK(Put(two, good).empty());
+        CHECK(Put(two, FromHeld({ Item(0x139A5, "Ancient Nord Bow", true), Held{}, Held{}, Held{} }, dragons), &id).empty() && Find(two, id)->name == kept);
+        State back;
+        CHECK(Decode(Encode(two), back) && back.loadouts.size() == 2 && Encode(back) == Encode(two));
+        CHECK(back.loadouts[0].name == "Good" && back.loadouts[0].key.code == 0x02 && back.loadouts[1].name == kept);
+        auto written = Encode(two);
+        written.replace(written.find(kept), kept.size(), kept + "\xEF\xBF\xBD");
+        State recovered;
+        CHECK(Decode(written, recovered) && recovered.loadouts.size() == 2 && recovered.loadouts[0].key.code == 0x02 && recovered.loadouts[1].name == kept);
+        // a part's item name and a key's name are cut on whole characters too
+        std::string longName;
+        for (int i = 0; i < 200; ++i) longName += "\xE9\xBE\x8D";
+        auto named = Encode(two);
+        named.replace(named.find("Steel Sword"), 11, longName);
+        CHECK(Decode(named, recovered) && recovered.loadouts[0].parts[0].item.name == longName.substr(0, 510));
+        std::string keyName = longName.substr(0, 45);
+        DovahHub::Utf8::CutTo(keyName, 40);
+        CHECK(keyName == longName.substr(0, 39));
+    }
+    std::cout << "PASS DHUB-245: a long name in any language is cut on a whole character, and an older record with one loads whole" << std::endl;
     return 0;
 }

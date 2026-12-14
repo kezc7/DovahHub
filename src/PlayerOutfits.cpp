@@ -39,7 +39,7 @@ namespace DovahHub::PlayerOutfits
                     Piece p;p.form=object->GetFormID();p.slots=armor->GetSlotMask().underlying();p.count=count;
                     p.protectedPiece=entry.second->IsQuestObject();
                     const char* name=extra ? extra->GetDisplayName(object) : object->GetName();p.name=name ? name : "Armor";
-                    if(p.name.size()>512)p.name.resize(512);
+                    DovahHub::Utf8::CutTo(p.name,512);  // DHUB-245: on a whole character
                     if(extra) {
                         p.worn=extra->HasType(RE::ExtraDataType::kWorn) || extra->HasType(RE::ExtraDataType::kWornLeft);
                         p.blocked=extra->HasType(RE::ExtraDataType::kCannotWear);

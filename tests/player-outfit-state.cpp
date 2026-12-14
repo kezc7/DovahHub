@@ -55,6 +55,15 @@ int main()
     invalid=data;invalid["presets"][0]["pieces"][0]["health"]=-1;CHECK(!Decode(invalid.dump(),loaded));
     invalid=data;invalid["presets"][0]["id"]=4294967296ull;CHECK(!Decode(invalid.dump(),loaded));
     invalid=data;invalid["presets"][0]["pieces"]=nlohmann::json::array();CHECK(!Decode(invalid.dump(),loaded));
+    {
+        // DHUB-245: a piece name an older build cut inside a character (written with U+FFFD: 513 bytes) is cut again on a
+        // whole character, not a reason to refuse every outfit
+        std::string dragons;for(int i=0;i<170;++i)dragons+="\xE9\xBE\x8D";
+        auto longer=data;longer["presets"][0]["pieces"][0]["name"]=dragons+"\xEF\xBF\xBD";
+        State recovered;CHECK(Decode(longer.dump(),recovered) && recovered.presets.size()==data["presets"].size() && recovered.presets[0].pieces[0].name==dragons);
+        std::string cut=dragons+"\xE9\xBE\x8D";DovahHub::Utf8::CutTo(cut,512);CHECK(cut==dragons);
+        std::cout<<"PASS DHUB-245: a long armour name is cut on a whole character, and an older record with one loads\n";
+    }
     for(std::size_t i=1;i<kMaxPresets;++i){preset.name="Outfit";CHECK(PutPreset(state,preset).empty());}
     CHECK(!PutPreset(state,preset).empty());
     CHECK(Decode(Encode(State{}),loaded) && loaded.presets.empty());

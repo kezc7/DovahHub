@@ -72,7 +72,7 @@ namespace DovahHub::Loadouts
             key.ctrl = DovahHub::JsonRead::Value(a_json, "ctrl", false);
             key.alt = DovahHub::JsonRead::Value(a_json, "alt", false);
             key.name = DovahHub::JsonRead::Value(a_json, "name", std::string());
-            if (key.name.size() > 40) key.name.resize(40);
+            DovahHub::Utf8::CutTo(key.name, 40);
             if (!key.code) key = {};
             return key;
         }
@@ -126,7 +126,7 @@ namespace DovahHub::Loadouts
                 part.item.health = DovahHub::JsonRead::Value(item, "health", 1.0f);
                 if (!std::isfinite(part.item.health) || part.item.health <= 0 || part.item.health > 100) return std::nullopt;
                 part.item.name = DovahHub::JsonRead::Value(item, "name", std::string());
-                if (part.item.name.size() > 512) part.item.name.resize(512);
+                DovahHub::Utf8::CutTo(part.item.name, 512);
                 part.item.unresolved = DovahHub::JsonRead::Value(item, "unresolved", false);
                 if (!part.item.form && !part.item.unresolved) return std::nullopt;
                 part.twoHanded = DovahHub::JsonRead::Value(a_json, "twoHanded", false) && a_slot == Slot::Right && part.kind != PartKind::Shout;
@@ -158,7 +158,7 @@ namespace DovahHub::Loadouts
         if (a_outId) *a_outId = 0;
         a_loadout.name = Trimmed(std::move(a_loadout.name));
         if (a_loadout.name.empty()) return "Name the loadout.";
-        if (a_loadout.name.size() > kMaxName) a_loadout.name.resize(kMaxName);
+        DovahHub::Utf8::CutTo(a_loadout.name, kMaxName);  // DHUB-245: on a whole character
         for (std::size_t i = 0; i < kSlots; ++i) {
             if (!KindFits(a_loadout.parts[i].kind, static_cast<Slot>(i))) return "That part doesn't fit there.";
         }
@@ -337,7 +337,10 @@ namespace DovahHub::Loadouts
                 loadout.id = Number(row, "id");
                 if (!loadout.id || loadout.id >= loaded.nextId || !ids.insert(loadout.id).second) return false;
                 loadout.name = row.at("name").get<std::string>();
-                if (loadout.name.empty() || loadout.name.size() > kMaxName) return false;
+                // DHUB-245: a name an older build cut inside a character came back 81 bytes or so; it is cut again on a
+                // whole character, not a reason to drop every loadout
+                DovahHub::Utf8::CutTo(loadout.name, kMaxName);
+                if (loadout.name.empty()) return false;
                 const auto& parts = row.at("parts");
                 if (!parts.is_array() || parts.size() != kSlots) return false;
                 for (std::size_t i = 0; i < kSlots; ++i) {

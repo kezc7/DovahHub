@@ -4,6 +4,7 @@
 #    undef max
 #endif
 
+#include "Utf8Cut.h"
 #include "third_party/nlohmann/json.hpp"
 #include <array>
 #include <cstdint>
