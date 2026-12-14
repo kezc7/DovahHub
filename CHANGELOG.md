@@ -1,7 +1,13 @@
-# 0.99.49-beta
-Everything in 0.99.48-beta, and a fix for a crash when starting a new game:
+# 0.99.50-beta
+Everything in 0.99.48-beta, a fix for a crash when starting a new game, and the fixes from a review of the whole mod. (0.99.49 was never released: it is all in here.)
 - Starting a new game on Magelight UI could end the game during the load (a stack overflow in Magelight). DovahHub's Heraldry page failed as it started, and reporting that error to DovahHub.log is what crashed. Heraldry now starts as it should, and a page error is written to the log a moment later, outside the error itself, so an error in a page can no longer take the game down that way.
 - The Heraldry tab works again on Magelight and PrismaUI: since 0.99.38 it stopped as it opened.
+- Loadouts: a name in a language whose letters take more than one byte (Chinese, Japanese and Korean among them) could be cut in the middle of a letter at its 80-byte limit, and the next load then dropped every loadout and its key. Long names are now cut on a whole letter, and a save with one of those names loads with all its loadouts. If the loadouts had already gone and the game was saved after that, that save has none to bring back. Very long armour names in Your outfits are cut the same way.
+- Loadouts: with 32 loadouts, saving one more with a key another loadout used was refused, but the other loadout still lost its key. It keeps it now.
+- Keepsakes: gold sent with a letter that couldn't be delivered could be lost, with Letters off, or when the courier's letter bringing it back waited more than sixty days for a free letter book. With Letters off the gold now comes straight back, and the courier's letter with gold in it waits as long as it needs to.
+- Your Story: two pictures taken after loading the same older save could share a file, so one save could show the other's picture or lose its own. Each picture now has a name of its own, and the pictures you already have still show.
+- A portrait or map asked for just as a save loaded could stay blank until the game was restarted, and a portrait taken again while the old one was still being read could show the old one. Both are fixed.
+- For mod authors: a capture started from another capture's onEnd, while a third capture replaced it, kept taking key presses. Starting a capture now ends every capture still on.
 - For mod authors: DovahHub's copy of DovahStable_API.h is DovahStable 0.3.43's (a comment only).
 
 # 0.99.48-beta
