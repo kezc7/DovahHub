@@ -1,3 +1,9 @@
+# 0.99.49-beta
+Everything in 0.99.48-beta, and a fix for a crash when starting a new game:
+- Starting a new game on Magelight UI could end the game during the load (a stack overflow in Magelight). DovahHub's Heraldry page failed as it started, and reporting that error to DovahHub.log is what crashed. Heraldry now starts as it should, and a page error is written to the log a moment later, outside the error itself, so an error in a page can no longer take the game down that way.
+- The Heraldry tab works again on Magelight and PrismaUI: since 0.99.38 it stopped as it opened.
+- For mod authors: DovahHub's copy of DovahStable_API.h is DovahStable 0.3.43's (a comment only).
+
 # 0.99.48-beta
 Everything in 0.99.47-beta, and the last piece of keeping the pictures out of a PrismaUI folder in Mod Organizer's overwrite:
 - The pictures a mod takes of its 3D preview in DovahHub (today that's DovahStable's horse cards) can now go to SKSE\Plugins\DovahHub\pictures\modules, beside DovahHub's other pictures, instead of the page's folder. A mod gets this once it's updated to ask for it, and the first start after that moves the pictures it already took, with the same care as 0.99.45: nothing is removed until its copy is safe, the older of two different copies goes to pictures\older-copies, and files in a mod's own folder are only copied.

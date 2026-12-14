@@ -2,7 +2,7 @@ set_xmakever('3.0.1')
 includes('lib/commonlibsse-ng')
 
 set_project('DovahHub')
-set_version('0.99.48-beta')
+set_version('0.99.49-beta')
 set_license('GPL-3.0-or-later')
 
 set_languages('c++23')
