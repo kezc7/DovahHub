@@ -64,6 +64,30 @@ TEST("mail: stale news and a crowded queue are dropped, the least important firs
     CHECK(m.Waiting() == Mail::kMaxWaiting && m.dropped.size() == 1 && m.dropped[0].trigger == Trigger::LongAway);
 }
 
+TEST("mail: a letter with the player's gold in it never goes stale or gives way (DHUB-246)")
+{
+    // a letter that came back with a gift: every letter book still sealed in the pack past the sixty days
+    Mail m;
+    auto back = L(Trigger::Returned, "returned:1");
+    back.gold = 1000;
+    CHECK(m.Queue(back, 1.0));
+    CHECK(m.Arrivals(70.0, {}).size() == 1);
+    auto* n = m.Next(70.0, {});
+    CHECK(n && n->key == "returned:1" && m.dropped.empty());
+    // a crowded queue of letters as important and newer: the gold letter (the oldest) isn't the one that goes
+    for (int i = 0; i < 25; ++i) m.Queue(L(Trigger::Returned, ("r" + std::to_string(i)).c_str()), 70.0);
+    CHECK(m.Waiting() == Mail::kMaxWaiting && m.Find(1) && m.Find(1)->gold == 1000);
+    // and when every letter waiting carries gold, none is dropped
+    Mail full;
+    for (int i = 0; i < 22; ++i) {
+        auto g = L(Trigger::Returned, ("g" + std::to_string(i)).c_str());
+        g.gold = 5;
+        CHECK(full.Queue(g, 1.0));
+        CHECK(full.dropped.empty());
+    }
+    CHECK(full.Waiting() == 22);
+}
+
 TEST("mail: news of what the player just did skips a full queue and the limits (DKS-33)")
 {
     // the playthrough of 16 Nov: twenty letters waiting and the week's three already sent, then a home bought

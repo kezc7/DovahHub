@@ -57,6 +57,10 @@ namespace keepsakes::mail
 
         bool Before(const Letter& a, const Letter& b) { return Rank(a.trigger) != Rank(b.trigger) ? Rank(a.trigger) > Rank(b.trigger) : a.queued < b.queued; }
 
+        // DHUB-246: a letter with gold in it (the player's own, sent back when a letter couldn't be delivered) waits
+        // until a book is free: it never goes stale, and never gives way in a crowded queue
+        bool Kept(const Letter& a_letter) { return a_letter.gold > 0; }
+
         std::string Lower(std::string_view a_text)
         {
             std::string out(a_text);
@@ -161,11 +165,12 @@ namespace keepsakes::mail
         while (Waiting() > kMaxWaiting) {
             auto worst = _letters.end();
             for (auto it = _letters.begin(); it != _letters.end(); ++it) {
-                if (it->sent >= 0) continue;
+                if (it->sent >= 0 || Kept(*it)) continue;
                 if (worst == _letters.end() || Rank(it->trigger) < Rank(worst->trigger) ||
                     (Rank(it->trigger) == Rank(worst->trigger) && it->queued < worst->queued))
                     worst = it;
             }
+            if (worst == _letters.end()) break;  // every one waiting carries gold
             dropped.push_back(*worst);
             _letters.erase(worst);
         }
@@ -222,7 +227,7 @@ namespace keepsakes::mail
         std::vector<Arrival> out;
         for (int step = 0; !waiting.empty() && step <= static_cast<int>((kStaleDays + 7.0) / kStep); ++step) {
             const double t = a_now + step * kStep;
-            std::erase_if(waiting, [&](const Letter* l) { return t - l->queued > kStaleDays; });  // gone stale first
+            std::erase_if(waiting, [&](const Letter* l) { return !Kept(*l) && t - l->queued > kStaleDays; });  // gone stale first
             const bool limited = since(t - 1.0) >= a_limits.perDay || since(t - 7.0) >= a_limits.perWeek;
             const auto next = std::ranges::find_if(waiting, [&](const Letter* l) { return l->after <= t && (!limited || Unlimited(l->trigger)); });
             if (next == waiting.end()) continue;
@@ -238,7 +243,7 @@ namespace keepsakes::mail
         dropped.clear();
         // stale news goes
         std::erase_if(_letters, [&](const Letter& l) {
-            const bool stale = l.sent < 0 && a_now - l.queued > kStaleDays;
+            const bool stale = l.sent < 0 && !Kept(l) && a_now - l.queued > kStaleDays;
             if (stale) dropped.push_back(l);
             return stale;
         });

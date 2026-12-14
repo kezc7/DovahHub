@@ -298,6 +298,18 @@ namespace keepsakes::letters::detail
         if (const auto why = CannotWrite(o->to); !why.empty()) {
             g_outbox.Settle(o->id, mail::Outgoing::State::Returned, now);
             logger::info("Letters: the player's letter to {} came back: {} is {}", o->toName, o->toName, why);
+            // DHUB-246: with Letters off no letter is queued (Queue), so the gold can't come back with one: it comes
+            // straight back to the player instead of being lost
+            if (!hub::Current().letters) {
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                auto* coins = RE::TESForm::LookupByID<RE::TESBoundObject>(kGold);
+                if (o->gold > 0 && player && coins) {
+                    player->AddObjectToContainer(coins, nullptr, o->gold, nullptr);
+                    logger::info("Letters: letters are off, so the {} gold sent with it went straight back to the player", o->gold);
+                }
+                util::Notify("My letter to {0} came back undelivered.", { o->toName });
+                return;
+            }
             l.trigger = mail::Trigger::Returned;
             l.voice = mail::Voice::Formal;
             l.fromName = std::string(Translate("The courier", util::Language()));
