@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <filesystem>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -285,14 +286,33 @@ namespace DovahHub::ModulePreviews
     public:
         explicit Captures(std::uint64_t a_sessionSeconds = 0) : seed((a_sessionSeconds & 0xFFFFFFFFFull) << 20) {}
 
-        std::uint64_t Begin(const std::string& a_module)
+        // DHUB-240: a_inPictures (DovahHub's own, or an API 1.1 module): "modules/<id>/<ticket>.png" in the pictures
+        // folder, which is also the page's picture request path. Otherwise (API 1.0) "modules/<id>/captures/<ticket>.png"
+        // in the page folder, as before.
+        std::uint64_t Begin(const std::string& a_module, bool a_inPictures = false)
         {
             std::lock_guard lock(mutex);
             const auto ticket = seed | (++counter & 0xFFFFF);
             auto& item = items[ticket];
             item.state = CaptureState::Pending;
-            item.path = "modules/" + a_module + "/captures/" + std::to_string(ticket) + ".png";
+            item.inPictures = a_inPictures;
+            item.path = "modules/" + a_module + (a_inPictures ? "/" : "/captures/") + std::to_string(ticket) + ".png";
             return ticket;
+        }
+        // DHUB-240: where the ticket's file is written: a_pictures / path, or a_page / path for an API 1.0 module. Empty
+        // for an unknown ticket.
+        std::filesystem::path FileOf(std::uint64_t a_ticket, const std::filesystem::path& a_page, const std::filesystem::path& a_pictures) const
+        {
+            std::lock_guard lock(mutex);
+            const auto it = items.find(a_ticket);
+            if (it == items.end()) return {};
+            return (it->second.inPictures ? a_pictures : a_page) / std::filesystem::path(it->second.path);
+        }
+        bool InPictures(std::uint64_t a_ticket) const
+        {
+            std::lock_guard lock(mutex);
+            const auto it = items.find(a_ticket);
+            return it != items.end() && it->second.inPictures;
         }
         // a_reason: why it failed, for the log and the self-test ("" when saved).
         void Finish(std::uint64_t a_ticket, bool a_saved, std::string_view a_reason = {})
@@ -315,7 +335,8 @@ namespace DovahHub::ModulePreviews
             const auto it = items.find(a_ticket);
             return it == items.end() ? CaptureState::Unknown : it->second.state;
         }
-        // The file's path inside DovahHub's view folder, also usable as an <img src> in the module's page.
+        // The file's path inside the pictures folder (API 1.1: the page's picture request path) or DovahHub's view folder
+        // (API 1.0: also usable as an <img src> in the module's page).
         const char* Path(std::uint64_t a_ticket) const
         {
             std::lock_guard lock(mutex);
@@ -333,6 +354,7 @@ namespace DovahHub::ModulePreviews
         struct Item
         {
             CaptureState state = CaptureState::Unknown;
+            bool inPictures = false;  // DHUB-240
             std::string path;
             std::string reason;
         };

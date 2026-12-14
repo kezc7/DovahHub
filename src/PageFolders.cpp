@@ -108,8 +108,8 @@ namespace DovahHub::PageFolders
     }
 
     // The page's folder through the game's own Data path (under MO2, the VFS): the modules' markers, the page's text
-    // and module pages are read from here. Nothing DovahHub makes is written here any more (DHUB-239), except a
-    // module's own captures (DovahHub_API.h's CapturePreview).
+    // and module pages are read from here. Nothing DovahHub makes is written here any more (DHUB-239), except an API 1.0
+    // module's own captures (DovahHub_API.h's CapturePreview; DHUB-240 moved the rest to the pictures folder).
     std::filesystem::path GetWritableWebDirectory()
     {
         return GetDovahHubModuleDirectory().parent_path().parent_path() / "PrismaUI" / "views" / "DovahHub";

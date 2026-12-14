@@ -174,15 +174,16 @@ DovahHub draws one live 3D view at a time, shared by its own People, Companions,
 const { handle, result } = await mod.requestPreview({ base: horse.base, race: horse.race, sex: horse.sex, armor: [horse.saddle], overrides: horse.coat });
 if (result === 'Ok') {
   const stop = mod.showPreview(frame, handle, { yawDegrees: 90, onStatus: s => frame.classList.toggle('is-ready', s === 'Ready') });
-  // once Ready: a still at the card's size, saved under modules/<id>/captures/; the path works as an <img src>
+  // once Ready: a still at the card's size, saved in DovahHub's pictures folder (from 0.99.48, API 1.1)
   const shot = await mod.capturePreview(handle, { width: 256, height: 160 });
-  if (shot.status === 'saved') card.querySelector('img').src = shot.path;
+  if (shot.status === 'saved') mod.showPicture(card.querySelector('img'), shot.path);
   stop();
 }
 ```
 
 - The frame turns with a drag, the mouse wheel, the right stick and the triggers. Keep your own picture in the frame until `onStatus` says `Ready`, and keep it if it says `Failed`.
 - Make one capture at a time, of the preview that is showing. A capture is the centre of the frame in the shape you ask for, scaled down, never up: ask for the frame's size or smaller. `{width: 0, height: 0}` keeps the frame's size.
+- **Where captures go (from 0.99.48, DHUB-240).** A module that registers with `desc.apiMinor = DOVAHHUB_API::kApiMinor` (API 1.1, DovahHub 0.99.48's `DovahHub_API.h`; a page-only module puts `"apiMinor": 1` in its `module.json`) gets its captures in `SKSE/Plugins/DovahHub/pictures/modules/<id>/`, outside DovahHub's page folder, so under Mod Organizer nothing lands in `overwrite/PrismaUI`. The path (`modules/<id>/<ticket>.png`) isn't an `<img src>` any more: show it with `mod.showPicture(img, path[, onMissing])`, or get a URL with `await mod.loadPicture(path)`. Both take the older `modules/<id>/captures/<ticket>.png` too, so paths your mod kept still show once DovahHub has moved those files (it does once, at the start, for an API 1.1 module). A module built before, or one that leaves `apiMinor` at 0, keeps the page folder (API 1.0) until it's rebuilt to ask for 1.1. Your DLL reads the file at `DOVAHHUB_API::CaptureFolder(hub, desc.apiMinor)` + `GetCapturePath(ticket)`, from the game's Data folder: change any path you build yourself (`"PrismaUI/views/DovahHub/" + path`) before you set `apiMinor`, and look for files you saved under `modules/<id>/captures/` in the new folder too.
 - Limits per module per session: 2 loaded actors copied live (a third request is `Refused`: ask with `base`), and 48 different looks built from records (the same look again reuses its copy). Handles are dropped on every load and when DovahHub closes, so ask again on `tabShown`.
 
 ## Item icons

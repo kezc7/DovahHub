@@ -279,7 +279,71 @@ int main(int argc, char** argv)
         CHECK(RemoveEmptyFolders(base / "not-there", L"PrismaUI", {}) == 0);
     }
 
+    // 9. DHUB-240: a module's captures, as TabSwitches' MoveModuleCaptures moves them, with its removal rules: under Mod
+    // Organizer, overwrite's modules/<id>/captures goes to pictures/modules/<id>, the losing copy of two that differ to
+    // older-copies/modules/<id>, and the emptied folders up to overwrite/PrismaUI; a capture inside a mod's own folder
+    // (mods/) is copied and left, and DovahHub's served page folder is never removed, even when it's empty.
+    {
+        const auto root = fs::absolute(base / "captures-mo2");
+        const auto mods = root / "mods";
+        const auto served = mods / "DovahHub" / "PrismaUI" / "views" / "DovahHub";
+        Write(served / "index.html", "<!doctype html>");
+        Write(mods / "DovahStable" / "PrismaUI" / "views" / "DovahHub" / "modules" / "stable" / "index.html", "stable page");
+        Write(mods / "DovahStable" / "PrismaUI" / "views" / "DovahHub" / "modules" / "stable" / "captures" / "shipped.png", "a mod's", 30);
+        const auto old = root / "overwrite" / "PrismaUI" / "views" / "DovahHub" / "modules" / "stable" / "captures";
+        const auto pictures = root / "overwrite" / "SKSE" / "Plugins" / "DovahHub" / "pictures";
+        const auto now = pictures / "modules" / "stable";
+        const auto older = pictures / "older-copies" / "modules" / "stable";
+        Write(old / "7452338700288001.png", "frost", 30);
+        Write(old / "7452338700288002.png", "shadowmere, newer", 1);
+        Write(now / "7452338700288002.png", "shadowmere, older", 50);
+        Hooks hooks;
+        hooks.mayRemove = [&](const fs::path& a_file) { return !IsInside(a_file, mods); };
+        const auto mayRemoveFolder = [&](const fs::path& a_folder) { return !IsInside(served, a_folder) && !IsInside(a_folder, mods); };
+        const Counts c = MoveFolder(old, now, older, hooks);
+        CHECK(c.moved == 1 && c.replaced == 1 && c.Clean());
+        CHECK(Read(now / "7452338700288001.png") == "frost" && Read(now / "7452338700288002.png") == "shadowmere, newer");
+        CHECK(Read(older / "7452338700288002.png") == "shadowmere, older");
+        CHECK(NoMovingFiles(pictures));
+        std::size_t removed = 0;
+        for (const auto& folder : c.emptiedFrom) removed += RemoveEmptyFolders(folder, L"PrismaUI", mayRemoveFolder);
+        CHECK(removed == 6 && !fs::exists(root / "overwrite" / "PrismaUI"));
+        CHECK(fs::exists(served / "index.html"));
+
+        // The mod's own capture: copied, left where it is, and its folders stay.
+        const auto shipped = mods / "DovahStable" / "PrismaUI" / "views" / "DovahHub" / "modules" / "stable" / "captures";
+        const Counts own = MoveFolder(shipped, now, older, hooks);
+        CHECK(own.copiedOnly == 1 && Read(shipped / "shipped.png") == "a mod's" && Read(now / "shipped.png") == "a mod's");
+        CHECK(own.emptiedFrom.empty());
+
+        // An empty served page folder is still never removed (nor the folders above it).
+        fs::remove(served / "index.html");
+        fs::create_directories(served / "modules" / "stable" / "captures");
+        CHECK(RemoveEmptyFolders(served / "modules" / "stable" / "captures", L"PrismaUI", mayRemoveFolder) == 0);
+        const auto plainServed = root / "Data" / "PrismaUI" / "views" / "DovahHub";
+        fs::create_directories(plainServed / "modules" / "stable" / "captures");
+        const auto plainRule = [&](const fs::path& a_folder) { return !IsInside(plainServed, a_folder); };
+        CHECK(RemoveEmptyFolders(plainServed / "modules" / "stable" / "captures", L"PrismaUI", plainRule) == 3);
+        CHECK(fs::is_directory(plainServed) && !fs::exists(plainServed / "modules"));
+    }
+
+    // 10. DHUB-240, without Mod Organizer: the module's page files share its folder in Data, so only captures/ goes.
+    {
+        const auto data = fs::absolute(base / "captures-plain" / "Data");
+        const auto served = data / "PrismaUI" / "views" / "DovahHub";
+        Write(served / "index.html", "<!doctype html>");
+        Write(served / "modules" / "stable" / "index.html", "stable page");
+        Write(served / "modules" / "stable" / "captures" / "1.png", "frost", 30);
+        const auto now = data / "SKSE" / "Plugins" / "DovahHub" / "pictures" / "modules" / "stable";
+        const Counts c = MoveFolder(served / "modules" / "stable" / "captures", now, now.parent_path().parent_path() / "older-copies" / "modules" / "stable");
+        CHECK(c.moved == 1 && Read(now / "1.png") == "frost");
+        std::size_t removed = 0;
+        for (const auto& folder : c.emptiedFrom) removed += RemoveEmptyFolders(folder, L"PrismaUI", [&](const fs::path& f) { return !IsInside(served, f); });
+        CHECK(removed == 1 && !fs::exists(served / "modules" / "stable" / "captures"));
+        CHECK(Read(served / "modules" / "stable" / "index.html") == "stable page" && fs::exists(served / "index.html"));
+    }
+
     fs::remove_all(base, error);
-    std::puts("PASS picture-move: old only, both, new only, in use, a failed copy, a mod's own file, the maps and the emptied folders");
+    std::puts("PASS picture-move: old only, both, new only, in use, a failed copy, a mod's own file, the maps, the emptied folders and a module's captures");
     return 0;
 }

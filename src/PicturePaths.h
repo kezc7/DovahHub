@@ -3,6 +3,9 @@
 // The page asks for <folder>/<name>; only the four folders below, a plain file name and a .png/.jpg/.jpeg extension
 // are served, and only from DovahHub's pictures folder (SKSE/Plugins/DovahHub/pictures), never the page's own folder.
 // src/Pictures.cpp reads and sends them; src/PageFolders.cpp names the folders through FolderUnder.
+// DHUB-240: also a module's captures, modules/<id>/<name> (DovahHub_API.h's CapturePreview from API 1.1), from
+// pictures/modules/<id>. "modules/<id>/captures/<name>", the page-folder path a module may have kept from before, names
+// the same file, so its moved captures still show.
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
@@ -28,6 +31,21 @@ namespace DovahHub::PicturePaths
         return a_pictures / std::string(a_folder);
     }
 
+    // DHUB-240: a module id as the registry keeps it: [a-z0-9_-], 1 to 32.
+    inline bool IsModuleId(std::string_view a_id)
+    {
+        return !a_id.empty() && a_id.size() <= 32 && a_id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-") == std::string_view::npos;
+    }
+
+    // DHUB-240: pictures/modules/<id>, where a module's captures go; empty for an id that isn't one.
+    inline std::filesystem::path ModuleFolderUnder(const std::filesystem::path& a_pictures, std::string_view a_id)
+    {
+        if (a_pictures.empty() || !IsModuleId(a_id)) {
+            return {};
+        }
+        return a_pictures / "modules" / std::string(a_id);
+    }
+
     struct Wanted
     {
         std::string folder;
@@ -41,9 +59,22 @@ namespace DovahHub::PicturePaths
     inline Wanted Parse(const std::string& a_path, const std::filesystem::path& a_pictures)
     {
         Wanted wanted;
-        const auto slash = a_path.find('/');
+        auto slash = a_path.find('/');
         if (slash == std::string::npos) {
             return wanted;
+        }
+        // DHUB-240: modules/<id>/<name>, or modules/<id>/captures/<name> for the same file
+        std::filesystem::path moduleFolder;
+        if (a_path.compare(0, slash, "modules") == 0) {
+            const auto idEnd = a_path.find('/', slash + 1);
+            if (idEnd == std::string::npos) {
+                return wanted;
+            }
+            moduleFolder = ModuleFolderUnder(a_pictures, std::string_view(a_path).substr(slash + 1, idEnd - slash - 1));
+            if (moduleFolder.empty()) {
+                return wanted;
+            }
+            slash = a_path.compare(idEnd + 1, 9, "captures/") == 0 ? idEnd + 9 : idEnd;
         }
         wanted.folder = a_path.substr(0, slash);
         wanted.name = a_path.substr(slash + 1);
@@ -53,7 +84,7 @@ namespace DovahHub::PicturePaths
         std::string extension = plainName && name.rfind('.') != std::string::npos ? name.substr(name.rfind('.')) : std::string();
         std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         const char* mime = extension == ".png" ? "image/png" : (extension == ".jpg" || extension == ".jpeg") ? "image/jpeg" : nullptr;
-        const auto folder = FolderUnder(a_pictures, wanted.folder);
+        const auto folder = moduleFolder.empty() ? FolderUnder(a_pictures, wanted.folder) : moduleFolder;
         if (folder.empty() || !plainName || !mime) {
             return wanted;
         }

@@ -6,6 +6,7 @@
 #include "ApiKey.h"
 #include "GameThread.h"
 #include "SelfTestHost.h"
+#include "TabSwitches.h"
 #include "UiText.h"
 #include "api/DovahMenu_API.h"
 #include "features/menu/Feature.h"
@@ -320,6 +321,10 @@ namespace DovahHub::ModuleHost
                              module && !module->version.empty() ? module->version : std::string("?"),
                              gameThread ? "" : std::format("; called on thread {}, not the game thread, so its DovahMenu entry waits for the game thread", ::GetCurrentThreadId()));
                 SyncMenuOnGameThread(gameThread, id);
+                // DHUB-240: an API 1.1 module's captures from before are moved out of the page folder, once
+                if (module && Modules::CapturesInPictures(module->id, &*module)) {
+                    DovahHub::Boundary::Run("moving a module's captures", [&module]() { TabSwitches::MoveModuleCaptures(module->id); });
+                }
             } else {
                 logger::warn("DovahHub: module {} not registered ({})", id, ResultName(result));
             }
@@ -1054,6 +1059,8 @@ namespace DovahHub::ModuleHost
             desc.version = version.empty() ? nullptr : version.c_str();
             desc.onRequest = &ManifestRequest;
             desc.user = user;
+            // DHUB-240: a page-only module's page has no header to be built with; "apiMinor": 1 asks for API 1.1's captures.
+            desc.apiMinor = manifest.contains("apiMinor") && manifest["apiMinor"].is_number_unsigned() ? manifest["apiMinor"].get<std::uint64_t>() : 0;
             Modules::ModuleId handle = 0;
             const auto result = Modules::Modules().Register(&desc, &handle, true);
             if (result != Result::Ok) {
@@ -1081,6 +1088,9 @@ namespace DovahHub::ModuleHost
                 g_manifests[*user] = std::move(state);
             }
             logger::info("DovahHub: page-only module {} registered from modules/{}/module.json (tab {})", *user, folderName, tab.empty() ? "none" : tab);
+            if (desc.apiMinor >= 1) {
+                TabSwitches::MoveModuleCaptures(*user);  // DHUB-240
+            }
             });
         }
         SyncMenu();
@@ -1410,6 +1420,12 @@ namespace DovahHub::ModuleHost
     bool HasModule(std::string_view a_id)
     {
         return Modules::Modules().Find(a_id).has_value();
+    }
+
+    bool CapturesInPictures(std::string_view a_id)
+    {
+        const auto module = Modules::Modules().Find(a_id);
+        return Modules::CapturesInPictures(a_id, module ? &*module : nullptr);
     }
 
     bool HasModuleTab(std::string_view a_id)

@@ -31,7 +31,8 @@ for (const file of fs.readdirSync('src', { recursive: true }).filter(f => /\.(?:
 // The one-time move: at plugin load, before the save steps, the Wayframe carry-over and everything at data load.
 const load = main.slice(main.indexOf('SKSE::Init(a_skse);'));
 assert(/Boundary::Run\("moving the pictures out of the page folder", \[\]\(\) \{ DovahHub::TabSwitches::MovePicturesOutOfPageFolder\(\); \}\);\s*RegisterSaveLifecycle\(\);[^\n]*\n\s*CarryOverFromWayframe\(\);/.test(load), 'the move runs first at plugin load');
-const move = tabs.slice(tabs.indexOf('void MovePicturesOutOfPageFolder()'));
+// DHUB-240: the rules and the moving are shared with the module captures' move, above MovePicturesOutOfPageFolder.
+const move = tabs.slice(tabs.indexOf('// DHUB-239: versions up to 0.99.44'));
 for (const from of ['oldWeb / "portraits", "portraits"', 'oldWeb / "maps", "maps"', 'oldWeb / "story-photos", "story-photos"',
   'oldKeepsakes ? fs::path{} : oldWeb / "modules" / "keepsakes" / "made", "keepsakes"']) {
   assert(move.includes('{ ' + from + ' }'), 'the move takes ' + from);
@@ -40,14 +41,14 @@ for (const from of ['oldWeb / "portraits", "portraits"', 'oldWeb / "maps", "maps
 // tab still shows its modules/keepsakes/made/ paths directly.
 assert(/const bool oldKeepsakes = fs::exists\(GetDovahHubModuleDirectory\(\) \/ "DovahHubKeepsakes\.dll", error\);/.test(move), 'the old Keepsakes DLL keeps its posters where it reads them');
 assert(/\^modules\\\/keepsakes\\\/made\\\/\[A-Za-z0-9\._-\]\+\$\/\.test\(item\.picture\)\) \{[^}]*img\.src = item\.picture;/.test(read('web/modules/keepsakes/keepsakes.js')), 'the old DLL\'s poster paths still load directly');
-assert(/pictures \/ "older-copies" \/ kind\.name/.test(move), 'a replaced copy is kept in older-copies');
+assert(/pictures \/ "older-copies" \/ fs::path\(kind\.name\)/.test(move), 'a replaced copy is kept in older-copies');
 assert(/IsInside\(real, ownMod\) && !IsInside\(real, modsFolder\)/.test(move), 'a file in a mod\'s own folder, DovahHub\'s included, is never removed');
 assert(/if \(IsInside\(served, a_folder\)\) \{\s*return false;/.test(move), 'DovahHub\'s page folder and the folders above it are never removed');
-assert(/RemoveEmptyFolders\(folder, L"PrismaUI", mayRemoveFolder\)/.test(move), 'emptied old folders go, up to PrismaUI');
+assert(/RemoveEmptyFolders\(folder, L"PrismaUI", rules\.mayRemoveFolder\)/.test(move), 'emptied old folders go, up to PrismaUI');
 assert(/copyFolder\(oldWeb \/ "portraits", GetPortraitDirectory\(\)\);\s*copyFolder\(oldWeb \/ "maps", GetMapDirectory\(\)\);/.test(tabs), 'Wayframe\'s pictures are carried to the new folders');
 
 // The page: one helper for every script, the same four folders, and no direct load left in the scripts that had one.
-assert(page.includes('const PICTURE_PATH = /^(maps|portraits|story-photos|keepsakes)\\/[A-Za-z0-9._-]+$/;'), 'the page asks for the same four folders');
+assert(page.includes('const PICTURE_PATH = /^((maps|portraits|story-photos|keepsakes)|modules\\/[a-z0-9_-]{1,32}(\\/captures)?)\\/[A-Za-z0-9._-]+$/;'), 'the page asks for the same four folders, and the modules\' captures (DHUB-240)');
 assert(/window\.DovahHubPictures = Object\.freeze\(\{[\s\S]{0,200}load: loadPicture,\s*show: showPicture,/.test(page), 'the helper is on window for the other scripts');
 const scripts = {
   'web/family.js': /window\.DovahHubPictures\.show\(img, member\.portrait,/,

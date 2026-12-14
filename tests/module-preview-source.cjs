@@ -38,8 +38,10 @@ assert(block.includes('BeginPerson(std::move(copy), true, logId);') && block.inc
 assert(block.includes('if (!(g_liveBodyPreviews.load() && LoadPersonBody(formId))) LoadPersonHead(formId);'), 'an actor goes through the same live/record path as previewActor');
 assert(block.includes('kFaceGenHead') && block.includes('copies built from records "\n                             "are for creatures'), 'records only for creatures');
 assert(block.includes('if (g_portraitRequest.pending) return Result::Busy;') && block.includes('if (g_modulePreviewShown != a_handle || !PersonShown()) return Result::NotReady;'), 'one capture at a time, of the preview shown');
-assert(main.includes('path = DovahHub::Core::ViewDirectory() / std::filesystem::path(g_moduleCaptures.PathOf(request.moduleTicket));'), 'captures go under the view folder');
-assert(rules.includes('item.path = "modules/" + a_module + "/captures/" + std::to_string(ticket) + ".png";'), 'in the module\'s own folder');
+// DHUB-240: the pictures folder for DovahHub's own and API 1.1 modules' captures, the view folder for API 1.0's
+// (tests/module-captures-source.cjs has the rest).
+assert(main.includes('path = DovahHub::Core::CaptureFile(request.moduleTicket);'), 'captures go to the file the ticket names');
+assert(rules.includes('item.path = "modules/" + a_module + (a_inPictures ? "/" : "/captures/") + std::to_string(ticket) + ".png";'), 'in the module\'s own folder');
 assert(main.includes('CropAndScale(rgba, width, height, crop, outW, outH)') && main.includes('(never scaled up)'), 'cropped and scaled down only');
 assert(main.includes('        g_person = PersonState{};\n        if (g_personSlot == 0) g_modulePreviewShown = 0;'), 'clearing the surface clears the shown handle (DHUB-229: a face slot has none)');
 assert(main.includes('DovahHub::GameThread::Defer([]() { DropModulePreviews("DovahHub closed"); });') && block.includes('void SyncModulePreviews()'), 'handles dropped on close and on load');

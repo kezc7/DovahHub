@@ -351,6 +351,51 @@ int main()
     }
     std::cout << "PASS module calls: a call holds its module; Unregister waits for it off the game thread, not on it, and says when it gave up\n";
 
+    // DHUB-240: API 1.1. A desc is API 1.0 until the module sets apiMinor = kApiMinor (copying the header changes nothing
+    // on its own: DovahStable builds the capture's path itself); an older desc
+    // (80 bytes on x64, ending at menuRow and its padding) never reaches it, whatever its padding holds.
+    {
+        static_assert(DOVAHHUB_API::kApiMinor == 1);
+        static_assert(sizeof(void*) != 8 || offsetof(ModuleDesc, menuRow) == 72, "the 0.99.47 desc's last field");
+        static_assert(sizeof(void*) != 8 || offsetof(ModuleDesc, apiMinor) == 80, "apiMinor starts after the older desc's padding");
+        static_assert(offsetof(ModuleDesc, apiMinor) >= offsetof(ModuleDesc, menuRow) + sizeof(bool));
+        // A 4-byte field would sit at 76, inside the older desc's 80 bytes, where its padding is.
+        static_assert(sizeof(void*) != 8 || (offsetof(ModuleDesc, menuRow) + sizeof(bool) + 3) / 4 * 4 + 4 <= offsetof(ModuleDesc, apiMinor));
+        static_assert(sizeof(ModuleDesc) == offsetof(ModuleDesc, apiMinor) + sizeof(std::uint64_t), "apiMinor is the last field");
+        const std::size_t olderSize = offsetof(ModuleDesc, apiMinor);  // sizeof(ModuleDesc) in 0.99.47's header
+        Registry api;
+        DOVAHHUB_API::ModuleId id = 0;
+        const auto in = [&](DOVAHHUB_API::ModuleId a_id, const char* a_name) {
+            const auto module = api.Get(a_id);
+            return module && DovahHub::Modules::CapturesInPictures(a_name, &*module);
+        };
+        auto fresh = Stable();
+        CHECK(fresh.apiMinor == 0);
+        CHECK(api.Register(&fresh, &id) == Result::Ok && api.Get(id)->apiMinor == 0 && !in(id, "stable"));
+        auto asks = Stable();
+        asks.id = "wheel";
+        asks.apiMinor = DOVAHHUB_API::kApiMinor;
+        CHECK(api.Register(&asks, &id) == Result::Ok && api.Get(id)->apiMinor == 1 && in(id, "wheel"));
+        // An older module: its size stops before apiMinor; the bytes after it (here a 1, as padding might hold) aren't read.
+        auto older = Stable();
+        older.id = "pets";
+        older.size = static_cast<std::uint32_t>(olderSize);
+        older.apiMinor = 1;
+        CHECK(api.Register(&older, &id) == Result::Ok && api.Get(id)->apiMinor == 0);
+        CHECK(!in(id, "pets"));
+        // A module.json without "apiMinor" (ModuleHost sets 0), and one asking for 1.1.
+        auto page = Stable();
+        page.id = "works";
+        page.apiMinor = 0;
+        CHECK(api.Register(&page, &id, true) == Result::Ok && !in(id, "works"));
+        page.id = "dfc";
+        page.apiMinor = 1;
+        CHECK(api.Register(&page, &id, true) == Result::Ok && in(id, "dfc"));
+        // DovahHub's own self-test captures, which no registered module stands behind.
+        CHECK(DovahHub::Modules::CapturesInPictures("dovahhub", nullptr) && !DovahHub::Modules::CapturesInPictures("stable", nullptr));
+    }
+    std::cout << "PASS module API 1.1: a module asks for it, a new desc left alone and an older desc's padding stay 1.0, module.json opts in\n";
+
     // Callbacks are only ever called by the caller, with copies.
     CHECK(g_requests == 0);
     std::cout << "PASS module registry: register, duplicate, short descs, groups, settings, sections, statuses, unregister, order\n";

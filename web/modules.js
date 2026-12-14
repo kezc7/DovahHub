@@ -66,11 +66,20 @@
         const o = Object.assign({}, options || {}, { module: entry.id });
         return window.dovahhubPreviewModule(entry.panel, frame, handle, o);
       },
-      // capturePreview(handle, {width, height}) -> Promise of {status: "saved", path} (path works as an <img src>)
-      // or {status: "failed", reason}. The preview must be showing; the picture is the frame's centre, never scaled up.
+      // capturePreview(handle, {width, height}) -> Promise of {status: "saved", path} or {status: "failed", reason}. The
+      // preview must be showing; the picture is the frame's centre, never scaled up. DHUB-240 (DovahHub 0.99.48, API 1.1:
+      // a module that registered with apiMinor = kApiMinor, or "apiMinor": 1 in module.json): the picture is saved outside the page
+      // folder, and path ("modules/<id>/<ticket>.png") is shown with showPicture, not as an <img src>. API 1.0: path is
+      // "modules/<id>/captures/<ticket>.png" in the page folder, which works as an <img src> as before.
       capturePreview: function (handle, size) {
         return window.dovahhubModuleCapturePreview(handle, size);
       },
+      // DHUB-240 (DovahHub 0.99.48): showPicture(element, path[, onMissing]) puts a capture in an <img> (or SVG <image>)
+      // once DovahHub has read it, unless the element was given another picture meanwhile; loadPicture(path) -> Promise
+      // of a URL, or null when there's no such picture. Either path form works: a page-folder path that DovahHub can't
+      // find in its pictures folder is tried as it is (an API 1.0 capture still in the page folder).
+      showPicture: function (element, path, onMissing) { showModulePicture(element, path, onMissing); },
+      loadPicture: function (path) { return loadModulePicture(path); },
       // DHUB-81 (DovahHub 0.98.5): itemIcon(element, formKey, className) puts the item's icon in element, from the
       // icons DovahHub's own lists use (by its Inventory category and kind). A plain placeholder shows at once, and
       // stays when DovahHub has no icon for it (no such item, or outside the game). Promise of true when it found one.
@@ -94,6 +103,32 @@
       // (onEnd('escape')), or when the tab changes, DovahHub closes or another capture starts (onEnd('closed')). prompts,
       // as setPrompts, show while it runs (the default: hold B, Stop).
       capture: function (options) { return startModuleCapture(entry, options); }
+    });
+  }
+
+  // ---- DHUB-240: mod.showPicture and mod.loadPicture, a module's captures through DovahHub's picture request
+  // (window.DovahHubPictures, index.html). A path DovahHub won't read (an API 1.0 capture, still in the page folder) is
+  // used as it is: mod:// serves the page folder. ----
+  const MODULE_PICTURE_PATH = /^modules\/[a-z0-9_-]{1,32}\/(captures\/)?[A-Za-z0-9._-]+$/;
+  function loadModulePicture(path) {
+    const clean = String(path || '').split('?')[0];
+    return new Promise(function (resolve) {
+      if (!MODULE_PICTURE_PATH.test(clean)) { resolve(null); return; }
+      const pictures = window.DovahHubPictures;
+      const asItIs = function () { resolve(clean.indexOf('/captures/') > 0 ? clean : null); };
+      if (!pictures || typeof pictures.load !== 'function') { asItIs(); return; }
+      pictures.load(clean, function (url) { if (url) resolve(url); else asItIs(); });
+    });
+  }
+  function showModulePicture(element, path, onMissing) {
+    if (!element) return;
+    const clean = String(path || '').split('?')[0];
+    element.dataset.modulePictureFor = clean;
+    loadModulePicture(clean).then(function (url) {
+      if (element.dataset.modulePictureFor !== clean) return;
+      if (!url) { if (typeof onMissing === 'function') onMissing(); return; }
+      if (element.tagName.toLowerCase() === 'image') element.setAttribute('href', url);
+      else element.src = url;
     });
   }
 

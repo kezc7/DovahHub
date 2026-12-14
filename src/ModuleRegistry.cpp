@@ -270,6 +270,10 @@ namespace DovahHub::Modules
         }
         module.fromManifest = a_fromManifest;
         module.menuRow = a_fromManifest || (Covers(a_desc, offsetof(Desc, menuRow), sizeof(Desc::menuRow)) && a_desc->menuRow);
+        // DHUB-240: an older desc ends at menuRow (80 bytes on x64, its padding included), so its size never covers this.
+        if (Covers(a_desc, offsetof(Desc, apiMinor), sizeof(Desc::apiMinor))) {
+            module.apiMinor = a_desc->apiMinor;
+        }
 
         const std::lock_guard lock{ mutex_ };
         for (const auto& existing : modules_) {

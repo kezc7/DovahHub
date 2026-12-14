@@ -36,5 +36,8 @@ namespace DovahHub::TabSwitches
     void CarryOverFromWayframe();
     // DHUB-239: once per start, moves pictures older versions left in the page's folder to SKSE/Plugins/DovahHub/pictures.
     void MovePicturesOutOfPageFolder();
+    // DHUB-240: once per start, when an API 1.1 module registers: its captures from the page folder's
+    // modules/<id>/captures to SKSE/Plugins/DovahHub/pictures/modules/<id>, with the same rules (any thread).
+    void MoveModuleCaptures(std::string_view a_id);
     void MigratePortraitFolder();
 }

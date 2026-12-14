@@ -63,6 +63,8 @@ namespace DovahHub::ModuleHost
 
     // A module with that id is registered (any thread); HasModuleTab: with a tab of its own.
     bool HasModule(std::string_view a_id);
+    // DHUB-240: this module's captures go to the pictures folder (DovahHub's own, or an API 1.1 module; any thread).
+    bool CapturesInPictures(std::string_view a_id);
     bool HasModuleTab(std::string_view a_id);
 
     // SKSE messaging to listeners of "DovahHub" (game thread).
@@ -129,6 +131,9 @@ namespace DovahHub::Core
     DOVAHHUB_API::CaptureStatus CaptureStatus(std::uint64_t a_ticket);
     std::string CaptureReason(std::uint64_t a_ticket);  // why a capture failed ("" otherwise); any thread
     const char* CapturePath(std::uint64_t a_ticket);
+    // DHUB-240: the file a capture is written to (any thread): SKSE/Plugins/DovahHub/pictures/modules/<id>/<ticket>.png
+    // for DovahHub's own and an API 1.1 module's, PrismaUI/views/DovahHub/modules/<id>/captures/<ticket>.png for API 1.0's.
+    std::filesystem::path CaptureFile(std::uint64_t a_ticket);
     DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle);
     // DHUB-74: DovahHub's own self-test reads the person surface back: is the preview with that handle shown and
     // drawn, how many of its shapes have a texture set, and how many of those have a_diffuse as their diffuse.

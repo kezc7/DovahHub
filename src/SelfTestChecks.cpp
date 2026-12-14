@@ -3,6 +3,8 @@
 
 #include "GameThread.h"
 #include "ModuleHost.h"
+#include "PageFolders.h"
+#include "PictureMove.h"
 #include "third_party/nlohmann/json.hpp"
 #include "JsonRead.h"
 
@@ -347,14 +349,17 @@ namespace DovahHub::SelfTestChecks
                     return;
                 }
                 const std::string relative = Core::CapturePath(ticket);
-                const auto path = Core::ViewDirectory() / std::filesystem::path(relative);
+                const auto path = Core::CaptureFile(ticket);  // DHUB-240: SKSE/Plugins/DovahHub/pictures/modules/dovahhub
                 std::error_code error;
                 const auto bytes = std::filesystem::exists(path, error) ? std::filesystem::file_size(path, error) : 0;
                 const auto [width, height] = PngSize(path);
-                const bool ok = bytes > 0 && width == kCaptureSide && height == kCaptureSide;
+                // DHUB-240: never in the page folder, so nothing lands in Mod Organizer's overwrite/PrismaUI
+                const bool inPictures = PictureMove::IsInside(path, PageFolders::GetPictureDirectory());
+                const bool ok = bytes > 0 && width == kCaptureSide && height == kCaptureSide && inPictures;
                 Step("preview.capture", ok ? Outcome::Pass : Outcome::Fail,
                      ok ? std::format("{} ({} x {}, {} bytes)", relative, width, height, bytes)
-                        : std::format("{}: {}", relative, bytes == 0 ? "no file" : std::format("{} x {}, not {} x {}", width, height, kCaptureSide, kCaptureSide)));
+                        : std::format("{}: {}", relative, !inPictures ? "written outside SKSE/Plugins/DovahHub/pictures"
+                                                         : bytes == 0 ? "no file" : std::format("{} x {}, not {} x {}", width, height, kCaptureSide, kCaptureSide)));
                 Release(a_turn);
             });
         }

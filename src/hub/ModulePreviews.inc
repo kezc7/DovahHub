@@ -230,7 +230,7 @@
         PortraitRequest request;
         request.pending = true;
         request.generation = g_characterGeneration.load();
-        request.moduleTicket = g_moduleCaptures.Begin(entry->module);
+        request.moduleTicket = g_moduleCaptures.Begin(entry->module, DovahHub::ModuleHost::CapturesInPictures(entry->module));  // DHUB-240
         request.moduleHandle = a_handle;
         request.outW = a_width;
         request.outH = a_height;

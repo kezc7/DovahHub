@@ -748,6 +748,7 @@
       "not saved within 20 s",
       "the capture failed (DovahHub.log says why)",
       "no file",
+      "written outside SKSE/Plugins/DovahHub/pictures",
       "ShowPreview answered {0}",
       "not shown",
       "the copy couldn't be drawn (DovahHub.log says why)",

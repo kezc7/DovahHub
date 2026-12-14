@@ -24,6 +24,11 @@ namespace DovahHub::Core
         return static_cast<DOVAHHUB_API::CaptureStatus>(g_moduleCaptures.State(a_ticket));
     }
     const char* CapturePath(std::uint64_t a_ticket) { return g_moduleCaptures.Path(a_ticket); }
+    // DHUB-240: the pictures folder for DovahHub's own and API 1.1 modules' captures, the page folder for API 1.0's.
+    std::filesystem::path CaptureFile(std::uint64_t a_ticket)
+    {
+        return g_moduleCaptures.FileOf(a_ticket, ViewDirectory(), DovahHub::PageFolders::GetPictureDirectory());
+    }
     std::string CaptureReason(std::uint64_t a_ticket) { return g_moduleCaptures.Reason(a_ticket); }
     DOVAHHUB_API::Result ReleasePreview(std::uint32_t a_handle) { return ReleaseModulePreview(a_handle); }
     DovahHub::PreviewLifetime::Stats RecordCopyStats(const std::string& a_module) { return g_moduleRecordCopies->Count(a_module); }

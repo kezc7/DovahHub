@@ -3,3 +3,6 @@
 DovahWheel_API.h      c36f651   DovahWheel
 DovahStable_API.h     3452553   DovahStable (DHUB-217: Heraldry's horses and Keepsakes' charters read it)
 IconKey.h             c36f651   DovahWheel (ported from src/icons/IconKey.cpp and Sha1.h; same ids, its tests copied)
+# DovahHub's own headers, for the sibling mods that copy them: the SHA-256 of the LF text. tests/module-captures-source.cjs
+# checks this line (DHUB-240: API 1.1, captures in SKSE/Plugins/DovahHub/pictures; a copy pinned at an older hash still works).
+DovahHub_API.h        DovahHub   SHA-256 51d70f1ed02425e27401cc31b90c97a7c0f6de2993b83574751cf354d9154048

@@ -81,11 +81,23 @@ namespace DovahHub::Modules
         std::string settings;  // AddSettings's schema, checked JSON; empty when none
         bool fromManifest = false;  // a modules/<id>/module.json with no DLL behind it
         bool menuRow = false;       // gets a "DovahHub > tab" DovahMenu entry (page-only modules always do)
+        // DHUB-240: the API minor version the module asked for (ModuleDesc::apiMinor; 0 when it didn't, or its desc is
+        // older; or module.json's "apiMinor"). From 1 its captures go to the pictures folder (CapturesInPictures).
+        std::uint64_t apiMinor = 0;
         std::map<std::string, std::string> sections;  // AddSection: tab id -> block title
         std::map<std::string, std::string> statuses;  // SetSettingStatus: "status" setting key -> text
         Remote remote;  // DHUB-102
         std::map<std::string, std::string> mapLayers;  // DHUB-97 AddMapLayer: layer id -> title
     };
+
+    // DHUB-240: where a module's CapturePreview pictures go. DovahHub's own (its self-test asks as "dovahhub") and an
+    // API 1.1 module's: the pictures folder (SKSE/Plugins/DovahHub/pictures/modules/<id>/). An API 1.0 module's (built
+    // before 0.99.48, or with apiMinor 0, or a module.json without "apiMinor"): the page folder, so it keeps working.
+    inline constexpr std::string_view kOwnCaptures = "dovahhub";
+    inline bool CapturesInPictures(std::string_view a_id, const Module* a_module)
+    {
+        return a_id == kOwnCaptures || (a_module && a_module->apiMinor >= 1);
+    }
 
     // [a-z0-9_-], 1..32.
     bool IsSlug(std::string_view text);

@@ -107,6 +107,12 @@ Story's photos and kept posters) go to `SKSE\Plugins\DovahHub\pictures`, beside 
 they land in overwrite, as everything the game makes does. Versions up to 0.99.44 put them in
 `PrismaUI\views\DovahHub`, and the first start of a newer version moves them.
 
+From 0.99.48, the pictures a mod takes of its 3D preview in DovahHub (DovahStable's horse cards) go there too, under
+`pictures\modules\<mod>`, once that mod is updated to ask for it, and DovahHub moves the ones it already took. A mod
+made for 0.99.47 or earlier, such as DovahStable 0.3.42, still saves them in
+`PrismaUI\views\DovahHub\modules\<mod>\captures` until it's rebuilt, so until then Mod Organizer's overwrite still gets
+that one PrismaUI folder. DovahHub's own self-test pictures already go to `pictures\modules\dovahhub`.
+
 **Coming from DovahDamage:** untick (or remove) the old DovahDamage mod in your mod manager. DovahHub
 copies your DovahDamage.ini once and reads your saves' fight history on their first load. While the old
 DovahDamage.dll is still installed, DovahHub leaves Damage off and says so once.

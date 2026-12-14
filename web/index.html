@@ -4603,7 +4603,8 @@
     // others as blob URLs, which forgetImageData drops when one changes.
     const imageDataCache = {};
     const imageDataWaiters = {};
-    const PICTURE_PATH = /^(maps|portraits|story-photos|keepsakes)\/[A-Za-z0-9._-]+$/;
+    // DHUB-240: and the modules' captures (modules/<id>/<name>, or the old modules/<id>/captures/<name> for the same file).
+    const PICTURE_PATH = /^((maps|portraits|story-photos|keepsakes)|modules\/[a-z0-9_-]{1,32}(\/captures)?)\/[A-Za-z0-9._-]+$/;
 
     function requestImageData(src, done) {
       const path = String(src || '').split('?')[0];
@@ -4638,7 +4639,7 @@
       if (url && payload.path.indexOf('maps/') === 0) imageDataCache[payload.path] = url;
       // Portraits (and story photos, kept posters) are kept too, as compact blob URLs: Relationships
       // redraws its cards often and each redraw asked native again.
-      if (url && /^(portraits|story-photos|keepsakes)\//.test(payload.path)) {
+      if (url && /^(portraits|story-photos|keepsakes|modules)\//.test(payload.path)) {
         try {
           const comma = url.indexOf(',');
           const bytes = atob(url.slice(comma + 1));

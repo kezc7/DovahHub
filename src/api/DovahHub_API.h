@@ -28,6 +28,11 @@
 // foe keys, kMsgLoadoutChanged, and the Family page's "familyGallery" section tab (kHostWithFamilyGallery).
 // DovahHub 0.99.44 gives a module's page its own prompt bar (mod.setPrompts) and capture mode (mod.capture), below and in
 // MODULE-STYLE.md (kHostWithModuleInput). Nothing in the table changes.
+// DovahHub 0.99.48 is API 1.1 (kApiMinor): a module that sets ModuleDesc::apiMinor = kApiMinor gets its CapturePreview
+// pictures in SKSE/Plugins/DovahHub/pictures/modules/<id>/, outside DovahHub's page folder, and its page shows them with
+// mod.showPicture (HasCapturesInPictures, CaptureFolder). A module built before, or one that leaves apiMinor at 0, is
+// API 1.0 and keeps writing PrismaUI/views/DovahHub/modules/<id>/captures/ until it's rebuilt to ask for 1.1. Nothing in
+// the table changes.
 //
 // DovahHub is the suite's character hub: one page with tabs grouped under People, Character,
 // Journey, Collections, Integrations and Settings, drawn on Magelight UI or PrismaUI. A PrismaUI view can only be
@@ -103,6 +108,14 @@
 namespace DOVAHHUB_API
 {
     inline constexpr std::uint32_t kApiVersion1 = 1;
+    // API 1.1 (DovahHub 0.99.48): a module asks for it with ModuleDesc::apiMinor = kApiMinor, and its captures go to the
+    // pictures folder below. 0 (the default, and every module built before): API 1.0, the page folder. It isn't set for
+    // you: a module that builds the capture's file path itself must change that first (CaptureFolder below).
+    inline constexpr std::uint64_t kApiMinor = 1;
+    // Where DovahHub keeps the pictures it makes, relative to the game's Data folder (under Mod Organizer, overwrite's).
+    // From API 1.1, GetCapturePath's path is relative to this folder; before, to the page folder (kPageFolder).
+    inline constexpr const char* kPicturesFolder = "SKSE/Plugins/DovahHub/pictures/";
+    inline constexpr const char* kPageFolder = "PrismaUI/views/DovahHub/";
 
     using ModuleId = std::uint32_t;   // 0 = invalid
 
@@ -162,6 +175,13 @@ namespace DOVAHHUB_API
                                   // Set it only when your mod has no DovahMenu entry of its own (no PrismaUI view
                                   // folder or Magelight manifest of its own), or DovahMenu lists the mod twice.
                                   // Page-only modules (module.json) always get the entry. Read only when size covers it
+        // ---- appended in 0.99.48 (API 1.1) ----
+        // The API minor version this module is written for: kApiMinor once it reads captures from CaptureFolder and
+        // its page shows them with mod.showPicture; 0 (API 1.0) otherwise. DovahHub reads it only when size covers it, so
+        // a module built before (whose desc ends at menuRow) is API 1.0. 8 bytes wide so it starts after the older desc's
+        // padding (offset 80 on x64), never inside it. From 1: CapturePreview saves in kPicturesFolder.
+        // A page-only module asks for the same with "apiMinor": 1 in its module.json.
+        std::uint64_t apiMinor = 0;
     };
 
     // ---- Outfits: DovahHub's Wardrobe owns follower and player outfits --------------------------
@@ -522,13 +542,20 @@ namespace DOVAHHUB_API
         // that shape, scaled down (never up; a size bigger than the element on screen fails). 0 x 0 keeps the
         // element's size. The preview must be shown and drawn (DovahHub waits up to about ten seconds for it).
         // One capture at a time across DovahHub: Busy while another is waiting. NotReady when the handle isn't
-        // the one shown. The file is modules/<id>/captures/<ticket>.png in DovahHub's view folder, kept until
-        // you delete it; that path also works as an <img src> on your page.
+        // the one shown. The file is kept until you delete it:
+        //   - API 1.1 (a module that set ModuleDesc::apiMinor = kApiMinor, on DovahHub 0.99.48 or later; HasCapturesInPictures):
+        //     modules/<id>/<ticket>.png in DovahHub's pictures folder (kPicturesFolder), outside the page folder, so under
+        //     Mod Organizer nothing lands in overwrite/PrismaUI. Your page shows it with mod.showPicture(element, path).
+        //   - API 1.0 (apiMinor 0, a module built before, or any module on an older DovahHub): modules/<id>/captures/<ticket>.png in
+        //     DovahHub's page folder (kPageFolder); that path also works as an <img src> on your page.
+        // At its start DovahHub 0.99.48 moves an API 1.1 module's older captures from the page folder to the pictures
+        // folder once; a page that kept an old "modules/<id>/captures/<ticket>.png" path still shows it with showPicture.
         Result (*CapturePreview)(PreviewHandle handle, std::uint32_t width, std::uint32_t height, std::uint64_t* outTicket);
         // Any thread.
         CaptureStatus (*GetCaptureStatus)(std::uint64_t ticket);
-        // Any thread. The saved file's path inside DovahHub's view folder ("modules/stable/captures/....png"),
-        // "" until it's Saved. The pointer stays valid for the session.
+        // Any thread. The saved file's path, "" until it's Saved. The pointer stays valid for the session. API 1.1: inside
+        // the pictures folder ("modules/stable/....png"); API 1.0: inside the page folder ("modules/stable/captures/....png").
+        // CaptureFolder(api, apiMinor) below says which, as a path from the game's Data folder.
         const char* (*GetCapturePath)(std::uint64_t ticket);
         // Hides it if it's shown and drops the handle. The copy stays with DovahHub for the session.
         Result (*ReleasePreview)(PreviewHandle handle);
@@ -687,6 +714,21 @@ namespace DOVAHHUB_API
     inline bool HasPreviews(const DovahHubApi1* api)
     {
         return api && api->hostVersionNumber >= kHostWithPreviews && api->RequestPreview && api->ReleasePreview;
+    }
+
+    // True when this host saves a module's captures in kPicturesFolder: DovahHub 0.99.48 or later, for a module that
+    // registered with ModuleDesc::apiMinor = kApiMinor. An older host, or apiMinor 0, still uses the page folder.
+    inline constexpr std::uint32_t kHostWithCapturesInPictures = 9948;  // PackVersion(0, 99, 48)
+    inline bool HasCapturesInPictures(const DovahHubApi1* api)
+    {
+        return HasPreviews(api) && api->hostVersionNumber >= kHostWithCapturesInPictures;
+    }
+    // The folder GetCapturePath's path is relative to, from the game's Data folder: kPicturesFolder or kPageFolder.
+    // a_apiMinor: what your ModuleDesc asked for (0 for API 1.0).
+    //   std::string file = std::string(DOVAHHUB_API::CaptureFolder(hub, desc.apiMinor)) + hub->GetCapturePath(ticket);
+    inline const char* CaptureFolder(const DovahHubApi1* api, std::uint64_t a_apiMinor)
+    {
+        return a_apiMinor >= 1 && HasCapturesInPictures(api) ? kPicturesFolder : kPageFolder;
     }
 
     // True when the host serves RegisterSelfTest, ReportSelfTestStep and FinishSelfTest.

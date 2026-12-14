@@ -1816,7 +1816,7 @@
             rgba = std::move(scaled);
             width = outW;
             height = outH;
-            path = DovahHub::Core::ViewDirectory() / std::filesystem::path(g_moduleCaptures.PathOf(request.moduleTicket));
+            path = DovahHub::Core::CaptureFile(request.moduleTicket);  // DHUB-240: the pictures folder, or the page folder for API 1.0
         }
         logger::info("DovahHub: portrait of {:08X}: {} x {}, writing {}", request.formId, width, height,
                      request.moduleTicket ? path.filename().string() : request.name);

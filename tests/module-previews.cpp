@@ -4,6 +4,7 @@
 #include "ModulePreviews.h"
 
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 
@@ -137,6 +138,17 @@ int main()
     CHECK(captures.State(t2) == CaptureState::Failed && std::string(captures.Path(t2)).empty());
     CHECK(captures.Reason(t2) == "its box isn't on screen (scrolled out of view, or its tab is hidden)" && captures.Reason(12345).empty());  // DHUB-112: why
     CHECK(captures.State(12345) == CaptureState::Unknown);
+    // DHUB-240: an API 1.1 module's (and DovahHub's own) capture is modules/<id>/<ticket>.png in the pictures folder; an
+    // API 1.0 module's stays modules/<id>/captures/<ticket>.png in the page folder.
+    const std::filesystem::path pageFolder = "Data/PrismaUI/views/DovahHub", picturesFolder = "Data/SKSE/Plugins/DovahHub/pictures";
+    const auto t3 = captures.Begin("stable", true);
+    CHECK(captures.PathOf(t3) == "modules/stable/" + std::to_string(t3) + ".png" && captures.InPictures(t3) && !captures.InPictures(t1));
+    CHECK(captures.FileOf(t3, pageFolder, picturesFolder) == picturesFolder / "modules" / "stable" / (std::to_string(t3) + ".png"));
+    CHECK(captures.FileOf(t1, pageFolder, picturesFolder) == pageFolder / "modules" / "stable" / "captures" / (std::to_string(t1) + ".png"));
+    CHECK(captures.FileOf(12345, pageFolder, picturesFolder).empty() && !captures.InPictures(12345));
+    CHECK(std::string(captures.Path(t3)).empty());
+    captures.Finish(t3, true);
+    CHECK(captures.Path(t3) == captures.PathOf(t3));
 
     // Crop to the asked aspect, centred.
     CHECK((CropToAspect(400, 300, 100, 100) == Rect{ 50, 0, 300, 300 }));
@@ -162,6 +174,6 @@ int main()
     CHECK(CropAndScale(pixels, 5, 2, Rect{ 0, 0, 4, 2 }, 1, 1).empty());  // wrong size
 
     std::cout << "PASS module previews: the JSON a module may send, one key per look, two live actors per module and no looks limit (from 0.98.2), "
-                 "handles dropped on load, unique capture tickets, crop and scale (never up)\n";
+                 "handles dropped on load, unique capture tickets in the pictures or the page folder, crop and scale (never up)\n";
     return 0;
 }

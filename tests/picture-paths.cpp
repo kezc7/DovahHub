@@ -77,12 +77,34 @@ int main(int argc, char** argv)
     }
     CHECK(!Parse("portraits/" + std::string(201, 'a') + ".png", pictures));
 
+    // DHUB-240: a module's captures, modules/<id>/<name> in pictures/modules/<id>; the old captures/ path names the same file.
+    CHECK(ModuleFolderUnder(pictures, "stable") == pictures / "modules" / "stable");
+    CHECK(ModuleFolderUnder(pictures, "Stable").empty() && ModuleFolderUnder(pictures, "").empty() && ModuleFolderUnder({}, "stable").empty());
+    CHECK(ModuleFolderUnder(pictures, std::string(33, 'a')).empty() && !ModuleFolderUnder(pictures, std::string(32, 'a')).empty());
+    Write(pictures / "modules" / "stable" / "7452338700288001.png", "Man");
+    Write(pictures / "modules" / "dovahhub" / "7452338700288002.png", "Ma");
+    const auto capture = Parse("modules/stable/7452338700288001.png", pictures);
+    CHECK(capture && capture.file == pictures / "modules" / "stable" / "7452338700288001.png" && capture.folder == "modules/stable");
+    CHECK(ReadDataUrl(capture) == "data:image/png;base64,TWFu");
+    const auto kept = Parse("modules/stable/captures/7452338700288001.png", pictures);
+    CHECK(kept && kept.file == capture.file && ReadDataUrl(kept) == "data:image/png;base64,TWFu");
+    CHECK(ReadDataUrl(Parse("modules/dovahhub/7452338700288002.png", pictures)) == "data:image/png;base64,TWE=");
+    // Only in the page folder (an API 1.0 module's): not read from there.
+    Write(page / "modules" / "pets" / "captures" / "1.png", "old");
+    CHECK(ReadDataUrl(Parse("modules/pets/captures/1.png", pictures)).empty());
+    for (const char* refused : { "modules/stable", "modules/stable/", "modules/stable/captures", "modules/stable/captures/",
+                                 "modules/Stable/1.png", "modules/../1.png", "modules/stable/../1.png", "modules/stable/captures/../1.png",
+                                 "modules/stable/a/1.png", "modules/stable/captures/a/1.png", "modules//1.png", "modules/stable/1.gif",
+                                 "modules/st able/1.png", "modules/stable/.1.png" }) {
+        CHECK(!Parse(refused, pictures));
+    }
+
     // Empty files and missing ones come back empty (the page shows its placeholder).
     Write(pictures / "portraits" / "empty.png", "");
     CHECK(ReadDataUrl(Parse("portraits/empty.png", pictures)).empty());
     CHECK(ReadDataUrl(Parse("portraits/missing.png", pictures)).empty());
 
     fs::remove_all(base, error);
-    std::puts("PASS picture-paths: portraits, maps, story photos and kept posters read from SKSE/Plugins/DovahHub/pictures; the old folder and anything else refused");
+    std::puts("PASS picture-paths: portraits, maps, story photos, kept posters and module captures read from SKSE/Plugins/DovahHub/pictures; the old folder and anything else refused");
     return 0;
 }
