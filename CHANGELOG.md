@@ -1,3 +1,7 @@
+# 0.99.51-beta
+Everything in 0.99.50-beta, and one change to the list of mod menus:
+- The headings in the list (Pinned, Mods, Hotkeys) are easier to tell apart from the mods. Each is now a dark band across the list with its name small and centred between two lines, and a mod's name over its hotkeys is a small caption. Only the mods and hotkeys can be selected, as before.
+
 # 0.99.50-beta
 Everything in 0.99.48-beta, a fix for a crash when starting a new game, and the fixes from a review of the whole mod. (0.99.49 was never released: it is all in here.)
 - Starting a new game on Magelight UI could end the game during the load (a stack overflow in Magelight). DovahHub's Heraldry page failed as it started, and reporting that error to DovahHub.log is what crashed. Heraldry now starts as it should, and a page error is written to the log a moment later, outside the error itself, so an error in a page can no longer take the game down that way.
