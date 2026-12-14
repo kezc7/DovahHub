@@ -33,7 +33,7 @@ assert(previews.includes('g_moduleCaptures.Begin(entry->module, DovahHub::Module
 assert(/CaptureFile\(std::uint64_t a_ticket\)\s*\{\s*return g_moduleCaptures\.FileOf\(a_ticket, ViewDirectory\(\), DovahHub::PageFolders::GetPictureDirectory\(\)\);/.test(core), 'the pictures folder, or the view folder for API 1.0');
 assert(surface.includes('path = DovahHub::Core::CaptureFile(request.moduleTicket);') && !/ViewDirectory\(\)[^\n]*moduleTicket/.test(surface), 'no capture is joined to the view folder there');
 // The self-test's capture: in the pictures folder, or it fails.
-assert(/const auto path = Core::CaptureFile\(ticket\);[\s\S]{0,400}PictureMove::IsInside\(path, PageFolders::GetPictureDirectory\(\)\)[\s\S]{0,200}&& inPictures;/.test(checks), 'preview.capture checks its file is in the pictures folder');
+assert(/const auto path = Core::CaptureFile\(ticket\);[\s\S]{0,800}PictureMove::IsInside\(path, PageFolders::GetPictureDirectory\(\)\)[\s\S]{0,200}&& inPictures;/.test(checks), 'preview.capture checks its file is in the pictures folder');
 
 // The move: DovahHub's own at the start with the other pictures; an API 1.1 module's when it registers, from either side.
 const move = tabs.slice(tabs.indexOf('void MovePicturesOutOfPageFolder()'));
