@@ -99,7 +99,7 @@
       push(base()); await sleep(10); check($('message').textContent === '' && getComputedStyle($('message')).display === 'none', 'the line goes with the next update');
       // DMN-36: a direct route that didn't open names the screen and points at the log.
       push({ ...base(), message: 'error.notOpened', messageValues: { name: "Crown's Ledger" } }); await sleep(10);
-      check($('message').textContent === "Crown's Ledger didn't open; see DovahMenu.log.", 'a route that opened nothing names it and points at DovahMenu.log');
+      check($('message').textContent === "Crown's Ledger didn't open; see DovahHub.log.", 'a route that opened nothing names it and points at DovahHub.log');
       push({ ...base(), locale: 'fr', message: 'error.notOpened', messageValues: { name: "Crown's Ledger" } }); await sleep(10);
       check($('message').textContent === window.DovahMenuLocales.fr['error.notOpened'].replace('{name}', "Crown's Ledger"), 'in the hub\'s language too');
       push(base()); await sleep(10); check($('message').textContent === '', 'and its name goes with the line');
@@ -201,6 +201,30 @@
       check($('message').textContent === en['error.hotkey'], 'a key that wasn\'t pressed shows one line');
       push({ ...base(), entries: [], hotkeys: hotkeySample }); await sleep(5);
       check(document.querySelector('.empty') && !$('open-prompt').disabled && chosen() === 'hotkey:OGaze:iHeadKey:General', 'no mods but hotkeys: the hotkeys still work');
+
+      // DHUB-252: as drawn, a heading is a label and never looks like a row: smaller, muted, centred, no row hover or
+      // selection, and the mouse passes over it. In a CJK language too.
+      for (const lang of ['en', 'ja']) {
+        for (const pad of [false, true]) {
+          push({ ...base(), locale: lang, pad, pinned: ['mod:dovahstable'], hotkeys: hotkeySample }); await sleep(10);
+          const heads = [...document.querySelectorAll('#list .section, #list .group')];
+          const row = rows().find(r => !r.classList.contains('is-selected'));
+          const rowSize = parseFloat(getComputedStyle(row).fontSize);
+          const ring = getComputedStyle(document.querySelector('.dv-row.is-selected'));
+          const tag = `(${lang}, ${pad ? 'pad' : 'keyboard'})`;
+          check(heads.length >= 5 && heads.every(h => !h.matches('.dv-row, [role=option]')), `headings are not rows ${tag}`);
+          check(heads.every(h => parseFloat(getComputedStyle(h).fontSize) < rowSize * .8), `headings are well under a row's size ${tag}`);
+          check(heads.every(h => getComputedStyle(h).pointerEvents === 'none' && getComputedStyle(h).outlineStyle === 'none' && getComputedStyle(h).boxShadow === 'none'),
+                `the mouse passes over a heading, and it never has the ring ${tag}`);
+          const band = getComputedStyle(document.querySelector('.section'));
+          check(band.textAlign === 'center' && band.backgroundImage === 'none' && band.backgroundColor !== ring.backgroundColor,
+                `a section heading is a centred band, not the selection's gold ${tag}`);
+          let onRows = true;
+          key('Home'); for (let i = 0; i < rows().length; i++) { onRows = onRows && !!document.querySelector('.is-selected')?.classList.contains('dv-row'); key('ArrowDown'); }
+          check(onRows, `down through every row, the selection is never on a heading ${tag}`);
+        }
+      }
+      push({ ...base(), pinned: [] }); await sleep(5);
 
       // DMN-41 (TEAM-RULES, 17 Nov): the whole page with pad input only. Magelight types the pad as keys while the
       // page holds UI mode: the d-pad is ArrowUp/Down/Left/Right, A is Enter, B is Escape.

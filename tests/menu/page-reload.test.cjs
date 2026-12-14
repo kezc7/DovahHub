@@ -443,6 +443,54 @@ test('a mod with settings in DovahHub has a Settings button before Pin', () => {
   assert.match(hubCpp, /RegisterJSListenerEx\(g_view, "dovahmenu_settings", &OnPageSettings/, 'Hub.cpp listens for it');
 });
 
+// DHUB-252: a heading (Pinned, Mods, Hotkeys) and a mod's name over its hotkeys are labels, not rows: the d-pad, the
+// arrows and Tab only ever land on rows, and hub.css never gives a heading a row's hover, selection or ring.
+test('headings are labels: the pad and the keyboard skip them, and they never look selectable', () => {
+  const native = plugin();
+  native.pinned = ['mod:dovahworks', 'hotkey:ogaze:iheadkey:general'];
+  const page = load(native);
+  native.pad = true;
+  native.openMenu();
+  const d = page.document;
+  const heads = d.querySelectorAll('#list .section, #list .group');
+  assert.deepEqual(d.querySelectorAll('#list .section').map(s => s.dataset.section), ['pinned', 'mods', 'hotkeys'], 'all three headings are drawn');
+  assert.ok(heads.length >= 4, 'and a mod name over its hotkeys');
+  for (const h of heads) {
+    assert.ok(!h.classList.contains('dv-row') && h.getAttribute('role') === 'presentation' && h.dataset.id === undefined && h.dataset.index === undefined,
+      `"${h.textContent}" is not a row: no kit row class, no option role, no index`);
+  }
+  const order = page.rows().map(r => r.dataset.id);
+  const seen = [page.selected().dataset.id];
+  for (let i = 1; i < order.length; i++) {
+    page.key('ArrowDown');
+    const on = page.selected();
+    assert.ok(on && on.classList.contains('dv-row') && !on.classList.contains('section') && !on.classList.contains('group'), 'the d-pad lands on a row');
+    seen.push(on.dataset.id);
+  }
+  assert.deepEqual(seen, order, `d-pad down walks the ${order.length} rows in order and stops on no heading`);
+  page.key('ArrowDown');
+  assert.equal(page.selected().dataset.id, order[0], 'and wraps from the last row to the first');
+  for (let i = 0; i < 6; i++) {
+    page.key('Tab');
+    assert.ok(page.selected().classList.contains('dv-row'), 'Tab lands on a row too');
+  }
+  assert.ok(!heads.some(h => h.classList.contains('is-selected') || h.classList.contains('dv-focused') || h.classList.contains('act-focused')),
+    'no heading ever takes the selection or the ring');
+
+  const css = fs.readFileSync(path.join(VIEW, 'hub.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(m => ({selector: m[1].trim(), body: m[2]}));
+  const headingRules = rules.filter(r => /\.(section|group)\b/.test(r.selector));
+  for (const r of headingRules) {
+    assert.doesNotMatch(r.selector, /:hover|:focus|is-selected|dv-focused|act-focused|aria-selected|dv-row/, `${r.selector}: no row state on a heading`);
+  }
+  const rule = name => rules.find(r => r.selector === name).body;
+  const size = body => parseFloat(body.match(/font:\s*\d+\s+([\d.]+)rem/)[1]);
+  assert.match(rule('.section'), /pointer-events:\s*none/, 'the mouse passes over a heading');
+  assert.match(rule('.group'), /pointer-events:\s*none/, 'and over a mod name over its hotkeys');
+  assert.ok(size(rule('.section')) < 1.12 * .75 && size(rule('.group')) < 1.12 * .75, 'headings are well under the rows\' 1.12rem');
+  assert.match(rule('.section'), /justify-content:\s*center|text-align:\s*center/, 'a heading sits in the middle; rows are left-aligned');
+});
+
 test('the stand-in sends what Hub.cpp sends, and Hub.cpp\'s reload never opens the menu', () => {
   const push = hubCpp.slice(hubCpp.indexOf('void Push()'), hubCpp.indexOf('void Hide()'));
   const keys = [...push.matchAll(/state\["(\w+)"\]/g)].map(m => m[1]).sort();

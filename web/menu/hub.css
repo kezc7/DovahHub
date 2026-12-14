@@ -26,12 +26,27 @@ body { background: rgba(0, 0, 0, .38); user-select: none; }
 .dv-row { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { padding: 1.2rem 1rem; color: var(--dv-muted); font-size: 1.12rem; letter-spacing: .06em; text-align: center; }
 
-/* DMN-35: the Hotkeys section, under the mods: the kit's kicker for its heading, one muted line saying what
-   the rows do, then each mod's name and its hotkeys (label, who else is on the key, the key, Hide). */
-.section { margin: 1.1rem 0 .15rem; padding: .7rem 1rem 0; border-top: 1px solid var(--dv-line-soft); color: var(--dv-accent); font: 600 .82rem/1.3 var(--dv-font); letter-spacing: .28em; text-transform: uppercase; }
-.section-note { padding: 0 1rem .35rem; color: var(--dv-muted); font-size: .86rem; letter-spacing: .04em; }
-.group { padding: .55rem 1rem .15rem; color: var(--dv-ink-soft); font: 600 .9rem/1.2 var(--dv-font); letter-spacing: .14em; text-transform: uppercase; }
-:lang(zh) .section, :lang(ja) .section, :lang(ko) .section, :lang(zh) .group, :lang(ja) .group, :lang(ko) .group { letter-spacing: .08em; }
+/* DMN-35: the Hotkeys section, under the mods: its heading, one muted line saying what the rows do, then each mod's
+   name and its hotkeys (label, who else is on the key, the key, Hide).
+   DHUB-252: a heading (Pinned, Mods, Hotkeys) is a label, never a row: a dark band across the list, the word small,
+   muted and widely spaced in the middle, a fading rule each side. Rows are left-aligned, larger and light, and only
+   they take the hover, the selection and the controller ring (the page never selects a heading). */
+.section { display: flex; align-items: center; gap: .85rem; margin: 1.45rem 0 .4rem; padding: .42rem 1rem; background: rgba(0, 0, 0, .34);
+  border-top: 1px solid rgba(var(--dv-line-rgb), .16); border-bottom: 1px solid rgba(var(--dv-line-rgb), .16);
+  color: rgba(var(--dv-accent-rgb), .82); font: 600 .7rem/1.2 var(--dv-font); letter-spacing: .38em; text-transform: uppercase; text-align: center;
+  white-space: nowrap; cursor: default; pointer-events: none; }
+.section::before, .section::after { content: ""; flex: 1 1 0; min-width: 1.2rem; height: 1px; }
+.section::before { background: linear-gradient(90deg, rgba(var(--dv-line-rgb), 0), rgba(var(--dv-line-rgb), .5)); }
+/* The trailing tracking would push the word off centre: the right rule starts that much sooner. */
+.section::after { margin-left: -.38em; background: linear-gradient(90deg, rgba(var(--dv-line-rgb), .5), rgba(var(--dv-line-rgb), 0)); }
+.section-note { padding: .1rem 1rem .45rem; color: var(--dv-muted); font-size: .86rem; letter-spacing: .04em; text-align: center; }
+/* A mod's name over its hotkeys: a small muted caption on a hairline, the rows hanging under it. */
+.group { margin: .7rem 0 0; padding: .35rem 1rem .3rem; border-bottom: 1px solid rgba(var(--dv-line-rgb), .2); color: var(--dv-muted);
+  font: 600 .74rem/1.2 var(--dv-font); letter-spacing: .22em; text-transform: uppercase; cursor: default; pointer-events: none; }
+/* CJK has no capitals and no tracking to lean on: a little larger, a little tighter. */
+:lang(zh) .section, :lang(ja) .section, :lang(ko) .section { font-size: .8rem; letter-spacing: .3em; }
+:lang(zh) .section::after, :lang(ja) .section::after, :lang(ko) .section::after { margin-left: -.3em; }
+:lang(zh) .group, :lang(ja) .group, :lang(ko) .group { font-size: .8rem; letter-spacing: .08em; }
 .dv-row.hotkey { display: flex; align-items: center; gap: .6rem; white-space: normal; }
 .hotkey-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .hotkey-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -49,9 +64,9 @@ body { background: rgba(0, 0, 0, .38); user-select: none; }
 .dv-row.is-hidden .hotkey-label, .dv-row.is-hidden .hotkey-key, .dv-row.is-hidden .name { opacity: .45; }
 .dv-row.more { color: var(--dv-muted); font-size: .92rem; letter-spacing: .06em; }
 
-/* DMN-59: the Pinned group: a heading without the rule above it, a gold diamond on each pinned row, and a pinned
-   hotkey's mod name beside its label. */
-.section.first { margin-top: .3rem; border-top: 0; padding-top: .2rem; }
+/* DMN-59: the Pinned group: the first heading sits close under the overview line, a gold diamond on each pinned row,
+   and a pinned hotkey's mod name beside its label. */
+.section.first { margin-top: .5rem; }
 .pin { flex: 0 0 auto; }
 .pin::before { content: "\25C6"; color: var(--dv-accent); font-size: .7rem; margin-right: .1rem; vertical-align: .12em; }
 .from { color: var(--dv-muted); font-size: .8rem; letter-spacing: .04em; margin-left: .5rem; }
