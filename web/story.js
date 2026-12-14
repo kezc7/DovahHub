@@ -41,7 +41,7 @@
   function entry(row) {
     const item = el('article', 'wf-story-entry'); item.tabIndex = 0; item.dataset.meridianId = 'story-event-' + row.id;
     // Scrapbook picture for this moment, if there is one.
-    if (typeof row.photo === 'string' && /^story-photos\/[0-9a-f]{16}-[0-9]+\.jpg$/.test(row.photo)) {
+    if (typeof row.photo === 'string' && /^story-photos\/[0-9a-f]{16}-[0-9]+(-[0-9a-f]{8})?\.jpg$/.test(row.photo)) {
       item.classList.add('has-photo');
       const figure = el('figure', 'wf-story-photo');
       const picture = document.createElement('img');
@@ -134,7 +134,7 @@
     const sheet = el('div', 'wf-story-cover');
     const art = el('figure', 'wf-story-cover-art');
     const photo = state.coverPhoto;
-    if (photo && typeof photo.photo === 'string' && /^story-photos\/[0-9a-f]{16}-[0-9]+\.jpg$/.test(photo.photo)) {
+    if (photo && typeof photo.photo === 'string' && /^story-photos\/[0-9a-f]{16}-[0-9]+(-[0-9a-f]{8})?\.jpg$/.test(photo.photo)) {
       const picture = document.createElement('img');
       picture.alt = ''; picture.decoding = 'async';
       const gone = function () { picture.remove(); art.classList.add('is-empty'); };

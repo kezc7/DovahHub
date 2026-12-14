@@ -17,7 +17,7 @@ assert(bio.includes('if(end-i>=3)')&&bio.includes('search.empty() && !category')
 // 5. Quotes come from What they told you, matched by the quest's own key.
 assert(main.includes('DovahHub::Talk::Quote(row["subjectId"]')&&read('src/Talk.cpp').includes('info->parentTopic->ownerQuest'));
 // 6. The cover: game totals, the newest picture (path-checked on the page), contents.
-assert(page.includes('function cover()')&&page.includes("/^story-photos\\/[0-9a-f]{16}-[0-9]+\\.jpg$/.test(photo.photo)")&&main.includes('DovahHub::Biography::Entry('));
+assert(page.includes('function cover()')&&page.includes("/^story-photos\\/[0-9a-f]{16}-[0-9]+(-[0-9a-f]{8})?\\.jpg$/.test(photo.photo)")&&main.includes('DovahHub::Biography::Entry('));
 // 7. Fewer options, each applied as it changes.
 for(const gone of ['story-apply','story-quests','story-progress','story-exploration','story-combat','story-auto-chapters','story-notifications'])assert(!html.includes('id="'+gone+'"')&&!page.includes("byId('"+gone.slice(6)+"')"),gone);
 assert(page.includes("['enabled', 'perspective', 'detail', 'dates'].forEach"));

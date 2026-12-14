@@ -85,7 +85,12 @@ namespace DovahHub::Scrapbook
                 const bool ok = !folder.empty() && WriteJpeg(folder / taken.file, bgr, width, height);
                 DovahHub::GameThread::Defer([ok, taken, width, height]() {
                     if (!ok) { logger::warn("DovahHub: scrapbook picture {} not written", taken.file); return; }
-                    if (taken.epoch != epoch.load()) return;  // another save was loaded meanwhile
+                    if (taken.epoch != epoch.load()) {
+                        // another save was loaded meanwhile: no save names this picture (DHUB-247), so it doesn't stay behind
+                        std::error_code gone;
+                        if (helpers.folder) std::filesystem::remove(helpers.folder() / kFolder / taken.file, gone);
+                        return;
+                    }
                     const std::lock_guard lock{ mutex };
                     if (photos.size() < kMaxPhotos) photos[taken.eventId] = taken.file;
                     logger::info("DovahHub: scrapbook picture {} ({} x {}) for story event {}", taken.file, width, height, taken.eventId);
@@ -227,11 +232,11 @@ namespace DovahHub::Scrapbook
             std::string file;
             {
                 const std::lock_guard lock{ mutex };
-                if (token.empty()) {
-                    std::random_device random;
-                    token = std::format("{:08x}{:08x}", random(), random());
-                }
-                file = token + "-" + std::to_string(eventId) + ".jpg";
+                std::random_device random;
+                if (token.empty()) token = std::format("{:08x}{:08x}", random(), random());
+                // DHUB-247: a name of its own for each capture. The event id repeats in another timeline from an older
+                // save (the same next id after the same reload point), so <token>-<id>.jpg let two saves share one file.
+                file = std::format("{}-{}-{:08x}.jpg", token, eventId, random());
             }
             shot = { eventId, boundary, file };
             lastShot = std::chrono::steady_clock::now();
@@ -342,7 +347,7 @@ namespace DovahHub::Scrapbook
             const Json list = DovahHub::JsonRead::Value(data, "photos", Json::object());
             for (const auto& [id, file] : list.items()) {
                 const auto name = file.get<std::string>();
-                // Only names this code makes: <token>-<id>.jpg.
+                // Only names this code makes: <token>-<id>-<8 hex>.jpg, or <token>-<id>.jpg before DHUB-247.
                 if (photos.size() < kMaxPhotos && name.size() < 64 && name.ends_with(".jpg") && name.find_first_of("/\\:") == std::string::npos) {
                     photos[std::stoull(id)] = name;
                 }
