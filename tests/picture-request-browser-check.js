@@ -2,7 +2,9 @@
 // DHUB-239: the pictures DovahHub makes are in SKSE/Plugins/DovahHub/pictures, outside the page folder, so the page and
 // the modules' pages get each one from native through window.DovahHubPictures. The four folders and nothing else are
 // asked for, an answer lands only on the element that still wants it, a fresh load drops the kept copy, and a picture
-// native can't send calls the page's fallback. Simulated native only.
+// native can't send calls the page's fallback. DHUB-248: a read native won't answer (made for the last save) is
+// answered null at the save change, and the next ask goes again. DHUB-249: a fresh read is its own request, and a
+// reply to an older one is ignored. Simulated native only.
 module.exports = async function () {
   const checks = [], check = (ok, label) => { if (!ok) throw Error(label); checks.push(label); };
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -10,9 +12,9 @@ module.exports = async function () {
   const asked = [];
   const answers = {};
   window.dovahhubGetImage = raw => {
-    const path = JSON.parse(raw).path;
+    const { path, id } = JSON.parse(raw);
     asked.push(path);
-    setTimeout(() => window.dovahhubImageData({ path, dataUrl: path in answers ? answers[path] : PNG }), 10);
+    setTimeout(() => window.dovahhubImageData({ path, dataUrl: path in answers ? answers[path] : PNG, id }), 10);
   };
   const pictures = window.DovahHubPictures;
   check(pictures && typeof pictures.load === 'function' && typeof pictures.show === 'function' && Object.isFrozen(pictures), 'the helper is on window');
@@ -69,6 +71,35 @@ module.exports = async function () {
   pictures.show(gone, 'portraits/gone.png', () => { missing += 1; });
   await wait(60);
   check(missing === 1 && !gone.getAttribute('src'), 'a picture native can\'t send calls the fallback once');
+
+  // DHUB-248: native holds its replies; the save changes before they come (native then drops them).
+  const held = [];
+  window.dovahhubGetImage = raw => { const request = JSON.parse(raw); asked.push(request.path); held.push(request); };
+  let first = 'waiting', second = 'waiting', third = 'waiting';
+  pictures.load('portraits/held.png', url => { first = url; });
+  pictures.load('portraits/held.png', url => { second = url; });
+  check(held.length === 1 && typeof held[0].id === 'number', 'one read per path, with its request id');
+  window.dovahhubSaveChanging(window.dovahhubSaveEpoch + 1);
+  check(first === null && second === null, 'a save change answers every read still waiting, once: ' + first + ', ' + second);
+  pictures.load('portraits/held.png', url => { third = url; });
+  check(held.length === 2 && held[1].id !== held[0].id, 'the next ask after the save change goes to native again');
+  window.dovahhubImageData({ path: 'portraits/held.png', dataUrl: PNG, id: held[0].id });
+  check(third === 'waiting', 'a late reply to the read made before the save change is ignored');
+  window.dovahhubImageData({ path: 'portraits/held.png', dataUrl: PNG, id: held[1].id });
+  check(/^blob:/.test(third) && first === null, 'the read made after it lands, and the earlier callers aren\'t called again');
+
+  // DHUB-249: a portrait saved again while its first read was out.
+  let older = 'waiting', newer = 'waiting';
+  pictures.load('portraits/redrawn.png', url => { older = url; });
+  pictures.load('portraits/redrawn.png', url => { newer = url; }, true);
+  check(held.length === 4 && held[3].id > held[2].id, 'a fresh read sends its own request');
+  window.dovahhubImageData({ path: 'portraits/redrawn.png', dataUrl: 'data:image/png;base64,b2xk', id: held[2].id });
+  check(older === 'waiting' && newer === 'waiting', 'the reply to the older read is ignored');
+  window.dovahhubImageData({ path: 'portraits/redrawn.png', dataUrl: PNG, id: held[3].id });
+  check(/^blob:/.test(newer) && older === newer, 'both callers get the newer picture');
+  let kept = '';
+  pictures.load('portraits/redrawn.png', url => { kept = url; });
+  check(kept === newer && held.length === 4, 'and the newer picture is the one kept');
 
   img.remove();
   return checks;

@@ -63,4 +63,8 @@ for (const file of Object.keys(scripts)) {
   const text = file.endsWith('keepsakes.js') ? read(file).replace(/\/\/ The old DovahHubKeepsakes\.dll[^\n]*\n\s*img\.src = item\.picture;/, '') : read(file);
   assert(!/\.src = (?:member\.portrait|picture|row\.photo|photo\.photo|item\.picture|state\.cardPicture)\b/.test(text), file + ' still loads a picture by its path');
 }
+// DHUB-248, DHUB-249: every request is answered (a rejected path with null), each reply carries the page's request id.
+const rejected = pictures.slice(pictures.indexOf('if (!wanted) {'), pictures.indexOf('const generation = g_characterGeneration.load();'));
+assert(rejected.includes('"dataUrl\\":null" + idField') && rejected.includes('reply(script.c_str());') && rejected.includes('return;'), 'a rejected path is answered not found');
+assert((pictures.match(/idField \+ "\}\);"|null" \+ idField \+ "\}\);"/g) || []).length === 3, 'all three replies carry the request id');
 console.log('PASS picture folders: made pictures go to SKSE/Plugins/DovahHub/pictures, moved there once at start, and the page asks native for each');

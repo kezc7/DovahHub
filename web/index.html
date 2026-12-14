@@ -4614,23 +4614,44 @@
     // each one and it comes back as a data: URL. Maps are kept for the session as they are; the
     // others as blob URLs, which forgetImageData drops when one changes.
     const imageDataCache = {};
+    // DHUB-248, DHUB-249: the read on its way for each path, { id, waiting, stale }. Native sends the id back: a fresh
+    // read sends a new one (the earlier callers wait for it too) and a reply to an older one is ignored; a read asked
+    // for before its picture changed (forgetImageData) isn't kept; a save change answers every read still waiting.
     const imageDataWaiters = {};
+    let imageRequestId = 0;
     // DHUB-240: and the modules' captures (modules/<id>/<name>, or the old modules/<id>/captures/<name> for the same file).
     const PICTURE_PATH = /^((maps|portraits|story-photos|keepsakes)|modules\/[a-z0-9_-]{1,32}(\/captures)?)\/[A-Za-z0-9._-]+$/;
 
-    function requestImageData(src, done) {
+    function requestImageData(src, done, fresh) {
       const path = String(src || '').split('?')[0];
       if (!PICTURE_PATH.test(path) || typeof window.dovahhubGetImage !== 'function') {
         done(null);
         return;
       }
-      if (imageDataCache[path]) {
+      if (imageDataCache[path] && !fresh) {
         done(imageDataCache[path]);
         return;
       }
-      const waiting = imageDataWaiters[path] || (imageDataWaiters[path] = []);
-      waiting.push(done);
-      if (waiting.length === 1) window.dovahhubGetImage(JSON.stringify({ path: path }));
+      const pending = imageDataWaiters[path];
+      if (pending && !fresh && !pending.stale) {
+        pending.waiting.push(done);
+        return;
+      }
+      imageRequestId += 1;
+      imageDataWaiters[path] = { id: imageRequestId, waiting: (pending ? pending.waiting : []).concat([done]), stale: false };
+      window.dovahhubGetImage(JSON.stringify({ path: path, id: imageRequestId }));
+    }
+
+    // DHUB-248: native drops a reply read for the last save, so a read still waiting would wait for good. Each one is
+    // answered null, once; the next ask goes to native again.
+    function retireImageReads() {
+      Object.keys(imageDataWaiters).forEach(function (path) {
+        const request = imageDataWaiters[path];
+        delete imageDataWaiters[path];
+        request.waiting.forEach(function (done) {
+          try { done(null); } catch (error) { /* one caller's failure doesn't keep the others waiting */ }
+        });
+      });
     }
 
     // DHUB-182: a portrait's picture is asked for again after it changes; its blob URL goes. a_prefix: every one under it.
@@ -4643,12 +4664,20 @@
         }
         delete imageDataCache[path];
       });
+      // DHUB-249: a read already on its way may bring the picture from before the change
+      Object.keys(imageDataWaiters).forEach(function (path) {
+        if (path === a_path || (a_path.endsWith('/') && path.indexOf(a_path) === 0)) imageDataWaiters[path].stale = true;
+      });
     }
 
     window.dovahhubImageData = function (payload) {
       if (!payload || typeof payload.path !== 'string') return;
+      const request = imageDataWaiters[payload.path];
+      // DHUB-249: a reply to an older read of this path (a fresh one went out since) isn't the picture now
+      if (payload.id !== undefined && (!request || payload.id !== request.id)) return;
+      const keep = !request || !request.stale;
       let url = typeof payload.dataUrl === 'string' && payload.dataUrl.indexOf('data:image/') === 0 ? payload.dataUrl : null;
-      if (url && payload.path.indexOf('maps/') === 0) imageDataCache[payload.path] = url;
+      if (url && keep && payload.path.indexOf('maps/') === 0) imageDataCache[payload.path] = url;
       // Portraits (and story photos, kept posters) are kept too, as compact blob URLs: Relationships
       // redraws its cards often and each redraw asked native again.
       if (url && /^(portraits|story-photos|keepsakes|modules)\//.test(payload.path)) {
@@ -4658,12 +4687,12 @@
           const buffer = new Uint8Array(bytes.length);
           for (let i = 0; i < bytes.length; i += 1) buffer[i] = bytes.charCodeAt(i);
           url = URL.createObjectURL(new Blob([buffer], { type: url.slice(5, url.indexOf(';')) }));
-          imageDataCache[payload.path] = url;
+          if (keep) imageDataCache[payload.path] = url;
         } catch (error) {
           // Keep the data URL for this one use.
         }
       }
-      const waiting = imageDataWaiters[payload.path] || [];
+      const waiting = request ? request.waiting : [];
       delete imageDataWaiters[payload.path];
       waiting.forEach(function (done) { done(url); });
     };
@@ -4703,7 +4732,7 @@
     function loadPicture(src, done, fresh) {
       const path = String(src || '').split('?')[0];
       if (fresh) forgetImageData(path);
-      requestImageData(path, done);
+      requestImageData(path, done, fresh);
     }
     function showPicture(element, src, onMissing, fresh) {
       const path = String(src || '').split('?')[0];
@@ -10341,6 +10370,7 @@
       // API review L12: each reset on its own, so one that throws can't leave the last save's data on screen.
       const step = window.dovahhubStep;
       step('portraits', function () { forgetImageData('portraits/'); });  // DHUB-182: the next save's portraits are its own
+      step('pictures waiting', retireImageReads);  // DHUB-248: native won't answer a read made for the last save
       // DHUB-178: the Atlas's trail, pins and sessions are the last save's; a save in the same world would show them.
       step('atlas', window.dovahhubAtlasReset);
       step('actor preview', stopModuleActorPreview);

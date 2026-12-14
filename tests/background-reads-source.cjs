@@ -7,7 +7,8 @@ const read = file => fs.readFileSync(file, 'utf8');
 const pictures = read('src/Pictures.cpp');  // DHUB-195: moved out of hub/Pictures.inc
 assert(pictures.includes('DovahHub::WorkQueue::Shared<2, 64, PictureReads>().Post('), 'pictures are read on two shared workers');
 assert(!/std::thread\(\[path, folder, name/.test(pictures), 'no thread per picture');
-assert(/if \(!queued\) \{[\s\S]{0,400}"dataUrl\\":null\}\);"/.test(pictures), 'a picture past the limit is answered at once, so the page never waits on it');
+assert(/if \(!queued\) \{[\s\S]{0,400}"dataUrl\\":null" \+ idField \+ "\}\);"/.test(pictures),  // DHUB-249: with the request id
+       'a picture past the limit is answered at once, so the page never waits on it');
 
 const host = read('src/ModuleHost.cpp');
 assert(host.includes('DovahHub::WorkQueue::Shared<1, 16, ModuleFileReads>().Post([id]()'), 'module pages are read on one shared worker');

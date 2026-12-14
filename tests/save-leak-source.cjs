@@ -38,7 +38,7 @@ for (const [message, steps] of [['kPreLoadGame', preLoad], ['kPostLoadGame', pos
 // The page forgets the last save on a load and on a new game.
 assert(preLoad.includes('TellPageSaveChanging();') && newGame.includes('TellPageSaveChanging();'), 'both clear the page');
 assert(newGame.includes('ClearCharacterFileState();') && newGame.includes('++g_characterGeneration;'));
-assert(/window\.dovahhubSaveChanging = function \(epoch\) \{[\s\S]{0,700}dovahhubTogetherReset[\s\S]{0,400}dovahhubStoryClosed/.test(page), 'the page drops its per-save views');
+assert(/window\.dovahhubSaveChanging = function \(epoch\) \{[\s\S]{0,800}dovahhubTogetherReset[\s\S]{0,400}dovahhubStoryClosed/.test(page), 'the page drops its per-save views');
 // The card picture is this playthrough's.
 assert(!main.includes('"card-player.png"') && !story.includes('card-player.png'), 'no shared card picture');
 assert(main.includes('return "card-" + DovahHub::Scrapbook::PlaythroughToken() + ".png";'));
