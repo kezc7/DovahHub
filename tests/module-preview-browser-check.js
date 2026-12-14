@@ -75,6 +75,29 @@ module.exports = async function () {
   window.dovahhubModuleCaptureReply(captures[1].token, { status: 'failed', reason: 'NotReady' });
   verify((await bad).reason === 'NotReady', 'a refused capture gives the reason');
 
+  // DHUB-240: an API 1.1 capture is outside the page folder; showPicture asks native for it, like a portrait. An API 1.0
+  // path native doesn't have is used as it is (the page folder); anything else is missing without asking native.
+  const asks = [];
+  window.dovahhubGetImage = raw => asks.push(JSON.parse(raw).path);
+  verify(typeof mod.showPicture === 'function' && typeof mod.loadPicture === 'function', 'the module object has showPicture and loadPicture');
+  const img = document.createElement('img');
+  mod.showPicture(img, 'modules/cards/7452338700288001.png');
+  await until(() => asks.length === 1, 'the picture request');
+  verify(asks[0] === 'modules/cards/7452338700288001.png', 'showPicture asks native for modules/<id>/<ticket>.png');
+  window.dovahhubImageData({ path: asks[0], dataUrl: 'data:image/png;base64,iVBORw0KGgo=' });
+  await until(() => img.src.startsWith('blob:') || img.src.startsWith('data:'), 'the picture');
+  verify(img.src.startsWith('blob:') || img.src.startsWith('data:image/png'), 'the capture shows from native\'s reply');
+  const loaded = mod.loadPicture('modules/cards/captures/9.png');
+  await until(() => asks.length === 2, 'the old path\'s request');
+  verify(asks[1] === 'modules/cards/captures/9.png', 'an old captures/ path is asked of native first (DovahHub may have moved it)');
+  window.dovahhubImageData({ path: asks[1], dataUrl: null });
+  verify((await loaded) === 'modules/cards/captures/9.png', 'not in the pictures folder: the page-folder path is used as it is');
+  let missing = false;
+  const odd = document.createElement('img');
+  mod.showPicture(odd, '../escape.png', () => { missing = true; });
+  await until(() => missing, 'the refusal');
+  verify(asks.length === 2 && !odd.getAttribute('src'), 'a path that isn\'t a capture is missing, and native isn\'t asked');
+
   // Native's ShowPreview: another element, closer in for "head"; the first preview ends.
   stop();
   const loadsBefore = loads.length;
