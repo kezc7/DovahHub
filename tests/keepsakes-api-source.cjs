@@ -39,3 +39,20 @@ assert(page.includes("category: 'Keepsakes'") && page.includes('if (!(window.dov
 assert(modules.includes("entry.api.call('libraryOpen', { key: String(key), language: DovahHubI18n.getLanguage() });"));
 assert(page.includes('data-module-sections="people"') && page.includes("window.dovahhubModuleSectionsFor('people', person && person.refId > 0 ? { refId: person.refId } : null);"));
 console.log('PASS keepsakes API: reads appended in the agreed order behind HasKeepsakes, game thread, API keys, saved pictures only, Library shelf and People section');
+// DHUB-273: off the game thread AddLibraryEntry and RemoveLibraryEntry answer what they would on it (NoSave,
+// InvalidArgument, Refused, NotFound) from checks made on the caller's thread, under the library's mutex; only the
+// change itself waits for the game thread. An over-long entry or key is refused, never cut.
+{
+  const host = require('./lib/source.cjs').readSource('src/ModuleHost.cpp').replace(/\r\n/g, '\n');
+  const add = host.slice(host.indexOf('Result ApiAddLibraryEntry('), host.indexOf('Result ApiRemoveLibraryEntry('));
+  const remove = host.slice(host.indexOf('Result ApiRemoveLibraryEntry('), host.indexOf('const char* ApiGetOutfitsJson('));
+  assert(add.includes('strnlen(a_json, 8193) > 8192) return Result::InvalidArgument;') && add.indexOf('Core::CheckLibraryEntry(module->id, a_json)') < add.indexOf('Later(') &&
+    add.includes('check != Result::Ok) return check;') && !add.includes('strnlen(a_json, 8192))'), 'an add off the game thread is checked first');
+  assert(remove.includes('!*a_key || strnlen(a_key, 121) > 120) return Result::InvalidArgument;') && remove.indexOf('Core::CheckLibraryRemove(module->id, a_key)') < remove.indexOf('Later('),
+    'a remove off the game thread is checked first');
+  const core = require('./lib/source.cjs').readSource('src/hub/Core.inc').replace(/\r\n/g, '\n');
+  const check = core.slice(core.indexOf('Result CheckLibraryEntry('), core.indexOf('Result AddLibraryEntry('));
+  assert(check.includes('ReadLibraryEntry(a_module, a_json, entry)') && check.includes('const std::lock_guard lock{ g_moduleLibraryMutex };') &&
+    check.includes('? Result::Ok : Result::Refused;') && check.includes('? Result::Ok : Result::NotFound;') && !/GetSingleton|RE::/.test(check), 'the checks read only the save flag and the library, under its mutex');
+  console.log('PASS keepsakes API: library calls off the game thread answer truthfully');
+}

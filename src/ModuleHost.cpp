@@ -549,23 +549,27 @@ namespace DovahHub::ModuleHost
         {
             return Answer("GetPortraitJson", [&] { return Core::PortraitJson(a_key); });
         }
-        // Any thread: kept on the game thread, as AddStoryEvent is.
+        // Any thread: kept on the game thread, as AddStoryEvent is. DHUB-273: off it, the answer is still the true one:
+        // the length here, then the save, the JSON, the key and title, and room in the library (Core::CheckLibraryEntry,
+        // read under the library's mutex) on the caller's thread; only the add waits for the game thread.
         Result ApiAddLibraryEntry(Modules::ModuleId a_module, const char* a_json)
         {
             const auto module = Modules::Modules().Get(a_module);
             if (!module) return Result::InvalidModule;
-            if (!a_json) return Result::InvalidArgument;
+            if (!a_json || strnlen(a_json, 8193) > 8192) return Result::InvalidArgument;  // refused, never cut
             if (OnGameThread()) return Core::AddLibraryEntry(module->id, a_json);
-            Later([id = module->id, json = std::string(a_json, strnlen(a_json, 8192))]() { Core::AddLibraryEntry(id, json.c_str()); });
+            if (const auto check = Core::CheckLibraryEntry(module->id, a_json); check != Result::Ok) return check;
+            Later([id = module->id, json = std::string(a_json)]() { Core::AddLibraryEntry(id, json.c_str()); });
             return Result::Ok;
         }
         Result ApiRemoveLibraryEntry(Modules::ModuleId a_module, const char* a_key)
         {
             const auto module = Modules::Modules().Get(a_module);
             if (!module) return Result::InvalidModule;
-            if (!a_key) return Result::InvalidArgument;
+            if (!a_key || !*a_key || strnlen(a_key, 121) > 120) return Result::InvalidArgument;  // refused, never cut
             if (OnGameThread()) return Core::RemoveLibraryEntry(module->id, a_key);
-            Later([id = module->id, key = std::string(a_key, strnlen(a_key, 121))]() { Core::RemoveLibraryEntry(id, key.c_str()); });
+            if (const auto check = Core::CheckLibraryRemove(module->id, a_key); check != Result::Ok) return check;
+            Later([id = module->id, key = std::string(a_key)]() { Core::RemoveLibraryEntry(id, key.c_str()); });
             return Result::Ok;
         }
 

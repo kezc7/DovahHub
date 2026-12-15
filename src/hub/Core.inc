@@ -914,7 +914,8 @@ namespace DovahHub::Core
         return Text({ { "path", file.string() }, { "width", width }, { "height", height }, { "kind", kind } });
     }
 
-    Result AddLibraryEntry(const std::string& a_module, const char* a_json)
+    // The save, and an entry's JSON with its key and title. Any thread (g_saveReady is atomic).
+    Result ReadLibraryEntry(const std::string& a_module, const char* a_json, ModuleLibraryEntry& a_entry)
     {
         if (!g_saveReady.load()) return Result::NoSave;
         const auto json = nlohmann::json::parse(std::string_view(a_json ? a_json : "", a_json ? strnlen(a_json, 8192) : 0), nullptr, false);
@@ -922,9 +923,37 @@ namespace DovahHub::Core
             return json.is_object() && json.contains(a_field) && json[a_field].is_string() && json[a_field].get_ref<const std::string&>().size() <= a_max
                 ? json[a_field].get<std::string>() : std::string();
         };
-        ModuleLibraryEntry entry{ a_module, text("key", 120), text("title", 120), text("kind", 16), text("subject", 200) };
-        if (entry.key.empty() || entry.title.empty()) return Result::InvalidArgument;
-        if (json.contains("days") && json["days"].is_number()) entry.days = json["days"].get<double>();
+        a_entry = ModuleLibraryEntry{ a_module, text("key", 120), text("title", 120), text("kind", 16), text("subject", 200) };
+        if (a_entry.key.empty() || a_entry.title.empty()) return Result::InvalidArgument;
+        if (json.contains("days") && json["days"].is_number()) a_entry.days = json["days"].get<double>();
+        return Result::Ok;
+    }
+
+    // DHUB-273: what AddLibraryEntry would answer, without keeping anything, for a call off the game thread (the add
+    // itself stays on the game thread). Any thread: g_saveReady, and the library read under g_moduleLibraryMutex.
+    Result CheckLibraryEntry(const std::string& a_module, const char* a_json)
+    {
+        ModuleLibraryEntry entry;
+        if (const auto read = ReadLibraryEntry(a_module, a_json, entry); read != Result::Ok) return read;
+        const std::lock_guard lock{ g_moduleLibraryMutex };
+        const bool known = std::ranges::any_of(g_moduleLibrary, [&](const ModuleLibraryEntry& e) { return e.module == a_module && e.key == entry.key; });
+        return known || g_moduleLibrary.size() < kMaxModuleLibraryEntries ? Result::Ok : Result::Refused;
+    }
+
+    // DHUB-273: the same for RemoveLibraryEntry. Any thread.
+    Result CheckLibraryRemove(const std::string& a_module, const char* a_key)
+    {
+        if (!g_saveReady.load()) return Result::NoSave;
+        const std::string key(a_key ? a_key : "", a_key ? strnlen(a_key, 121) : 0);
+        const std::lock_guard lock{ g_moduleLibraryMutex };
+        const bool known = std::ranges::any_of(g_moduleLibrary, [&](const ModuleLibraryEntry& e) { return e.module == a_module && e.key == key; });
+        return known ? Result::Ok : Result::NotFound;
+    }
+
+    Result AddLibraryEntry(const std::string& a_module, const char* a_json)
+    {
+        ModuleLibraryEntry entry;
+        if (const auto read = ReadLibraryEntry(a_module, a_json, entry); read != Result::Ok) return read;
         const std::lock_guard lock{ g_moduleLibraryMutex };
         const auto existing = std::ranges::find_if(g_moduleLibrary, [&](const ModuleLibraryEntry& e) { return e.module == a_module && e.key == entry.key; });
         const bool updated = existing != g_moduleLibrary.end();
