@@ -190,7 +190,10 @@
                 std::string materials;
                 bool canMake = true;
                 bool melt = false;  // melts a weapon or armour down
-                for (std::uint32_t i = 0; i < recipe->requiredItems.numContainerObjects; ++i) {
+                // DHUB-265: a material listed twice is counted once against all it needs; no list, no materials read.
+                std::map<RE::FormID, std::int32_t> totalNeeded;
+                const auto materialCount = recipe->requiredItems.containerObjects ? recipe->requiredItems.numContainerObjects : 0u;
+                for (std::uint32_t i = 0; i < materialCount; ++i) {
                     const auto* entry = recipe->requiredItems.containerObjects[i];
                     if (!entry || !entry->obj) {
                         continue;
@@ -200,7 +203,7 @@
                     }
                     const std::int32_t needed = std::abs(entry->count);
                     const std::int32_t have = CraftMaterialCount(player, entry->obj);
-                    if (have < needed) {
+                    if (have < (totalNeeded[entry->obj->GetFormID()] += needed)) {
                         canMake = false;
                     }
                     const char* materialName = entry->obj->GetName();
@@ -283,9 +286,14 @@
         if (!recipe->CanBeCreatedOnWorkbench(station.furniture, true)) {
             return { false, Ui("{0} can't be made here.", name) };
         }
+        // DHUB-265: a recipe that lists materials it doesn't have is refused; one listed twice needs both counts.
+        if (recipe->requiredItems.numContainerObjects && !recipe->requiredItems.containerObjects) {
+            return { false, Ui("Couldn't make {0}.", name) };
+        }
+        std::map<RE::FormID, std::int32_t> totalNeeded;
         for (std::uint32_t i = 0; i < recipe->requiredItems.numContainerObjects; ++i) {
             const auto* entry = recipe->requiredItems.containerObjects[i];
-            if (entry && entry->obj && CraftMaterialCount(player, entry->obj) < std::abs(entry->count)) {
+            if (entry && entry->obj && CraftMaterialCount(player, entry->obj) < (totalNeeded[entry->obj->GetFormID()] += std::abs(entry->count))) {
                 const char* materialName = entry->obj->GetName();
                 return { false, Ui("Not enough {0}.", materialName && materialName[0] ? std::string(materialName) : std::string("materials")) };
             }

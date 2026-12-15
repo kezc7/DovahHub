@@ -224,7 +224,9 @@
             const std::string name = ImproveEntryName(smithing, i);
             std::string materials;
             bool canMake = true;
-            if (auto* cobj = recipe.constructibleObject) {
+            // DHUB-265: a material listed twice is counted once against all it needs; no list, no materials read.
+            if (auto* cobj = recipe.constructibleObject; cobj && cobj->requiredItems.containerObjects) {
+                std::map<RE::FormID, std::int32_t> totalNeeded;
                 for (std::uint32_t m = 0; m < cobj->requiredItems.numContainerObjects; ++m) {
                     const auto* entry = cobj->requiredItems.containerObjects[m];
                     if (!entry || !entry->obj) {
@@ -232,7 +234,7 @@
                     }
                     const std::int32_t needed = std::abs(entry->count);
                     const std::int32_t have = CraftMaterialCount(player, entry->obj);
-                    if (have < needed) {
+                    if (have < (totalNeeded[entry->obj->GetFormID()] += needed)) {
                         canMake = false;
                     }
                     const char* materialName = entry->obj->GetName();
