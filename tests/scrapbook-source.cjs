@@ -26,3 +26,14 @@ assert(native.includes('file = std::format("{}-{}-{:08x}.jpg", token, eventId, r
 assert(/if \(taken\.epoch != epoch\.load\(\)\) \{[^}]*std::filesystem::remove\(helpers\.folder\(\) \/ kFolder \/ taken\.file, gone\);/.test(native),'a picture written after the save changed is removed');
 assert(html.includes('id="story-photos"')&&xmake.includes("add_syslinks('windowscodecs', 'ole32', 'oleaut32')"));
 console.log('PASS scrapbook source: big moments only, quiet-game guards, rate limit and watchdog, cursor-free depth-0 layer, two-frame copy, off-thread encode, unlocked callback, co-save and page wiring');
+// DHUB-275: a co-save record that fails part-way changes nothing: it is read into locals and kept only once whole.
+{
+  const src = require('node:fs').readFileSync('src/Scrapbook.cpp', 'utf8').replace(/\r\n/g, '\n');
+  const load = src.slice(src.indexOf('void Load(SKSE::SerializationInterface* intfc'), src.indexOf('std::string PlaythroughToken()'));
+  const tryBody = load.slice(load.indexOf('try {'), load.indexOf('} catch (const std::exception&) {'));
+  const keep = tryBody.indexOf('token = std::move(readToken);');
+  assert(keep > tryBody.indexOf('readPhotos[std::stoull(id)] = name;') && tryBody.includes('photos = std::move(readPhotos);') && tryBody.includes('enabled = readEnabled;'), 'kept after the whole record has read');
+  assert(!/^\s*(token|enabled|photos\[)/m.test(tryBody.slice(0, keep)), 'nothing kept before then');
+  assert(!load.slice(load.indexOf('} catch (const std::exception&) {')).includes('photos.clear()'), 'a bad record leaves what was there');
+  console.log('PASS scrapbook: a bad co-save record changes nothing');
+}

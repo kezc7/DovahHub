@@ -340,21 +340,26 @@ namespace DovahHub::Scrapbook
         const auto data = Json::parse(text, nullptr, false);
         const std::lock_guard lock{ mutex };
         if (loadedRecord || !data.is_object()) return;
+        // DHUB-275: read into locals and kept only once the whole record has read; a bad record changes nothing (the
+        // token and the on/off switch were kept from it before, with the photos cleared).
         try {
-            token = DovahHub::JsonRead::Value(data, "token", std::string{});
-            if (token.size() != 16 || token.find_first_not_of("0123456789abcdef") != std::string::npos) token.clear();
-            enabled = DovahHub::JsonRead::Value(data, "enabled", true);
+            auto readToken = DovahHub::JsonRead::Value(data, "token", std::string{});
+            if (readToken.size() != 16 || readToken.find_first_not_of("0123456789abcdef") != std::string::npos) readToken.clear();
+            const bool readEnabled = DovahHub::JsonRead::Value(data, "enabled", true);
+            decltype(photos) readPhotos;
             const Json list = DovahHub::JsonRead::Value(data, "photos", Json::object());
             for (const auto& [id, file] : list.items()) {
                 const auto name = file.get<std::string>();
                 // Only names this code makes: <token>-<id>-<8 hex>.jpg, or <token>-<id>.jpg before DHUB-247.
-                if (photos.size() < kMaxPhotos && name.size() < 64 && name.ends_with(".jpg") && name.find_first_of("/\\:") == std::string::npos) {
-                    photos[std::stoull(id)] = name;
+                if (readPhotos.size() < kMaxPhotos && name.size() < 64 && name.ends_with(".jpg") && name.find_first_of("/\\:") == std::string::npos) {
+                    readPhotos[std::stoull(id)] = name;
                 }
             }
+            token = std::move(readToken);
+            enabled = readEnabled;
+            photos = std::move(readPhotos);
             loadedRecord = true;
         } catch (const std::exception&) {
-            photos.clear();
             logger::warn("DovahHub: invalid scrapbook co-save record ignored");
         }
     }
