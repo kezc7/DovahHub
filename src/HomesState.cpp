@@ -1,4 +1,5 @@
 #include "HomesState.h"
+#include "Utf8Cut.h"
 #include <cmath>
 #include <cctype>
 #include <set>
@@ -142,21 +143,34 @@ namespace DovahHub::Homes::Storage
         return true;
     }
 
+    namespace
+    {
+        // DHUB-282: text as the co-save will read it back: bytes that aren't UTF-8 become U+FFFD (as the record's dump
+        // writes them), then cut to a_max on a whole character, so a name can't come back over its limit and lose the
+        // whole record.
+        std::string Saved(const std::string& a_text, std::size_t a_max)
+        {
+            auto text = nlohmann::json::parse(nlohmann::json(a_text).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)).get<std::string>();
+            DovahHub::Utf8::CutTo(text, a_max);
+            return text;
+        }
+    }
+
     bool Encode(const State& state, std::uint32_t version, std::string& output)
     {
         if (!ValidState(state, version)) return false;
         nlohmann::json visits = nlohmann::json::object();
-        for (const auto& [key, visit] : state.visits) visits[key] = { visit.days, visit.date };
+        for (const auto& [key, visit] : state.visits) visits[key] = { visit.days, Saved(visit.date, kMaxDateLength) };
         nlohmann::json record{ { "v", version }, { "visits", std::move(visits) } };
         if (version >= 2) {
             nlohmann::json hidden = nlohmann::json::object();
-            for (const auto& [key, home] : state.hidden) hidden[key] = { { "name", home.name }, { "hold", home.hold } };
+            for (const auto& [key, home] : state.hidden) hidden[key] = { { "name", Saved(home.name, kMaxNameLength) }, { "hold", Saved(home.hold, kMaxHoldLength) } };
             record["hidden"] = std::move(hidden);
         }
         if (version >= 3) {
             record["confirmed"] = nlohmann::json::object();
             for (const auto& [key, home] : state.confirmed)
-                record["confirmed"][key] = {{"name", home.name}, {"hold", home.hold}};
+                record["confirmed"][key] = {{"name", Saved(home.name, kMaxNameLength)}, {"hold", Saved(home.hold, kMaxHoldLength)}};
         }
         const auto text = record.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
         if (text.size() > kMaxCoSaveBytes) return false;

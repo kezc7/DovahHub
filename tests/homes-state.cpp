@@ -48,6 +48,20 @@ int main()
     State v2;
     CHECK(Decode(encoded, 2, v2) && v2.visits.size() == 1 && v2.hidden.size() == 1);
     CHECK(v2.hidden.at(kCustom).name == "Custom Home");
+
+    // DHUB-282: a name that isn't valid UTF-8 (a mod's own bytes) encodes, decodes, and stays within its limit once its
+    // broken bytes read as U+FFFD.
+    {
+        State broken = Example();
+        broken.hidden[kCustom].name = std::string(DovahHub::Homes::Storage::kMaxNameLength - 1, 'a') + "\xFF";
+        std::string text;
+        CHECK(Encode(broken, 2, text));
+        State back;
+        CHECK(Decode(text, 2, back));
+        CHECK(back.hidden.at(kCustom).name.size() <= DovahHub::Homes::Storage::kMaxNameLength);
+        CHECK(back.hidden.at(kCustom).name.starts_with(std::string(DovahHub::Homes::Storage::kMaxNameLength - 1, 'a').substr(0, 200)));
+        std::cout << "PASS a name that isn't valid UTF-8 encodes, decodes and keeps its limit\n";
+    }
     std::cout << "PASS valid v2 record and hidden-home persistence\n";
 
     State v1;
