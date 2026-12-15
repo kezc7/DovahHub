@@ -3,6 +3,9 @@
 (function () {
   'use strict';
   let next = 0;
+  // DHUB-270: the game's page and every browser page count from 1, and native sends each reply to all of them: a page's
+  // tokens carry a prefix of its own, so another page's reply never lands on this page's image.
+  const pagePrefix = Math.random().toString(36).slice(2, 10) + '-';
   const pending = new Map();
 
   function clear(image) {
@@ -20,7 +23,7 @@
     if (image.dataset.heraldryActor !== key || (image.dataset.heraldryView || '') !== shown) clear(image);
     image.dataset.heraldryActor = key;
     image.dataset.heraldryView = shown;
-    const token = String(++next);
+    const token = pagePrefix + (++next);
     image.dataset.heraldryToken = token;
     if (!key || typeof window.dovahhubGetArms !== 'function') { clear(image); return; }
     // Redrawing the same card must not retain requests for its previous render.
