@@ -99,45 +99,47 @@
         // key of its first kill from now on.
         const std::string raceKey = race && race->GetFile(0) ? DovahHub::ApiKey(FormKey(race)) : std::string();
         const std::string baseKey = BestiaryBaseKey(victim);
-        const std::lock_guard lock{ g_bestiaryMutex };
-        auto it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
-            return entry.name == displayName && entry.race == raceName && entry.raceKey == raceKey;
-        });
-        if (it == g_bestiary.end() && !raceKey.empty()) {
-            it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
-                return entry.name == displayName && entry.race == raceName && entry.raceKey.empty();
+        // DHUB-276: the Atlas and the journey log are told after the bestiary's lock, which they don't need.
+        std::string dragon;
+        {
+            const std::lock_guard lock{ g_bestiaryMutex };
+            auto it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
+                return entry.name == displayName && entry.race == raceName && entry.raceKey == raceKey;
             });
-        }
-        if (it == g_bestiary.end()) {
-            if (g_bestiary.size() >= kMaxBestiaryEntries) {
-                ++g_bestiaryDropped;
-                return;
+            if (it == g_bestiary.end() && !raceKey.empty()) {
+                it = std::find_if(g_bestiary.begin(), g_bestiary.end(), [&](const BestiaryEntry& entry) {
+                    return entry.name == displayName && entry.race == raceName && entry.raceKey.empty();
+                });
             }
-            BestiaryEntry entry;
-            entry.name = displayName;
-            entry.race = raceName;
-            entry.category = CreatureCategory(race);
-            entry.firstDays = days;
-            entry.firstDate = date;
-            entry.firstLocation = location;
-            g_bestiary.push_back(std::move(entry));
-            it = std::prev(g_bestiary.end());
+            if (it == g_bestiary.end()) {
+                if (g_bestiary.size() >= kMaxBestiaryEntries) {
+                    ++g_bestiaryDropped;
+                    return;
+                }
+                BestiaryEntry entry;
+                entry.name = displayName;
+                entry.race = raceName;
+                entry.category = CreatureCategory(race);
+                entry.firstDays = days;
+                entry.firstDate = date;
+                entry.firstLocation = location;
+                g_bestiary.push_back(std::move(entry));
+                it = std::prev(g_bestiary.end());
+            }
+            ++it->kills;
+            if (it->raceKey.empty() && !raceKey.empty()) it->raceKey = raceKey;
+            if (it->baseKey.empty() && !baseKey.empty()) {
+                it->baseKey = baseKey;
+                logger::info("DovahHub: bestiary: {} keyed {} (race {})", it->name, baseKey, it->raceKey);
+            }
+            if (it->category == "Dragons") dragon = it->name;  // every dragon slain goes in the journey log
+            it->maxLevel = (std::max)(it->maxLevel, level);
+            it->lastDays = days;
+            it->lastDate = date;
+            it->lastLocation = location;
         }
-        ++it->kills;
         AtlasImpl::NoteKill(victim);  // DHUB-98: where you fight
-        if (it->raceKey.empty() && !raceKey.empty()) it->raceKey = raceKey;
-        if (it->baseKey.empty() && !baseKey.empty()) {
-            it->baseKey = baseKey;
-            logger::info("DovahHub: bestiary: {} keyed {} (race {})", it->name, baseKey, it->raceKey);
-        }
-        if (it->category == "Dragons") {
-            // Every dragon slain goes in the journey log.
-            AddJourneyEntry("dragon", it->name, "", "");
-        }
-        it->maxLevel = (std::max)(it->maxLevel, level);
-        it->lastDays = days;
-        it->lastDate = date;
-        it->lastLocation = location;
+        if (!dragon.empty()) AddJourneyEntry("dragon", dragon, "", "");
     }
 
     class DeathSink final : public RE::BSTEventSink<RE::TESDeathEvent>

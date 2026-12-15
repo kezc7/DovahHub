@@ -114,16 +114,18 @@ namespace DovahHub::Biography
                 const auto days=event.days; auto date=event.date; auto place=event.location;
                 Stamp(event); event.days=days; event.date=std::move(date); event.location=std::move(place); event.locationId.clear(); event.region.clear();
             } else Stamp(event);
-            std::uint64_t id=0; std::string kind, message;
+            std::uint64_t id=0; std::string kind, message; bool notify=false;
             {
                 const std::lock_guard lock{mutex};
                 BeginIfNeeded();
                 if (store.Record(std::move(event))) {
-                    if (store.options.notifications) RE::SendHUDMessage::ShowHUDMessage(NativeText::Phrase("Your Story: a new event was recorded.").c_str());
+                    notify=store.options.notifications;
                     id=store.events.back().id; kind=store.events.back().kind;
                     message=StoryMessage(store.events.back(),store.options.perspective).dump(-1,' ',false,Json::error_handler_t::replace);
                 }
             }
+            // DHUB-276: the HUD notice after the story's lock, as every other call out of it is.
+            if (notify) RE::SendHUDMessage::ShowHUDMessage(NativeText::Phrase("Your Story: a new event was recorded.").c_str());
             // Other mods hear it on the game thread (Dispatch takes it there), after the story kept it.
             if (!message.empty()) ModuleHost::Dispatch(DOVAHHUB_API::kMsgStoryEvent,message);
             if (id && recorded) recorded(id,photo ? std::string("module-photo") : kind);  // outside the lock
