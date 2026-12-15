@@ -60,7 +60,7 @@
                 return { false, Ui("{0} can't be equipped that way.", name) };
             }
             const auto instance = unwornInstance();
-            if (!instance) {
+            if (!instance || unwornCount <= 0) {  // DHUB-266: no unworn copy, nothing to equip (ammo would equip 0)
                 return { false, Ui("{0} is already equipped.", name) };
             }
             const std::uint32_t count = kind == ItemKind::Ammo ? static_cast<std::uint32_t>(unwornCount) : 1u;
@@ -153,10 +153,19 @@
                 player->DropObject(object, nullptr, take);
                 remaining -= take;
             }
-            for (const auto& [xList, stackCount] : inst.unworn) {
-                if (remaining <= 0) {
+            // DHUB-266: each further stack is found again after the drop before it, so no list read before a drop is
+            // used after it (a drop changes the inventory's lists).
+            for (int stacks = 0; remaining > 0 && stacks < 64; ++stacks) {
+                auto now = player->GetInventory();
+                const auto at = now.find(object);
+                if (at == now.end() || at->second.first <= 0 || !at->second.second) {
                     break;
                 }
+                const auto fresh = InspectInstances(*at->second.second, at->second.first);
+                if (fresh.unworn.empty()) {
+                    break;
+                }
+                const auto [xList, stackCount] = fresh.unworn.front();
                 const auto take = (std::min)(remaining, stackCount);
                 player->DropObject(object, xList, take);
                 remaining -= take;
