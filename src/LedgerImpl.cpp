@@ -81,33 +81,41 @@ namespace DovahHub
             RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
             {
                 if (!a_event || a_event->itemCount <= 0 || a_event->oldContainer == a_event->newContainer) return RE::BSEventNotifyControl::kContinue;
-                auto* player = RE::PlayerCharacter::GetSingleton();
-                if (!player) return RE::BSEventNotifyControl::kContinue;
-                const auto me = player->GetFormID();
-                const bool in = a_event->newContainer == me, out = a_event->oldContainer == me;
-                if (!in && !out) return RE::BSEventNotifyControl::kContinue;
-                auto* object = RE::TESForm::LookupByID<RE::TESBoundObject>(a_event->baseObj);
-                if (!object) return RE::BSEventNotifyControl::kContinue;
-                Raw raw;
-                raw.flags = MenuFlags();
-                raw.tick = GetTickCount64();
-                if (auto* calendar = RE::Calendar::GetSingleton()) raw.days = calendar->GetDaysPassed();
-                if (object->IsGold()) {
-                    raw.amount = in ? a_event->itemCount : -static_cast<std::int64_t>(a_event->itemCount);
-                    if (in && !a_event->oldContainer && a_event->reference) raw.flags |= kWorld;
-                } else if (raw.flags & kBarter) {
-                    raw.item = a_event->baseObj;
-                    raw.count = a_event->itemCount;
-                    raw.toPlayer = in;
-                } else {
-                    return RE::BSEventNotifyControl::kContinue;
-                }
-                const std::lock_guard lock{ ringMutex };
-                if (ring.size() >= kRingSize) {
-                    ring.pop_front();
-                    ++dropped;
-                }
-                ring.push_back(raw);
+                // DHUB-278: the event's plain fields here; the player, the item, the open menus and the calendar are read
+                // in GameThread::Run: now on the game thread (where the event comes from), else at the next frame.
+                const RE::FormID oldContainer = a_event->oldContainer, newContainer = a_event->newContainer, baseObj = a_event->baseObj;
+                const std::int32_t itemCount = a_event->itemCount;
+                const bool fromWorld = static_cast<bool>(a_event->reference);
+                const auto tick = GetTickCount64();
+                DovahHub::GameThread::Run([=]() {
+                    auto* player = RE::PlayerCharacter::GetSingleton();
+                    if (!player) return;
+                    const auto me = player->GetFormID();
+                    const bool in = newContainer == me, out = oldContainer == me;
+                    if (!in && !out) return;
+                    auto* object = RE::TESForm::LookupByID<RE::TESBoundObject>(baseObj);
+                    if (!object) return;
+                    Raw raw;
+                    raw.flags = MenuFlags();
+                    raw.tick = tick;
+                    if (auto* calendar = RE::Calendar::GetSingleton()) raw.days = calendar->GetDaysPassed();
+                    if (object->IsGold()) {
+                        raw.amount = in ? itemCount : -static_cast<std::int64_t>(itemCount);
+                        if (in && !oldContainer && fromWorld) raw.flags |= kWorld;
+                    } else if (raw.flags & kBarter) {
+                        raw.item = baseObj;
+                        raw.count = itemCount;
+                        raw.toPlayer = in;
+                    } else {
+                        return;
+                    }
+                    const std::lock_guard lock{ ringMutex };
+                    if (ring.size() >= kRingSize) {
+                        ring.pop_front();
+                        ++dropped;
+                    }
+                    ring.push_back(raw);
+                });
                 return RE::BSEventNotifyControl::kContinue;
             }
 
