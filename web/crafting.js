@@ -784,8 +784,10 @@ window.DovahHubPageCrafting = function (page) {
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
       if (activeRoute() !== 'crafting' || event.key.toLowerCase() !== 'e') return;
+      // DHUB-257: an open dialog or list of DovahHub's has the keys, as on Inventory.
+      if (window.DovahHubOverlays && window.DovahHubOverlays.top()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       event.preventDefault();
       makeSelectedRecipe();
     });

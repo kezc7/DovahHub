@@ -4007,8 +4007,10 @@
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
       if (activeRoute() !== 'inventory') return;
+      // DHUB-257: an open dialog or list of DovahHub's has the keys: R behind the card dropped the selected item.
+      if (window.DovahHubOverlays && window.DovahHubOverlays.top()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if (event.key.toLowerCase() === 's') {
         event.preventDefault();
         if (event.shiftKey) reverseItemSort();
@@ -4574,8 +4576,10 @@
     document.addEventListener('keydown', function (event) {
       if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
       if (activeRoute() !== 'magic') return;
+      // DHUB-257: an open dialog or list of DovahHub's has the keys, as on Inventory.
+      if (window.DovahHubOverlays && window.DovahHubOverlays.top()) return;
       const target = event.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
       if (event.key.toLowerCase() === 's') {
         event.preventDefault();
         if (event.shiftKey) reverseSpellSort();
