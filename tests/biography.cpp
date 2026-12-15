@@ -234,6 +234,25 @@ void Run() {
         Check(full.Encode().size()<=kMaxBytes,"the story still fits the save");
         Store reread; Check(reread.Decode(full.Encode()) && reread.events.size()==added,"and reads back whole");
     }
+    // DHUB-255: a life fact's text is cut on a whole UTF-8 character, so the story still loads; and a story saved with a
+    // character cut in two (U+FFFD past the limit) loads with that field cut again, instead of losing every event.
+    {
+        Store life; life.options.enabled=true; Check(life.Notice({}).empty() && life.baselined,"an empty baseline");
+        LifeFact wed{"spouse:Mod.esp|0x5","marriage",std::string(191,'x')+"\xC3\xA9","Mod.esp|0x5",std::string(1023,'d')+"\xC3\xA9"};
+        wed.days=2; wed.date=std::string(127,'t')+"\xE9\xBE\x8D"; wed.place=std::string(190,'p')+"\xE9\xBE\x8D";
+        const auto told=life.Notice({wed});
+        Check(told.size()==1 && told[0].subject==std::string(191,'x') && told[0].detail==std::string(1023,'d') &&
+            told[0].date==std::string(127,'t') && told[0].location==std::string(190,'p'),"life text cut on a whole character");
+        Check(life.Record(told[0]),"the cut life event records");
+        Store reread; Check(reread.Decode(life.Encode()) && reread.events.size()==life.events.size() &&
+            reread.events.back().subject==std::string(191,'x'),"and the story reads back whole");
+        auto old=Json::parse(life.Encode());
+        old["events"].back()["subject"]=std::string(191,'x')+"\xEF\xBF\xBD";
+        old["events"].back()["location"]=std::string(190,'p')+"\xEF\xBF\xBD";
+        Store upgraded; Check(upgraded.Decode(old.dump()) && upgraded.events.size()==life.events.size(),"a story saved with a split character loads");
+        Check(upgraded.events.back().subject==std::string(191,'x') && upgraded.events.back().location==std::string(190,'p'),
+            "with the split field cut again");
+    }
     std::cout<<"PASS biography: "<<checks<<" assertions (portable production store and narrative)\n";
 }
 int main() {

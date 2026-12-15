@@ -2,6 +2,7 @@
 #include "pch.h"
 #endif
 #include "JsonRead.h"
+#include "Utf8Cut.h"
 #include "BiographyState.h"
 #include <algorithm>
 #include <cctype>
@@ -23,6 +24,15 @@ namespace DovahHub::Biography
         // huge number once a_used passed the cap, and then every event fitted and the save was too big to write).
         bool Fits(std::size_t a_used, std::size_t a_add) {
             return a_used <= kMaxBytes && a_add <= kMaxBytes - a_used;
+        }
+        // DHUB-255: a life fact's text is cut on a whole UTF-8 character. A character cut in two was saved as U+FFFD
+        // (three bytes), which took the field past its limit, and the next load refused the whole story.
+        std::string Cut(std::string a_text, std::size_t a_max) { Utf8::CutTo(a_text, a_max); return a_text; }
+        // A story saved that way loads: a text field over its limit is cut again instead of refusing the record.
+        void CutLong(Event& e) {
+            Utf8::CutTo(e.subjectId, 320); Utf8::CutTo(e.subject, 192); Utf8::CutTo(e.race, 160); Utf8::CutTo(e.affiliation, 160);
+            Utf8::CutTo(e.detail, 1024); Utf8::CutTo(e.source, 256); Utf8::CutTo(e.locationId, 320); Utf8::CutTo(e.location, 192);
+            Utf8::CutTo(e.region, 192); Utf8::CutTo(e.date, 128);
         }
         bool Unsigned(const Json& value, std::uint64_t max) {
             return value.is_number_integer() && value.get<double>() >= 0 && value.get<double>() <= static_cast<double>(max);
@@ -187,9 +197,9 @@ namespace DovahHub::Biography
             if (known.size()>=kMaxKnown || !Fits(encodedBytes, fact.key.size()+4)) break;  // DHUB-165: within the cap
             known.insert(fact.key); encodedBytes+=fact.key.size()+4;
             if (first) continue;  // already true when the story began: remembered, not told
-            Event e; e.kind=fact.kind; e.key="life:"+fact.key; e.subject=fact.subject.substr(0,192); e.subjectId=fact.subjectId.substr(0,320);
-            e.detail=fact.detail.substr(0,1024); e.value=(std::min)(fact.value,1000000u);
-            if (fact.days>=0 && std::isfinite(fact.days)) { e.days=fact.days; e.date=fact.date.substr(0,128); e.location=fact.place.substr(0,192); }
+            Event e; e.kind=fact.kind; e.key="life:"+fact.key; e.subject=Cut(fact.subject,192); e.subjectId=Cut(fact.subjectId,320);
+            e.detail=Cut(fact.detail,1024); e.value=(std::min)(fact.value,1000000u);
+            if (fact.days>=0 && std::isfinite(fact.days)) { e.days=fact.days; e.date=Cut(fact.date,128); e.location=Cut(fact.place,192); }
             out.push_back(std::move(e));
         }
         ++revision; return out;
@@ -228,6 +238,7 @@ namespace DovahHub::Biography
                 e.questClass=DovahHub::JsonRead::Value(row, "questClass",std::string{"unknown"});
                 e.locationId=row.at("locationId"); e.location=row.at("location"); e.region=row.at("region"); e.date=row.at("date");
                 if (!row.at("days").is_number()) return false; e.days=row.at("days");
+                CutLong(e);
                 if (e.id!=next.events.size()+1 || !Valid(e) || (!e.key.empty() && next.keys.contains(e.key))) return false;
                 const auto bytes=EventJson(e).dump(-1,' ',false,Json::error_handler_t::replace).size()+1;
                 if(!Fits(next.encodedBytes, bytes)) return false;
