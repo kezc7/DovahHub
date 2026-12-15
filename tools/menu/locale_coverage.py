@@ -34,7 +34,8 @@ languages = ['fr', 'de', 'it', 'es', 'pl', 'tr', 'zh-CN', 'ja', 'ko']
 # the game prints for keyboard keys and controller buttons, and the text-field syntax ("Shift+B") that
 # DovahMenu.ini and the plugin parse.
 NAMES = {'DovahMenu', 'DovahHub', 'Magelight', 'PrismaUI', 'Skyrim', 'DovahMenu.ini', 'DovahMenu.log', 'DovahHub-Menu.ini', 'DovahHub.log',
-         'Escape', 'PageUp', 'Enter', 'Esc', 'Ctrl', 'Alt', 'Shift', 'Back', 'Start', 'R3', 'A', 'B', 'Y'}
+         'Chronicle',  # DHUB-253: the other suite mod that can open on LB + X
+         'Escape', 'PageUp', 'Enter', 'Esc', 'Ctrl', 'Alt', 'Shift', 'Back', 'Start', 'R3', 'LB', 'A', 'B', 'X', 'Y'}
 
 # Words that are the usual word in that language as well as in English (each checked by hand). HUD is
 # the gaming term everywhere except French, which has ATH; MOD is how Bethesda's Japanese menus write it.
