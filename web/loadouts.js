@@ -302,6 +302,14 @@
     render();
   };
 
+  // DHUB-260: a save change clears the last save's loadouts, draft and pending change (the next save's list replaces them).
+  window.dovahhubLoadoutsReset = function () {
+    state = { available: false, epoch: 0, choicesVersion: 0, loadouts: [], held: [], outfits: [], choices: { right: [], left: [], ammo: [], voice: [] }, cycleKey: null, last: 0, working: false };
+    draft = null; picking = -1; pending = false; armedDelete = 0; search = '';
+    say('');
+    if (active) render();
+  };
+
   window.dovahhubLoadoutResult = function (result) {
     pending = false;
     if (!result) return;

@@ -310,6 +310,8 @@
   window.dovahhubFamilyReset = function () {
     snapshot = { available: false, epoch: 0, player: { name: P('Your character') }, members: [], providers: [] };
     draft = null; pending = false; selected = 0; selectedParent = 0; removeArmed = 0; searchQuery = '';
+    // DHUB-260: the last save's editor goes with it, not when the next save's family arrives.
+    selectNewest = false; byId('family-save').disabled = false; say(''); render(true);
   };
   window.dovahhubFamilyResult = function (data) {
     if (!data || data.epoch !== snapshot.epoch) return;

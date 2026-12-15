@@ -17,3 +17,10 @@ timers.at(-2).fn();assert.equal(calls.length,1,'stale send cannot request a page
 console.log('PASS museum requests: deferred bridge, delayed registration retry, stale-send cancellation');
 for (const m of html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi)) new vm.Script(m[1]);
 console.log('PASS inline page JavaScript syntax');
+// DHUB-260: a load clears the last save's pages natively, and a page asked for by the last send is refused.
+{
+  const native=fs.readFileSync('src/Museum.cpp','utf8');
+  const reset=native.slice(native.indexOf('void ResetMuseumLists()'),native.indexOf('RE::BGSListForm* MuseumListProperty('));
+  assert(reset.includes('g_museumPages.clear();')&&reset.includes('++g_museumSend;'),'the museum pages are cleared on a load');
+  console.log('PASS museum pages: a load clears the last save\'s pages');
+}

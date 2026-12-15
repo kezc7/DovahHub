@@ -246,6 +246,21 @@ window.DovahHubPageMuseum = function (page) {
       renderMuseumList(true);
     };
 
+    // DHUB-260: a save change clears the last save's museum; entering the tab asks native again.
+    window.dovahhubMuseumReset = function () {
+      clearTimeout(museumFirstTimer);
+      if (museumIncoming) clearTimeout(museumIncoming.timer);
+      museumIncoming = null;
+      museumItems = [];
+      museumLoaded = false;
+      museumPartial = '';
+      museumMissing = [];
+      museumGaveUp = false;
+      selectedMuseumId = null;
+      renderMuseumProgress();
+      renderMuseumList();
+    };
+
     // The tab shows only when Legacy's lists are in the game.
     function applyMuseumAvailable(on) {
       museumTab.hidden = !on;

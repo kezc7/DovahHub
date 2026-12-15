@@ -107,7 +107,7 @@
         // DovahHub's own question box: window.confirm shows nothing in the game's web view.
         const text = P('Add {0} to your owned homes for this save?', [candidate.name]);
         (window.dovahhubConfirm ? window.dovahhubConfirm({ text: text, yes: P('Add') }) : Promise.resolve(window.confirm(String(text))))
-          .then(function (yes) { if (yes) action('confirm', candidate.key); });
+          .then(window.DovahHubSave.forSave(function (yes) { if (yes) action('confirm', candidate.key); }));  // DHUB-260: this save's
       }, false));
     }
     if (message) side.appendChild(el('p', 'hearth-detail-note', N(message)));
@@ -147,6 +147,8 @@
     if (!route.hidden) render();
   };
   window.dovahhubHomesEnter = function () { render(); request(); };
-  window.dovahhubHomesReset = function () { data = null; selected = ''; };
-  window.dovahhubHomesResult = function (result) { message = result && result.message ? result.message : ''; if (result && result.ok) message = result.message; render(); };
+  window.dovahhubHomesReset = function () { data = null; selected = ''; message = ''; };  // DHUB-260: the last save's note too
+  window.dovahhubHomesResult = function (result) {
+    if (!data || (result && 'epoch' in result && result.epoch !== data.epoch)) return;  // DHUB-260: for the last save
+    message = result && result.message ? result.message : ''; if (result && result.ok) message = result.message; render(); };
 }());
