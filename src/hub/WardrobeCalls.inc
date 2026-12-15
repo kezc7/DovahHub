@@ -421,36 +421,41 @@
             if (!container && !gift) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            if (a_event->opening) {
-                RE::NiPointer<RE::TESObjectREFR> target;
-                if (container) {
-                    RE::LookupReferenceByHandle(RE::ContainerMenu::GetTargetRefHandle(), target);
-                } else if (auto* topics = RE::MenuTopicManager::GetSingleton()) {
-                    target = topics->speaker.get();
-                }
-                auto* actor = target ? target->As<RE::Actor>() : nullptr;
-                _target = actor ? actor->GetFormID() : 0;
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            const auto id = std::exchange(_target, 0);
-            bool assigned = false;
-            {
-                const std::lock_guard lock{ g_wardrobeAssignedMutex };
-                assigned = id != 0 && g_wardrobeAssigned.contains(id);
-            }
-            if (assigned) {
-                DovahHub::GameThread::Defer([id]() {
-                    if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(id); actor && actor->Is3DLoaded()) {
-                        logger::info("DovahHub: wardrobe: a trade with {:08X} closed; re-dressing them", id);
-                        QueueWardrobeReapply(actor, std::chrono::milliseconds(300), "trade");
+            // DHUB-278: who the menu is with is read in GameThread::Run (now on the game thread, else at the next frame);
+            // the close side goes the same way, so it comes after its open.
+            const bool opening = a_event->opening;
+            DovahHub::GameThread::Run([this, opening, container]() {
+                if (opening) {
+                    RE::NiPointer<RE::TESObjectREFR> target;
+                    if (container) {
+                        RE::LookupReferenceByHandle(RE::ContainerMenu::GetTargetRefHandle(), target);
+                    } else if (auto* topics = RE::MenuTopicManager::GetSingleton()) {
+                        target = topics->speaker.get();
                     }
-                });
-            }
+                    auto* actor = target ? target->As<RE::Actor>() : nullptr;
+                    _target = actor ? actor->GetFormID() : 0;
+                    return;
+                }
+                const auto id = _target.exchange(0);
+                bool assigned = false;
+                {
+                    const std::lock_guard lock{ g_wardrobeAssignedMutex };
+                    assigned = id != 0 && g_wardrobeAssigned.contains(id);
+                }
+                if (assigned) {
+                    DovahHub::GameThread::Defer([id]() {
+                        if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(id); actor && actor->Is3DLoaded()) {
+                            logger::info("DovahHub: wardrobe: a trade with {:08X} closed; re-dressing them", id);
+                            QueueWardrobeReapply(actor, std::chrono::milliseconds(300), "trade");
+                        }
+                    });
+                }
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
 
     private:
-        RE::FormID _target = 0;
+        std::atomic<RE::FormID> _target{ 0 };  // DHUB-278: one sink, events from whatever thread sends them
     };
 
     void WardrobeRegisterTradeSink()

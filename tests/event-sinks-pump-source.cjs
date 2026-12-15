@@ -46,3 +46,12 @@ const noGame = (text, what) => assert(!/RE::\w+::GetSingleton|LookupByID|LookupR
   assert(!/QueueWardrobeReapply|g_wardrobeAssigned/.test(head), 'the re-dress is queued in GameThread::Run');
   console.log('PASS event sinks: the Wardrobe cell-attach sink reads the game in GameThread::Run');
 }
+
+{  // D14: the Wardrobe's trade and gift sink
+  const calls = read('src/hub/WardrobeCalls.inc');
+  const head = beforeRun(calls, 'class WardrobeTradeSink final');
+  noGame(head, 'the Wardrobe trade sink');
+  assert(!/GetTargetRefHandle|MenuTopicManager|_target/.test(head), 'who the menu is with is read in GameThread::Run');
+  assert(calls.includes('std::atomic<RE::FormID> _target{ 0 };') && calls.includes('const auto id = _target.exchange(0);'), 'the target is atomic');
+  console.log('PASS event sinks: the Wardrobe trade sink reads the game in GameThread::Run');
+}
