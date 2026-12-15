@@ -20,3 +20,14 @@ const noGame = (text, what) => assert(!/RE::\w+::GetSingleton|LookupByID|LookupR
   assert(head.includes('const auto tick = GetTickCount64();'), 'the tick is the event\'s');
   console.log('PASS event sinks: the Ledger reads the game in GameThread::Run');
 }
+
+{  // F23: Loot's container and activate sinks
+  const loot = read('src/hub/Loot.inc');
+  noGame(beforeRun(loot, 'class LootSink final'), 'Loot\'s container sink');
+  const activate = beforeRun(loot, 'class ActivateSink final');
+  noGame(activate, 'Loot\'s activate sink');
+  assert(!/GetBaseObject|PlayerCharacter/.test(activate), 'Loot\'s activate sink reads who acted and the base in GameThread::Run');
+  const sink = loot.slice(loot.indexOf('class ActivateSink final'), loot.indexOf('static void NoteActivation('));
+  assert(sink.includes('at = std::chrono::steady_clock::now()') && (loot.match(/const auto now = a_now;/g) || []).length === 2, 'the activation keeps the event\'s time for the pairing');
+  console.log('PASS event sinks: Loot reads the game in GameThread::Run');
+}
