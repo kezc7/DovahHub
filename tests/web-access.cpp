@@ -23,6 +23,9 @@ namespace
     std::mutex seenMutex;
     std::vector<std::string> seen;
     std::atomic<int> refreshes{ 0 };
+    // DHUB-269: the delayed work web access asks for (GameThread::After in the game), kept here to run by hand.
+    std::mutex afterMutex;
+    std::vector<std::pair<std::chrono::milliseconds, std::function<void()>>> afters;
 
     class FakeView final : public Host::View::IViewAPI
     {
@@ -134,7 +137,8 @@ int main(int argc, char** argv)
     api->RegisterListener(1, "dovahhubSetWebAccess", [](const char* p) { Remember("dovahhubSetWebAccess", p); });
     api->RegisterListener(1, "dovahhubModuleCall", [](const char* p) { Remember("dovahhubModuleCall", p); });
     DovahHub::Web::Configure({ [] { return std::filesystem::path("web"); },
-        [] { ++refreshes; std::thread([] { SendSample(); }).detach(); }, {}, {}, [] { return 17u; } });
+        [] { ++refreshes; std::thread([] { SendSample(); }).detach(); }, {}, {}, [] { return 17u; }, nullptr,
+        [](std::chrono::milliseconds a_delay, std::function<void()> a_work) { const std::lock_guard lock{ afterMutex }; afters.emplace_back(a_delay, std::move(a_work)); } });
     DovahHub::Web::Apply({ true, 18710, false, "" });
     CHECK(DovahHub::Web::Running() && DovahHub::Web::Problem().empty());
     CHECK(DovahHub::Web::Addresses() == std::vector<std::string>{ "http://localhost:18710" });
@@ -155,6 +159,11 @@ int main(int argc, char** argv)
     CHECK(page->body.find("\"dovahhubGetHomes\"") != std::string::npos && page->body.find("\"dovahhubClose\"") == std::string::npos);
     CHECK(page->body.find("\"dovahhubSetWebAccess\"") == std::string::npos);
     const auto token = Token(page->body);
+    // DHUB-269: the page however its name is typed (the same file on Windows) gets the bridge too.
+    {
+        const auto upper = local.Get("/INDEX.HTML");
+        CHECK(upper && upper->status == 200 && upper->body.find("<script>window.__dovahhubWeb=") != std::string::npos);
+    }
     std::cout << "PASS page served with the bridge, a token and only the calls a browser may make" << std::endl;
 
     // Other names for this PC are refused; so are paths outside the page folder.
@@ -275,6 +284,27 @@ int main(int argc, char** argv)
         CHECK(late.find("dovahhubSetPeople") == std::string::npos || at < late.find("dovahhubSetPeople"));  // the snapshot comes first
     }
     std::cout << "PASS the Now snapshot: browsers get what changed, a new one gets the whole snapshot first" << std::endl;
+
+    // DHUB-269: the second browser connected within 5 s of the first: its refresh waits out the 5 s instead of being
+    // dropped, and another ask in the same 5 s adds none.
+    {
+        std::function<void()> due;
+        {
+            const std::lock_guard lock{ afterMutex };
+            CHECK(afters.size() == 1 && afters[0].first.count() > 0 && afters[0].first.count() <= 5000);
+            due = afters[0].second;
+        }
+        CHECK(refreshes.load() == 1);
+        const auto again = local.Post("/api/refresh", auth, "{}", "application/json");
+        CHECK(again && again->status == 204);
+        {
+            const std::lock_guard lock{ afterMutex };
+            CHECK(afters.size() == 1);
+        }
+        due();
+        CHECK(refreshes.load() == 2);
+    }
+    std::cout << "PASS a refresh asked for within 5 s of the last runs once when they are up" << std::endl;
 
     // A save reset reaches existing streams before any subsequent snapshot.
     DovahHub::Web::ClearNow();

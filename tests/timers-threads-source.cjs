@@ -72,4 +72,13 @@ const map = read('src/hub/Map.inc');
 assert(/WorkQueue::Shared<1, 4, MapBuilds>\(\)\.Post\(\[request = std::move\(request\)\]\(\) \{\s*struct Priority/.test(map), 'one map build at a time, below normal priority');
 assert(/~Priority\(\) \{ SetThreadPriority\(GetCurrentThread\(\), THREAD_PRIORITY_NORMAL\); \}/.test(map), 'the worker gets its priority back');
 
+// DHUB-269: web access's refresh that waits out its 5 s goes on the game thread's timer (main gives it
+// GameThread::After), never a thread of its own.
+{
+  const web = read('src/WebAccess.cpp');
+  const refresh = web.slice(web.indexOf('void RefreshDue()'), web.indexOf('bool IsLocal('));
+  assert(refresh.includes('hooks.after(wait, [] { RefreshDue(); });') && !/std::thread|sleep_for/.test(refresh), 'the late refresh waits on the timer');
+  assert(read('src/main.cpp').includes('[](auto a_delay, auto a_work) { DovahHub::GameThread::After(a_delay, std::move(a_work)); } });'), 'main gives web access the game thread\'s timer');
+}
+
 console.log('PASS timers and threads: waits on one timer thread, disk work on shared workers, every thread left has its reason');

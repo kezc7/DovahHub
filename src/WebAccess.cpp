@@ -384,6 +384,7 @@ namespace DovahHub::Web
 
         std::mutex refreshMutex;
         Clock::time_point lastRefresh{};
+        bool refreshDue = false;  // DHUB-269: a refresh waits for the 5 s to pass (refreshMutex)
 
         const std::string& Token()
         {
@@ -398,14 +399,40 @@ namespace DovahHub::Web
             return token;
         }
 
-        void Refresh()
+        // DHUB-269: the refresh that waited out the 5 s, for the browsers still connected.
+        void RefreshDue()
         {
             {
                 const std::lock_guard lock{ refreshMutex };
-                if (Clock::now() - lastRefresh < std::chrono::seconds(5)) {
-                    return;
-                }
+                refreshDue = false;
                 lastRefresh = Clock::now();
+            }
+            if (clientCount.load() && hooks.refresh) {
+                hooks.refresh();
+            }
+        }
+
+        void Refresh()
+        {
+            std::chrono::milliseconds wait{ 0 };
+            {
+                const std::lock_guard lock{ refreshMutex };
+                const auto since = Clock::now() - lastRefresh;
+                if (since < std::chrono::seconds(5)) {
+                    // DHUB-269: one asked for within 5 s of the last (a second browser connecting) runs when they are
+                    // up, once however many ask, instead of never.
+                    if (refreshDue || !hooks.after) {
+                        return;
+                    }
+                    refreshDue = true;
+                    wait = std::chrono::ceil<std::chrono::milliseconds>(std::chrono::seconds(5) - since);
+                } else {
+                    lastRefresh = Clock::now();
+                }
+            }
+            if (wait.count() > 0) {
+                hooks.after(wait, [] { RefreshDue(); });
+                return;
             }
             if (hooks.refresh) {
                 hooks.refresh();
@@ -598,7 +625,8 @@ input.name{font:18px system-ui;letter-spacing:normal;text-align:left}</style></h
             std::ostringstream body;
             body << in.rdbuf();
             std::string content = body.str();
-            if (rel == "index.html") {
+            // DHUB-269: the page however its name is typed (/INDEX.HTML is the same file on Windows) gets the bridge.
+            if (realFile.parent_path() == realRoot && _wcsicmp(realFile.filename().c_str(), L"index.html") == 0) {
                 // The bridge and what it needs: the session token and the calls it may make.
                 // DHUB-102: whether this device may act, so the Now page greys its quick actions when it can't.
                 const Json config{ { "token", Token() }, { "calls", BrowserCalls() }, { "canAct", Identify(a_req).actions } };

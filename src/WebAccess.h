@@ -1,6 +1,7 @@
 #pragma once
 #include "host/HostView.h"
 #include <cstddef>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -32,6 +33,9 @@ namespace DovahHub::Web
         std::function<void(Host::View::ListenerCallback, std::string a_payload, std::string a_name, std::string a_device)> remoteCall;
         std::function<std::uint64_t()> saveGeneration;  // the current save at receipt, or 0 while loading
         Host::View::ListenerCallback rejectModuleCall = nullptr;
+        // DHUB-269: run work once after a delay (the game thread's timer, GameThread::After). Unset: a refresh asked for
+        // within 5 s of the last one is dropped, as before.
+        std::function<void(std::chrono::milliseconds, std::function<void()>)> after;
     };
 
     void Configure(Hooks hooks);
