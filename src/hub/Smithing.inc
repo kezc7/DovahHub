@@ -11,6 +11,9 @@
     // button labels from MessageBoxMenu::GetCurrentMessageBoxData) is shown on the page and
     // answered the way the box would. a_followUp (UI thread) refreshes the station afterwards. ---
     std::function<void()> g_questionFollowUp;
+    // DHUB-264: the button the page chose for the last question the game asked (0 is the box's first, "Yes" in the
+    // game's own Yes/No boxes), or -1 when the answer was ignored. Game thread; read by a follow-up.
+    int g_lastQuestionAnswer = -1;
 
     bool OfferGameQuestion(std::function<void()> a_followUp)
     {
@@ -46,6 +49,7 @@
         DovahHub::GameThread::Defer([index]() {
             auto followUp = std::move(g_questionFollowUp);
             g_questionFollowUp = nullptr;
+            g_lastQuestionAnswer = -1;
             auto* data = RE::MessageBoxMenu::GetCurrentMessageBoxData();
             if (!data || index < 0 || static_cast<std::uint32_t>(index) >= data->buttonText.size()) {
                 logger::warn("DovahHub: game question answer {} ignored (no question, or no such button)", index);
@@ -53,6 +57,7 @@
                 // Copied: answering destroys the question.
                 const char* text = data->buttonText[index].c_str();
                 const std::string label = text ? text : "?";
+                g_lastQuestionAnswer = index;
                 // Pressed the way the box itself does: its SWF's ClickCallback calls GameDelegate
                 // "buttonPress" [index] and the game's handler does the rest. CommonLib's SelectOption skipped
                 // part of that (disenchanting never happened), so it's only a fallback.
@@ -446,7 +451,14 @@
             const bool askedToConfirm = ui->IsMenuOpen(RE::MessageBoxMenu::MENU_NAME);
             logger::info("DovahHub: improve test: CraftButtonPress on '{}'{}", before,
                          askedToConfirm ? " -- the game opened a message box (confirmation?)" : "");
-            const auto finish = [index, before]() {
+            // DHUB-264: a_asked, the game asked a question first: anything but its first button ("Yes") improved nothing.
+            const auto finish = [index, before](bool a_asked) {
+                if (a_asked && g_lastQuestionAnswer != 0) {
+                    logger::info("DovahHub: improve test: '{}' not improved: the game's question was answered {}", before, g_lastQuestionAnswer);
+                    SendImproveSnapshot("cancelled");
+                    SendCraftResult(false, Ui("The game won't improve {0} now.", before));
+                    return;
+                }
                 auto* ui = RE::UI::GetSingleton();
                 const auto menu = ui ? ui->GetMenu<RE::CraftingMenu>() : RE::GPtr<RE::CraftingMenu>{};
                 auto* smithing = ImproveSubMenu(menu.get());
@@ -460,8 +472,8 @@
                     ? Ui("Improved {0}.", before) : Ui("{0} is now {1}.", before, after));
             };
             RunWhenContainerSettled([finish]() {
-                if (!OfferGameQuestion(finish)) {
-                    finish();
+                if (!OfferGameQuestion([finish]() { finish(true); })) {
+                    finish(false);
                 }
             });
         });

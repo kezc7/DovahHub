@@ -197,8 +197,19 @@
             }
             logger::info("DovahHub: alchemy screen: CraftButtonPress for {}: {}{}", preview, used,
                          askedToConfirm ? " -- the game opened a message box (confirmation?)" : "");
-            const auto finish = [brewed]() {
+            // DHUB-264: brewed only if an ingredient was used: a "No" to the game's question (whichever button that is)
+            // or a brew the game refused uses none.
+            const auto finish = [brewed, before]() {
                 SendAlchemyScreenSnapshot("after brew");
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                const bool used = before.empty() || (player && std::ranges::any_of(before, [player](const auto& a_held) {
+                    return static_cast<std::int32_t>(ObjectCountIn(player, a_held.first)) < a_held.second;
+                }));  // none read before: can't tell, as before
+                if (!used) {
+                    logger::info("DovahHub: alchemy screen: {} not brewed: no ingredient was used", brewed);
+                    SendCraftResult(false, Ui("The game didn't make it; nothing was used."));
+                    return;
+                }
                 SendCraftResult(true, Ui("Brewed {0}.", brewed));
             };
             DovahHub::GameThread::Defer([finish]() {
