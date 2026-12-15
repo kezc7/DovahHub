@@ -346,6 +346,11 @@ namespace DovahMenu::Hub
                 logger::warn("DovahMenu: the page asked for \"{}\", which is not in the list", a_id);
                 return false;
             }
+            if (entry->method == DovahMenu::Core::OpenMethod::MagelightListed) {
+                // DHUB-214: the page says where it opens and never asks; nothing here can open it, so the list stays.
+                logger::info("DovahMenu: \"{}\" opens only from Magelight's own list (PageUp); nothing to launch", a_id);
+                return false;
+            }
             g_pending = *entry;
             g_busy = true;
             g_releaseDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);

@@ -41,5 +41,8 @@
   "overview.jump": "ジャンプ",
   "more.below": "続き",
   "custom.from": "DovahHub-Menu.ini から",
-  "error.hotkey": "キーは押されませんでした。他に何も開いていないときにもう一度試してください。"
+  "error.hotkey": "キーは押されませんでした。他に何も開いていないときにもう一度試してください。",
+  "pageUp.note": "Magelight の一覧から開きます：PageUp",
+  "pageUp.how": "開く場所",
+  "pageUp.open": "{name} は Magelight の一覧からのみ開けます。この一覧を閉じてから PageUp を押してください。"
 }

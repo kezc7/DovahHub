@@ -34,8 +34,9 @@ Built for Skyrim AE 1.6.1170.
   Settings > Features turns it off, or just its numbers.
 - **Mod menus**: one list of every mod menu you have, opened with Home (or LB and X on a
   controller): pick a mod to open its menu, press one of its hotkeys, pin or hide rows, or go to its
-  settings on DovahHub's Mods tab. This was DovahMenu; it's built in now, needs Magelight UI, and
-  Settings > Features turns it off.
+  settings on DovahHub's Mods tab. A page that only Magelight's own list (PageUp) opens is listed with a
+  line saying so. This was DovahMenu; it's built in now, needs Magelight UI, and Settings > Features
+  turns it off.
 - **Herald** (on Character): your coat of arms, drawn on shields, capes, tabards, barding and banners
   you make at the forge, the arms of everyone you know, and banners for your homes. This was
   DovahHeraldry; it's built in now, and Settings > Features turns it off.

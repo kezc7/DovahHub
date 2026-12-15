@@ -41,5 +41,8 @@
   "overview.jump": "Atla",
   "more.below": "Daha fazla",
   "custom.from": "DovahHub-Menu.ini dosyasından",
-  "error.hotkey": "Tuşa basılmadı. Başka hiçbir şey açık değilken yeniden deneyin."
+  "error.hotkey": "Tuşa basılmadı. Başka hiçbir şey açık değilken yeniden deneyin.",
+  "pageUp.note": "Magelight'ın kendi listesinden açılır: PageUp",
+  "pageUp.how": "Nereden açılır",
+  "pageUp.open": "{name} yalnızca Magelight'ın kendi listesinden açılır. Bu listeyi kapatın, ardından PageUp'a basın."
 }

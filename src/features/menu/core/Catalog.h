@@ -34,6 +34,9 @@ namespace DovahMenu::Core
         MagelightToggleVisible = 3, // Magelight Papyrus FindView + ShowView on a HUD view
         RelayKey = 4,               // DovahMenu presses the mod's own key
         PapyrusRoute = 5,           // DMN-33: DovahMenu makes the mod's own Papyrus calls (KnownRoutes)
+        // DMN-68 (DHUB-214): a page with no key, only an entry in Magelight 1.11's own list. Nothing DovahMenu can do
+        // opens it, so it is listed as a row that says where it opens (PageUp), and picking it does nothing else.
+        MagelightListed = 6,
     };
 
     // DMN-33: one Papyrus call of a direct route. With a formId, a method call on the script attached to that

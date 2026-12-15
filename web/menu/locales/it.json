@@ -41,5 +41,8 @@
   "overview.jump": "Salta",
   "more.below": "Altro",
   "custom.from": "da DovahHub-Menu.ini",
-  "error.hotkey": "Il tasto non è stato premuto. Riprova quando non c'è nient'altro aperto."
+  "error.hotkey": "Il tasto non è stato premuto. Riprova quando non c'è nient'altro aperto.",
+  "pageUp.note": "Si apre dall'elenco di Magelight: PageUp",
+  "pageUp.how": "Dove si apre",
+  "pageUp.open": "{name} si apre solo dall'elenco di Magelight. Chiudi questo elenco, poi premi PageUp."
 }

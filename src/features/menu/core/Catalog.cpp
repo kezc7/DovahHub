@@ -133,6 +133,7 @@ namespace DovahMenu::Core
         case OpenMethod::MagelightToggleVisible: return "magelight-toggle";
         case OpenMethod::RelayKey: return "relay";
         case OpenMethod::PapyrusRoute: return "papyrus-route";
+        case OpenMethod::MagelightListed: return "magelight-list";
         default: return "none";
         }
     }
@@ -345,22 +346,22 @@ namespace DovahMenu::Core
                 continue;
             }
             const auto& pick = candidates.front();
-            // DMN-68 (DHUB-214): a page with no key of its own, only an entry in Magelight 1.11's mod list. Magelight
-            // gives other plugins no call that opens another mod's view, and there is no key to press for it, so it is
-            // left out with the reason in the log: the player opens it from Magelight's list (PageUp).
-            if (pick.uiMode && pick.hotkey.empty() && pick.listed) {
-                if (a_skipped) {
-                    a_skipped->push_back(std::format("Magelight folder {}: its view \"{}\" has no key, only an entry in Magelight's own mod list "
-                                                     "(PageUp), and Magelight 1.11 gives other mods no way to open it",
-                                                     folderName, pick.name));
-                }
-                continue;
-            }
             entry.viewName = pick.name;
             entry.hotkey = pick.hotkey;
             entry.relay = pick.chord;
             entry.viewPauses = pick.pauses;
             entry.method = pick.uiMode ? OpenMethod::MagelightUIMode : OpenMethod::MagelightToggleVisible;
+            // DMN-68 (DHUB-214): a page with no key of its own, only an entry in Magelight 1.11's mod list. Magelight
+            // gives other plugins no call that opens another mod's view, and there is no key to press for it, so the
+            // list shows it as a row that says to open it from Magelight's list (PageUp). A [RelayKeys] line still
+            // gives it a key to press (Merge).
+            if (pick.uiMode && pick.hotkey.empty() && pick.listed) {
+                entry.method = OpenMethod::MagelightListed;
+                if (a_log) {
+                    a_log->push_back(std::format("Magelight folder {}: its view \"{}\" has no key, only an entry in Magelight's own mod list; "
+                                                 "listed as opening from there (PageUp)", folderName, pick.name));
+                }
+            }
             entries.push_back(std::move(entry));
         }
         return entries;
@@ -449,8 +450,10 @@ namespace DovahMenu::Core
                 refused[ToLower(entry.id)] = Keys::ChordName(entry.relay);
                 entry.relay = {};
                 if (entry.method == OpenMethod::RelayKey) {
-                    // DMN-54: a refused line over a Magelight manifest leaves Magelight's own way to open it.
-                    const bool manifest = scannedMethod == OpenMethod::MagelightUIMode || scannedMethod == OpenMethod::MagelightToggleVisible;
+                    // DMN-54: a refused line over a Magelight manifest leaves Magelight's own way to open it (DHUB-214: or
+                    // the row that says it opens from Magelight's list).
+                    const bool manifest = scannedMethod == OpenMethod::MagelightUIMode || scannedMethod == OpenMethod::MagelightToggleVisible ||
+                        scannedMethod == OpenMethod::MagelightListed;
                     entry.method = manifest ? scannedMethod : OpenMethod::None;
                     if (manifest) {
                         entry.hotkey = scannedHotkey;
@@ -619,6 +622,9 @@ namespace DovahMenu::Core
             Json::Object o;
             o["id"] = entry.id;
             o["name"] = entry.name;
+            if (entry.method == OpenMethod::MagelightListed) {
+                o["opensFrom"] = "pageUp";  // DHUB-214: the row says to open it from Magelight's list
+            }
             if (!entry.names.empty()) {
                 Json::Object names;
                 for (const auto& [code, text] : entry.names) {

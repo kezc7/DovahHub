@@ -41,5 +41,8 @@
   "overview.jump": "Saltar",
   "more.below": "Más",
   "custom.from": "de DovahHub-Menu.ini",
-  "error.hotkey": "No se pulsó la tecla. Inténtalo de nuevo cuando no haya nada más abierto."
+  "error.hotkey": "No se pulsó la tecla. Inténtalo de nuevo cuando no haya nada más abierto.",
+  "pageUp.note": "Se abre desde la lista de Magelight: PageUp",
+  "pageUp.how": "Dónde se abre",
+  "pageUp.open": "{name} solo se abre desde la lista de Magelight. Cierra esta lista y pulsa PageUp."
 }

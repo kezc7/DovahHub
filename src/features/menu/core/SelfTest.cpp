@@ -111,6 +111,8 @@ namespace DovahMenu::Core::SelfTest
                 step.skip = "DovahHub is running this test, and its own test opens its window";
             } else if (entry.method == OpenMethod::None) {
                 step.skip = "DovahMenu has no way to open it";
+            } else if (entry.method == OpenMethod::MagelightListed) {
+                step.skip = "it opens only from Magelight's own list (PageUp)";  // DHUB-214
             }
             steps.push_back(std::move(step));
         }

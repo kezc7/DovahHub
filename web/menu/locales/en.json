@@ -41,5 +41,8 @@
   "overview.jump": "Jump",
   "more.below": "More",
   "custom.from": "from DovahHub-Menu.ini",
-  "error.hotkey": "That key wasn't pressed. Try again once nothing else is open."
+  "error.hotkey": "That key wasn't pressed. Try again once nothing else is open.",
+  "pageUp.note": "Opens from Magelight's own list: PageUp",
+  "pageUp.how": "Where it opens",
+  "pageUp.open": "{name} opens only from Magelight's own list. Close this list, then press PageUp."
 }

@@ -41,5 +41,8 @@
   "overview.jump": "跳转",
   "more.below": "更多",
   "custom.from": "来自 DovahHub-Menu.ini",
-  "error.hotkey": "未能按下该键。请在没有其他界面打开时重试。"
+  "error.hotkey": "未能按下该键。请在没有其他界面打开时重试。",
+  "pageUp.note": "从 Magelight 自己的列表打开：PageUp",
+  "pageUp.how": "在哪里打开",
+  "pageUp.open": "{name} 只能从 Magelight 自己的列表打开。请关闭此列表，然后按 PageUp。"
 }

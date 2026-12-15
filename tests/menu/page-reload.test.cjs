@@ -443,6 +443,50 @@ test('a mod with settings in DovahHub has a Settings button before Pin', () => {
   assert.match(hubCpp, /RegisterJSListenerEx\(g_view, "dovahmenu_settings", &OnPageSettings/, 'Hub.cpp listens for it');
 });
 
+// DHUB-214: a page only Magelight's own list opens (Catalog's MagelightListed; ToJson sends opensFrom "pageUp") is a
+// mod row like the others, with a second line saying where it opens. The pad reaches it; A shows where to open it and
+// sends no open; Pin and Hide work on it; and a reloaded page shows it again, as it was.
+test('a page only Magelight\'s list opens is a row that says to open it from PageUp, by pad, and after a reload', () => {
+  const native = plugin();
+  native.locale = 'en';
+  native.entries = [...FOUND, {id: 'Notebook', name: 'Notebook', opensFrom: 'pageUp'}];
+  native.pad = true;
+  let page = load(native);
+  native.openMenu();
+  const row = () => page.rows().find(r => r.dataset.id === 'Notebook');
+  assert.ok(row(), 'the row is listed with the other mods');
+  assert.ok(row().classList.contains('mod'), 'in the mod rows\' style');
+  assert.equal(row().querySelector('.name').textContent, 'Notebook');
+  assert.equal(row().querySelector('.hotkey-shared').textContent, "Opens from Magelight's own list: PageUp", 'its second line says where it opens');
+  assert.equal(page.rows().find(r => r.dataset.id === 'DovahStable').querySelector('.hotkey-shared') ?? null, null, 'the other mods have no such line');
+  while (page.selected().dataset.id !== 'Notebook') page.key('ArrowDown');
+  assert.equal(page.text('open-glyph'), 'A');
+  assert.equal(page.text('open-label'), 'Where it opens', 'A says what it does there');
+  const before = page.sent.length;
+  page.key('Enter');
+  const sent = page.sent.slice(before);
+  assert.ok(!sent.some(s => s.name === 'dovahmenu_open'), 'picking it never asks the plugin to open it');
+  assert.deepEqual(sent.map(s => s.name), ['dovahmenu_log'], 'it is only logged');
+  assert.equal(page.text('message'), "Notebook opens only from Magelight's own list. Close this list, then press PageUp.", 'the message line says where');
+  assert.equal(native.open, true, 'and the list stays open');
+  page.key('ArrowRight');
+  assert.equal(page.focusedAction(), 'pin', 'Right reaches Pin, as on any mod');
+  page.key('Enter');
+  assert.deepEqual(native.pinned, ['mod:notebook'], 'it can be pinned');
+  assert.equal(page.rows()[0].dataset.id, 'pin:mod:notebook', 'and moves to the top');
+  assert.ok(page.rows()[0].querySelector('.hotkey-shared'), 'still saying where it opens');
+
+  native.locale = 'de';
+  release(native);
+  page = load(native);
+  native.push();
+  const again = page.rows()[0];
+  assert.equal(again.dataset.id, 'pin:mod:notebook', 'a reloaded page has it pinned at the top');
+  assert.equal(again.querySelector('.hotkey-shared').textContent, 'Öffnet über Magelights eigene Liste: PageUp', 'in the player\'s language');
+  const plain = hubCpp.slice(hubCpp.indexOf('bool BeginLaunch('), hubCpp.indexOf('bool BeginHotkey('));
+  assert.match(plain, /OpenMethod::MagelightListed[\s\S]*?return false;/, 'Hub.cpp refuses to launch it if asked anyway');
+});
+
 // DHUB-252: a heading (Pinned, Mods, Hotkeys) and a mod's name over its hotkeys are labels, not rows: the d-pad, the
 // arrows and Tab only ever land on rows, and hub.css never gives a heading a row's hover, selection or ring.
 test('headings are labels: the pad and the keyboard skip them, and they never look selectable', () => {

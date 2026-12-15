@@ -245,6 +245,7 @@ int RunListTests();
 int RunModSettingsTests();  // DHUB-214
 int RunComboSettingTests();  // DHUB-253
 int RunPadPressTests();  // DHUB-254
+int RunPageUpTests();  // DHUB-214
 
 int main()
 {
@@ -266,6 +267,7 @@ int main()
     g_failures += RunModSettingsTests();
     g_failures += RunComboSettingTests();
     g_failures += RunPadPressTests();
+    g_failures += RunPageUpTests();
     if (g_failures) {
         std::printf("%d check(s) failed\n", g_failures);
         return 1;

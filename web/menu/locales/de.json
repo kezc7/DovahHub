@@ -41,5 +41,8 @@
   "overview.jump": "Springen",
   "more.below": "Weiter unten",
   "custom.from": "aus DovahHub-Menu.ini",
-  "error.hotkey": "Die Taste wurde nicht gedrückt. Versuche es erneut, wenn nichts anderes geöffnet ist."
+  "error.hotkey": "Die Taste wurde nicht gedrückt. Versuche es erneut, wenn nichts anderes geöffnet ist.",
+  "pageUp.note": "Öffnet über Magelights eigene Liste: PageUp",
+  "pageUp.how": "Wo es sich öffnet",
+  "pageUp.open": "{name} öffnet sich nur über Magelights eigene Liste. Schließe diese Liste und drücke dann PageUp."
 }

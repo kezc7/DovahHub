@@ -41,5 +41,8 @@
   "overview.jump": "Skocz",
   "more.below": "Więcej",
   "custom.from": "z DovahHub-Menu.ini",
-  "error.hotkey": "Klawisz nie został naciśnięty. Spróbuj ponownie, gdy nic innego nie będzie otwarte."
+  "error.hotkey": "Klawisz nie został naciśnięty. Spróbuj ponownie, gdy nic innego nie będzie otwarte.",
+  "pageUp.note": "Otwiera się z listy Magelight: PageUp",
+  "pageUp.how": "Gdzie się otwiera",
+  "pageUp.open": "{name} otwiera się tylko z listy Magelight. Zamknij tę listę, a potem naciśnij PageUp."
 }

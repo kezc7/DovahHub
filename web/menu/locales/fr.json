@@ -41,5 +41,8 @@
   "overview.jump": "Sauter",
   "more.below": "Suite",
   "custom.from": "depuis DovahHub-Menu.ini",
-  "error.hotkey": "Cette touche n'a pas été pressée. Réessayez quand rien d'autre n'est ouvert."
+  "error.hotkey": "Cette touche n'a pas été pressée. Réessayez quand rien d'autre n'est ouvert.",
+  "pageUp.note": "S'ouvre depuis la liste de Magelight : PageUp",
+  "pageUp.how": "Où l'ouvrir",
+  "pageUp.open": "{name} ne s'ouvre que depuis la liste de Magelight. Fermez cette liste, puis appuyez sur PageUp."
 }

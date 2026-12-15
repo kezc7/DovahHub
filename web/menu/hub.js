@@ -5,7 +5,8 @@
    along its buttons (Pin, then Hide) and Left back; Enter presses the focused one. Esc or B closes. The plugin sends
    the lists, the pins, the hidden mods, the language and the device in use; the page sends back "open <id>",
    "hotkey <id>", "hide <id>\n1|0", "hidemod <id>\n1|0", "pin <mod|hotkey>:<id>\n1|0", "input mouse" (the mouse took
-   over) and "close". */
+   over) and "close". DHUB-214: a page only Magelight's own list opens (opensFrom "pageUp") is a mod row that says so;
+   picking it shows where to open it and sends nothing. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -40,6 +41,8 @@
   // DMN-59: a row's pin key, as [Pinned] spells it.
   const pinKey = item => item.kind === 'mod' ? 'mod:' + lower(item.entry.id) : 'hotkey:' + lower(item.key.id);
   const modHidden = e => hiddenMods.has(lower(e.id));
+  // DHUB-214: nothing DovahMenu does opens it; the player opens it from Magelight's list (PageUp).
+  const pageUpOnly = e => !!e && e.opensFrom === 'pageUp';
   // A row id as the row it stands for, wherever it is: "pin:mod:x" and "x" are the same mod.
   const rowKey = id => id.startsWith('pin:') ? id.slice(4) : id.startsWith('hotkey:') ? 'hotkey:' + lower(id.slice(7)) :
     id.endsWith(':more') ? id : 'mod:' + lower(id);
@@ -91,7 +94,7 @@
   function prompts() {
     const item = current();
     const acts = actionsOf(item);
-    const plain = !item || item.kind === 'mod' ? 'open' : item.kind === 'key' ? 'press' :
+    const plain = item && item.kind === 'mod' && pageUpOnly(item.entry) ? 'pageUp.how' : !item || item.kind === 'mod' ? 'open' : item.kind === 'key' ? 'press' :
       (item.kind === 'more' ? showHidden : showHiddenMods) ? 'hide' : 'unhide';
     $('open-label').textContent = t(action === null ? plain : acts[action]);
     $('open-prompt').disabled = !item;
@@ -129,7 +132,14 @@
     row.dataset.id = item.id;
     row.dataset.index = index;
     if (item.pinned) row.append(el('span', 'pin', ''));
-    row.append(el('span', 'name', nameOf(item.entry)));
+    if (pageUpOnly(item.entry)) {
+      // The hotkey rows' two lines: its name, then where it opens.
+      const text = el('span', 'hotkey-text');
+      text.append(el('span', 'name', nameOf(item.entry)), el('span', 'hotkey-shared', t('pageUp.note')));
+      row.append(text);
+    } else {
+      row.append(el('span', 'name', nameOf(item.entry)));
+    }
     buttons(row, item, index);
     return row;
   }
@@ -283,7 +293,12 @@
     const item = current();
     if (!item) return;
     if (action !== null) { perform(); return; }
-    if (item.kind === 'mod') {
+    if (item.kind === 'mod' && pageUpOnly(item.entry)) {
+      send('dovahmenu_log', `${how} on ${item.entry.id}: it opens only from Magelight's own list (PageUp)`);
+      message = 'pageUp.open';
+      messageValues = { name: nameOf(item.entry) };
+      render();
+    } else if (item.kind === 'mod') {
       send('dovahmenu_log', `${how} on ${item.entry.id}`);
       send('dovahmenu_open', item.entry.id);
     } else if (item.kind === 'key') {

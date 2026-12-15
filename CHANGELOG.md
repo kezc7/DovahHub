@@ -1,11 +1,12 @@
 # 0.99.52-beta
-Everything in 0.99.51-beta, the list of mod menus moves to LB and X on a controller, and both controller combos are read from the pad itself:
+Everything in 0.99.51-beta, the list of mod menus moves to LB and X on a controller, both controller combos are read from the pad itself, and a few smaller changes:
 - The list of mod menus now opens with LB and X on a controller: hold LB and press X. It opened with Back and Start, which is also DovahPad's safety switch (Start and Back held for 3 seconds), so holding the pair did both. LB keeps doing what it does in the game, and so does X, apart from the press that opens or closes the list. Back and Start, and Back and Y, are still there to choose.
 - If your DovahHub-Menu.ini still says Back+Start, the first start of this version changes it to LB+X, once, and DovahHub.log says so. If you choose Back and Start again afterwards, it stays.
 - DovahHub and the list can't both open on LB and X. Choosing it for one while the other has it is refused with a note saying why, and nothing changes.
 - If Chronicle opens on LB and X too, the list's settings and DovahHub.log say so.
 - A DovahPad profile that keeps LB from the game (since DovahPad 0.2.4, most of its bundled profiles do) stopped LB and A, and the list's LB and X, from opening anything. DovahHub now also reads both combos straight from the controller through XInput, the way DovahPad's safety switch reads Start and Back, so it still sees them. A press it sees both ways opens or closes once, and only while the game is the window in front. The X of the list's combo is still kept from the game. A pad that isn't an XInput pad works as before, through the game's buttons, and so do Back and Start, and Back and Y.
 - When a mod refuses one of its settings in DovahHub, the reason now shows under that setting and the setting goes back to what it was. Before, the page didn't say.
+- A Magelight page with no key of its own, which only Magelight's own list (PageUp) opens, is now in the list of mod menus too, with a line under its name saying to open it from there. Magelight gives other mods no way to open it, so picking it says where it opens and opens nothing. You can pin or hide it like any other row, and a [RelayKeys] line in DovahHub-Menu.ini still gives it a key for the list to press.
 
 # 0.99.51-beta
 Everything in 0.99.50-beta, and one change to the list of mod menus:
