@@ -31,3 +31,11 @@ const noGame = (text, what) => assert(!/RE::\w+::GetSingleton|LookupByID|LookupR
   assert(sink.includes('at = std::chrono::steady_clock::now()') && (loot.match(/const auto now = a_now;/g) || []).length === 2, 'the activation keeps the event\'s time for the pairing');
   console.log('PASS event sinks: Loot reads the game in GameThread::Run');
 }
+
+{  // F22: the Bestiary's death sink
+  const bestiary = read('src/hub/Bestiary.inc');
+  const head = beforeRun(bestiary, 'class DeathSink final');
+  noGame(head, 'the Bestiary death sink');
+  assert(!/PlayerCharacter|RecordKill/.test(head), 'who killed whom is read in GameThread::Run');
+  console.log('PASS event sinks: the Bestiary reads the game in GameThread::Run');
+}

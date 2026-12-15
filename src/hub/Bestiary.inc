@@ -152,24 +152,22 @@
             if (!a_event || !a_event->actorDying || !a_event->actorKiller) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!player || a_event->actorKiller.get() != player) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            auto* victim = a_event->actorDying->As<RE::Actor>();
-            if (!victim || victim == player) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            {
-                const std::lock_guard lock{ g_bestiaryMutex };
-                if (g_recordedDeaths.size() >= kMaxRecordedDeaths) {
-                    g_recordedDeaths.clear();
+            // DHUB-278: the two references (held) here; who killed whom, and the kill, in GameThread::Run: now on the
+            // game thread, where deaths come from, so the victim is read as it falls.
+            DovahHub::GameThread::Run([dying = a_event->actorDying, killer = a_event->actorKiller]() {
+                auto* player = RE::PlayerCharacter::GetSingleton();
+                if (!player || killer.get() != player) return;
+                auto* victim = dying->As<RE::Actor>();
+                if (!victim || victim == player) return;
+                {
+                    const std::lock_guard lock{ g_bestiaryMutex };
+                    if (g_recordedDeaths.size() >= kMaxRecordedDeaths) {
+                        g_recordedDeaths.clear();
+                    }
+                    if (!g_recordedDeaths.insert(victim->GetFormID()).second) return;
                 }
-                if (!g_recordedDeaths.insert(victim->GetFormID()).second) {
-                    return RE::BSEventNotifyControl::kContinue;
-                }
-            }
-            RecordKill(victim);
+                RecordKill(victim);
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
     };
