@@ -527,10 +527,13 @@
       entry.body.replaceChildren(note);
     }
     (files && Array.isArray(files.css) ? files.css : []).forEach(function (file) {
+      const phoneCss = String(file.name || '').toLowerCase() === 'phone.css';
+      // DHUB-272: the phone layout is a browser's (is-web) alone: the game's view, however narrow, never takes phone.css.
+      if (phoneCss && !document.documentElement.classList.contains('is-web')) return;
       const style = document.createElement('style');
       style.dataset.moduleFiles = entry.id;
       // DHUB-99: a module's phone.css applies only in the phone layout.
-      if (String(file.name || '').toLowerCase() === 'phone.css') style.media = window.dovahhubPhoneQuery || '(max-width: 760px)';
+      if (phoneCss) style.media = window.dovahhubPhoneQuery || '(max-width: 760px)';
       DovahHubI18n.setText(style, String(file.text || ''));
       document.head.appendChild(style);
     });
@@ -861,6 +864,8 @@
     };
     const capture = function () {
       if (stop) return;
+      // DHUB-272: one capture at a time. Another binding still waiting would take the next key, and this one the key after.
+      Array.from(keyCaptures).forEach(function (cancel) { cancel(); });
       wrap.classList.add('is-capturing');
       DovahHubI18n.setText(button, (allow === 'gamepad' ? DovahHubI18n.message("s_ade59116d219") : (allow === 'keyboard' ? DovahHubI18n.message("s_9026d7b5829f") : DovahHubI18n.message("s_e35fe4eb6815"))));
       let lone = '';
@@ -1160,6 +1165,7 @@
     const wanted = Array.from(modules.values()).some(function (entry) { return entry.info.sections && entry.info.sections[tab]; });
     if (!wanted || !who || typeof window.dovahhubModuleSections !== 'function') {
       delete sectionAsks[tab];
+      delete sectionWho[tab];  // DHUB-272: a row button's late answer doesn't ask for the last person's rows again
       host.replaceChildren();
       host.hidden = true;
       return;

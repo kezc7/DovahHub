@@ -11,7 +11,7 @@ const web = read('src/WebAccess.cpp'), now = read('src/NowImpl.cpp')  /* DHUB-19
 const phone = read('web/phone.js'), modules = read('web/modules.js'), page = read('web/index.html');
 
 assert(phone.includes("const phone = root.classList.contains('is-web') && narrow.matches;") && phone.includes("const QUERY = '(max-width: 760px)';"), 'phone layout: a browser narrower than 760 px only');
-assert(modules.includes("if (String(file.name || '').toLowerCase() === 'phone.css') style.media = window.dovahhubPhoneQuery"), 'a module\'s phone.css only in the phone layout');
+assert(modules.includes("if (phoneCss) style.media = window.dovahhubPhoneQuery") && modules.includes("if (phoneCss && !document.documentElement.classList.contains('is-web')) return;"), 'a module\'s phone.css only in the phone layout, a browser\'s alone (DHUB-272)');
 assert(page.includes('<link rel="manifest" href="manifest.webmanifest">') && web.includes('{ ".webmanifest", "application/manifest+json" }'), 'the manifest is linked and served');
 
 assert(main.includes('NowImpl::Tick();') && /if \(DovahHub::Web::Clients\(\) == 0\) \{[\s\S]{0,80}return;/.test(now), 'built on the wardrobe poll, only while a browser is connected');
