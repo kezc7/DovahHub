@@ -68,7 +68,6 @@ using DovahHub::Ui;
 #include "PageFolders.h"
 #include "InventoryRules.h"
 #include "HubView.h"
-#include "PadChords.h"
 #include "JsonText.h"
 #include "TabSwitches.h"
 #include "FeatureHost.h"

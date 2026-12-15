@@ -3,6 +3,7 @@
 #include <atomic>
 
 #include "host/HostView.h"
+#include "PadChords.h"  // DHUB-253: the two pad openers that could both be LB + X
 
 namespace DovahHub::HubView
 {
