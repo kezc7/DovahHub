@@ -378,6 +378,12 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw "DovahHub.pdb doesn't load beside DovahHub.dll as its debug file, or names no function or neutral source ($LASTEXITCODE)"
     }
+    # DHUB-283: the game versions SKSE is told, read out of the DLL itself (its SKSEPlugin_Version export): exactly
+    # 1.6.1170 and 1.7.104, in that order, with no version-independence bits and no "uses no structs" claim.
+    python -I tools/skse-versions.py (Join-Path $stage 'SKSE\Plugins\DovahHub.dll') --expect 1.6.1170 1.7.104
+    if ($LASTEXITCODE -ne 0) {
+        throw "DovahHub.dll doesn't tell SKSE exactly 1.6.1170 and 1.7.104 with no version-independence bits, or its SKSEPlugin_Version couldn't be read ($LASTEXITCODE)"
+    }
 
     $zip = "$stage.zip"
     Write-ReleaseZip $stage $zip
