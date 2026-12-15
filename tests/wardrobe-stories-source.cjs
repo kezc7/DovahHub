@@ -55,6 +55,15 @@ assert(page.includes("{ key: 'castle', label: P('Castle'), index: 4, name: 'cast
 // The self-test: after the 0.99.0 turn, the Wardrobe's stages, then done.
 assert(checks.includes('Wardrobe(a_turn, 0);') && checks.includes('WaitFor(a_turn, 1500, []() { return false; }, [a_turn, a_stage](bool) { Wardrobe(a_turn, a_stage + 1); });'));
 for (const step of ['"wardrobe.situations"', '"wardrobe.emptyslots"', '"wardrobe.move"']) assert(main.includes(step), step);
-assert(main.includes('logger::info("DovahHub: self-test: {} put back as they were", t.person);'));
+assert(main.includes('logger::info("DovahHub: self-test: {} put back as they were{}", t.person,'));
+// DHUB-263: a stage that stops early (the follower or the armour gone) puts everything back too, and stage 2 reads the
+// follower's book from a copy taken before the re-dress, which can erase their books.
+{
+  const st = main.slice(main.indexOf('std::string WardrobeSelfTestJson(int a_stage)'));
+  assert(/if \(!actor \|\| !player \|\| !armor \|\| !gauntlets \|\| !helmet\) \{[\s\S]{0,250}if \(t\.outfit\) rollback\(\);\s*return reply\(false\);/.test(st), 'an early stop rolls back');
+  assert(/\/\/ Stage 3: put everything back\.\s*rollback\(\);\s*return reply\(false\);/.test(st), 'stage 3 rolls back');
+  const two = st.slice(st.indexOf('if (a_stage == 2) {'), st.indexOf('// Stage 3'));
+  assert(two.includes('std::optional<Moved> book;') && !two.includes('books->second.front())') && two.indexOf('= books->second.front();') < two.indexOf('WardrobeApplyAssigned('), 'the book is copied before the re-dress');
+}
 assert(!/AddTask|AddUITask/.test(read('src/hub/WardrobeCalls.inc')), 'game work through the pump only');
 console.log('PASS wardrobe stories wired: situations and Cold, the usual in a fight, Random, empty slots and better copies after each dressing, who may be dressed, moved pieces, the trade sink, and the self-test');

@@ -528,6 +528,21 @@
         auto* helmet = WardrobeTestArmor(0x12E4D);
         auto* actor = t.actor ? RE::TESForm::LookupByID<RE::Actor>(t.actor) : nullptr;
         if (!g_wardrobeLoaded) LoadWardrobe();
+        // DHUB-263: put everything back: the test outfit and the follower's books whatever is left, and the items and
+        // the re-dress where the player and the follower still are. Stage 3, and any stage that stops early.
+        const auto rollback = [&]() {
+            if (player && gauntlets && t.gauntletsAdded) player->RemoveItem(gauntlets, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            if (actor && helmet && t.helmetAdded) actor->RemoveItem(helmet, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
+            std::erase_if(g_wardrobe.outfits, [&](const WardrobeOutfit& a_outfit) { return a_outfit.id == t.outfit; });
+            if (t.usual) g_wardrobe.assignments[t.person] = *t.usual; else g_wardrobe.assignments.erase(t.person);
+            if (t.slots) g_wardrobe.situations[t.person] = *t.slots;
+            if (t.random) g_wardrobe.random[t.person] = *t.random;
+            if (t.moved) g_wardrobe.moved[t.person] = *t.moved; else g_wardrobe.moved.erase(t.person);
+            SaveWardrobe();
+            if (actor) WardrobeApplyAssigned(actor, true, "selftest");
+            logger::info("DovahHub: self-test: {} put back as they were{}", t.person, actor ? "" : " (in the books; they weren't there)");
+            t = {};
+        };
 
         if (a_stage == 0) {
             t = {};
@@ -579,7 +594,8 @@
             return reply(true);
         }
         if (!actor || !player || !armor || !gauntlets || !helmet) {
-            add(a_stage == 1 ? "wardrobe.emptyslots" : "wardrobe.move", "fail", "the test follower or the iron armour went away");
+            if (a_stage < 3) add(a_stage == 1 ? "wardrobe.emptyslots" : "wardrobe.move", "fail", "the test follower or the iron armour went away");
+            if (t.outfit) rollback();
             return reply(false);
         }
         if (a_stage == 1) {
@@ -603,12 +619,14 @@
             return reply(true);
         }
         if (a_stage == 2) {
-            const auto books = g_wardrobe.moved.find(t.person);
-            const bool booked = books != g_wardrobe.moved.end() && books->second.size() == 1;
-            const auto mine = booked ? WardrobeFindMoved(actor, books->second.front()) : std::nullopt;
+            // DHUB-263: the book is copied first: the re-dress below can erase the follower's books.
+            std::optional<Moved> book;
+            if (const auto books = g_wardrobe.moved.find(t.person); books != g_wardrobe.moved.end() && books->second.size() == 1) book = books->second.front();
+            const bool booked = book.has_value();
+            const auto mine = booked ? WardrobeFindMoved(actor, *book) : std::nullopt;
             // As after a load: dressed again from the books.
             WardrobeApplyAssigned(actor, true, "selftest");
-            const auto still = booked ? WardrobeFindMoved(actor, books->second.front()) : std::nullopt;
+            const auto still = booked ? WardrobeFindMoved(actor, *book) : std::nullopt;
             int made = 0;
             for (const auto& copy : WardrobeCopiesOf(actor, gauntlets)) made += copy.outfitItem ? 1 : 0;
             const bool ok = booked && mine && still && made == 0;
@@ -624,16 +642,6 @@
             return reply(true);
         }
         // Stage 3: put everything back.
-        if (t.gauntletsAdded) player->RemoveItem(gauntlets, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-        if (t.helmetAdded) actor->RemoveItem(helmet, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
-        std::erase_if(g_wardrobe.outfits, [&](const WardrobeOutfit& a_outfit) { return a_outfit.id == t.outfit; });
-        if (t.usual) g_wardrobe.assignments[t.person] = *t.usual; else g_wardrobe.assignments.erase(t.person);
-        if (t.slots) g_wardrobe.situations[t.person] = *t.slots;
-        if (t.random) g_wardrobe.random[t.person] = *t.random;
-        if (t.moved) g_wardrobe.moved[t.person] = *t.moved; else g_wardrobe.moved.erase(t.person);
-        SaveWardrobe();
-        WardrobeApplyAssigned(actor, true, "selftest");
-        logger::info("DovahHub: self-test: {} put back as they were", t.person);
-        t = {};
+        rollback();
         return reply(false);
     }
