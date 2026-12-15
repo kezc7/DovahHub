@@ -455,8 +455,36 @@
         }
     }
 
+    // DHUB-254: one press of the open chord, whether the game's events or XInput saw it first (PadPress.h). Game thread.
+    DovahHub::PadPress::Once g_openChordOnce;
+
+    // DHUB-254: XInput saw the open chord pressed. The game's events may not have carried it (a DovahPad profile that
+    // keeps LB keeps it from the game); when they did, g_openChordOnce makes the two one press. On the game thread,
+    // through the pump, with the open key's rules.
+    void OpenChordReadFromPad(std::uint64_t a_seenMs)
+    {
+        const auto now = DovahHub::PadChords::XInput::NowMs();
+        if (now - a_seenMs > DovahHub::PadPress::kStaleMs) {
+            logger::info("DovahHub: controller open combo read from the pad {} ms ago, after a stall; not opened", now - a_seenMs);
+            return;
+        }
+        if (!g_openComboArmed || g_isOpen) {
+            return;
+        }
+        if (auto* ui = RE::UI::GetSingleton(); ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME))) {
+            return;
+        }
+        if (!g_openChordOnce.Fire(DovahHub::PadPress::Reader::XInput, now)) {
+            return;  // the game's events had this press and it already opened
+        }
+        logger::info("DovahHub: controller open combo pressed (read from the pad; the game's events didn't carry it first)");
+        OpenView();
+    }
+
     void StartGamepadFeed()
     {
+        DovahHub::PadChords::XInput::Watch(DovahHub::PadChords::XInput::Chord::Hub, &OpenChordReadFromPad);
+        DovahHub::PadChords::XInput::Start();
         std::thread([]() {
             const auto getState = XInputFeed::Load();
             if (!getState) {
@@ -538,12 +566,18 @@
                 _modifierHeld = a_button.IsPressed();
                 return;
             }
-            if (code != GamepadCodeFor(g_settings.openButton) || !a_button.IsDown() || !_modifierHeld || g_isOpen) {
+            // DHUB-254: XInput holding the first control counts too, for when another mod kept it from the game.
+            const bool modifierHeld = _modifierHeld ||
+                (DovahHub::PadChords::XInput::Held() & GamepadCodeFor(g_settings.openModifier)) != 0;
+            if (code != GamepadCodeFor(g_settings.openButton) || !a_button.IsDown() || !modifierHeld || g_isOpen) {
                 return;
             }
             if (auto* ui = RE::UI::GetSingleton();
                 ui && (ui->GameIsPaused() || ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME))) {
                 return;
+            }
+            if (!g_openChordOnce.Fire(DovahHub::PadPress::Reader::Game, DovahHub::PadChords::XInput::NowMs())) {
+                return;  // XInput had this press and it already opened
             }
             logger::info("DovahHub: controller open combo pressed");
             OpenView();

@@ -64,9 +64,13 @@ stays.
 - DovahHub and the list can't both open on LB and X: whichever you set second refuses it and says why.
 - Chronicle can open on LB and X too (its default is LB and Y). When it does, DovahMenu's settings and
   DovahHub.log say so; change one of them.
-- DovahPad sits in front of DovahHub on the controller. If a DovahPad profile uses LB or X for
-  something of its own, that button may never reach DovahHub, and the list won't open from the pad:
-  give the profile another button, or the list another combo.
+- DovahPad sits in front of DovahHub on the controller, and a DovahPad profile can keep LB or X
+  from the game. So DovahHub also reads its own combo and the list's LB and X straight from the pad
+  (XInput), as DovahPad's safety switch reads Start and Back, and a profile that keeps those buttons
+  doesn't stop them. A press seen both ways counts once, and only while the game is the window in
+  front. A pad that isn't an XInput pad has only the game's buttons, as before, and Back and Start,
+  and Back and Y, are always read from the game's buttons: if a DovahPad profile keeps one of those,
+  give the profile another button or the list another combo.
 
 Damage, Mod menus, Heraldry and Keepsakes used to be mods of their own. Their code is in DovahHub.dll now,
 so there's nothing else to install for them. Settings > Diagnostics lists each one as built in, and says

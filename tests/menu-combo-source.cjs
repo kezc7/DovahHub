@@ -32,7 +32,7 @@ assert(/values\.chronicleLbX && values\.controllerCombo == "LB\+X"[\s\S]{0,120}s
 const input = read('src/features/menu/Input.cpp');
 assert(input.includes('const auto first = combo == "LB+X" ? Core::Pad::kLB : Core::Pad::kBack;'), 'LB+X holds LB');
 assert(input.includes('combo == "LB+X" ? Core::Pad::kX :'), 'and presses X');
-assert(input.includes('g_pad.Begin(eligible, first, second, firstDown);'), 'the gate is told both buttons');
+assert(input.includes('g_pad.Begin(eligible, first, second, firstDown, firstOnPad);'), 'the gate is told both buttons (and, DHUB-254, XInput\'s LB)');
 
 // DovahHub's own side: it says when its chord is LB + X, and refuses LB + X while the list has it.
 const hub = readSource('src/main.cpp');

@@ -690,15 +690,20 @@
         return true;
     }
 
-    // Controller open combo, checked from the game's own gamepad events: the first control held,
-    // the second pressed. The game still sees both presses.
+    // Controller open combo, checked from the game's own gamepad events and, DHUB-254, from XInput read straight from
+    // the pad (PadChords.h): the first control held, the second pressed. The game still sees both presses.
     void ConfigureControllerInput() {}
+
+    std::uint32_t GamepadCodeFor(InputControl a_control);
 
     void ApplyControllerSettings()
     {
         g_openComboArmed = g_settings.controllerEnabled && IsValidOpenChord(g_settings.openModifier, g_settings.openButton);
         // DHUB-253: the list of mod menus refuses LB+X while this chord is LB + X (PadChords.h)
         DovahHub::PadChords::g_hubLbX = g_openComboArmed && IsLbX(g_settings.openModifier, g_settings.openButton);
+        // DHUB-254: the same chord for the XInput reader (the game's gamepad codes are XInput's button bits)
+        DovahHub::PadChords::g_hubChord = g_openComboArmed ?
+            (GamepadCodeFor(g_settings.openModifier) << 16 | GamepadCodeFor(g_settings.openButton)) : 0u;
         g_shortcutStatus = !g_settings.controllerEnabled ? "disabled" : (g_openComboArmed ? "ok" : "invalid");
         logger::info("DovahHub: controller open combo {} + {} ({})",
                      ControlToName(g_settings.openModifier), ControlToName(g_settings.openButton), g_shortcutStatus);

@@ -64,9 +64,12 @@ namespace DovahMenu::Core::Pad
         // Before a frame's events. a_eligible: the combo is on and the hub could open now. a_first: the button
         // held (kBack or kLB). a_second: the button pressed (kStart, kY or kX). a_firstDownThisFrame: the frame
         // carries a press edge of the first button, so a second button earlier in the same list still completes
-        // the combo.
-        void Begin(bool a_eligible, std::uint32_t a_first, std::uint32_t a_second, bool a_firstDownThisFrame)
+        // the combo. a_firstHeldOnPad (DHUB-254): XInput, read straight from the pad, has the first button held, so
+        // the second still makes the combo when another mod kept the first from the game (a DovahPad profile that
+        // keeps LB). It is this frame's reading only, never remembered.
+        void Begin(bool a_eligible, std::uint32_t a_first, std::uint32_t a_second, bool a_firstDownThisFrame, bool a_firstHeldOnPad = false)
         {
+            m_firstOnPad = a_first != kBack && a_firstHeldOnPad;
             if (a_first != m_first || a_second != m_second) {
                 Reset();  // the combo was changed: nothing held for the old one counts
             }
@@ -207,7 +210,7 @@ namespace DovahMenu::Core::Pad
                 if (a_press.down && m_secondForCombo) {
                     m_secondForCombo = false;  // its release was lost; this is a new press
                 }
-                if (a_press.down && m_eligible && m_firstHeld) {
+                if (a_press.down && m_eligible && (m_firstHeld || m_firstOnPad)) {
                     m_secondForCombo = true;
                     m_comboThisFrame = true;
                     out.toggleHub = true;
@@ -239,6 +242,7 @@ namespace DovahMenu::Core::Pad
         bool m_backForCombo = false;    // Back started a combo that fired: its events stay hidden
         bool m_secondForCombo = false;  // the second button fired the combo: its events stay hidden
         bool m_firstHeld = false;       // LB is down (noted only: the game has it)
+        bool m_firstOnPad = false;      // DHUB-254: XInput has LB down this frame, whatever the game's events say
         bool m_upNext = false;          // a replayed Back press still needs its release
         bool m_comboThisFrame = false;  // the combo fired during the current frame
         Replay m_replay = Replay::None;

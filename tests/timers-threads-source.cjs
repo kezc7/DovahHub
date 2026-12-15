@@ -14,6 +14,8 @@ const allowed = {
   'src/Timer.h': 1,                // the timer itself
   'src/WorkQueue.h': 1,            // the queue's workers
   'src/hub/Gifts.inc': 1,          // the gamepad feed: XInput read every 16 ms for the whole session
+  'src/PadChords.cpp': 1,          // DHUB-254: the pad combos read from XInput every 50 ms for the whole session (empty slots every
+                                   // 2 s), as DovahPad's safety switch reads Start + Back; it only reads and posts to the pump
   'src/FreezeProbes.cpp': 1,       // the lock watch: samples a game lock, so it must not wait behind other work
   'src/hub/Notes.inc': 1,          // the portrait file dialog: a modal COM dialog needs its own apartment thread
   'src/SelfTestChecks.cpp': 2,     // the self-test proves work from other threads reaches the game thread

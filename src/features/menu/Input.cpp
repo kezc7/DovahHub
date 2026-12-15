@@ -2,6 +2,7 @@
 #include "GameThread.h"
 #include "Hub.h"
 #include "Launcher.h"
+#include "PadChords.h"
 #include "SelfTest.h"
 #include "Settings.h"
 #include "features/menu/core/HookSite.h"
@@ -145,6 +146,8 @@ namespace DovahMenu::Input
         // does. A Back press that turned out not to start one is handed to the game on release, through this one
         // reused event.
         Core::Pad::Gate g_pad;
+        // DHUB-254: one press of the combo, whether the game's events or XInput saw it first (PadPress.h).
+        DovahHub::PadPress::Once g_once;
         RE::ButtonEvent* g_backReplay = nullptr;
         RE::BSFixedString g_backUserEvent;
         float g_backHeldSecs = 0.1f;
@@ -219,6 +222,37 @@ namespace DovahMenu::Input
             return g_backReplay;
         }
 
+        // The combo is on and the hub could open or close now. Game thread.
+        bool ComboEligible(const std::string& a_combo)
+        {
+            auto* ui = RE::UI::GetSingleton();
+            const auto* player = RE::PlayerCharacter::GetSingleton();
+            return Hub::Available() && a_combo != "Off" && GameIsForeground() && player && player->Is3DLoaded() && ui &&
+                !ui->IsMenuOpen(RE::MainMenu::MENU_NAME) && !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME);
+        }
+
+        void ToggleHub(const std::string& a_combo, const char* a_how)
+        {
+            logger::info("DovahMenu: controller combo {} {} the hub{}", a_combo, Hub::IsOpen() ? "closes" : "opens", a_how);
+            if (Hub::IsOpen()) { Hub::Close(); } else { Hub::Open(); }
+        }
+
+        // DHUB-254: XInput saw LB + X pressed. The game's events may not have carried it (a DovahPad profile that keeps
+        // LB keeps it from the game); when they did, g_once makes the two one press. On the game thread, through the pump.
+        void ComboReadFromPad(std::uint64_t a_seenMs)
+        {
+            const auto now = DovahHub::PadChords::XInput::NowMs();
+            const auto& combo = Settings::Get().controllerCombo;
+            if (now - a_seenMs > DovahHub::PadPress::kStaleMs) {
+                logger::info("DovahMenu: controller combo read from the pad {} ms ago, after a stall; nothing done", now - a_seenMs);
+                return;
+            }
+            if (combo != "LB+X" || !ComboEligible(combo) || !g_once.Fire(DovahHub::PadPress::Reader::XInput, now)) {
+                return;
+            }
+            ToggleHub(combo, " (read from the pad; the game's events didn't carry it first)");
+        }
+
         void DispatchInput(RE::BSTEventSource<RE::InputEvent*>* source, RE::InputEvent** events)
         {
             // Releases that happen while the game is not reading the pad never arrive. Without focus, or after
@@ -237,10 +271,7 @@ namespace DovahMenu::Input
             // DHUB-253: LB+X (the default), Back+Start or Back+Y; Off never gets this far as eligible.
             const auto first = combo == "LB+X" ? Core::Pad::kLB : Core::Pad::kBack;
             const auto second = combo == "LB+X" ? Core::Pad::kX : combo == "Back+Y" ? Core::Pad::kY : Core::Pad::kStart;
-            auto* ui = RE::UI::GetSingleton();
-            const auto* player = RE::PlayerCharacter::GetSingleton();
-            const bool eligible = Hub::Available() && combo != "Off" && GameIsForeground() && player && player->Is3DLoaded() && ui &&
-                !ui->IsMenuOpen(RE::MainMenu::MENU_NAME) && !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME);
+            const bool eligible = ComboEligible(combo);
             // A press of the first button anywhere in this frame counts, so a second button listed before it still
             // makes the combo.
             bool firstDown = false;
@@ -253,7 +284,9 @@ namespace DovahMenu::Input
                     g_backUserEvent = button->QUserEvent();  // what the game's control map calls Back
                 }
             }
-            g_pad.Begin(eligible, first, second, firstDown);
+            // DHUB-254: XInput holding LB counts too, so the X is still the combo's (and kept) when another mod kept LB.
+            const bool firstOnPad = first == Core::Pad::kLB && (DovahHub::PadChords::XInput::Held() & Core::Pad::kLB) != 0;
+            g_pad.Begin(eligible, first, second, firstDown, firstOnPad);
             struct Link { RE::InputEvent* event; RE::InputEvent* next; };
             std::vector<Link> links;
             RE::InputEvent* filtered = nullptr;
@@ -271,9 +304,14 @@ namespace DovahMenu::Input
                 if (const auto* button = event->AsButtonEvent(); button && button->GetDevice() == RE::INPUT_DEVICE::kGamepad) {
                     const auto key = button->GetIDCode();
                     const auto decision = g_pad.Feed({ key, button->IsPressed(), button->IsDown() });
+                    bool acted = false;
                     if (decision.toggleHub) {
-                        logger::info("DovahMenu: controller combo {} {} the hub", combo, Hub::IsOpen() ? "closes" : "opens");
-                        if (Hub::IsOpen()) { Hub::Close(); } else { Hub::Open(); }
+                        acted = g_once.Fire(DovahHub::PadPress::Reader::Game, DovahHub::PadChords::XInput::NowMs());
+                        if (acted) {
+                            ToggleHub(combo, "");
+                        } else {
+                            logger::info("DovahMenu: controller combo {}: XInput had this press already; its X is still kept", combo);
+                        }
                     }
                     if (key == Core::Pad::kBack && !button->IsPressed()) { g_backHeldSecs = button->HeldDuration(); }
                     swallow = decision.swallow;
@@ -282,7 +320,7 @@ namespace DovahMenu::Input
                     if (decision.kept == Core::Pad::Kept::Combo && !Hub::IsOpen() && (button->IsDown() || !button->IsPressed())) {
                         logger::info("DovahMenu: controller {} {} kept from the game: part of the {} combo ({}; no DovahMenu view open)",
                                      PadName(key), button->IsDown() ? "press" : "release", combo,
-                                     decision.toggleHub ? "it opens the hub now" : "the combo already fired");
+                                     acted ? "it opens the hub now" : "the combo already fired");
                     }
                     if (g_firstPressAfter && button->IsDown()) {
                         logger::info("DovahMenu: first controller press after {}: {} (user event \"{}\"), {} by DovahMenu",
@@ -365,6 +403,7 @@ namespace DovahMenu::Input
                          g_pad.Withholding() ? "it was holding a combo button" : "nothing was held");
         }
         g_pad.Reset();
+        g_once.Reset();
         if (a_loaded) {
             g_firstPressAfter = a_why;
             LogChain();
@@ -498,6 +537,9 @@ namespace DovahMenu::Input
             g_callSite = call;
             g_ourTarget = Core::Hook::CallTarget(call, bytes);  // the bytes now hold DovahMenu's own call
             g_controllerAvailable = true;
+            // DHUB-254: LB + X read straight from the pad as well (DovahHub's poll, PadChords.cpp).
+            DovahHub::PadChords::XInput::Watch(DovahHub::PadChords::XInput::Chord::Menu, &ComboReadFromPad);
+            DovahHub::PadChords::XInput::Start();
         } else {
             logger::warn("DovahMenu: the input dispatch call is not where this build expects it ({}); controller opening disabled", Core::Hook::Name(site));
         }

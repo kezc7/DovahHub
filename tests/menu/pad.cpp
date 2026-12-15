@@ -33,15 +33,16 @@ namespace
         return frame;
     }
 
-    // DHUB-253: one input frame of LB+X, whose first button is LB.
-    Frame RunLbX(Gate& a_gate, bool a_eligible, std::vector<Press> a_presses)
+    // DHUB-253: one input frame of LB+X, whose first button is LB. DHUB-254: a_lbOnPad is XInput's reading of LB for the
+    // frame, which another mod can't hide.
+    Frame RunLbXPad(Gate& a_gate, bool a_eligible, bool a_lbOnPad, std::vector<Press> a_presses)
     {
         Frame frame;
         bool lbDown = false;
         for (const auto& press : a_presses) {
             lbDown = lbDown || (press.button == kLB && press.down);
         }
-        a_gate.Begin(a_eligible, kLB, kX, lbDown);
+        a_gate.Begin(a_eligible, kLB, kX, lbDown, a_lbOnPad);
         for (const auto& press : a_presses) {
             frame.decisions.push_back(a_gate.Feed(press));
         }
@@ -49,6 +50,8 @@ namespace
         frame.replay = a_gate.TakeReplay();
         return frame;
     }
+
+    Frame RunLbX(Gate& a_gate, bool a_eligible, std::vector<Press> a_presses) { return RunLbXPad(a_gate, a_eligible, false, std::move(a_presses)); }
 
     bool Passed(const Decision& a_decision) { return !a_decision.swallow && !a_decision.toggleHub && a_decision.kept == Kept::None; }
 
@@ -353,6 +356,40 @@ int RunPadTests()
         check(!quiet.Withholding() && quiet.TakeWentQuiet(), "LB+X: a fired X that goes quiet is forgotten");
         f = RunLbX(quiet, true, { Held(kX) });
         check(Passed(f.decisions[0]), "LB+X: held X events after that reach the game");
+    }
+    {
+        // DHUB-254: the game never saw LB, because another mod kept it (a DovahPad profile that keeps LB); XInput has it.
+        Gate gate;
+        auto f = RunLbXPad(gate, true, true, {});
+        check(!gate.Tracking() && !gate.Withholding(), "LB+X: LB held on the pad alone leaves nothing to forget");
+        f = RunLbXPad(gate, true, true, { Down(kX) });
+        check(f.decisions[0].toggleHub && f.decisions[0].swallow && f.decisions[0].kept == Kept::Combo,
+              "LB+X: X pressed with LB held only on the pad completes the combo, and X is kept");
+        f = RunLbXPad(gate, true, true, { Held(kX) });
+        check(f.decisions[0].swallow && !f.decisions[0].toggleHub, "LB+X: that X stays hidden while held, without firing again");
+        f = RunLbXPad(gate, true, false, { Up(kX) });
+        check(f.decisions[0].swallow && !gate.Withholding(), "LB+X: its release is kept too, after LB was let go on the pad");
+        f = RunLbXPad(gate, true, false, { Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: X with LB held neither in the game nor on the pad reaches the game");
+        RunLbXPad(gate, true, false, { Up(kX) });
+        f = RunLbXPad(gate, false, true, { Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: not eligible, LB on the pad changes nothing");
+        RunLbXPad(gate, false, true, { Up(kX) });
+        RunLbXPad(gate, true, true, {});
+        f = RunLbXPad(gate, true, false, { Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: the pad's LB is that frame's reading, never remembered");
+        RunLbXPad(gate, true, false, { Up(kX) });
+        // Both readers have LB: one combo, as before.
+        RunLbXPad(gate, true, true, { Down(kLB) });
+        f = RunLbXPad(gate, true, true, { Held(kLB), Down(kX) });
+        check(Passed(f.decisions[0]) && f.decisions[1].toggleHub && f.decisions[1].swallow, "LB+X: LB in the game and on the pad fires once");
+        RunLbXPad(gate, true, true, { Held(kLB), Up(kX) });
+        RunLbXPad(gate, true, false, { Up(kLB) });
+        check(!gate.Withholding() && !gate.Tracking(), "LB+X: and leaves nothing behind");
+        // A Back combo reads Back from the game only: Back is held back from it, so the pad's reading can't stand in.
+        Gate back;
+        back.Begin(true, kBack, kStart, false, true);
+        check(Passed(back.Feed(Down(kStart))) && !back.Withholding(), "Back+Start: a pad reading of the first button is ignored");
     }
     {
         // The combo changed in the page while Back was held for Back+Start: nothing held for the old combo counts.
