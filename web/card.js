@@ -11,6 +11,7 @@
   let picture = null;
   let hideLevel = false;
   let saving = false;
+  let saveTimer = 0;     // DHUB-261: a save native never answers (the save changed under it) gives up
   let pictureTimer = 0;
   let withArms = true;   // DHR-16: off only for a save this engine couldn't make with them
   let armsDrawn = false;
@@ -226,6 +227,9 @@
   function close() {
     modal.hidden = true;
     clearTimeout(pictureTimer);
+    // DHUB-261: closed mid-save (or the save changed, which closes the card), Save works again when it opens.
+    saving = false;
+    clearTimeout(saveTimer);
     if (disposeScope) { const dispose = disposeScope; disposeScope = null; dispose(); }
   }
 
@@ -267,6 +271,8 @@
     const format = made.format, data = made.data;
     saving = true;
     say(DovahHubI18n.message("s_56a2285c5b11"));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { if (saving) { saving = false; say(DovahHubI18n.message("s_fd4371bdde3b")); } }, 30000);
     const id = String(Date.now());
     const size = 256 * 1024;
     const total = Math.ceil(data.length / size);
@@ -289,6 +295,8 @@
   };
   window.dovahhubCardSaved = function (reply) {
     saving = false;
+    clearTimeout(saveTimer);
+    if (modal.hidden) return;  // a reply for a card already closed
     say(reply && reply.ok ? DovahHubI18n.message("s_7810f2d3f6a2", [reply.text]) : (reply && reply.text || DovahHubI18n.message("s_fd4371bdde3b")));
   };
 
