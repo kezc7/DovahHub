@@ -1588,7 +1588,6 @@
         std::uint32_t formId = 0;
         std::string name;
         int frames = 0;
-        int readyFrames = 0;  // DHUB-274: frames ready in a row; the picture waits 4 of them, whatever came before
         bool card = false;  // the Character card's picture, not a portrait
         std::uint64_t generation = 0;
         // DHUB-51: a module's capture of its preview, cropped and scaled to outW x outH (0: as shown).
@@ -1598,6 +1597,9 @@
         std::uint32_t outH = 0;
         std::string module;
         std::string moduleToken;  // the page's capture call to answer, when it came from the page
+        // DHUB-274: frames ready in a row; the picture waits 4 of them, whatever came before. Last, so the requests
+        // made by position ({ true, formId, name, 0, card, generation }) still fill the fields they did.
+        int readyFrames = 0;
     };
     PortraitRequest g_portraitRequest;  // game thread
     // Any thread: GetCaptureStatus and GetCapturePath read it.

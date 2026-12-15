@@ -69,3 +69,10 @@ console.log('PASS module captures: DovahHub\'s own and API 1.1 modules\' in SKSE
     surface.includes('if (++g_portraitRequest.readyFrames < 4) {') && !surface.includes('++g_portraitRequest.frames < 4'), 'the settle frames are ready frames in a row');
   console.log('PASS captures: 4 frames ready in a row before the picture');
 }
+// DHUB-274: readyFrames is the last field, so the requests made by position still fill the fields they did.
+{
+  const surface = require('node:fs').readFileSync('src/hub/PersonSurface.inc', 'utf8').replace(/\r\n/g, '\n');
+  const body = surface.slice(surface.indexOf('struct PortraitRequest\n'), surface.indexOf('PortraitRequest g_portraitRequest;'));
+  assert(/int readyFrames = 0;\s*\};\s*$/.test(body), 'readyFrames is the last field');
+  console.log('PASS captures: readyFrames after every field a request fills by position');
+}
