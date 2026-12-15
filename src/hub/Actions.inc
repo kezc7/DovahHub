@@ -486,7 +486,10 @@
             return;
         }
         if (g_chargeBusy.exchange(true)) {
-            SendChargeResult({ { "formId", text }, { "ok", false }, { "message", "Still busy with the last one." } });
+            // DHUB-279: the reply goes to the view on the game thread, as every other charge reply does.
+            DovahHub::GameThread::Defer([text]() {
+                SendChargeResult({ { "formId", text }, { "ok", false }, { "message", "Still busy with the last one." } });
+            });
             return;
         }
         DovahHub::GameThread::Defer([charge]() {
