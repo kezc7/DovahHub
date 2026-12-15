@@ -1,3 +1,11 @@
+# 0.99.52-beta
+Everything in 0.99.51-beta, and the list of mod menus moves to LB and X on a controller:
+- The list of mod menus now opens with LB and X on a controller: hold LB and press X. It opened with Back and Start, which is also DovahPad's safety switch (Start and Back held for 3 seconds), so holding the pair did both. LB keeps doing what it does in the game, and so does X, apart from the press that opens or closes the list. Back and Start, and Back and Y, are still there to choose.
+- If your DovahHub-Menu.ini still says Back+Start, the first start of this version changes it to LB+X, once, and DovahHub.log says so. If you choose Back and Start again afterwards, it stays.
+- DovahHub and the list can't both open on LB and X. Choosing it for one while the other has it is refused with a note saying why, and nothing changes.
+- If Chronicle opens on LB and X too, the list's settings and DovahHub.log say so.
+- When a mod refuses one of its settings in DovahHub, the reason now shows under that setting and the setting goes back to what it was. Before, the page didn't say.
+
 # 0.99.51-beta
 Everything in 0.99.50-beta, and one change to the list of mod menus:
 - The headings in the list (Pinned, Mods, Hotkeys) are easier to tell apart from the mods. Each is now a dark band across the list with its name small and centred between two lines, and a mod's name over its hotkeys is a small caption. Only the mods and hotkeys can be selected, as before.
