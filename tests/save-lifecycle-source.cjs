@@ -76,3 +76,19 @@ assert(/forSave: function \(fn\) \{\s*const epoch = window\.dovahhubSaveEpoch;\s
 assert(/changing\.apply\(this, args\)/.test(read('web/heraldry.js')), 'heraldry passes the epoch on');
 
 console.log('PASS save lifecycle source: every phase from one table, every record and Revert() covered, one epoch in C++ and on the page');
+
+// DHUB-262: a self-test that is on ends at a load or a new game (not at Revert, which can run off the game thread), and
+// its ticker can't outlive its run: each timer cancels only its own id, a new run cancels the last one's, and a Tick
+// posted before the end does nothing.
+{
+  assert(life.includes('add("self-test", "a run that is on aborted", Phase::PreLoad, 25, []() { DovahHub::SelfTestHost::Abort("a save is loading"); });'), 'aborted before a load');
+  assert(life.includes('add("self-test", "a run that is on aborted", Phase::NewGame, 7, []() { DovahHub::SelfTestHost::Abort("a new game starts"); });'), 'aborted at a new game');
+  assert(!/Phase::Revert, \d+, \[\]\(\) \{ DovahHub::SelfTestHost::Abort/.test(life), 'not at Revert');
+  const host = read('src/SelfTestHost.cpp');
+  assert(/void Abort\(std::string_view a_why\)\s*\{\s*if \(!g_ticking\.exchange\(false\)\) return;[\s\S]{0,200}Emit\(g_runner\.Abort\(a_why, Now\(\)\)\);\s*EndRun\(\);/.test(host), 'Abort ends the run once');
+  assert(/void Tick\(\)\s*\{\s*if \(!g_ticking\.load\(\)\) return;/.test(host), 'a late Tick does nothing');
+  const ticker = host.slice(host.indexOf('void StartTicker()'), host.indexOf('DovahHub::Timer::LogName("the self-test ticker")'));
+  assert(ticker.includes('if (const auto last = ticker.exchange(0)) DovahHub::Timer::Shared().Cancel(last);') && ticker.includes('DovahHub::Timer::Shared().Cancel(own->load());') &&
+    !ticker.includes('Cancel(ticker.load())'), 'each ticker cancels its own id');
+  console.log('PASS save lifecycle: a self-test ends at a load or new game, and its ticker with it');
+}

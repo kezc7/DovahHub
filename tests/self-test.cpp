@@ -165,6 +165,7 @@ int main()
     auto aborted = second.Abort("DovahHub is unloading", 150);
     CHECK(Lines(aborted) == "SELFTEST alpha aborted FAIL DovahHub is unloading\nSELFTEST alpha DONE pass=0 fail=1 skip=0 ms=50\n");
     CHECK(!second.Running() && !second.Next(160));
+    CHECK(second.Tick(170).empty() && !second.Next(170));  // DHUB-262: a Tick after the abort does nothing
     CHECK(second.Summarise(200).modules == 1);  // beta never started
 
     // A shorter time-out (as the host's own tests use).

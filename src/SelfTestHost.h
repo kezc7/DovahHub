@@ -16,6 +16,7 @@ namespace DovahHub::SelfTestHost
     DOVAHHUB_API::Result Finish(DOVAHHUB_API::ModuleId a_module);
     // UnregisterModule: the module's test goes too.
     void Forget(DOVAHHUB_API::ModuleId a_module);
+    void Abort(std::string_view a_why);  // DHUB-262: game thread; a load or new game ends a run that is on
 
     // DovahHub.ini [Debug] bSelfTest, read at startup.
     void SetEnabled(bool a_enabled);

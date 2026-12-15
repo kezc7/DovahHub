@@ -21,6 +21,7 @@
             DovahHub::GameThread::Defer(CompanionHud::Hide);
             CompanionHud::OnLoad();  // DHUB-221: no join order, fight or fall carries over to the next save
         });
+        add("self-test", "a run that is on aborted", Phase::PreLoad, 25, []() { DovahHub::SelfTestHost::Abort("a save is loading"); });  // DHUB-262
         add("Now", "snapshot cleared", Phase::PreLoad, 35, []() { NowImpl::Reset(); });
         add("wardrobe", "game outfits back on NPC records", Phase::PreLoad, 40, []() { WardrobeRestoreBaseOutfits(); });  // DHUB-145
         add("item preview", "item 3D let go to the load screen", Phase::PreLoad, 50, []() {  // DHUB-165
@@ -122,6 +123,7 @@
 
         // A new game (kNewGame). No kPreLoadGame comes before it, so it does that phase's work too.
         add("save", "save epoch moved on", Phase::NewGame, 5, []() { ++g_characterGeneration; });
+        add("self-test", "a run that is on aborted", Phase::NewGame, 7, []() { DovahHub::SelfTestHost::Abort("a new game starts"); });  // DHUB-262
         add("save", "save ready", Phase::NewGame, 10, []() { g_saveReady = true; });
         add("wardrobe", "game outfits back on NPC records", Phase::NewGame, 30, []() { WardrobeRestoreBaseOutfits(); });  // DHUB-145
         add("people", "own person views closed", Phase::NewGame, 35, []() { CloseOwnViews("a new game starts"); });  // DHUB-228

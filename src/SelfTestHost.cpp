@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <ctime>
+#include <memory>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -211,6 +212,7 @@ namespace DovahHub::SelfTestHost
         // Every 100 ms while a run is on (the ticker below posts it): the time-out, then the next module's turn.
         void Tick()
         {
+            if (!g_ticking.load()) return;  // DHUB-262: a Tick posted before the run ended (or was aborted) does nothing
             const auto now = Now();
             const auto timedOut = g_runner.Tick(now);
             if (!timedOut.empty()) {
@@ -259,14 +261,20 @@ namespace DovahHub::SelfTestHost
         // timer thread, not a sleeping thread of its own; it stops itself when the run ends.
         void StartTicker()
         {
+            // DHUB-262: one ticker at a time: a new run's cancels the last run's, and each one cancels only its own id, so
+            // a run started just after one ended can't leave the old one repeating.
             static std::atomic<DovahHub::Timer::Id> ticker{ 0 };
-            ticker = DovahHub::Timer::Shared().Every(std::chrono::milliseconds(100), []() {
+            if (const auto last = ticker.exchange(0)) DovahHub::Timer::Shared().Cancel(last);
+            auto own = std::make_shared<std::atomic<DovahHub::Timer::Id>>(0);
+            const auto id = DovahHub::Timer::Shared().Every(std::chrono::milliseconds(100), [own]() {
                 if (!g_ticking.load()) {
-                    DovahHub::Timer::Shared().Cancel(ticker.load());
+                    DovahHub::Timer::Shared().Cancel(own->load());
                     return;
                 }
                 GameThread::Defer([]() { Tick(); });
             }, DovahHub::Timer::LogName("the self-test ticker"));
+            own->store(id);
+            ticker = id;
         }
     }
 
@@ -303,6 +311,17 @@ namespace DovahHub::SelfTestHost
     void Forget(DOVAHHUB_API::ModuleId a_module)
     {
         Emit(g_runner.Forget(a_module, Now()));
+    }
+
+    // DHUB-262: a load or a new game ends a run that is on: the turn running is written as a FAIL and the run's summary
+    // as it stands. Game thread (the lifecycle's PreLoad and NewGame steps).
+    void Abort(std::string_view a_why)
+    {
+        if (!g_ticking.exchange(false)) return;
+        g_hostTurn.store(0);
+        logger::info("DovahHub: self-test aborted: {}", a_why);
+        Emit(g_runner.Abort(a_why, Now()));
+        EndRun();
     }
 
     void SetEnabled(bool a_enabled) { g_enabled.store(a_enabled); }
