@@ -148,6 +148,21 @@ namespace DovahHub::Dismiss
                 }
                 logger::info("DovahHub: dismiss {:08X}: DFC called them a member but its Dismiss says not in the party; trying the other routes", a_actor->GetFormID());
             }
+        } else if (const auto* dfc1 = DFC_API::RequestApi(); dfc1 && dfc1->IsInParty && dfc1->Command && dfc1->IsInParty(a_actor->GetFormID())) {
+            // DHUB-282: Follower Control before 0.9.2 (API version 1) has no Dismiss or follower kinds, only its dismiss
+            // command for a member, which it runs at the next frame (Ok means it took it). Its members are still
+            // dismissed through it, never force kicked, so DFC and the game stay in step.
+            const auto done = dfc1->Command(a_actor->GetFormID(), DFC_API::kCommandDismiss);
+            if (done != DFC_API::Result::NotInParty) {
+                result["route"] = "dfc";
+                result["ok"] = done == DFC_API::Result::Ok;
+                result["message"] = done == DFC_API::Result::Ok ? Ui("{0} is dismissed.", name) :
+                                    done == DFC_API::Result::NotReady ? Ui("Dovah Follower Control is switched off, so {0} can't be dismissed here.", name) :
+                                                                        Ui("Dovah Follower Control didn't dismiss {0}.", name);
+                logger::info("DovahHub: dismiss {:08X} {}: dfc (API 1) -> {}{}", a_actor->GetFormID(), name, static_cast<int>(done), a_force ? ", force kick refused" : "");
+                return result;
+            }
+            logger::info("DovahHub: dismiss {:08X}: DFC (API 1) called them a member but its dismiss says not in the party; trying the other routes", a_actor->GetFormID());
         }
         const auto route = Normal(a_actor);
         if (!a_force) {
