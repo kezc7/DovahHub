@@ -7,6 +7,8 @@ Everything in 0.99.51-beta, the list of mod menus moves to LB and X on a control
 - A DovahPad profile that keeps LB from the game (since DovahPad 0.2.4, most of its bundled profiles do) stopped LB and A, and the list's LB and X, from opening anything. DovahHub now also reads both combos straight from the controller through XInput, the way DovahPad's safety switch reads Start and Back, so it still sees them. A press it sees both ways opens or closes once, and only while the game is the window in front. The X of the list's combo is still kept from the game. A pad that isn't an XInput pad works as before, through the game's buttons, and so do Back and Start, and Back and Y.
 - When a mod refuses one of its settings in DovahHub, the reason now shows under that setting and the setting goes back to what it was. Before, the page didn't say.
 - A Magelight page with no key of its own, which only Magelight's own list (PageUp) opens, is now in the list of mod menus too, with a line under its name saying to open it from there. Magelight gives other mods no way to open it, so picking it says where it opens and opens nothing. You can pin or hide it like any other row, and a [RelayKeys] line in DovahHub-Menu.ini still gives it a key for the list to press.
+- In Turkish, the Herald tab is now Arma.
+- In Polish, Chinese and Korean, the Damage tab now has the word for damage in a fight, not the one for something broken.
 
 # 0.99.51-beta
 Everything in 0.99.50-beta, and one change to the list of mod menus:
