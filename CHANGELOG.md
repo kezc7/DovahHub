@@ -17,7 +17,6 @@ Everything in 0.99.48-beta, a fix for a crash when starting a new game, and the 
 - The Heraldry tab works again on Magelight and PrismaUI: since 0.99.38 it stopped as it opened.
 - Loadouts: a name in a language whose letters take more than one byte (Chinese, Japanese and Korean among them) could be cut in the middle of a letter at its 80-byte limit, and the next load then dropped every loadout and its key. Long names are now cut on a whole letter, and a save with one of those names loads with all its loadouts. If the loadouts had already gone and the game was saved after that, that save has none to bring back. Very long armour names in Your outfits are cut the same way.
 - Loadouts: with 32 loadouts, saving one more with a key another loadout used was refused, but the other loadout still lost its key. It keeps it now.
-- Keepsakes: gold sent with a letter that couldn't be delivered could be lost, with Letters off, or when the courier's letter bringing it back waited more than sixty days for a free letter book. With Letters off the gold now comes straight back, and the courier's letter with gold in it waits as long as it needs to.
 - Your Story: two pictures taken after loading the same older save could share a file, so one save could show the other's picture or lose its own. Each picture now has a name of its own, and the pictures you already have still show.
 - A portrait or map asked for just as a save loaded could stay blank until the game was restarted, and a portrait taken again while the old one was still being read could show the old one. Both are fixed.
 - For mod authors: a capture started from another capture's onEnd, while a third capture replaced it, kept taking key presses. Starting a capture now ends every capture still on.
@@ -49,9 +48,9 @@ Everything in 0.99.45-beta, and the new people previews I built:
 
 # 0.99.45-beta
 Everything in 0.99.44-beta, and what I changed so DovahHub stops filling a PrismaUI folder in Mod Organizer's overwrite:
-- The pictures DovahHub makes while you play now go to SKSE\Plugins\DovahHub\pictures, beside DovahHub.ini. That covers portraits and saved heads with their notes, ranks and the wardrobe, the map's terrain, Your Story's photos and kept posters. They used to go into the page's own folder, so under Mod Organizer they filled overwrite\PrismaUI, even if you play on Magelight.
-- The first start after updating moves the pictures that are already there, and the map still counts as drawn, so it isn't drawn again. Nothing is lost. A file that can't be moved stays where it was and is tried again at the next start, and DovahHub.log says so. If both places have a file, the newer one is kept and the other goes to pictures\older-copies. Files that belong to a mod (DovahHub's own included) are only copied, never removed. Kept posters stay where they are while the old DovahHubKeepsakes.dll is installed, because it reads them from there.
-- The family tree, Homes, Your Story's photos and cover, the character card, the party card's preview in Set up and Keepsakes' tab now ask DovahHub for each picture. So a picture made in this session shows straight away instead of after a restart.
+- The pictures DovahHub makes while you play now go to SKSE\Plugins\DovahHub\pictures, beside DovahHub.ini. That covers portraits and saved heads with their notes, ranks and the wardrobe, the map's terrain, Your Story's photos. They used to go into the page's own folder, so under Mod Organizer they filled overwrite\PrismaUI, even if you play on Magelight.
+- The first start after updating moves the pictures that are already there, and the map still counts as drawn, so it isn't drawn again. Nothing is lost. A file that can't be moved stays where it was and is tried again at the next start, and DovahHub.log says so. If both places have a file, the newer one is kept and the other goes to pictures\older-copies. Files that belong to a mod (DovahHub's own included) are only copied, never removed.
+- The family tree, Homes, Your Story's photos and cover, the character card and the party card's preview in Set up now ask DovahHub for each picture. So a picture made in this session shows straight away instead of after a restart.
 
 # 0.99.44-beta
 Everything in 0.99.43-beta, and what I added so DovahPad's settings page can live in DovahHub:
@@ -64,7 +63,6 @@ Everything in 0.99.43-beta, and what I added so DovahPad's settings page can liv
 Everything in 0.99.42-beta, and the fixes from a second review I had done before the public beta:
 - Wardrobe: saving a loadout, or changing your automatic outfits, while one of them had just been deleted could freeze the game. It now says the loadout or outfit no longer exists. Automatic outfits that point at a deleted outfit are cleared when the save loads.
 - A change you made on a page just before loading another save (a wardrobe or loadout change, a mod's tab, Track on map, a phone's action) no longer runs in the save that loaded. It's dropped, and a mod's tab is told why.
-- Keepsakes: if you went back to the old DovahHub Keepsakes mod for a while, a save can hold two histories, mine and the old mod's. DovahHub now picks one whole history, the old mod's if it's complete and has something in it, and never mixes the two. A save record that claims to be bigger than 256 MB is skipped before anything is read.
 - After a load that fails, DovahHub no longer brings in old records or runs its after-the-load work; it waits for the next load.
 - A phone's quick action that has waited 5 seconds is dropped, even if the game becomes ready at that moment, and it's checked again just before it runs.
 - The party card:
@@ -75,16 +73,15 @@ Everything in 0.99.42-beta, and the fixes from a second review I had done before
   - Leaving Set up no longer leaves a listener behind each time.
 - Settings > Diagnostics shows a built-in feature as running only once it has really started, and a feature whose settings file can't be prepared still loads and saves its records.
 - Settings no longer says the list of mod menus opens with Home, or checks keys against it, when the list isn't running.
-- Keepsakes: ordering a portrait checks again that you have the gold and the painter has room just before paying, and the page says the order is waiting until the game confirms it.
 
 # 0.99.42-beta
-The first public beta of DovahHub with Damage, Mod menus, Heraldry and Keepsakes built in. Everything in 0.99.41-beta, and what I fixed while getting it ready:
+The first public beta of DovahHub with Damage, Mod menus and Heraldry built in. Everything in 0.99.41-beta, and what I fixed while getting it ready:
 - A save made while the old DovahDamage.dll or DovahHeraldry.dll is still installed no longer gets a copy of Damage's or Heraldry's records from DovahHub. That copy hid what the old DLL recorded, so once you removed it, as DovahHub asks, the fights and arms recorded under it were lost.
 - If one of the built-in features can't start (a mod folder whose name your system's code page can't spell, say), DovahHub.log says so and the others still start.
-- Heraldry: a shield, cape or banner texture that can't be drawn is marked as failed instead of closing the game. Keepsakes: a portrait ordered from a picture that can't be read is refused, at no cost, instead of closing the game.
+- Heraldry: a shield, cape or banner texture that can't be drawn is marked as failed instead of closing the game.
 - The party card's key and DovahHub's open key can't be the same key any more. Settings doesn't offer the party card's key as the open key, and if DovahHub.ini has the two the same, the party card's key is cleared at the start. Before, the party card took that key's presses, so DovahHub didn't open from the keyboard and the party card's settings refused every change.
 - The party card's preview in Set up picks its size for Auto from the rows it draws, as the game does, without counting members folded into "+N more".
-- DovahHub.log names each switch on Settings > Features by its own name (it called the Mod menus and Heraldry switches "Damage numbers"). A value under [Features] that isn't true or false is logged as falling back to that feature's default. Damage logs the first 50 weapon hits of a session once, not again after every loading screen. Keepsakes and Heraldry name DovahHub.log and DovahHub-Heraldry.ini instead of their old files.
+- DovahHub.log names each switch on Settings > Features by its own name (it called the Mod menus and Heraldry switches "Damage numbers"). A value under [Features] that isn't true or false is logged as falling back to that feature's default. Damage logs the first 50 weapon hits of a session once, not again after every loading screen. Heraldry names DovahHub-Heraldry.ini instead of its old file.
 - DovahHub.ini no longer gets the old GameRenderer key: the game draws every preview.
 - The readme says Skyrim SE 1.5.97 and Skyrim VR aren't supported, lists the install steps, and ships in the zip with this changelog, as SKSE\Plugins\DovahHub-README.md and DovahHub-CHANGELOG.md.
 
@@ -100,16 +97,14 @@ Everything in 0.99.40-beta, and the party card, the Companion HUD grown to hold 
 
 # 0.99.40-beta
 Everything in 0.99.39-beta, and the tidy-up after bringing the Dovah suite's features into DovahHub (the fifth step):
-- Settings > Diagnostics no longer looks for DovahDamage.dll or DovahMenu.dll. It lists Damage, the list of mod menus and Heraldry as built in, each saying whether it's running or turned off, and Keepsakes too while it's on. An old DLL that's still installed and connects to DovahHub shows on a row of its own.
+- Settings > Diagnostics no longer looks for DovahDamage.dll or DovahMenu.dll. It lists Damage, the list of mod menus and Heraldry as built in, each saying whether it's running or turned off. An old DLL that's still installed and connects to DovahHub shows on a row of its own.
 - Mods that use DovahDamage's API (such as Minipets) find it as soon as DovahHub has read its features at the game's start, not only once the game's data has loaded. It still answers nothing while Damage is off, and its counters answer "not ready" until Damage starts.
-- The readme says the four features are part of DovahHub.dll, and where the font licences and font tools are.
+- The readme says the built-in features are part of DovahHub.dll, and where the font licences and font tools are.
 
 # 0.99.39-beta
-Everything in 0.99.38-beta, and DovahHub Keepsakes built in (the fourth step of bringing the Dovah suite's features into DovahHub):
-- Keepsakes (wanted posters, trophies and letters) is now part of DovahHub. It is off, and has no switch on Settings > Features yet: nothing of it runs, and DovahHub works as in 0.99.38-beta. `Keepsakes=true` under `[Features]` in DovahHub.ini turns it on the next time you start the game.
-- DovahHubKeepsakes.esp ships with DovahHub under the same name and form IDs, with its script, so the keepsakes and guests in your saves stay: keep it ticked.
-- If you use DovahHub Keepsakes, it keeps working as before while Keepsakes is off here. Once you turn Keepsakes on: untick the old DovahHub Keepsakes mod in your mod manager (keep DovahHubKeepsakes.esp ticked). While its DLL is still installed, DovahHub leaves Keepsakes off and says so once in game. DovahHub copies DovahHubKeepsakes.ini once, to DovahHub-Keepsakes.ini, and reads your saves' keepsakes on their first load.
-- ESLifier: DovahHub.dll now looks for SkaldsMail.esp, as DovahHubKeepsakes.dll did. If ESLifier's ignored files name DovahHubKeepsakes.dll, name DovahHub.dll there instead.
+Everything in 0.99.38-beta, and the fourth step of bringing the Dovah suite's features into DovahHub, which stays switched off for now:
+- DovahHubKeepsakes.esp ships with DovahHub, a light plugin for that step: keep it ticked.
+- ESLifier: DovahHub.dll now looks for SkaldsMail.esp.
 
 # 0.99.38-beta
 Everything in 0.99.37-beta, and DovahHeraldry built in (the third step of bringing the Dovah suite's features into DovahHub):
@@ -135,7 +130,7 @@ Everything in 0.99.35-beta, and DovahDamage built in (the first step of bringing
 - Your DovahDamage settings come with you: DovahHub copies DovahDamage.ini once, to DovahHub-Damage.ini beside DovahHub.ini.
 - Saves made with DovahDamage keep their fight history: DovahHub reads it from the save on the first load and saves it as its own from then on.
 - Untick the old DovahDamage mod in your mod manager. While its DLL is still installed, DovahHub leaves Damage off and says so once in game.
-- The Bestiary's race records and Now read Damage inside DovahHub. Other mods that read DovahDamage's numbers (MiniPets, Keepsakes) find them in DovahHub once their own updates for this are out; until then they show nothing from Damage.
+- The Bestiary's race records and Now read Damage inside DovahHub. Other mods that read DovahDamage's numbers (such as MiniPets) find them in DovahHub once their own updates for this are out; until then they show nothing from Damage.
 
 # 0.99.35-beta
 Everything in 0.99.34-beta, and five fixes from the pre-release code review:

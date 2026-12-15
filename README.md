@@ -39,8 +39,6 @@ Built for Skyrim AE 1.6.1170.
 - **Herald** (on Character): your coat of arms, drawn on shields, capes, tabards, barding and banners
   you make at the forge, the arms of everyone you know, and banners for your homes. This was
   DovahHeraldry; it's built in now, and Settings > Features turns it off.
-- **Keepsakes**: wanted posters, trophies and letters. This was DovahHub Keepsakes; it's built in
-  now and off: `Keepsakes=true` under `[Features]` in DovahHub.ini turns it on.
 
 Optional modules add Inventory, Magic, Map, Quests, Skills and crafting-station screens. Each one
 drops a marker file into `PrismaUI/views/DovahHub/modules/`; without it the game's own menu is
@@ -72,7 +70,7 @@ stays.
   and Back and Y, are always read from the game's buttons: if a DovahPad profile keeps one of those,
   give the profile another button or the list another combo.
 
-Damage, Mod menus, Heraldry and Keepsakes used to be mods of their own. Their code is in DovahHub.dll now,
+Damage, Mod menus and Heraldry used to be mods of their own. Their code is in DovahHub.dll now,
 so there's nothing else to install for them. Settings > Diagnostics lists each one as built in, and says
 whether it's running.
 
@@ -103,7 +101,7 @@ of the Dragonborn, Wheeler, SkyUI's MCM and Custom Skills Framework.
 2. Tick all three of its plugins in your load order, even with a feature turned off:
    - `DovahHub.esp`: a light plugin with one quest, for Track on map.
    - `DovahHeraldry.esp`: a light plugin with Heraldry's items and recipes.
-   - `DovahHubKeepsakes.esp`: a light plugin with Keepsakes' objects, letters and its guests' quest.
+   - `DovahHubKeepsakes.esp`: a light plugin for a part of DovahHub that isn't switched on yet.
    They're light plugins (ESL-flagged), so they don't use up a full load order slot.
 3. Start the game and press N (or hold LB and press A on a controller). Home, or LB and X, opens the
    list of mod menus.
@@ -118,12 +116,12 @@ meshes\DovahHeraldry\... and textures\DovahHeraldry\...
 meshes\DovahHubKeepsakes\... and textures\DovahHubKeepsakes\...
 Scripts\DKS_GuestQuest.pex (and its source)
 SKSE\Plugins\DovahHub.dll (and its .pdb, licence and notices, and this readme and the changelog)
-SKSE\Plugins\DovahHubKeepsakes\... (Keepsakes' poster spots and fonts)
+SKSE\Plugins\DovahHubKeepsakes\... (that part's data and fonts)
 PrismaUI\views\DovahHub\...
 ```
 
-The pictures DovahHub makes while you play (portraits and saved heads with their notes, the map's terrain, Your
-Story's photos and kept posters) go to `SKSE\Plugins\DovahHub\pictures`, beside DovahHub.ini. Under Mod Organizer
+The pictures DovahHub makes while you play (portraits and saved heads with their notes, the map's terrain and Your
+Story's photos) go to `SKSE\Plugins\DovahHub\pictures`, beside DovahHub.ini. Under Mod Organizer
 they land in overwrite, as everything the game makes does. Versions up to 0.99.44 put them in
 `PrismaUI\views\DovahHub`, and the first start of a newer version moves them.
 
@@ -148,16 +146,8 @@ saves stay. DovahHub copies your DovahHeraldry.ini once, to DovahHub-Heraldry.in
 their first load. While the old DovahHeraldry.dll is still installed, DovahHub leaves Heraldry off and says so once.
 The cape follows XPMSSE's cape bones, so it needs XPMSSE (or a skeleton with the same bones), as before.
 
-**Coming from DovahHub Keepsakes:** while Keepsakes is off in DovahHub (as it is unless you turn it on), the old
-mod keeps working as before. Once you turn it on, untick (or remove) the old DovahHub Keepsakes mod, and keep
-`DovahHubKeepsakes.esp` ticked: DovahHub ships it under the same name, so the posters, trophies, letters and guests
-in your saves stay. DovahHub copies your DovahHubKeepsakes.ini once, to DovahHub-Keepsakes.ini, and reads your
-saves' keepsakes on their first load. While the old DovahHubKeepsakes.dll is still installed, DovahHub leaves
-Keepsakes off and says so once.
-
-**ESLifier:** DovahHub.dll looks for `SkaldsMail.esp` (Keepsakes reads letters through Skald's Mail when it's
-there), as DovahHubKeepsakes.dll did, so ESLifier with `show_dlls = False` leaves that plugin off its list. If your
-ESLifier ignored files name `DovahHubKeepsakes.dll`, name `DovahHub.dll` there instead.
+**ESLifier:** DovahHub.dll looks for `SkaldsMail.esp`, so ESLifier with `show_dlls = False` leaves that plugin off
+its list.
 
 To uninstall, remove the mod and make a new save. DovahHub keeps its own records in the SKSE co-save,
 which the game ignores without it.
@@ -173,6 +163,6 @@ GPL-3.0-or-later with the same Modding Exception as CommonLibSSE-NG; see `LICENS
 `EXCEPTIONS.md` (in the zip, `SKSE\Plugins\DovahHub-LICENSE.txt` and `DovahHub-EXCEPTIONS.md`). Third-party code keeps its own licence: CommonLibSSE-NG (`lib/`), nlohmann/json,
 miniz and cpp-httplib (`src/third_party/`), the Magelight UI API header (`src/host/magelight/`), the
 Meridian UI API headers (`src/MeridianUIAPI/`), the PrismaUI API header (`src/host/`), lunasvg and plutovg (Heraldry's
-drawing, through xmake), MinHook (Keepsakes' book hook, through xmake) and stb (`src/third_party/stb/`), and Barlow
-Condensed and Noto Sans CJK (subset) under the SIL Open Font License (`web/fonts/`, and beside the subsets Damage,
-the list of mod menus and Keepsakes ship). The full notices ship as `DovahHub-THIRD_PARTY_NOTICES.txt`.
+drawing, through xmake), MinHook (a book-menu hook, through xmake) and stb (`src/third_party/stb/`), and Barlow
+Condensed and Noto Sans CJK (subset) under the SIL Open Font License (`web/fonts/`, and beside the font subsets
+DovahHub ships). The full notices ship as `DovahHub-THIRD_PARTY_NOTICES.txt`.
