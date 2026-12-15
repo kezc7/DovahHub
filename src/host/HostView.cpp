@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "host/HostView.h"
+#include "Boundary.h"
 #include "ModuleHost.h"
 #include "SaveLifecycle.h"
 #include "host/PrismaUI_API.h"
@@ -34,7 +35,7 @@ namespace Host::View
                 }
             }
             if (callback) {
-                callback(a_view);
+                DovahHub::Boundary::Run("PrismaUI's page ready", [&]() { callback(a_view); });  // DHUB-277
             }
         }
 
@@ -74,7 +75,7 @@ namespace Host::View
         void OnPrismaConsole(PrismaView, PRISMA_UI_API::ConsoleMessageLevel a_level, const char* a_message)
         {
             if (auto callback = g_consoleCallback.load()) {
-                callback(static_cast<int>(a_level), a_message ? a_message : "");
+                DovahHub::Boundary::Run("PrismaUI's page console", [&]() { callback(static_cast<int>(a_level), a_message ? a_message : ""); });  // DHUB-277
             }
         }
 

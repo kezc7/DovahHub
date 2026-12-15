@@ -135,7 +135,7 @@ namespace Host::View
                 switch (a_event->type) {
                 case ML::Event::ViewDomReady:
                     g_hudReady = true;
-                    if (g_hudDomReady) g_hudDomReady(a_event->view);
+                    if (g_hudDomReady) DovahHub::Boundary::Run("Magelight's party card ready", [&]() { g_hudDomReady(a_event->view); });  // DHUB-277
                     break;
                 case ML::Event::ViewLoadFailed:
                     g_hudReady = false;
@@ -169,15 +169,15 @@ namespace Host::View
                 }
                 logger::info("DovahHub: Magelight's UI mode went from DovahHub's page to the mod list");
                 if (was && lost) {
-                    lost(g_view);
+                    DovahHub::Boundary::Run("Magelight's focus lost", [&]() { lost(g_view); });  // DHUB-277
                 }
             }
             if (step.listLost && list) {
                 const ML::EventData exited{ ML::Event::UIModeExited, listView, 0, 0, "switched" };
-                list(&exited);
+                DovahHub::Boundary::Run("Magelight's mod list", [&]() { list(&exited); });  // DHUB-277
             }
             if (step.toList && list) {
-                list(a_event);
+                DovahHub::Boundary::Run("Magelight's mod list", [&]() { list(a_event); });  // DHUB-277
             }
             if (!step.toPage) {
                 return;
@@ -197,7 +197,7 @@ namespace Host::View
                     ready = g_domReady;
                 }
                 if (ready) {
-                    ready(a_event->view);
+                    DovahHub::Boundary::Run("Magelight's page ready", [&]() { ready(a_event->view); });  // DHUB-277
                 }
                 break;
             }
@@ -228,7 +228,7 @@ namespace Host::View
                     lost = g_focusLost;
                 }
                 if (was && lost) {
-                    lost(a_event->view);
+                    DovahHub::Boundary::Run("Magelight's focus lost", [&]() { lost(a_event->view); });  // DHUB-277
                 }
                 break;
             }
@@ -242,7 +242,7 @@ namespace Host::View
                     console = g_console;
                 }
                 if (console) {
-                    console(a_event->x, a_event->detail ? a_event->detail : "");
+                    DovahHub::Boundary::Run("Magelight's page console", [&]() { console(a_event->x, a_event->detail ? a_event->detail : ""); });  // DHUB-277
                 }
                 break;
             }
