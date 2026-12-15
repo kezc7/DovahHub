@@ -248,6 +248,7 @@
     // creature" state. Plain reads.
     bool IsSummonActor(const RE::Actor* actor, const RE::TESNPC* base)
     {
+        if (!actor || !base) return false;  // DHUB-282: Together's helper asks for every actor, base or not
         if (base->IsSummonable()) {
             return true;
         }

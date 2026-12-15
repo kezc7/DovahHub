@@ -206,7 +206,7 @@
     {
         auto* actor = WardrobeTarget(a_refId, a_why);
         if (actor && DovahHub::WardrobeRules::GroupOf(WardrobePersonOf(actor, WardrobeSpouses())) != DovahHub::WardrobeRules::Group::FollowersAndSpouse) {
-            *a_why = "Only followers and your spouse can be given your own pieces.";
+            if (a_why) *a_why = "Only followers and your spouse can be given your own pieces.";  // DHUB-282
             return nullptr;
         }
         return actor;

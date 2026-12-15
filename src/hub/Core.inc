@@ -805,6 +805,7 @@ namespace DovahHub::Core
                 if (head[i] != 0xFF) break;
                 const auto marker = head[i + 1];
                 const auto length = be(i + 2, 2);
+                if (length < 2) break;  // DHUB-282: a broken segment: no size rather than a wrong one
                 if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
                     return { be(i + 7, 2), be(i + 5, 2) };
                 }
@@ -925,7 +926,7 @@ namespace DovahHub::Core
         };
         a_entry = ModuleLibraryEntry{ a_module, text("key", 120), text("title", 120), text("kind", 16), text("subject", 200) };
         if (a_entry.key.empty() || a_entry.title.empty()) return Result::InvalidArgument;
-        if (json.contains("days") && json["days"].is_number()) a_entry.days = json["days"].get<double>();
+        if (json.contains("days") && json["days"].is_number() && std::isfinite(json["days"].get<double>())) a_entry.days = json["days"].get<double>();  // DHUB-282
         return Result::Ok;
     }
 

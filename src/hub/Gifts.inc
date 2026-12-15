@@ -707,6 +707,12 @@
     {
         logger::info("DovahHub: DOM ready for view {}", view);
         DovahHub::GameThread::Defer([view]() {
+            // DHUB-282: a view gone by the next frame gets nothing, and the modules aren't told a page is ready. The host
+            // knows a view from when it is made, before its first ready can reach here (DHUB-149), so none is lost.
+            if (!g_viewApi || !g_viewApi->IsValid(view)) {
+                logger::info("DovahHub: view {} went away before its DOM-ready setup; skipped", view);
+                return;
+            }
             const bool again = g_pageLoads.Loaded(view);
             if (again) {
                 logger::info("{}", DovahHub::PageLoads::AgainLine(view, g_pageLoads.Reloads(), g_isOpen && !g_closePending, g_openScreen));

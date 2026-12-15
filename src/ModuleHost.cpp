@@ -1571,6 +1571,10 @@ namespace DovahHub::ModuleHost
                         return false;
                     }
                     std::ifstream in(a_file, std::ios::binary);
+                    if (!in) {  // DHUB-282: there but not readable: left out, with a line, not sent as empty
+                        logger::warn("DovahHub: module {}: {} couldn't be opened; left out", id, PathUtf8(a_file.filename()));
+                        return false;
+                    }
                     a_out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
                     total += a_out.size();
                     return true;

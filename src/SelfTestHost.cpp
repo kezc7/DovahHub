@@ -200,12 +200,14 @@ namespace DovahHub::SelfTestHost
             const auto summary = g_runner.Summarise(Now());
             const auto line = SelfTest::Runner::SummaryLine(summary);
             WriteLine(line);
+            std::filesystem::path path;  // DHUB-282: the file's path and name are read under its lock, as they are written
             {
                 const std::lock_guard lock(g_fileLock);
                 if (g_file.is_open()) g_file.close();
+                path = g_path;
             }
             logger::info("DovahHub: self-test {} finished: {} passed, {} failed, {} skipped; written to {}", summary.runId, summary.totals.pass,
-                         summary.totals.fail, summary.totals.skip, g_path.string());
+                         summary.totals.fail, summary.totals.skip, path.string());
             PushState();
         }
 
@@ -355,16 +357,20 @@ namespace DovahHub::SelfTestHost
         g_closing.clear();
         g_combat.Reset();
         g_runs.fetch_add(1);
+        std::filesystem::path path;
+        bool opened = false;
         {
             const std::lock_guard lock(g_fileLock);
             g_fileName = "DovahSuite-SelfTest-" + runId + ".log";
             g_path = folder / g_fileName;
             if (g_file.is_open()) g_file.close();
             g_file.open(g_path, std::ios::out | std::ios::trunc);
+            path = g_path;
+            opened = g_file.is_open();
         }
-        if (!g_file.is_open()) logger::warn("DovahHub: self-test: {} couldn't be opened; the lines go to DovahHub.log only", g_path.string());
+        if (!opened) logger::warn("DovahHub: self-test: {} couldn't be opened; the lines go to DovahHub.log only", path.string());
         WriteLine(std::format("# DovahSuite self-test {}: DovahHub {} on {}, language {}", runId, Plugin::VERSION_TEXT, Core::HostName(), Core::LanguageCode()));
-        logger::info("DovahHub: self-test {} started; writing {}", runId, g_path.string());
+        logger::info("DovahHub: self-test {} started; writing {}", runId, path.string());
         logger::info("DovahHub: self-test: menus open at the start, never counted as left open: {}", MenuNames(g_atStart));
         g_ticking.store(true);
         PushState();
@@ -375,8 +381,13 @@ namespace DovahHub::SelfTestHost
     std::string PageJson()
     {
         const auto summary = g_runner.Summarise(Now());
+        std::string file;
+        {
+            const std::lock_guard lock(g_fileLock);
+            file = g_fileName;
+        }
         Json out{ { "enabled", g_enabled.load() }, { "running", summary.running }, { "finished", summary.finished }, { "runId", summary.runId },
-                  { "current", summary.current }, { "file", g_fileName }, { "rows", summary.rows }, { "without", summary.without },
+                  { "current", summary.current }, { "file", file }, { "rows", summary.rows }, { "without", summary.without },
                   { "timedOut", summary.timedOut },
                   { "totals", { { "pass", summary.totals.pass }, { "fail", summary.totals.fail }, { "skip", summary.totals.skip } } },
                   { "modules", summary.modules }, { "ms", summary.ms } };

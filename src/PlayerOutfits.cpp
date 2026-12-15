@@ -397,9 +397,10 @@ namespace DovahHub::PlayerOutfits
                         const auto found=FindPiece(lastInventory[i],inventory.pieces);if(found<0){notify(false,"A selected piece changed or left your inventory. Refresh.");return;}
                         preset.pieces.push_back(inventory.pieces[static_cast<std::size_t>(found)]);}
                 }
-                const auto plan=MakePlan(preset.pieces,inventory.pieces);
-                // Saving doesn't strip protected equipment, but reject invalid/overlapping selected pieces.
-                if(!plan.error.empty() && !plan.error.starts_with("Cannot remove protected")){notify(false,plan.error);return;}
+                // Saving doesn't strip protected equipment (keepProtected), but rejects invalid or overlapping pieces.
+                // DHUB-282: by the flag, not by matching the error's English text.
+                const auto plan=MakePlan(preset.pieces,inventory.pieces,true);
+                if(!plan.error.empty()){notify(false,plan.error);return;}
                 const std::lock_guard lock{mutex};error=PutPreset(state,std::move(preset));
             } else {notify(false,"Unknown player outfit action.");return;}
             notify(error.empty(),error.empty() ? "Player outfit saved for this character. Save your game to keep it." : error);

@@ -290,7 +290,7 @@
     if (state.epoch !== data.epoch) { draft = null; picking = -1; pending = false; armedDelete = 0; }
     else if (draft && draft.parts.some(function (p) { return p.kind === 'token'; }) && state.choicesVersion !== data.choicesVersion) {
       // The tokens belong to the last list of what you carry: keep the draft's other choices, drop those.
-      draft.parts = draft.parts.map(function (p) { return p.kind === 'token' ? { kind: 'same', view: (data.loadouts.find(function (l) { return l.id === draft.id; }) || { parts: [] }).parts[draft.parts.indexOf(p)] } : p; });
+      draft.parts = draft.parts.map(function (p, i) { return p.kind === 'token' ? { kind: 'same', view: (data.loadouts.find(function (l) { return l.id === draft.id; }) || { parts: [] }).parts[i] } : p; });
     }
     state = data;
     if (draft && draft.id) {

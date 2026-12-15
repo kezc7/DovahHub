@@ -96,7 +96,8 @@ namespace DovahHub::JourneyLog
     // JourneySink is declared in JourneyLog.h; its handlers, as they were in the class:
     RE::BSEventNotifyControl JourneySink::ProcessEvent(const RE::LevelIncrease::Event* a_event, RE::BSTEventSource<RE::LevelIncrease::Event>*)
     {
-        if (a_event && a_event->newLevel > 0) {
+        // DHUB-282: these four, as the quest handler, keep nothing while a save is changing (they are on the game thread).
+        if (a_event && a_event->newLevel > 0 && g_saveReady.load()) {
             const auto level = std::to_string(a_event->newLevel);
             AddJourneyEntry("level", level, "", "level:" + level);
         }
@@ -105,7 +106,7 @@ namespace DovahHub::JourneyLog
 
     RE::BSEventNotifyControl JourneySink::ProcessEvent(const RE::LocationDiscovery::Event* a_event, RE::BSTEventSource<RE::LocationDiscovery::Event>*)
     {
-        if (a_event && a_event->mapMarkerData) {
+        if (a_event && a_event->mapMarkerData && g_saveReady.load()) {
             if (const char* name = a_event->mapMarkerData->locationName.GetFullName(); name && name[0] != '\0') {
                 AddJourneyEntry("location", name, "", std::string("location:") + name);
             }
@@ -115,7 +116,7 @@ namespace DovahHub::JourneyLog
 
     RE::BSEventNotifyControl JourneySink::ProcessEvent(const RE::DragonSoulsGained::Event* a_event, RE::BSTEventSource<RE::DragonSoulsGained::Event>*)
     {
-        if (a_event && a_event->souls > 0.0f) {
+        if (a_event && a_event->souls > 0.0f && g_saveReady.load()) {
             AddJourneyEntry("soul", "", "", "");
         }
         return RE::BSEventNotifyControl::kContinue;
@@ -123,7 +124,7 @@ namespace DovahHub::JourneyLog
 
     RE::BSEventNotifyControl JourneySink::ProcessEvent(const RE::SkillIncrease::Event* a_event, RE::BSTEventSource<RE::SkillIncrease::Event>*)
     {
-        if (!a_event) {
+        if (!a_event || !g_saveReady.load()) {
             return RE::BSEventNotifyControl::kContinue;
         }
         const char* skill = SkillName(a_event->actorValue);

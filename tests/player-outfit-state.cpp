@@ -31,6 +31,8 @@ int main()
     CHECK(!MakePlan({boots},{armor}).error.empty());
     worn.protectedPiece=true;
     CHECK(MakePlan({boots},{worn,boots}).error.starts_with("Cannot remove protected"));
+    CHECK(MakePlan({boots},{worn,boots},true).error.empty());  // DHUB-282: saving a preset keeps protected pieces on
+    CHECK(!MakePlan({boots,boots},{worn,boots},true).error.empty());  // and still refuses a bad selection
     CHECK(MakePlan({worn,boots},{worn,boots}).error.empty());
     boots.blocked=true;CHECK(!MakePlan({boots},{boots}).error.empty());
     CHECK(!MakePlan({},{}).error.empty());

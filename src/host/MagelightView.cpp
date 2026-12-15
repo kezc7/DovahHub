@@ -388,9 +388,12 @@ namespace Host::View
                     g_api->DestroyView(a_view);
                 } else if (a_view && a_view == g_view) {
                     g_api->DestroyView(a_view);
+                    g_focused = false;  // DHUB-282: nothing of the old view's is kept for a new one
                     const std::lock_guard lock{ g_mutex };
                     g_view = 0;
                     g_ready = false;
+                    g_domReady = nullptr;
+                    g_console = nullptr;
                 }
             }
 
