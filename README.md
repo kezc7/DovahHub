@@ -5,7 +5,7 @@ who you've met, your companions and their outfits, your relationships, your fami
 and a running story of your playthrough. It reads the game's own data throughout, so most of it
 works on existing saves.
 
-Built for Skyrim AE 1.6.1170.
+Built for Skyrim AE 1.6.1170 and 1.7.104.
 
 ## What's in it
 
@@ -83,8 +83,8 @@ while the game runs; the 3D views stay in the game.
 
 ## Requirements
 
-- Skyrim Special Edition / Anniversary Edition 1.6.1170 only. 1.7.104 and other versions aren't supported: on them
-  DovahHub writes one line to DovahHub.log and stays off. That includes Skyrim SE 1.5.97 and Skyrim VR: they aren't
+- Skyrim Special Edition / Anniversary Edition 1.6.1170 and Steam's 1.7.104 only. Other versions aren't supported: on
+  them DovahHub writes one line to DovahHub.log and stays off. That includes Skyrim SE 1.5.97 and Skyrim VR: they aren't
   supported either.
 - [SKSE](https://skse.silverlock.org/)
 - [Address Library for SKSE Plugins](https://www.nexusmods.com/skyrimspecialedition/mods/32444)
