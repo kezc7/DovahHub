@@ -379,6 +379,7 @@
   function startRepeat(control, action) {
     stopRepeat(control);
     repeatTimers[control] = setTimeout(function tick() {
+      if (paused) { stopRepeat(control); return; }  // DHUB-271: DovahHub closed under a held direction
       dispatch(makeEvent(control, action, 'repeat'));
       repeatTimers[control] = setTimeout(tick, REPEAT_RATE);
     }, REPEAT_DELAY);
@@ -429,6 +430,7 @@
   var settleUntil = 0;
   global.dovahhubInputPaused = function (on) {
     paused = !!on;
+    if (paused) cancelAll();  // DHUB-271: a held direction stops repeating as DovahHub closes, not at the next frame
     if (!paused) {
       settleUntil = (global.performance ? global.performance.now() : Date.now()) + SETTLE_MS;
       startPolling();
