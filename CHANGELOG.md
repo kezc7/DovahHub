@@ -1,3 +1,7 @@
+# 0.99.53-beta
+Everything in 0.99.52-beta, and DovahHub loads on Steam's Skyrim 1.7.104 too:
+- DovahHub now runs on Skyrim SE/AE 1.7.104 as well as 1.6.1170. On 1.7.104 it needs the SKSE build for 1.7.104 (2.3.1) and Address Library for SKSE Plugins with its 1.7.104 file. Every other game version still gets one line in DovahHub.log, and DovahHub stays off.
+
 # 0.99.52-beta
 Everything in 0.99.51-beta, the list of mod menus moves to LB and X on a controller, both controller combos are read from the pad itself, and a few smaller changes:
 - The list of mod menus now opens with LB and X on a controller: hold LB and press X. It opened with Back and Start, which is also DovahPad's safety switch (Start and Back held for 3 seconds), so holding the pair did both. LB keeps doing what it does in the game, and so does X, apart from the press that opens or closes the list. Back and Start, and Back and Y, are still there to choose.
