@@ -42,7 +42,7 @@ assert(Number(revertReady[1]) < Number(revertEpoch[1]) && Number(newGameEpoch[1]
   'an intake cannot observe a new generation with the previous save still ready');
 const drop = remote.slice(remote.indexOf('void DropForSaveChange'), remote.indexOf('std::string Why()'));
 assert(drop.includes('Tell(false, message);') && drop.includes('if (a_job.drop) a_job.drop(message);'), 'a cancelled job shows a result and settles any module callback');
-assert(main.includes('}, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration, DovahHub::ModuleHost::RejectPageCall });'), 'a device\'s core call that changes something goes through the queue');
+assert(main.includes('}, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration, DovahHub::ModuleHost::RejectPageCall, '), 'a device\'s core call that changes something goes through the queue');
 assert(/if \(!caller\.local && !kBrowserReads\.contains\(name\) && hooks\.remoteCall\)/.test(web), 'this PC\'s browser and reads go straight through');
 // The module relay from a phone.
 const gate = host.slice(host.indexOf('if (text("origin") == "remote") {'), host.indexOf('Later(DovahHub::SaveLifecycle::Lifecycle().ForSaveOr([token, module, request, sent]() {'));

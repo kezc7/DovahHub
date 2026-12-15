@@ -12,5 +12,5 @@ assert(!/dovahhubSet|Change"|Action"(?!.*RemoteAction)|Save|Edit|Delete/.test(re
 assert(/if \(!caller\.actions && !kBrowserReads\.contains\(name\)\) \{\s*a_res\.status = 403;/.test(web), 'a device without Actions gets 403 for anything but a read');
 assert(/else if \(!accessCode\.empty\(\) && a_settings\.code != accessCode && !devices\.empty\(\)\) \{\s*devices\.clear\(\);/.test(web), 'a new code signs every device out');
 assert(settings.includes('<< "WebDevices=" << g_settings.webDevices <<') && settings.includes('} else if (key == "WebDevices") {'), 'kept in DovahHub.ini');
-assert(/void WebDevicesChanged\(const std::string& a_json\)\s*\{\s*DovahHub::GameThread::Defer/.test(settings) && main.includes('}, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration, DovahHub::ModuleHost::RejectPageCall });'), 'saved on the game thread when web access says they changed');
+assert(/void WebDevicesChanged\(const std::string& a_json\)\s*\{\s*DovahHub::GameThread::Defer/.test(settings) && main.includes('}, WebDevicesChanged, RemoteImpl::WebCall, RemoteImpl::RequestGeneration, DovahHub::ModuleHost::RejectPageCall, '), 'saved on the game thread when web access says they changed');
 console.log('PASS web devices: managed in game only, read-only until Actions, kept as HMACs in DovahHub.ini, a new code signs all out');
