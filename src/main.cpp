@@ -644,7 +644,7 @@ namespace
                     const auto* calendar = RE::Calendar::GetSingleton();
                     return calendar ? FormatGameDate(*calendar) : std::string{};
                 },
-                [](const RE::Actor* actor) { return actor && IsSummonActor(actor, actor->GetActorBase()); } });
+                [](const RE::Actor* actor) { return actor && IsSummonActor(actor, actor->GetActorBase()); }, [](RE::Actor* actor) { return InPlayerParty(actor); } });
             DovahHub::Scrapbook::Configure({ []() { return GetPictureDirectory(); }, []() { return g_isOpen || g_closePending; } });  // DHUB-239
             DovahHub::Biography::OnRecorded([](std::uint64_t id, const std::string& kind) { DovahHub::Scrapbook::Moment(id, kind); });
             DovahHub::Talk::Configure({ FormKey, []() {

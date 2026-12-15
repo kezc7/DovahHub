@@ -31,7 +31,8 @@ namespace DovahHub::Together
             return now;
         }
 
-        // Your party, as the Companions tab lists it: the game's teammate flag.
+        // Your party, as the Companions tab lists it (DHUB-258: InPlayerParty, DHUB-130/162; the teammate flag alone
+        // without the helper).
         std::map<std::string, std::string> Party()
         {
             std::map<std::string, std::string> party;
@@ -39,7 +40,7 @@ namespace DovahHub::Together
             auto* lists = RE::ProcessLists::GetSingleton();
             if (!player || !lists) return party;
             lists->ForAllActors([&](RE::Actor* actor) {
-                if (actor && actor != player && actor->IsPlayerTeammate() && !actor->IsDead() &&
+                if (actor && actor != player && (helpers.party ? helpers.party(actor) : actor->IsPlayerTeammate()) && !actor->IsDead() &&
                     !(helpers.summon && helpers.summon(actor))) {
                     const auto name = Name(PersonName(actor));
                     const auto key = Key(actor);

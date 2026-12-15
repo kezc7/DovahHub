@@ -25,3 +25,13 @@ assert(native.includes('if (ready.load()) { DropBackgroundQuests(); Tick(); }'))
 assert(native.includes('Together checked {} finished quests'));
 assert(!/Scripted Scene/i.test(native+bio));
 console.log('PASS together source: one real-quest rule shared with Your Story, old scene quests cleared, game-thread events under an epoch, read-only, co-save wiring, text-only page, packaged');
+// DHUB-258: the party is who Companions lists (InPlayerParty: DFC's verdict, or the follower faction and the teammate
+// flag), not the teammate flag alone.
+{
+  const party=native.slice(native.indexOf('std::map<std::string, std::string> Party()'),native.indexOf('Now Tick()'));
+  assert(party.includes('(helpers.party ? helpers.party(actor) : actor->IsPlayerTeammate())')&&!/&& actor->IsPlayerTeammate\(\) &&/.test(party),'Together counts the party Companions lists');
+  assert(fs.readFileSync('src/Together.h','utf8').includes('std::function<bool(RE::Actor*)> party;'));
+  const configure=main.slice(main.indexOf('DovahHub::Together::Configure('),main.indexOf('DovahHub::Scrapbook::Configure('));
+  assert(configure.includes('[](RE::Actor* actor) { return InPlayerParty(actor); }'),'main gives Together InPlayerParty');
+  console.log('PASS together source: the party is the one Companions lists');
+}
