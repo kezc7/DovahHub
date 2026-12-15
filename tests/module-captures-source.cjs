@@ -60,3 +60,12 @@ const sha = crypto.createHash('sha256').update(header).digest('hex');
 assert.equal(sha, PIN, 'DovahHub_API.h is the pinned one (update the pin here and in src/api/SOURCE when the header changes)');
 assert(new RegExp('^DovahHub_API\\.h\\s+DovahHub\\s+SHA-256 ' + PIN + '\\b', 'm').test(read('src/api/SOURCE')), 'src/api/SOURCE names the same hash');
 console.log('PASS module captures: DovahHub\'s own and API 1.1 modules\' in SKSE/Plugins/DovahHub/pictures/modules/<id>, API 1.0 modules\' where they were, moved once, shown through the picture request; header pinned');
+// DHUB-274: a capture (a portrait, the card, a module's preview) waits 4 frames ready in a row, counted apart from the
+// 600 frames it may wait to be ready; a frame not ready starts the 4 again.
+{
+  const surface = require('node:fs').readFileSync('src/hub/PersonSurface.inc', 'utf8').replace(/\r\n/g, '\n');
+  assert(surface.includes('int readyFrames = 0;'), 'a count of its own');
+  assert(/if \(!ready\) \{\s*g_portraitRequest\.readyFrames = 0;\s*if \(\+\+g_portraitRequest\.frames > 600\) \{/.test(surface) &&
+    surface.includes('if (++g_portraitRequest.readyFrames < 4) {') && !surface.includes('++g_portraitRequest.frames < 4'), 'the settle frames are ready frames in a row');
+  console.log('PASS captures: 4 frames ready in a row before the picture');
+}

@@ -1588,6 +1588,7 @@
         std::uint32_t formId = 0;
         std::string name;
         int frames = 0;
+        int readyFrames = 0;  // DHUB-274: frames ready in a row; the picture waits 4 of them, whatever came before
         bool card = false;  // the Character card's picture, not a portrait
         std::uint64_t generation = 0;
         // DHUB-51: a module's capture of its preview, cropped and scaled to outW x outH (0: as shown).
@@ -1697,12 +1698,18 @@
         const bool ready = g_person.measured && g_personStatus.load() == static_cast<int>(PersonStatus::Ready) &&
                            (viewed ? PersonViewPortraitReady() && g_personBox.w >= 64 && g_personBox.h >= 64 :
                                      g_personBoxVisible.load() && g_item3DBox.valid && g_item3DBox.w >= 64 && g_item3DBox.h >= 64);
-        if (!ready || ++g_portraitRequest.frames < 4) {
-            if (!ready && ++g_portraitRequest.frames > 600) {
+        if (!ready) {
+            g_portraitRequest.readyFrames = 0;
+            if (++g_portraitRequest.frames > 600) {
                 const auto failed = g_portraitRequest;
                 g_portraitRequest = PortraitRequest{};
                 FailCapture(failed, "not taken in 600 frames: " + CaptureNotReadyReason());
             }
+            return;
+        }
+        // DHUB-274: 4 frames ready in a row before the picture. The frames it waited to be ready used to count
+        // towards these, so a person who had only just drawn was taken at once.
+        if (++g_portraitRequest.readyFrames < 4) {
             return;
         }
         const auto request = g_portraitRequest;
