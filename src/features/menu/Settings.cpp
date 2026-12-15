@@ -1,6 +1,7 @@
 #include "Settings.h"
 #include "features/heraldry/core/PathText.h"
 
+#include "features/menu/core/ComboSetting.h"
 #include "features/menu/core/Ini.h"
 #include "features/menu/core/Keys.h"
 #include "features/menu/core/Lists.h"
@@ -11,6 +12,7 @@
 #include "Hub.h"
 #include "HubLink.h"
 #include "English.h"
+#include "PadChords.h"
 
 #include <fstream>
 #include <sstream>
@@ -20,6 +22,7 @@ namespace DovahMenu::Settings
     namespace
     {
         namespace Keys = DovahMenu::Core::Keys;
+        namespace Combo = DovahMenu::Core::Combo;
         using DovahMenu::Core::Json;
 
         Values g_values;
@@ -36,8 +39,10 @@ namespace DovahMenu::Settings
             "; The key that opens DovahMenu. A key name (Home, Insert, F11, Numpad0, Grave, N ...) or a\r\n"
             "; DirectInput scancode (199). PageUp is Magelight's own toggle key and cannot be used.\r\n"
             "Hotkey=Home\r\n"
-            "; The controller combo that opens it: Back+Start, Back+Y or Off.\r\n"
-            "ControllerCombo=Back+Start\r\n"
+            "; The controller combo that opens it: LB+X (hold LB, press X), Back+Start, Back+Y or Off.\r\n"
+            "ControllerCombo=LB+X\r\n"
+            "; true once the old default Back+Start was moved to LB+X. Leave it: a combo you choose then stays.\r\n"
+            "ControllerComboMoved=true\r\n"
             "\r\n"
             "[RelayKeys]\r\n"
             "; For a PrismaUI or Magelight mod that has not registered with DovahMenu and ships no\r\n"
@@ -89,6 +94,15 @@ namespace DovahMenu::Settings
             std::ostringstream out;
             out << in.rdbuf();
             return out.str();
+        }
+
+        // DHUB-253: Chronicle's settings file, where its pad opener is ("" without Chronicle). Chronicle refuses one over 64 KB.
+        std::string ReadChronicleSettings()
+        {
+            const auto path = DataPath() / L"SKSE" / L"Plugins" / L"Chronicle.json";
+            std::error_code error;
+            const auto size = std::filesystem::file_size(path, error);
+            return error || size > 65536 ? std::string() : ReadFile(path);
         }
 
         // The game's own language (sLanguage), as a catalogue code.
@@ -178,6 +192,20 @@ namespace DovahMenu::Settings
                 logger::warn("DovahMenu: could not create {}; using the defaults", ::dovah::PathText(path));
             }
         }
+        // DHUB-253: once per INI, the old default Back+Start (also DovahPad's Start + Back safety switch) becomes LB+X.
+        const bool hubLbX = DovahHub::PadChords::g_hubLbX.load();
+        if (const auto move = Combo::MoveOffBackStart(text, hubLbX); move.changed || move.kept) {
+            if (move.changed && !DovahMenu::Core::AtomicWrite(path, move.text)) {
+                logger::warn("DovahMenu: could not write {}; the combo move is used this session and tried again next time", ::dovah::PathText(path));
+            }
+            if (move.moved) {
+                logger::info("DovahMenu: ControllerCombo=Back+Start (the old default, which DovahPad's Start + Back safety switch also uses) "
+                             "is now LB+X. Choose Back+Start again in DovahMenu's settings to keep it; it then stays");
+            } else if (move.kept) {
+                logger::info("DovahMenu: ControllerCombo=Back+Start kept: DovahHub's own controller open chord is LB + X, so it can't move to LB+X");
+            }
+            text = move.text;
+        }
         const auto ini = DovahMenu::Core::Ini::Parse(text);
 
         const std::string hotkey = ini.getString("General", "Hotkey", "Home");
@@ -193,10 +221,21 @@ namespace DovahMenu::Settings
             logger::warn("DovahMenu: Hotkey={} is not a key name; using Home", hotkey);
         }
         values.merge.hubKey = values.hotkey;
-        values.controllerCombo = ini.getString("General", "ControllerCombo", "Back+Start");
-        if (values.controllerCombo != "Back+Start" && values.controllerCombo != "Back+Y" && values.controllerCombo != "Off") {
-            values.controllerCombo = "Back+Start";
+        values.controllerCombo = Combo::Read(ini);
+        if (const auto written = ini.getString("General", "ControllerCombo", Combo::kDefault); written != values.controllerCombo) {
+            logger::warn("DovahMenu: ControllerCombo={} is not LB+X, Back+Start, Back+Y or Off; using {}", written, values.controllerCombo);
         }
+        if (Combo::Clashes(values.controllerCombo, hubLbX)) {
+            // Set by hand in both INIs: one press would open both, so the list's combo is off until another is chosen.
+            logger::warn("DovahMenu: ControllerCombo=LB+X is DovahHub's own controller open chord too; the list's combo is off this session. "
+                         "Choose another in DovahMenu's settings, or change DovahHub's");
+            values.controllerCombo = "Off";
+        }
+        values.chronicleLbX = Combo::ChronicleOpensOnLbX(ReadChronicleSettings());
+        if (values.chronicleLbX && values.controllerCombo == "LB+X") {
+            logger::warn("DovahMenu: Chronicle's controller combo is LB+X too (Chronicle.json controller_combo); choose another for one of them");
+        }
+        DovahHub::PadChords::g_menuLbX = values.controllerCombo == "LB+X";
         if (const auto* relay = ini.section("RelayKeys")) {
             for (const auto& [key, value] : relay->entries) {
                 if (const auto chord = Keys::ParseChord(value)) {
@@ -371,8 +410,13 @@ namespace DovahMenu::Settings
             iniKey = "Hotkey";
             value = Keys::ToName(keyCode);
         } else if (a_key == "controllerCombo") {
-            if (!a_value.isString() || (a_value.asString() != "Back+Start" && a_value.asString() != "Back+Y" && a_value.asString() != "Off")) {
+            if (!a_value.isString() || !Combo::Known(a_value.asString())) {
                 return failure("error.value");
+            }
+            if (Combo::Clashes(a_value.asString(), DovahHub::PadChords::g_hubLbX.load())) {
+                // DHUB-253: DovahHub's own controller open chord is LB + X: one press would open both.
+                logger::warn("DovahMenu: LB+X refused: it is DovahHub's own controller open chord");
+                return failure("error.comboClash");
             }
             iniKey = "ControllerCombo";
             value = a_value.asString();

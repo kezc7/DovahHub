@@ -2879,7 +2879,7 @@
   "s_6b0c36de2782": "Built in",
   "s_cf488f2b7b10": "Built in, turned off",
   "s_fd05a776371e": "Mod menus",
-  "s_9f5bff9c6441": "A list of the menus your mods add, opened with Home, or Back and Start on a controller. It needs Magelight UI.",
+  "s_04369bf5f3b8": "A list of the menus your mods add, opened with Home, or LB and X on a controller. It needs Magelight UI.",
   "s_899d9634ade7": "DovahMenu is now part of DovahHub. Untick the old DovahMenu mod in your mod manager.",
   "s_deaa739a2647": "Needs Magelight UI. DovahHub is running on PrismaUI, so the list of mod menus stays off.",
   "s_5df19d3ca501": "Mod menus are turned on. Start the game again for the change to take effect.",
@@ -2985,5 +2985,6 @@
   "s_360549b930c8": "Hold to stop",
   "s_74f39697ac32": "Before",
   "s_5f65cb44b228": "Side by side",
-  "s_840d8774dd96": "Before and after"
+  "s_840d8774dd96": "Before and after",
+  "s_76dcf35f4f54": "DovahMenu already opens with LB + X. Choose another combination, or give DovahMenu another first. Nothing was changed."
 }

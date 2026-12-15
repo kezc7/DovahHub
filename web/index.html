@@ -2189,7 +2189,7 @@
               <div class="hearth-setting-row dv-setting-row">
                 <div class="hearth-setting-label dv-setting-row__label">
                   <b><span data-i18n="s_fd05a776371e">Mod menus</span></b>
-                  <small><span data-i18n="s_9f5bff9c6441">A list of the menus your mods add, opened with Home, or Back and Start on a controller. It needs Magelight UI.</span></small>
+                  <small><span data-i18n="s_04369bf5f3b8">A list of the menus your mods add, opened with Home, or LB and X on a controller. It needs Magelight UI.</span></small>
                 </div>
                 <button type="button" class="wf-check wf-check--solo" id="feature-menu" role="checkbox" aria-checked="true" aria-label="Mod menus" data-i18n-aria-label="s_fd05a776371e"></button>
               </div>
@@ -10209,6 +10209,8 @@
     const SETTINGS_OUTCOMES = {
       saved: [P('Saved.'), 'is-ok'],
       conflict: [P('That combination is already in use. Kept the previous one.'), 'is-warning'],
+      // DHUB-253: the list of mod menus opens on LB + X
+      menuClash: [P('DovahMenu already opens with LB + X. Choose another combination, or give DovahMenu another first. Nothing was changed.'), 'is-warning'],
       invalid: [P('Those controls aren’t allowed. Nothing was changed.'), 'is-warning'],
       saveFailed: [P('Applied for this session, but DovahHub.ini could not be written.'), 'is-warning'],
       themeSaved: [P('Theme saved.'), 'is-ok'],

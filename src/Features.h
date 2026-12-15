@@ -111,7 +111,7 @@ namespace DovahHub::Features
         out += std::string(kDamageNumbersKey) + '=' + (a_switches.damageNumbers ? "true" : "false") + '\n';
         out += "; Heraldry: your coat of arms on shields, capes, tabards, barding and banners, on Character > Herald\n";
         out += std::string(kHeraldryKey) + '=' + (a_switches.heraldry ? "true" : "false") + '\n';
-        out += "; ModMenus: the list of your mods' menus (Home, or Back and Start on a controller; needs Magelight UI)\n";
+        out += "; ModMenus: the list of your mods' menus (Home, or LB and X on a controller; needs Magelight UI)\n";
         out += std::string(kMenuKey) + '=' + (a_switches.menu ? "true" : "false") + '\n';
         // DHUB-217: Keepsakes has no row yet, so its key is written only once it has been turned on by hand
         if (a_switches.keepsakes) {

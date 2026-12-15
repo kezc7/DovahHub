@@ -2879,7 +2879,7 @@
   "s_6b0c36de2782": "Intégré",
   "s_cf488f2b7b10": "Intégré, désactivé",
   "s_fd05a776371e": "Menus des mods",
-  "s_9f5bff9c6441": "Une liste des menus ajoutés par vos mods, ouverte avec Origine, ou Back et Start sur une manette. Nécessite Magelight UI.",
+  "s_04369bf5f3b8": "Une liste des menus ajoutés par vos mods, ouverte avec Origine, ou LB et X sur une manette. Nécessite Magelight UI.",
   "s_899d9634ade7": "DovahMenu fait désormais partie de DovahHub. Décochez l’ancien mod DovahMenu dans votre gestionnaire de mods.",
   "s_deaa739a2647": "Nécessite Magelight UI. DovahHub fonctionne sur PrismaUI, la liste des menus des mods reste donc désactivée.",
   "s_5df19d3ca501": "Les menus des mods sont activés. Relancez le jeu pour que le changement prenne effet.",
@@ -2985,5 +2985,6 @@
   "s_360549b930c8": "Maintenir pour arrêter",
   "s_74f39697ac32": "Avant",
   "s_5f65cb44b228": "Côte à côte",
-  "s_840d8774dd96": "Avant et après"
+  "s_840d8774dd96": "Avant et après",
+  "s_76dcf35f4f54": "DovahMenu s'ouvre déjà avec LB + X. Choisissez une autre combinaison, ou donnez d'abord une autre combinaison à DovahMenu. Rien n'a été modifié."
 }

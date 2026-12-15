@@ -33,6 +33,25 @@ namespace
         return frame;
     }
 
+    // DHUB-253: one input frame of LB+X, whose first button is LB.
+    Frame RunLbX(Gate& a_gate, bool a_eligible, std::vector<Press> a_presses)
+    {
+        Frame frame;
+        bool lbDown = false;
+        for (const auto& press : a_presses) {
+            lbDown = lbDown || (press.button == kLB && press.down);
+        }
+        a_gate.Begin(a_eligible, kLB, kX, lbDown);
+        for (const auto& press : a_presses) {
+            frame.decisions.push_back(a_gate.Feed(press));
+        }
+        frame.presses = std::move(a_presses);
+        frame.replay = a_gate.TakeReplay();
+        return frame;
+    }
+
+    bool Passed(const Decision& a_decision) { return !a_decision.swallow && !a_decision.toggleHub && a_decision.kept == Kept::None; }
+
     Press Down(std::uint32_t a_button) { return { a_button, true, true }; }
     Press Held(std::uint32_t a_button) { return { a_button, true, false }; }
     Press Up(std::uint32_t a_button) { return { a_button, false, false }; }
@@ -207,6 +226,147 @@ int RunPadTests()
         gate.Reset();
         auto f = Run(gate, false, kStart, { Up(kBack) });
         check(!f.decisions[0].swallow && f.replay == Replay::None, "a Back release after a load reset is the game's");
+    }
+
+    // DHUB-253: LB+X. LB is the game's, always, as with DovahHub's own LB + A; only the X that completes the
+    // combo (and the rest of that X press) is kept.
+    {
+        Gate gate;
+        auto f = RunLbX(gate, true, { Down(kLB) });
+        check(Passed(f.decisions[0]) && f.replay == Replay::None, "LB+X: an LB press reaches the game at once");
+        f = RunLbX(gate, true, { Held(kLB) });
+        check(Passed(f.decisions[0]), "LB+X: a held LB reaches the game");
+        f = RunLbX(gate, true, { Up(kLB) });
+        check(Passed(f.decisions[0]) && f.replay == Replay::None, "LB+X: LB released alone reaches the game, with nothing replayed");
+        check(!gate.Withholding() && !gate.Tracking(), "LB+X: an LB tap leaves nothing behind");
+    }
+    {
+        Gate gate;
+        RunLbX(gate, true, { Down(kLB) });
+        auto f = RunLbX(gate, true, { Held(kLB), Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: LB stays the game's while the combo fires");
+        check(f.decisions[1].toggleHub && f.decisions[1].swallow && f.decisions[1].kept == Kept::Combo, "LB+X: X held with LB completes the combo");
+        f = RunLbX(gate, true, { Held(kLB), Held(kX) });
+        check(Passed(f.decisions[0]) && f.decisions[1].swallow && !f.decisions[1].toggleHub, "LB+X: the combo's X stays hidden while held");
+        f = RunLbX(gate, true, { Up(kX), Held(kLB) });
+        check(f.decisions[0].swallow && Passed(f.decisions[1]), "LB+X: the combo's X release is kept, LB still passes");
+        check(!gate.Withholding(), "LB+X: once X is up nothing is kept");
+        f = RunLbX(gate, true, { Up(kLB) });
+        check(Passed(f.decisions[0]) && f.replay == Replay::None && !gate.Tracking(), "LB+X: LB's release reaches the game");
+    }
+    {
+        // X alone, and X pressed before LB: no combo, the game has X.
+        Gate gate;
+        auto f = RunLbX(gate, true, { Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: X alone is the game's");
+        f = RunLbX(gate, true, { Held(kX), Down(kLB) });
+        check(Passed(f.decisions[0]) && Passed(f.decisions[1]), "LB+X: LB pressed while X is already held is no combo");
+        f = RunLbX(gate, true, { Up(kX), Held(kLB) });
+        check(Passed(f.decisions[0]) && Passed(f.decisions[1]), "LB+X: and X's release is the game's");
+    }
+    {
+        // Both edges in one frame, X listed first.
+        Gate gate;
+        auto f = RunLbX(gate, true, { Down(kX), Down(kLB) });
+        check(f.decisions[0].toggleHub && f.decisions[0].swallow && Passed(f.decisions[1]), "LB+X: simultaneous X and LB still make the combo");
+    }
+    {
+        // LB held down: each X tap toggles (open, then close), and every LB event passes.
+        Gate gate;
+        RunLbX(gate, true, { Down(kLB) });
+        auto f = RunLbX(gate, true, { Held(kLB), Down(kX) });
+        check(f.decisions[1].toggleHub, "LB+X: the first X opens");
+        RunLbX(gate, true, { Held(kLB), Up(kX) });
+        f = RunLbX(gate, true, { Held(kLB), Down(kX) });
+        check(Passed(f.decisions[0]) && f.decisions[1].toggleHub, "LB+X: a second X with LB still held closes");
+    }
+    {
+        // The combo can't fire now (main menu, another menu, Off): LB and X are both the game's.
+        Gate gate;
+        RunLbX(gate, false, { Down(kLB) });
+        auto f = RunLbX(gate, false, { Held(kLB), Down(kX) });
+        check(Passed(f.decisions[0]) && Passed(f.decisions[1]), "LB+X: X with LB held passes when the combo is not available");
+        f = RunLbX(gate, false, { Up(kX), Up(kLB) });
+        check(Passed(f.decisions[0]) && Passed(f.decisions[1]) && !gate.Withholding(), "LB+X: and so do their releases");
+    }
+    {
+        // While LB is held, every other button passes, Back and Start included: no Back is withheld under LB+X.
+        Gate gate;
+        RunLbX(gate, true, { Down(kLB) });
+        for (const auto button : { 0x0001u, 0x0002u, kStart, kBack, 0x0040u, 0x0200u, kA, 0x2000u, kY, 0x0009u, 0x000Au }) {
+            for (const auto& press : { Down(button), Held(button), Up(button) }) {
+                const auto f = RunLbX(gate, true, { Held(kLB), press });
+                check(Passed(f.decisions[1]) && f.replay == Replay::None, "LB+X: other buttons reach the game while LB is held");
+            }
+        }
+    }
+    {
+        // LB's release lost to a focus change: the hook resets the gate, and a later X alone is the game's.
+        Gate gate;
+        RunLbX(gate, true, { Down(kLB) });
+        gate.Reset();
+        auto f = RunLbX(gate, true, { Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: X after a reset that forgot LB is the game's");
+    }
+    {
+        // LB's release lost with no reset: after kQuietFrames frames without an LB event, LB is forgotten.
+        Gate gate;
+        RunLbX(gate, true, { Down(kLB) });
+        for (int i = 0; i < kQuietFrames; ++i) {
+            RunLbX(gate, true, {});
+        }
+        check(gate.Tracking() && !gate.TakeWentQuiet(), "LB+X: a short silence keeps LB noted");
+        RunLbX(gate, true, {});
+        check(!gate.Tracking() && gate.TakeWentQuiet() && !gate.TakeWentQuiet(), "LB+X: silence past kQuietFrames forgets LB, reported once");
+        auto f = RunLbX(gate, true, { Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: a later X alone is not made a combo by a lost LB release");
+    }
+    {
+        // A long LB hold repeats every frame, so it is never taken for silence.
+        Gate gate;
+        RunLbX(gate, true, { Down(kLB) });
+        for (int i = 0; i < kQuietFrames * 4; ++i) {
+            RunLbX(gate, true, { Held(kLB) });
+        }
+        auto f = RunLbX(gate, true, { Held(kLB), Down(kX) });
+        check(f.decisions[1].toggleHub, "LB+X: X after a long LB hold still makes the combo");
+    }
+    {
+        // The combo's X release lost (a load), then LB released: a fresh X press later is the game's, and the
+        // gate says it forgot the X it was keeping once it went quiet.
+        Gate gate;
+        RunLbX(gate, true, { Down(kLB) });
+        RunLbX(gate, true, { Held(kLB), Down(kX) });
+        RunLbX(gate, true, { Up(kLB) });
+        check(gate.Withholding(), "LB+X: the fired X is still kept until its release");
+        auto f = RunLbX(gate, true, { Down(kX) });
+        check(Passed(f.decisions[0]), "LB+X: a new X press after a lost X release reaches the game");
+        f = RunLbX(gate, true, { Up(kX) });
+        check(Passed(f.decisions[0]) && !gate.Withholding(), "LB+X: and so does its release");
+
+        Gate quiet;
+        RunLbX(quiet, true, { Down(kLB) });
+        RunLbX(quiet, true, { Held(kLB), Down(kX) });
+        for (int i = 0; i <= kQuietFrames; ++i) {
+            RunLbX(quiet, true, {});
+        }
+        check(!quiet.Withholding() && quiet.TakeWentQuiet(), "LB+X: a fired X that goes quiet is forgotten");
+        f = RunLbX(quiet, true, { Held(kX) });
+        check(Passed(f.decisions[0]), "LB+X: held X events after that reach the game");
+    }
+    {
+        // The combo changed in the page while Back was held for Back+Start: nothing held for the old combo counts.
+        Gate gate;
+        Run(gate, true, kStart, { Down(kBack) });
+        check(gate.Withholding(), "Back+Start: Back is withheld");
+        auto f = RunLbX(gate, true, { Held(kBack) });
+        check(Passed(f.decisions[0]) && !gate.Withholding(), "a change to LB+X forgets the withheld Back");
+        f = RunLbX(gate, true, { Up(kBack) });
+        check(Passed(f.decisions[0]) && f.replay == Replay::None, "and Back's release is the game's");
+        // And back again: LB noted under LB+X doesn't carry into Back+Start.
+        RunLbX(gate, true, { Down(kLB) });
+        Run(gate, true, kStart, { Held(kLB) });
+        check(!gate.Tracking(), "a change to Back+Start forgets LB");
     }
     return failures;
 }

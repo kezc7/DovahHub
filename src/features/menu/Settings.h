@@ -15,7 +15,10 @@ namespace DovahMenu::Settings
     struct Values
     {
         std::uint32_t hotkey = 0xC7;  // Home
-        std::string controllerCombo = "Back+Start";
+        // DHUB-253: LB+X (the default), Back+Start, Back+Y or Off (core/ComboSetting.h). Off for the session when the INI says
+        // LB+X and DovahHub's own controller open chord is LB + X too.
+        std::string controllerCombo = "LB+X";
+        bool chronicleLbX = false;  // Chronicle.json's pad opener is LB+X as well (a warning, not a refusal)
         std::string locale = "en";
         bool selfTest = false;  // [Debug] SelfTest: run the self-test once after the next load (DMN-29)
         std::set<std::string> hiddenHotkeys;  // [HiddenHotkeys] (DMN-35): lower-case ids the player hid

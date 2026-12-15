@@ -141,8 +141,9 @@ namespace DovahMenu::Input
             }
         };
         KeyWatch g_keyWatch;
-        // Back belongs to the game unless it starts the opening combo (Core::Pad::Gate). A Back press that
-        // turned out not to start one is handed to the game on release, through this one reused event.
+        // Back belongs to the game unless it starts a Back opening combo (Core::Pad::Gate); LB, for LB+X, always
+        // does. A Back press that turned out not to start one is handed to the game on release, through this one
+        // reused event.
         Core::Pad::Gate g_pad;
         RE::ButtonEvent* g_backReplay = nullptr;
         RE::BSFixedString g_backUserEvent;
@@ -233,21 +234,26 @@ namespace DovahMenu::Input
             }
             lastFrame = now;
             const auto& combo = Settings::Get().controllerCombo;
-            const auto second = combo == "Back+Y" ? Core::Pad::kY : Core::Pad::kStart;
+            // DHUB-253: LB+X (the default), Back+Start or Back+Y; Off never gets this far as eligible.
+            const auto first = combo == "LB+X" ? Core::Pad::kLB : Core::Pad::kBack;
+            const auto second = combo == "LB+X" ? Core::Pad::kX : combo == "Back+Y" ? Core::Pad::kY : Core::Pad::kStart;
             auto* ui = RE::UI::GetSingleton();
             const auto* player = RE::PlayerCharacter::GetSingleton();
             const bool eligible = Hub::Available() && combo != "Off" && GameIsForeground() && player && player->Is3DLoaded() && ui &&
                 !ui->IsMenuOpen(RE::MainMenu::MENU_NAME) && !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME);
-            // A Back press anywhere in this frame counts, so a second button listed before it still makes the combo.
-            bool backDown = false;
+            // A press of the first button anywhere in this frame counts, so a second button listed before it still
+            // makes the combo.
+            bool firstDown = false;
             for (auto* event = events ? *events : nullptr; event; event = event->next) {
                 const auto* button = event->AsButtonEvent();
+                if (button && button->GetDevice() == RE::INPUT_DEVICE::kGamepad && button->GetIDCode() == first && button->IsDown()) {
+                    firstDown = true;
+                }
                 if (button && button->GetDevice() == RE::INPUT_DEVICE::kGamepad && button->GetIDCode() == Core::Pad::kBack && button->IsDown()) {
-                    backDown = true;
                     g_backUserEvent = button->QUserEvent();  // what the game's control map calls Back
                 }
             }
-            g_pad.Begin(eligible, second, backDown);
+            g_pad.Begin(eligible, first, second, firstDown);
             struct Link { RE::InputEvent* event; RE::InputEvent* next; };
             std::vector<Link> links;
             RE::InputEvent* filtered = nullptr;

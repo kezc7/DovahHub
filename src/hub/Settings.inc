@@ -203,6 +203,12 @@
         return ControlFromName(ControlToName(modifier)) && ControlFromName(ControlToName(button)) && modifier != button;
     }
 
+    // DHUB-253: LB + X, which the list of mod menus opens on by default.
+    bool IsLbX(InputControl modifier, InputControl button)
+    {
+        return modifier == InputControl::LeftShoulder && button == InputControl::West;
+    }
+
     // Letters, the number row and F1-F12, as DirectInput scan codes -- the
     // same codes the input sink compares against. Escape is never allowed.
     bool IsAllowedOpenScanCode(std::uint32_t code)
@@ -691,6 +697,8 @@
     void ApplyControllerSettings()
     {
         g_openComboArmed = g_settings.controllerEnabled && IsValidOpenChord(g_settings.openModifier, g_settings.openButton);
+        // DHUB-253: the list of mod menus refuses LB+X while this chord is LB + X (PadChords.h)
+        DovahHub::PadChords::g_hubLbX = g_openComboArmed && IsLbX(g_settings.openModifier, g_settings.openButton);
         g_shortcutStatus = !g_settings.controllerEnabled ? "disabled" : (g_openComboArmed ? "ok" : "invalid");
         logger::info("DovahHub: controller open combo {} + {} ({})",
                      ControlToName(g_settings.openModifier), ControlToName(g_settings.openButton), g_shortcutStatus);
@@ -877,6 +885,12 @@
             if (!modifier || !button || !IsValidOpenChord(*modifier, *button) || !keyValid) {
                 logger::warn("DovahHub: settings save rejected because the controls were invalid");
                 RefreshSettings(g_view, "invalid");
+                return;
+            }
+            if (controllerEnabled && IsLbX(*modifier, *button) && DovahHub::PadChords::g_menuLbX.load()) {
+                // DHUB-253: the list of mod menus opens on LB + X; one press would open both.
+                logger::warn("DovahHub: settings save rejected because DovahMenu's list opens on LB + X");
+                RefreshSettings(g_view, "menuClash");
                 return;
             }
 

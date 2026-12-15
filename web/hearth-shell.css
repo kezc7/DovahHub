@@ -1636,6 +1636,8 @@ html.is-container .hearth-statusbar::before, html.is-container .hearth-statusbar
 .wf-module-action, .wf-module-binding { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .wf-module-action small { color: var(--muted); font-size: .85rem; }
 .wf-module-status { color: var(--ink-soft); font-size: .95rem; }
+/* DHUB-253: why a module refused a setting, under its label */
+.hearth-setting-label small.wf-module-refusal { color: #e3a05b; }
 .wf-key-owner { color: var(--accent-bright); font-size: .85rem; }
 .wf-module-binding.is-capturing > .hearth-proof-button:first-child { border-color: var(--accent-bright); }
 /* Settings, Diagnostics: the Dovah suite. */

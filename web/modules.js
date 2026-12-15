@@ -604,9 +604,25 @@
     }
     row.appendChild(label);
     const key = String(setting.key);
+    // DHUB-253: a setting the module refuses says why under its row, and the control goes back to the value it kept.
+    let kept = setting.value;
+    let refusal = null;
     const send = function (value) {
+      if (refusal) DovahHubI18n.setText(refusal, '');
       entry.api.call('setting', { key: key, value: value }).then(function (reply) {
-        if (reply && reply.error) warn(entry.id + ' setting ' + key + ': ' + reply.error);
+        if (reply && reply.error) {
+          warn(entry.id + ' setting ' + key + ': ' + reply.error);
+          if (!refusal) {
+            refusal = document.createElement('small');
+            refusal.className = 'wf-module-refusal';
+            refusal.setAttribute('role', 'alert');
+            label.appendChild(refusal);
+          }
+          DovahHubI18n.setText(refusal, String(reply.error));
+          if (control && kept !== undefined) control.set(kept);
+        } else {
+          kept = value;
+        }
       });
     };
     let control;

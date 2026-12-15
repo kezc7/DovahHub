@@ -32,7 +32,7 @@ Built for Skyrim AE 1.6.1170.
 - **Damage** (on Journey): the numbers over the people you fight, and a record of your fights, your
   records, your followers', your foes and your weapons. This was DovahDamage; it's built in now, and
   Settings > Features turns it off, or just its numbers.
-- **Mod menus**: one list of every mod menu you have, opened with Home (or Back and Start on a
+- **Mod menus**: one list of every mod menu you have, opened with Home (or LB and X on a
   controller): pick a mod to open its menu, press one of its hotkeys, pin or hide rows, or go to its
   settings on DovahHub's Mods tab. This was DovahMenu; it's built in now, needs Magelight UI, and
   Settings > Features turns it off.
@@ -52,6 +52,21 @@ translations, so I'd welcome corrections.
 
 Keyboard, mouse and controller all work. It opens with N, or LB and A on a controller, by default
 (change either in Settings).
+
+On a controller you hold the first button and press the second: LB and A for DovahHub, LB and X for
+the list of mod menus. LB keeps doing what it does in the game, and so does X, apart from the press
+that opens or closes the list. The list used to open with Back and Start, which is also DovahPad's
+safety switch (Start and Back held for 3 seconds), so holding the pair did both. The first start of
+0.99.52 moves a DovahHub-Menu.ini that still says Back+Start to LB+X, once, and DovahHub.log says so.
+If you'd rather keep Back and Start, or Back and Y, choose it again in DovahMenu's settings and it
+stays.
+
+- DovahHub and the list can't both open on LB and X: whichever you set second refuses it and says why.
+- Chronicle can open on LB and X too (its default is LB and Y). When it does, DovahMenu's settings and
+  DovahHub.log say so; change one of them.
+- DovahPad sits in front of DovahHub on the controller. If a DovahPad profile uses LB or X for
+  something of its own, that button may never reach DovahHub, and the list won't open from the pad:
+  give the profile another button, or the list another combo.
 
 Damage, Mod menus, Heraldry and Keepsakes used to be mods of their own. Their code is in DovahHub.dll now,
 so there's nothing else to install for them. Settings > Diagnostics lists each one as built in, and says
@@ -86,7 +101,8 @@ of the Dragonborn, Wheeler, SkyUI's MCM and Custom Skills Framework.
    - `DovahHeraldry.esp`: a light plugin with Heraldry's items and recipes.
    - `DovahHubKeepsakes.esp`: a light plugin with Keepsakes' objects, letters and its guests' quest.
    They're light plugins (ESL-flagged), so they don't use up a full load order slot.
-3. Start the game and press N (or hold LB and press A on a controller).
+3. Start the game and press N (or hold LB and press A on a controller). Home, or LB and X, opens the
+   list of mod menus.
 
 The zip contains:
 

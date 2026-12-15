@@ -49,16 +49,23 @@ namespace DovahMenu::HubLink
                 keys.insert(keys.begin(), Json(Json::Object{ { "value", current }, { "label", current } }));  // set by hand in the INI
             }
             Json::Array combos;
+            combos.emplace_back(Json::Object{ { "value", "LB+X" }, { "label", "LB + X" } });  // DHUB-253: the default
             combos.emplace_back(Json::Object{ { "value", "Back+Start" }, { "label", "Back + Start" } });
             combos.emplace_back(Json::Object{ { "value", "Back+Y" }, { "label", "Back + Y" } });
             combos.emplace_back(Json::Object{ { "value", "Off" }, { "label", Settings::Text("off") } });
+
+            // DHUB-253: Chronicle's pad opener can be LB+X too; DovahHub doesn't refuse it (it is Chronicle's setting) but says so.
+            std::string comboNote = Settings::Text("settings.controllerNote");
+            if (values.chronicleLbX && values.controllerCombo == "LB+X") {
+                comboNote += " " + Settings::Text("settings.chronicleClash");
+            }
 
             Json::Array settings;
             settings.emplace_back(Json::Object{ { "key", "hotkey" }, { "label", Settings::Text("settings.hotkey") }, { "type", "choice" },
                                                 { "options", std::move(keys) }, { "value", current }, { "note", Settings::Text("settings.keyNote") } });
             settings.emplace_back(Json::Object{ { "key", "controllerCombo" }, { "label", Settings::Text("settings.controller") }, { "type", "choice" },
                                                 { "options", std::move(combos) }, { "value", values.controllerCombo },
-                                                { "note", Settings::Text("settings.controllerNote") } });
+                                                { "note", std::move(comboNote) } });
             return Json(Json::Object{ { "title", "DovahMenu" }, { "settings", std::move(settings) } }).dump();
         }
 
