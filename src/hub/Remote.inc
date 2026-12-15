@@ -92,7 +92,8 @@
                 }
             }
             for (const auto& job : stale) DropForSaveChange(job);
-            for (auto& job : ready) {
+            for (std::size_t i = 0; i < ready.size(); ++i) {
+                auto& job = ready[i];
                 if (!SameSave(job.generation) || !g_saveReady.load()) {
                     DropForSaveChange(job);
                     continue;
@@ -101,8 +102,15 @@
                     expired.push_back(std::move(job));
                     continue;
                 }
+                // DHUB-268: the action before may have opened a menu or started a conversation: the game is asked
+                // again for each one, and this one and the rest wait at the front, in order.
+                if (i > 0 && !Why().empty()) {
+                    const std::lock_guard lock{ mutex };
+                    for (auto back = ready.size(); back-- > i;) jobs.push_front(std::move(ready[back]));
+                    break;
+                }
                 logger::info("DovahHub: remote action {} from {}", job.title, job.device);
-                DovahHub::Boundary::Run("a phone action", job.run);
+                if (!DovahHub::Boundary::Run("a phone action", job.run)) Tell(false, DovahHub::Ui("{0} didn't work.", job.title));  // DHUB-268
             }
             for (auto& job : expired) {
                 logger::info("DovahHub: remote action {} from {} dropped: {}", job.title, job.device, job.lastWhy);
@@ -243,10 +251,12 @@
                 payload["language"] = DovahHub::Core::LanguageCode();
                 const auto title = action->title;
                 if (!Enqueue(generation, title, device, [moduleId, requestName, title, body = payload.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)]() {
+                    // DHUB-268: a module gone since the tap is told as "didn't work", never as silence or "done".
                     const auto found = DovahHub::Modules::Modules().Find(moduleId);
-                    if (!found || !found->onRequest) return;
+                    if (!found || !found->onRequest) { Tell(false, DovahHub::Ui("{0} didn't work.", title)); return; }
                     const DovahHub::Modules::Registry::Call call{ DovahHub::Modules::Modules(), found->handle };  // DHUB-159
-                    const char* raw = !call ? nullptr : found->onRequest(requestName.c_str(), body.c_str(), found->user);
+                    if (!call) { Tell(false, DovahHub::Ui("{0} didn't work.", title)); return; }
+                    const char* raw = found->onRequest(requestName.c_str(), body.c_str(), found->user);
                     const auto reply = Json::parse(raw ? std::string_view(raw, strnlen(raw, DovahHub::Modules::kMaxPushBytes)) : std::string_view("{}"), nullptr, false);
                     const bool failed = reply.is_object() && reply.contains("error") && !reply["error"].is_null() &&
                         (!reply["error"].is_boolean() || reply["error"].get<bool>());

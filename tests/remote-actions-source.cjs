@@ -17,7 +17,13 @@ assert(/\} else \{\s*break;  \/\/ in order: the rest wait behind it/.test(remote
 assert(!/AddTask|AddUITask/.test(remote), 'never AddTask');
 const drain = remote.slice(remote.indexOf('void Drain()\n'), remote.indexOf('void Revert()'));
 assert(/if \(!SameSave\(job\.generation\)\) \{\s*stale\.push_back/.test(drain), 'stale jobs leave the queue even while the game is busy');
-assert(/for \(auto& job : ready\) \{\s*if \(!SameSave\(job\.generation\) \|\| !g_saveReady\.load\(\)\)/.test(drain), 'check again when a job is taken out of the queue');
+assert(/for \(std::size_t i = 0; i < ready\.size\(\); \+\+i\) \{\s*auto& job = ready\[i\];\s*if \(!SameSave\(job\.generation\) \|\| !g_saveReady\.load\(\)\)/.test(drain), 'check again when a job is taken out of the queue');
+// DHUB-268: the game is asked again before each action after the first (the one before may have opened a menu); the
+// rest go back to the front of the queue in order. One that throws, or a module gone since the tap, is told "didn't work".
+assert(/if \(i > 0 && !Why\(\)\.empty\(\)\) \{\s*const std::lock_guard lock\{ mutex \};\s*for \(auto back = ready\.size\(\); back-- > i;\) jobs\.push_front\(std::move\(ready\[back\]\)\);\s*break;/.test(drain), 'each action waits for the game to be free again');
+assert(drain.includes('if (!DovahHub::Boundary::Run("a phone action", job.run)) Tell(false, DovahHub::Ui("{0} didn\'t work.", job.title));'), 'an action that throws is told');
+assert(remote.includes('if (!found || !found->onRequest) { Tell(false, DovahHub::Ui("{0} didn\'t work.", title)); return; }') &&
+  remote.includes('if (!call) { Tell(false, DovahHub::Ui("{0} didn\'t work.", title)); return; }') && !remote.includes('!call ? nullptr'), 'a module gone since the tap is never "done"');
 assert(web.includes('call["saveGeneration"] = hooks.saveGeneration();') &&
   /Value\(call, "saveGeneration",[^\n]*\n\s*const bool queued = Core::RemoteEnqueue\(generation,/.test(host) &&
   main.includes('RemoteImpl::Enqueue(a_generation,'), 'a queued module action carries the generation stamped at HTTP receipt');
@@ -26,7 +32,7 @@ assert(remote.includes('Value(request, "saveGeneration", RequestGeneration())') 
   remote.includes('Enqueue(generation, name, device') && remote.includes('Enqueue(generation, title, device'), 'a deferred quick action retains the original generation');
 assert(drain.indexOf('now - job.queued >= kExpiry') > 0 && drain.indexOf('now - job.queued >= kExpiry') < drain.indexOf('ready.push_back'),
   'a late drain expires a job even when the game has just become available');
-assert(/for \(auto& job : ready\)[^]*?steady_clock::now\(\) - job.queued >= kExpiry[^]*?continue;[^]*?job.run/.test(drain),
+assert(/for \(std::size_t i = 0; i < ready\.size\(\); \+\+i\)[^]*?steady_clock::now\(\) - job.queued >= kExpiry[^]*?continue;[^]*?job.run/.test(drain),
   'a second job cannot run after the first has exhausted its deadline');
 const revertReady = lifecycle.match(/"save not ready", Phase::Revert, (\d+),/);
 const revertEpoch = lifecycle.match(/"save epoch moved on", Phase::Revert, (\d+),/);
