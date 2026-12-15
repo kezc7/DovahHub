@@ -57,7 +57,7 @@ assert(/Timer::Shared\(\)\.Every\(std::chrono::milliseconds\(150\), \[\]\(\) \{\
 assert(read('src/hub/PageCalls.inc').includes('DovahHub::GameThread::After(std::chrono::milliseconds(2500), []()'), 'the companions refresh waits on the timer');
 assert(read('src/hub/Smithing.inc').includes('DovahHub::GameThread::After(std::chrono::milliseconds(700), []() { SendImproveSnapshot("after rebuild"); });'), 'the improve snapshot waits on the timer');
 assert(read('src/hub/Wheels.inc').includes('DovahHub::GameThread::After(std::chrono::milliseconds(400), []()'), 'opening the wheel waits on the timer');
-assert(/Timer::Shared\(\)\.Every\(std::chrono::milliseconds\(100\), \[\]\(\) \{\s*if \(!g_ticking\.load\(\)\) \{\s*DovahHub::Timer::Shared\(\)\.Cancel\(ticker\.load\(\)\);/.test(read('src/SelfTestHost.cpp')), 'the self-test ticker stops itself');
+assert(/Timer::Shared\(\)\.Every\(std::chrono::milliseconds\(100\), \[own\]\(\) \{\s*if \(!g_ticking\.load\(\)\) \{\s*DovahHub::Timer::Shared\(\)\.Cancel\(own->load\(\)\);/.test(read('src/SelfTestHost.cpp')), 'the self-test ticker stops itself (DHUB-262: its own id)');
 assert(/Timer::Shared\(\)\.After\(std::chrono::milliseconds\(1500\), \[handle, id\]\(\)/.test(read('src/ModuleHost.cpp')), 'the test push runs from the timer thread, still a worker');
 
 // Disk and image work on shared workers, each with an answer when they're full.
