@@ -293,7 +293,8 @@
         if (const auto text = DovahHub::JsonRead::Value(request, "formId", std::string()); !text.empty()) {
             std::from_chars(text.data(), text.data() + text.size(), formId);
         }
-        const std::string text = DovahHub::JsonRead::Value(request, "name", std::string()).substr(0, 48);
+        std::string text = DovahHub::JsonRead::Value(request, "name", std::string());
+        DovahHub::Utf8::CutTo(text, 48);  // DHUB-256: on a whole character
         const std::string layout = DovahHub::JsonRead::Value(request, "layout", std::string());
         const std::string action = DovahHub::JsonRead::Value(request, "action", std::string());
         DovahHub::GameThread::Defer([op, wheel, entry, item, formId, text, layout, action]() {

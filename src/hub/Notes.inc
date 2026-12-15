@@ -93,9 +93,7 @@
             return;
         }
         std::string note = ExtractJsonStringField(a_payload, "note");
-        if (note.size() > kMaxNoteBytes) {
-            note.resize(kMaxNoteBytes);
-        }
+        DovahHub::Utf8::CutTo(note, kMaxNoteBytes);  // DHUB-256: on a whole character
 
         const auto generation = g_characterGeneration.load();
         DovahHub::GameThread::Defer([id, note, generation]() {

@@ -177,5 +177,22 @@ int main()
     }
     CHECK(Encode(loaded) == Encode(untouched));
     std::cout << "PASS the co-save round trip, and a malformed record changes nothing" << std::endl;
+
+    // DHUB-256: ledger text is cut on a whole UTF-8 character, never inside one (a split one is saved as U+FFFD).
+    {
+        State cut;
+        const std::string e = "\xC3\xA9";
+        CHECK(!Label(cut, "stable", "horses", std::string(119, 'n') + e + "z", std::string(119, 'k') + e, 0, 1));
+        CHECK(cut.notes.size() == 1 && cut.notes[0].note == std::string(119, 'n') && cut.notes[0].key == std::string(119, 'k'));
+        Add(cut, At(2, 50, 50, kBarter, (std::string(119, 'w') + e).c_str(), { { std::string(119, 'i') + e, 1, 50, false } }));
+        CHECK(cut.entries.size() == 1 && cut.entries[0].who == std::string(119, 'w') && cut.entries[0].bestName == std::string(119, 'i'));
+        auto saved = nlohmann::json::parse(Encode(cut));
+        saved["entries"][0]["who"] = std::string(119, 'w') + e + "x";  // 122 bytes: the cut at 120 falls inside the character
+        saved["notes"][0]["note"] = std::string(118, 'n') + "\xE9\xBE\x8D";
+        State back;
+        CHECK(Decode(saved.dump(), back) && back.entries[0].who == std::string(119, 'w') && back.notes[0].note == std::string(118, 'n'));
+        CHECK(Encode(back).find("\xEF\xBF\xBD") == std::string::npos);
+    }
+    std::cout << "PASS ledger text is cut on a whole UTF-8 character" << std::endl;
     return 0;
 }
