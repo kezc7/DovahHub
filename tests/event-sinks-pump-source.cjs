@@ -39,3 +39,10 @@ const noGame = (text, what) => assert(!/RE::\w+::GetSingleton|LookupByID|LookupR
   assert(!/PlayerCharacter|RecordKill/.test(head), 'who killed whom is read in GameThread::Run');
   console.log('PASS event sinks: the Bestiary reads the game in GameThread::Run');
 }
+
+{  // D9: the Wardrobe's cell-attach sink
+  const head = beforeRun(read('src/hub/Wardrobe.inc'), 'class WardrobeCellSink final');
+  noGame(head, 'the Wardrobe cell-attach sink');
+  assert(!/QueueWardrobeReapply|g_wardrobeAssigned/.test(head), 'the re-dress is queued in GameThread::Run');
+  console.log('PASS event sinks: the Wardrobe cell-attach sink reads the game in GameThread::Run');
+}

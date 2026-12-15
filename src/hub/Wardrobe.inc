@@ -1165,18 +1165,20 @@
             if (!a_event || !a_event->attached || !a_event->reference) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            auto* actor = a_event->reference->As<RE::Actor>();
-            if (!actor || actor->IsPlayerRef()) {
-                return RE::BSEventNotifyControl::kContinue;
-            }
-            bool assigned = false;
-            {
-                const std::lock_guard lock{ g_wardrobeAssignedMutex };
-                assigned = g_wardrobeAssigned.contains(actor->GetFormID());
-            }
-            if (assigned) {
-                QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach");
-            }
+            // DHUB-278: the reference (held) here; whether it is an assigned follower, and the re-dress, in
+            // GameThread::Run: now on the game thread, where cells attach.
+            DovahHub::GameThread::Run([reference = a_event->reference]() {
+                auto* actor = reference->As<RE::Actor>();
+                if (!actor || actor->IsPlayerRef()) return;
+                bool assigned = false;
+                {
+                    const std::lock_guard lock{ g_wardrobeAssignedMutex };
+                    assigned = g_wardrobeAssigned.contains(actor->GetFormID());
+                }
+                if (assigned) {
+                    QueueWardrobeReapply(actor, NextWardrobeStagger(), "attach");
+                }
+            });
             return RE::BSEventNotifyControl::kContinue;
         }
     };
