@@ -53,3 +53,11 @@ assert(/return entry\.name == displayName && entry\.race == raceName && entry\.r
 assert(cosave.includes("kBestiaryKeysRecord = 'BKEY';") && cosave.includes('OpenRecord(kBestiaryKeysRecord, 2)') && /g_bestiary\[at\]\.name != row\[1\][\s\S]{0,80}g_bestiary\[at\]\.race != row\[2\]/.test(cosave), 'kept in a record of their own, matched to its entry by place, name and race');
 assert(core.includes('add("bestiary.keys"') && core.includes("isn't a unique NPC from a plugin"), 'the self-test checks each key names its form, never a 0xFF one');
 console.log('PASS sibling calls: AddMapLayer and AddLedgerEntry appended, layers asked only while on, "now" only while watched, the foe keys');
+// DHUB-259: EquipOutfit's re-dress waits for the game thread; one that runs after a load or a new game does nothing.
+{
+  const core = read('src/hub/Core.inc');
+  const equip = core.slice(core.indexOf('Result EquipOutfit(const char* a_actor'), core.indexOf('WardrobeApplyAssigned(actor.get(), true, "api");'));
+  assert(/const auto generation = g_characterGeneration\.load\(\);\s*DovahHub::GameThread::Defer\(\[handle, generation\]\(\) \{\s*if \(!g_saveReady\.load\(\) \|\| generation != g_characterGeneration\.load\(\)\) \{\s*return;/.test(equip),
+    'EquipOutfit\'s deferred re-dress checks the save');
+  console.log('PASS sibling calls: EquipOutfit\'s re-dress is for the save it was asked in');
+}

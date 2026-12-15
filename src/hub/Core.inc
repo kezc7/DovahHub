@@ -453,7 +453,12 @@ namespace DovahHub::Core
         }
         SaveWardrobe();
         const auto handle = target.actor->GetHandle();
-        DovahHub::GameThread::Defer([handle]() {
+        // DHUB-259: the re-dress is for this save; one that runs after a load or a new game does nothing (DHUB-199).
+        const auto generation = g_characterGeneration.load();
+        DovahHub::GameThread::Defer([handle, generation]() {
+            if (!g_saveReady.load() || generation != g_characterGeneration.load()) {
+                return;
+            }
             const auto actor = handle.get();
             if (!actor) {
                 return;
