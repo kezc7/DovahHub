@@ -1,3 +1,24 @@
+# 0.99.54-beta
+Everything in 0.99.53-beta, and a round of fixes from a review of the code:
+- Text that DovahHub cuts to fit (a life fact in Your Story, Ledger lines, notes, wheel names) is now cut on a whole character, so a name in another alphabet doesn't end in a broken one. A story saved with one cut in two loads.
+- A home whose name isn't plain text (a mod's own bytes) no longer stops Homes loading its whole list from the save.
+- Inventory, Magic and Crafting keys do nothing while a dialog or list is open over the tab.
+- The Character card's Save works again if the card was closed mid-save, and a save that never answers gives up after 30 seconds.
+- Loading another save, or starting a new game, now clears Loadouts, the Museum, the Family editor, a Homes note and a Story export that was waiting, so nothing from the last save shows in the next.
+- Together counts your party as Companions lists it (Dovah Follower Control's followers included), not only by the game's teammate flag.
+- On the phone page, an action waits until the game is free, and one that fails, or whose mod has gone, says it didn't work. A refresh asked for within 5 seconds of the last one now still happens.
+- Two pages drawing coats of arms at once each get their own pictures back.
+- A held D-pad direction stops repeating when DovahHub closes.
+- On a mod's settings page: its phone layout never applies in the game, one key capture runs at a time, and a late answer for a section that was cleared shows nothing.
+- Improving at a workbench or brewing a potion only says it worked when it did. Answering No to the game's question, or a brew that used nothing, says so.
+- A recipe that lists the same material twice needs both amounts before it shows as one you can make.
+- Equip on an item you only have worn copies of does nothing, and dropping several enchanted or tempered copies at once drops the right ones.
+- A portrait or card picture waits until the person has been drawn for 4 frames in a row.
+- A broken Scrapbook record in a save changes nothing, instead of keeping half of it.
+- Dismiss works with Dovah Follower Control older than 0.9.2 again: its party members are dismissed through Follower Control, not left to the other routes.
+- For mod authors: AddLibraryEntry and RemoveLibraryEntry give their real answer (no save, a bad entry, a full library, not found) when called from another thread, and an entry or key over the limit is refused, not cut.
+- Behind the scenes: the Ledger, Loot, the Bestiary and the Wardrobe read the game on the game thread when an event comes from another thread; callbacks from PrismaUI and Magelight are caught if they fail; the self-test stops when a save loads; and a dozen smaller checks.
+
 # 0.99.53-beta
 Everything in 0.99.52-beta, and DovahHub loads on Steam's Skyrim 1.7.104 too:
 - DovahHub now runs on Skyrim SE/AE 1.7.104 as well as 1.6.1170. On 1.7.104 it needs the SKSE build for 1.7.104 (2.3.1) and Address Library for SKSE Plugins with its 1.7.104 file. Every other game version still gets one line in DovahHub.log, and DovahHub stays off.
